@@ -1,0 +1,7 @@
+CryptoScope AI build 0.1.0
+pytest exit code: 0
+...                                                                      [100%]
+3 passed in 0.06s
+
+
+Live provider and browser checks require deployment with internet access.
