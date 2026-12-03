@@ -1,0 +1,1 @@
+"""CryptoScope AI application package."""

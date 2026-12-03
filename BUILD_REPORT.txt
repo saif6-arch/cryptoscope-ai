@@ -1,7 +1,14 @@
-CryptoScope AI build 0.1.0
-pytest exit code: 0
-...                                                                      [100%]
-3 passed in 0.06s
+CryptoScope AI refactor build report
 
+- Project organized into app/, static/, tests/, and .github/workflows/.
+- Fixed filesystem paths so the UI assets resolve independently of the launch working directory.
+- Added request and candle-data validation, bounded market-data caching, and concurrency-limited market scanning.
+- Reworked browser rendering to use safe text nodes instead of interpolating API values into innerHTML.
+- Added API/core tests and GitHub Actions CI.
 
-Live provider and browser checks require deployment with internet access.
+Validation:
+- python -m pytest -q: 13 passed
+- python -m compileall -q app tests: passed
+- node --check static/app.js: passed
+
+Live Binance requests and browser visual checks were not run in this environment.
