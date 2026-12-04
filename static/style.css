@@ -83,3 +83,57 @@ tbody tr:last-child td { border-bottom: 0; }
   .field, .symbol-field { flex-basis: 100%; }
   .section-panel { padding: 17px; }
 }
+
+/* Bilingual interface */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#language-toggle {
+  min-height: 36px;
+  padding: 0 14px;
+  color: #eaf0f8;
+  background: #172638;
+  border-color: #304057;
+}
+
+html[dir="rtl"] body {
+  text-align: right;
+}
+
+html[dir="rtl"] .hero h1 {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+html[dir="rtl"] .eyebrow {
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] .controls,
+html[dir="rtl"] .metric-grid,
+html[dir="rtl"] .detail-grid {
+  direction: rtl;
+}
+
+html[dir="rtl"] input,
+html[dir="rtl"] select {
+  text-align: right;
+}
+
+html[dir="rtl"] .header-actions {
+  flex-direction: row-reverse;
+}
+
+@media (max-width: 600px) {
+  .header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .site-header {
+    flex-wrap: wrap;
+  }
+}

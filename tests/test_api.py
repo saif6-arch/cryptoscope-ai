@@ -62,3 +62,48 @@ def test_invalid_candle_payload_is_rejected():
         assert getattr(exc, "status_code", None) == 502
     else:
         raise AssertionError("Invalid candle data should be rejected")
+
+
+def test_scan_endpoint_returns_sorted_results(monkeypatch):
+    async def fake_scan_one(symbol, interval, market):
+        scores = {"BTCUSDT": 60, "ETHUSDT": 90, "BNBUSDT": 75}
+        return {
+            "symbol": symbol,
+            "bias": "bullish",
+            "score": scores[symbol],
+            "risk": "medium",
+        }
+
+    monkeypatch.setattr(main, "scan_one", fake_scan_one)
+
+    response = client.get("/api/scan", params={"limit": 3})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["requested"] == 3
+    assert data["successful"] == 3
+    assert data["failed"] == 0
+    assert [item["score"] for item in data["items"]] == [90, 75, 60]
+
+
+def test_scan_endpoint_continues_when_symbol_fails(monkeypatch):
+    async def fake_scan_one(symbol, interval, market):
+        if symbol == "BTCUSDT":
+            raise main.MarketDataError("Temporary provider error")
+        return {
+            "symbol": symbol,
+            "bias": "bullish",
+            "score": 75,
+            "risk": "medium",
+        }
+
+    monkeypatch.setattr(main, "scan_one", fake_scan_one)
+
+    response = client.get("/api/scan", params={"limit": 3})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["requested"] == 3
+    assert data["successful"] == 2
+    assert data["failed"] == 1
+    assert len(data["items"]) == 2
