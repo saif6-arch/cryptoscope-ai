@@ -289,3 +289,57 @@ tbody tr:last-child td { border-bottom: 0; }
   .section-heading .secondary-button { padding: 0 10px; font-size: 9px; }
   #chart { height: 250px; }
 }
+
+/* Bilingual interface */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#language-toggle {
+  min-height: 36px;
+  padding: 0 14px;
+  color: #eaf0f8;
+  background: #172638;
+  border-color: #304057;
+}
+
+html[dir="rtl"] body {
+  text-align: right;
+}
+
+html[dir="rtl"] .hero h1 {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+html[dir="rtl"] .eyebrow {
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] .controls,
+html[dir="rtl"] .metric-grid,
+html[dir="rtl"] .detail-grid {
+  direction: rtl;
+}
+
+html[dir="rtl"] input,
+html[dir="rtl"] select {
+  text-align: right;
+}
+
+html[dir="rtl"] .topbar-right {
+  flex-direction: row-reverse;
+}
+
+@media (max-width: 600px) {
+  .topbar-right {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .site-header {
+    flex-wrap: wrap;
+  }
+}
