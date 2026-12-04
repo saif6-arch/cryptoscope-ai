@@ -4,91 +4,223 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080d15">
-  <meta name="description" content="Explainable cryptocurrency market analysis for spot and futures markets.">
-  <title>CryptoScope AI — Market Intelligence</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
+  <title>CryptoScope AI — Intelligence Terminal</title>
+  <link rel="stylesheet" href="static/style.css">
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-  <script defer src="/static/app.js"></script>
+  <script defer src="static/app.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="/" aria-label="CryptoScope AI home">◈ CryptoScope <span>AI</span></a>
-    <span class="eyebrow">MARKET INTELLIGENCE · BETA</span>
-  </header>
+  <div class="app-shell">
 
-  <main class="container">
-    <section class="hero">
-      <p class="eyebrow">DATA-DRIVEN MARKET CONTEXT</p>
-      <h1>Understand the market.<br><span>Trade with context.</span></h1>
-      <p class="hero-copy">Explainable technical analysis for Spot and Futures markets, powered by public market data.</p>
-    </section>
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="CryptoScope AI home">
+        <span class="brand-mark">◈</span>
+        <span>CryptoScope <strong>AI</strong></span>
+      </a>
 
-    <section class="panel controls" aria-label="Analysis settings">
-      <label class="field symbol-field">
-        <span>Trading pair</span>
-        <input id="symbol" value="BTCUSDT" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Trading pair">
-      </label>
-      <label class="field">
-        <span>Timeframe</span>
-        <select id="interval">
-          <option>15m</option><option selected>1h</option><option>4h</option><option>1d</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Market</span>
-        <select id="market"><option value="spot">Spot</option><option value="futures">Futures</option></select>
-      </label>
-      <button id="go" class="primary-button" type="button">Analyze market</button>
-    </section>
-    <p id="error" class="status-message" role="status" aria-live="polite"></p>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview"><span>◫</span> Market Overview</a>
+        <a class="nav-link" href="#analysis"><span>⌁</span> Asset Intelligence</a>
+        <a class="nav-link" href="#scanner-section"><span>⌕</span> Smart Scanner</a>
+      </nav>
 
-    <section class="metric-grid" aria-label="Market overview">
-      <article class="panel metric-card">
-        <p class="eyebrow">LAST PRICE</p>
-        <h2 id="price">—</h2>
-        <span id="pair" class="muted">BTCUSDT</span>
-      </article>
-      <article class="panel metric-card">
-        <p class="eyebrow">TECHNICAL SCORE</p>
-        <h2 id="score">—</h2>
-        <span id="bias" class="score-bias">Awaiting analysis</span>
-        <p id="explain" class="muted explanation"></p>
-      </article>
-      <article class="panel metric-card">
-        <p class="eyebrow">RISK CONTEXT</p>
-        <h2 id="risk" class="risk-value">—</h2>
-        <span class="muted">Volatility-based context</span>
-      </article>
-    </section>
+      <div class="sidebar-label">INTELLIGENCE</div>
+      <nav class="main-nav" aria-label="Intelligence navigation">
+        <a class="nav-link" href="#derivatives"><span>◈</span> Derivatives</a>
+        <a class="nav-link" href="#alerts"><span>♧</span> Smart Alerts</a>
+        <a class="nav-link" href="#portfolio"><span>▤</span> Portfolio</a>
+      </nav>
 
-    <section class="panel section-panel">
-      <div class="section-heading"><div><p class="eyebrow">PRICE STRUCTURE</p><h2>Price action</h2></div><span id="chart-state" class="muted">Candlestick chart</span></div>
-      <div id="chart" role="img" aria-label="Candlestick price chart"></div>
-    </section>
+      <div class="sidebar-bottom">
+        <div class="system-status"><span class="status-dot"></span> Analysis engine ready</div>
+        <div class="sidebar-version">CRYPTOSCOPE AI · BETA</div>
+      </div>
+    </aside>
 
-    <section class="detail-grid">
-      <article class="panel section-panel">
-        <p class="eyebrow">MOMENTUM & TREND</p><h2>Indicators</h2>
-        <dl id="indicators" class="data-list"><div><dt>Waiting for data</dt><dd>—</dd></div></dl>
-      </article>
-      <article class="panel section-panel">
-        <p class="eyebrow">PRICE LEVELS</p><h2>Key levels</h2>
-        <dl id="levels" class="data-list"><div><dt>Support</dt><dd>—</dd></div><div><dt>Resistance</dt><dd>—</dd></div></dl>
-      </article>
-    </section>
+    <main class="main-content">
 
-    <section class="panel section-panel">
-      <p class="eyebrow">SCORING BREAKDOWN</p><h2>Why this score?</h2>
-      <ul id="reasons" class="reason-list"><li>Run an analysis to see the contributing signals.</li></ul>
-    </section>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">MARKET INTELLIGENCE PLATFORM</p>
+          <h1>Intelligence Terminal</h1>
+        </div>
+        <div class="topbar-right">
+          <span class="market-status"><span class="status-dot"></span> Live market data</span>
+          <span class="user-mode">PRO WORKSPACE</span>
+        </div>
+      </header>
 
-    <section class="panel section-panel">
-      <div class="section-heading"><div><p class="eyebrow">MULTI-ASSET OVERVIEW</p><h2>Market scanner</h2></div><button id="scan" class="secondary-button" type="button">Refresh scanner</button></div>
-      <p id="scanner-status" class="muted" role="status"></p>
-      <div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Bias</th><th>Score</th><th>Risk</th></tr></thead><tbody id="scanner"><tr><td colspan="4" class="muted">Scanner has not run yet.</td></tr></tbody></table></div>
-    </section>
+      <section class="hero-banner" id="overview">
+        <div class="hero-content">
+          <p class="eyebrow">DATA-DRIVEN MARKET CONTEXT</p>
+          <h2>See the market.<br><span>Understand the signal.</span></h2>
+          <p>Explore market behavior through explainable technical analysis, structured signals and risk context.</p>
+        </div>
+        <div class="hero-decoration" aria-hidden="true">◈</div>
+      </section>
 
-    <footer class="disclaimer">Educational analysis only — not investment advice. Scores are rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.</footer>
-  </main>
+      <section class="market-toolbar panel" aria-label="Analysis settings">
+        <label class="field symbol-field">
+          <span>TRADING PAIR</span>
+          <input id="symbol" value="BTCUSDT" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Trading pair">
+        </label>
+        <label class="field">
+          <span>TIMEFRAME</span>
+          <select id="interval">
+            <option>15m</option>
+            <option selected>1h</option>
+            <option>4h</option>
+            <option>1d</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>MARKET TYPE</span>
+          <select id="market">
+            <option value="spot">Spot</option>
+            <option value="futures">Futures</option>
+          </select>
+        </label>
+        <button id="go" class="primary-button" type="button">Analyze market</button>
+      </section>
+
+      <p id="error" class="status-message" role="status" aria-live="polite"></p>
+
+      <section class="section-block" aria-label="Market overview">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">MARKET SNAPSHOT</p>
+            <h2>Market Overview</h2>
+          </div>
+          <span class="section-caption">Selected asset · Live analysis</span>
+        </div>
+
+        <div class="metric-grid">
+          <article class="panel metric-card price-card">
+            <p class="eyebrow">LAST PRICE</p>
+            <h3 id="price">—</h3>
+            <span id="pair" class="muted">BTCUSDT</span>
+          </article>
+
+          <article class="panel metric-card">
+            <p class="eyebrow">TECHNICAL SCORE</p>
+            <h3 id="score">—</h3>
+            <span id="bias" class="score-bias">Awaiting analysis</span>
+            <p id="explain" class="muted explanation"></p>
+          </article>
+
+          <article class="panel metric-card">
+            <p class="eyebrow">RISK CONTEXT</p>
+            <h3 id="risk" class="risk-value">—</h3>
+            <span class="muted">Volatility-based context</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="section-block" id="analysis">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">ASSET INTELLIGENCE</p>
+            <h2>Technical Analysis</h2>
+          </div>
+          <span class="section-caption">Price structure and market behavior</span>
+        </div>
+
+        <article class="panel section-panel chart-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PRICE STRUCTURE</p>
+              <h3>Price Action</h3>
+            </div>
+            <span id="chart-state" class="muted">Candlestick chart</span>
+          </div>
+          <div id="chart" role="img" aria-label="Candlestick price chart"></div>
+        </article>
+
+        <div class="detail-grid">
+          <article class="panel section-panel">
+            <p class="eyebrow">MOMENTUM & TREND</p>
+            <h3>Technical Indicators</h3>
+            <dl id="indicators" class="data-list">
+              <div><dt>Waiting for data</dt><dd>—</dd></div>
+            </dl>
+          </article>
+
+          <article class="panel section-panel">
+            <p class="eyebrow">PRICE LEVELS</p>
+            <h3>Key Market Levels</h3>
+            <dl id="levels" class="data-list">
+              <div><dt>Support</dt><dd>—</dd></div>
+              <div><dt>Resistance</dt><dd>—</dd></div>
+            </dl>
+          </article>
+        </div>
+
+        <article class="panel section-panel">
+          <p class="eyebrow">SIGNAL INTELLIGENCE</p>
+          <h3>Why This Score?</h3>
+          <p class="muted section-description">Understand which technical factors contributed to the current assessment.</p>
+          <ul id="reasons" class="reason-list">
+            <li>Run an analysis to see the contributing signals.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section-block" id="scanner-section">
+        <article class="panel section-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">MULTI-ASSET INTELLIGENCE</p>
+              <h2>Smart Market Scanner</h2>
+            </div>
+            <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
+          </div>
+          <p class="muted section-description">Compare technical bias, scores and risk context across selected markets.</p>
+          <p id="scanner-status" class="muted" role="status"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ASSET</th><th>MARKET BIAS</th><th>SCORE</th><th>RISK</th></tr>
+              </thead>
+              <tbody id="scanner">
+                <tr><td colspan="4" class="muted">Scanner has not run yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="section-block future-grid" aria-label="Platform modules">
+
+        <article class="panel future-card" id="derivatives">
+          <p class="eyebrow">ADVANCED MARKET DATA</p>
+          <h3>Derivatives Intelligence</h3>
+          <p>Funding rates, open interest, liquidations and futures market context.</p>
+          <span class="module-status">PLANNED MODULE</span>
+        </article>
+
+        <article class="panel future-card" id="alerts">
+          <p class="eyebrow">SIGNAL MONITORING</p>
+          <h3>Smart Alerts</h3>
+          <p>Monitor market conditions and get notified when selected criteria are met.</p>
+          <span class="module-status">PLANNED MODULE</span>
+        </article>
+
+        <article class="panel future-card" id="portfolio">
+          <p class="eyebrow">RISK MANAGEMENT</p>
+          <h3>Portfolio Intelligence</h3>
+          <p>Watchlists, virtual portfolio tracking and portfolio risk insights.</p>
+          <span class="module-status">PLANNED MODULE</span>
+        </article>
+
+      </section>
+
+      <footer class="disclaimer">
+        Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.
+      </footer>
+
+    </main>
+  </div>
 </body>
 </html>
