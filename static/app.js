@@ -75,7 +75,7 @@ async function analyzeMarket() {
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value });
+    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     byId("pair").textContent = data.symbol;
     byId("price").textContent = format(data.indicators.price);
@@ -112,7 +112,7 @@ async function analyzeMarket() {
     if (candleSeries) {
       candleSeries.setData(data.candles);
       chart.timeScale().fitContent();
-      byId("chart-state").textContent = `${data.symbol} · ${data.interval}`;
+      byId("chart-state").textContent = `${data.symbol} · ${data.interval} · ${(data.exchange || "binance").toUpperCase()}`;
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
@@ -127,7 +127,7 @@ async function refreshScanner() {
   setLoading(button, true, "Refreshing…");
   byId("scanner-status").textContent = message("Scanning selected markets…");
   try {
-    const query = new URLSearchParams({ interval: byId("interval").value, market: byId("market").value, limit: "12" });
+    const query = new URLSearchParams({ interval: byId("interval").value, market: byId("market").value, limit: "12", exchange: byId("exchange").value });
     const data = await fetchJson(apiUrl(`/api/scan?${query}`));
     const body = byId("scanner");
     body.replaceChildren();
@@ -194,6 +194,7 @@ const uiTranslations = {
     ".symbol-field span": "زوج التداول",
     ".market-toolbar .field:nth-of-type(2) span": "الإطار الزمني",
     ".market-toolbar .field:nth-of-type(3) span": "نوع السوق",
+    ".market-toolbar .field:nth-of-type(4) span": "البورصة",
     "#go": "حلّل السوق",
     '.section-block[aria-label="Market overview"] .eyebrow': "ملخص السوق",
     '.section-block[aria-label="Market overview"] h2': "نظرة عامة على السوق",
@@ -258,6 +259,7 @@ const uiTranslations = {
     ".symbol-field span": "TRADING PAIR",
     ".market-toolbar .field:nth-of-type(2) span": "TIMEFRAME",
     ".market-toolbar .field:nth-of-type(3) span": "MARKET TYPE",
+    ".market-toolbar .field:nth-of-type(4) span": "EXCHANGE",
     "#go": "Analyze market",
     '.section-block[aria-label="Market overview"] .eyebrow': "MARKET SNAPSHOT",
     '.section-block[aria-label="Market overview"] h2': "Market Overview",
