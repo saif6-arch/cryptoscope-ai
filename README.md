@@ -1,6 +1,11 @@
 # CryptoScope AI
 
-An explainable cryptocurrency market-analysis MVP built with **FastAPI**, **pandas**, and a lightweight browser chart. It uses public Binance market data for Spot and Futures analysis. It does not place trades, request exchange API keys, or provide investment advice.
+**Intelligent Crypto Market Analysis Platform**
+
+CryptoScope AI is an intelligent cryptocurrency market-analysis platform designed for beginners and experienced traders. It combines technical indicators, explainable market signals, interactive charts, and public Binance market data across Spot and Futures markets.
+
+The platform does not execute trades, require exchange API keys, or guarantee trading outcomes.
+
 
 ## Project structure
 
@@ -8,23 +13,24 @@ An explainable cryptocurrency market-analysis MVP built with **FastAPI**, **pand
 cryptoscope-ai/
 ├── app/
 │   ├── __init__.py
-│   ├── analysis_engine.py   # Rule-based score and explanation
-│   ├── config.py            # Environment-backed settings
-│   ├── indicators.py        # EMA, RSI, MACD, ATR and volume metrics
-│   ├── main.py              # FastAPI application and endpoints
-│   └── market_data.py       # Binance HTTP client and bounded cache
+│   ├── analysis_engine.py
+│   ├── config.py
+│   ├── indicators.py
+│   ├── main.py
+│   └── market_data.py
 ├── static/
-│   ├── app.js               # Browser interactions and chart
+│   ├── app.js
+│   ├── config.js
 │   ├── index.html
 │   └── style.css
 ├── tests/
 │   ├── test_api.py
 │   └── test_core.py
-├── .env.example
 ├── .github/workflows/ci.yml
+├── .env.example
 ├── .gitignore
 ├── pyproject.toml
-├── requirements-dev.txt
+├── render.yaml
 └── requirements.txt
 ```
 
@@ -71,6 +77,19 @@ The GitHub Actions workflow runs the test suite on pushes and pull requests.
 | GET | `/api/scan?interval=4h&market=spot&limit=12` | Rule-based multi-symbol scan |
 
 Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h`, `12h`, `1d`, `3d`, `1w`, `1M`. Market must be `spot` or `futures`.
+
+## Platform status
+
+### Available
+- Technical market analysis and indicators.
+- Interactive price charts.
+- Multi-symbol market scanner.
+- Spot and Futures market data.
+
+### Planned
+- Advanced derivatives analytics.
+- Custom price and signal alerts.
+- Portfolio tracking and analytics.
 
 ## Notes and limitations
 

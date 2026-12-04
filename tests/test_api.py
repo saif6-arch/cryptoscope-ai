@@ -107,3 +107,22 @@ def test_scan_endpoint_continues_when_symbol_fails(monkeypatch):
     assert data["successful"] == 2
     assert data["failed"] == 1
     assert len(data["items"]) == 2
+
+
+def test_bybit_rejects_unsupported_intervals():
+    for interval in ("8h", "3d"):
+        try:
+            main.validate_request("BTCUSDT", interval, "spot", "bybit")
+        except main.HTTPException as exc:
+            assert exc.status_code == 400
+            assert exc.detail == "Unsupported Bybit interval"
+        else:
+            assert False, f"Bybit should reject {interval}"
+def test_okx_rejects_unsupported_interval():
+    try:
+        main.validate_request("BTCUSDT", "8h", "spot", "okx")
+    except main.HTTPException as exc:
+        assert exc.status_code == 400
+        assert exc.detail == "Unsupported OKX interval"
+    else:
+        assert False, "OKX should reject 8h"

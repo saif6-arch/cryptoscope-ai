@@ -11,6 +11,16 @@ SPOT_BASE_URL = os.getenv(
     "https://api.binance.com",
 ).strip().rstrip("/")
 
+BYBIT_BASE_URL = os.getenv(
+    "BYBIT_BASE_URL",
+    "https://api.bybit.com",
+).strip().rstrip("/")
+
+OKX_BASE_URL = os.getenv(
+    "OKX_BASE_URL",
+    "https://www.okx.com",
+).strip().rstrip("/")
+
 FUTURES_BASE_URL = os.getenv(
     "BINANCE_FUTURES_BASE_URL",
     "https://fapi.binance.com",
@@ -24,6 +34,8 @@ CACHE_MAX_ENTRIES = 256
 for name, url in (
     ("BINANCE_SPOT_BASE_URL", SPOT_BASE_URL),
     ("BINANCE_FUTURES_BASE_URL", FUTURES_BASE_URL),
+    ("BYBIT_BASE_URL", BYBIT_BASE_URL),
+    ("OKX_BASE_URL", OKX_BASE_URL),
 ):
     if not url.startswith(("https://", "http://")):
         raise ValueError(f"{name} must be an HTTP(S) URL")

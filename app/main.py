@@ -28,7 +28,7 @@ SCAN_SYMBOLS = [
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
-    description="Explainable cryptocurrency market analysis using public Binance data.",
+    description="Explainable cryptocurrency market analysis using public Binance, Bybit, and OKX data.",
 )
 app.add_middleware(
     CORSMiddleware,
@@ -41,7 +41,7 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
-def validate_request(symbol: str, interval: str, market: str) -> str:
+def validate_request(symbol: str, interval: str, market: str, exchange: str = "binance") -> str:
     normalized = symbol.strip().upper()
     if not normalized or not normalized.isalnum() or len(normalized) > 20:
         raise HTTPException(status_code=400, detail="Invalid symbol")
@@ -49,6 +49,12 @@ def validate_request(symbol: str, interval: str, market: str) -> str:
         raise HTTPException(status_code=400, detail="Unsupported interval")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
+    if exchange not in {"binance", "bybit", "okx"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange")
+    if exchange == "bybit" and interval in {"8h", "3d"}:
+        raise HTTPException(status_code=400, detail="Unsupported Bybit interval")
+    if exchange == "okx" and interval == "8h":
+        raise HTTPException(status_code=400, detail="Unsupported OKX interval")
     return normalized
 
 
@@ -92,11 +98,19 @@ async def api_analyze(
     interval: str = "1h",
     market: str = "spot",
     limit: int = Query(default=300, ge=100, le=1000),
+    exchange: str = "binance",
 ):
-    normalized_symbol = validate_request(symbol, interval, market)
+    exchange = exchange.strip().lower()
+    normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
-        frame = candles_to_frame(await klines(normalized_symbol, interval, limit, market))
-        return analyze(calculate(frame), frame, normalized_symbol, interval, market)
+        if exchange == "binance":
+            raw = await klines(normalized_symbol, interval, limit, market)
+        else:
+            raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
+        frame = candles_to_frame(raw)
+        result = analyze(calculate(frame), frame, normalized_symbol, interval, market)
+        result["exchange"] = exchange
+        return result
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -105,7 +119,11 @@ async def api_analyze(
 async def markets(
     symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT",
     market: str = "spot",
+    exchange: str = "binance",
 ):
+    exchange = exchange.strip().lower()
+    if exchange not in {"binance", "bybit", "okx"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
     requested = [item.strip().upper() for item in symbols.split(",") if item.strip()]
@@ -115,8 +133,8 @@ async def markets(
     results = []
     try:
         for symbol in requested:
-            normalized = validate_request(symbol, "1h", market)
-            data = await ticker(normalized, market)
+            normalized = validate_request(symbol, "1h", market, exchange)
+            data = await ticker(normalized, market, exchange=exchange)
             results.append({
                 "symbol": normalized,
                 "price": float(data["lastPrice"]),
@@ -125,11 +143,15 @@ async def markets(
             })
     except (MarketDataError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Unable to load market ticker data") from exc
-    return {"market": market, "items": results}
+    return {"market": market, "exchange": exchange, "items": results}
 
 
-async def scan_one(symbol: str, interval: str, market: str):
-    frame = candles_to_frame(await klines(symbol, interval, 250, market))
+async def scan_one(symbol: str, interval: str, market: str, exchange: str = "binance"):
+    if exchange == "binance":
+        raw = await klines(symbol, interval, 250, market)
+    else:
+        raw = await klines(symbol, interval, 250, market, exchange=exchange)
+    frame = candles_to_frame(raw)
     result = analyze(calculate(frame), frame, symbol, interval, market)
     return {key: result[key] for key in ("symbol", "bias", "score", "risk")}
 
@@ -139,15 +161,19 @@ async def scan(
     interval: str = "1h",
     market: str = "spot",
     limit: int = Query(default=10, ge=1, le=20),
+    exchange: str = "binance",
 ):
-    validate_request("BTCUSDT", interval, market)
+    exchange = exchange.strip().lower()
+    validate_request("BTCUSDT", interval, market, exchange)
     # A small concurrency cap makes scans faster without flooding the public API.
     semaphore = asyncio.Semaphore(5)
 
     async def bounded_scan(symbol: str):
         async with semaphore:
             try:
-                return await scan_one(symbol, interval, market)
+                if exchange == "binance":
+                    return await scan_one(symbol, interval, market)
+                return await scan_one(symbol, interval, market, exchange=exchange)
             except (MarketDataError, HTTPException, KeyError, TypeError, ValueError):
                 return None
 
@@ -155,6 +181,7 @@ async def scan(
     items = sorted((item for item in responses if item is not None), key=lambda item: item["score"], reverse=True)
     return {
         "market": market,
+        "exchange": exchange,
         "interval": interval,
         "requested": min(limit, len(SCAN_SYMBOLS)),
         "successful": len(items),
