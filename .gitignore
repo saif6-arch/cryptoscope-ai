@@ -7,3 +7,6 @@ htmlcov/
 .env
 *.py[cod]
 .DS_Store
+
+# Local backup files
+static/*.backup

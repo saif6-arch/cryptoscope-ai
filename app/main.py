@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -29,6 +30,14 @@ app = FastAPI(
     version="0.2.0",
     description="Explainable cryptocurrency market analysis using public Binance data.",
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://saif6-arch.github.io"],
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
