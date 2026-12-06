@@ -209,11 +209,39 @@
           <span class="module-status">PLANNED MODULE</span>
         </article>
 
-        <article class="panel future-card" id="alerts">
+        <article class="panel section-panel alert-panel" id="alerts">
           <p class="eyebrow">SIGNAL MONITORING</p>
           <h3>Smart Alerts</h3>
-          <p>Monitor market conditions and get notified when selected criteria are met.</p>
-          <span class="module-status">PLANNED MODULE</span>
+          <p class="muted section-description">Create alerts and monitor market conditions automatically.</p>
+
+          <div class="alert-form">
+            <label class="field">
+              <span>ALERT TYPE</span>
+              <select id="alert-type">
+                <option value="score">Technical score reaches</option>
+                <option value="bullish">Bullish signal</option>
+                <option value="bearish">Bearish signal</option>
+                <option value="price_above">Price rises above</option>
+                <option value="price_below">Price falls below</option>
+              </select>
+            </label>
+
+            <label class="field" id="alert-value-field">
+              <span id="alert-value-label">MINIMUM SCORE</span>
+              <input id="alert-value" type="number" min="0" max="100" value="70" step="1">
+            </label>
+
+            <button id="add-alert" class="primary-button" type="button">Create alert</button>
+          </div>
+
+          <div class="alert-toolbar">
+            <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
+            <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+          </div>
+
+          <div id="alerts-list" class="alerts-list">
+            <p class="muted">Your alerts will appear here.</p>
+          </div>
         </article>
 
         <article class="panel future-card" id="portfolio">

@@ -77,6 +77,7 @@ async function analyzeMarket() {
   try {
     const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    checkSmartAlerts(data);
     byId("pair").textContent = data.symbol;
     byId("price").textContent = format(data.indicators.price);
     byId("score").textContent = `${data.score}/100`;
@@ -170,6 +171,240 @@ window.addEventListener("DOMContentLoaded", () => {
   refreshScanner();
 });
 
+
+const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts";
+
+function loadAlerts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ALERTS_STORAGE_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+let smartAlerts = loadAlerts();
+
+function saveAlerts() {
+  localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(smartAlerts));
+}
+
+function alertText(type) {
+  const labels = {
+    score: ["Technical score reaches", "وصول التقييم الفني إلى"],
+    bullish: ["Bullish signal", "إشارة صعودية"],
+    bearish: ["Bearish signal", "إشارة هبوطية"],
+    price_above: ["Price rises above", "ارتفاع السعر فوق"],
+    price_below: ["Price falls below", "هبوط السعر تحت"]
+  };
+  return labels[type]?.[currentLanguage === "ar" ? 1 : 0] || type;
+}
+
+function renderAlerts() {
+  const list = byId("alerts-list");
+  const status = byId("alerts-status");
+  if (!list || !status) return;
+
+  list.replaceChildren();
+
+  status.textContent = currentLanguage === "ar"
+    ? `${smartAlerts.length} تنبيه محفوظ`
+    : `${smartAlerts.length} saved alert${smartAlerts.length === 1 ? "" : "s"}`;
+
+  if (!smartAlerts.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = currentLanguage === "ar"
+      ? "لا توجد تنبيهات حتى الآن."
+      : "Your alerts will appear here.";
+    list.append(empty);
+    return;
+  }
+
+  smartAlerts.forEach((alert) => {
+    const row = document.createElement("div");
+    row.className = "alert-item";
+
+    const details = document.createElement("div");
+    details.className = "alert-details";
+
+    const title = document.createElement("strong");
+    title.textContent = `${alert.symbol} · ${alertText(alert.type)}`;
+
+    const meta = document.createElement("span");
+    const value = alert.value == null ? "" : ` · ${format(alert.value)}`;
+    meta.textContent = `${alert.exchange.toUpperCase()} · ${alert.interval} · ${alert.market}${value}`;
+
+    const state = document.createElement("span");
+    state.className = "alert-state";
+    state.textContent = alert.active
+      ? (currentLanguage === "ar" ? "نشط" : "Active")
+      : (currentLanguage === "ar" ? "متوقف" : "Paused");
+
+    details.append(title, meta, state);
+
+    const actions = document.createElement("div");
+    actions.className = "alert-actions";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "secondary-button";
+    toggle.dataset.alertAction = "toggle";
+    toggle.dataset.alertId = alert.id;
+    toggle.textContent = alert.active
+      ? (currentLanguage === "ar" ? "إيقاف" : "Pause")
+      : (currentLanguage === "ar" ? "تفعيل" : "Activate");
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "secondary-button";
+    remove.dataset.alertAction = "remove";
+    remove.dataset.alertId = alert.id;
+    remove.textContent = currentLanguage === "ar" ? "حذف" : "Delete";
+
+    actions.append(toggle, remove);
+    row.append(details, actions);
+    list.append(row);
+  });
+}
+
+function createSmartAlert() {
+  const type = byId("alert-type").value;
+  const value = Number(byId("alert-value").value);
+  const needsValue = ["score", "price_above", "price_below"].includes(type);
+
+  if (needsValue && (!Number.isFinite(value) || value <= 0 || (type === "score" && value > 100))) {
+    setStatus(currentLanguage === "ar"
+      ? "أدخل قيمة صحيحة للتنبيه."
+      : "Enter a valid alert value.", true);
+    return;
+  }
+
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  if (!symbol) {
+    setStatus(currentLanguage === "ar" ? "أدخل زوج التداول أولًا." : "Enter a trading pair first.", true);
+    return;
+  }
+
+  smartAlerts.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    symbol,
+    interval: byId("interval").value,
+    market: byId("market").value,
+    exchange: byId("exchange").value,
+    type,
+    value: needsValue ? value : null,
+    active: true,
+    triggered: false
+  });
+
+  saveAlerts();
+  renderAlerts();
+  setStatus(currentLanguage === "ar" ? "تم إنشاء التنبيه وحفظه." : "Alert created and saved.");
+}
+
+function handleAlertAction(event) {
+  const button = event.target.closest("button[data-alert-action]");
+  if (!button) return;
+
+  const alert = smartAlerts.find((item) => item.id === button.dataset.alertId);
+  if (!alert) return;
+
+  if (button.dataset.alertAction === "toggle") {
+    alert.active = !alert.active;
+  } else if (button.dataset.alertAction === "remove") {
+    smartAlerts = smartAlerts.filter((item) => item.id !== alert.id);
+  }
+
+  saveAlerts();
+  renderAlerts();
+}
+
+function checkSmartAlerts(data) {
+  smartAlerts.forEach((alert) => {
+    if (!alert.active ||
+        alert.symbol !== data.symbol ||
+        alert.interval !== data.interval ||
+        alert.market !== data.market ||
+        alert.exchange !== (data.exchange || "binance")) return;
+
+    const price = Number(data.indicators?.price);
+    let matched = false;
+
+    if (alert.type === "score") matched = data.score >= alert.value;
+    if (alert.type === "bullish") matched = data.bias === "Bullish";
+    if (alert.type === "bearish") matched = data.bias === "Bearish";
+    if (alert.type === "price_above") matched = price > alert.value;
+    if (alert.type === "price_below") matched = price < alert.value;
+
+    if (matched && !alert.triggered) {
+      alert.triggered = true;
+      setStatus(currentLanguage === "ar"
+        ? `تحقق تنبيه ${alert.symbol}: ${alertText(alert.type)}`
+        : `Alert triggered for ${alert.symbol}: ${alertText(alert.type)}`);
+    } else if (!matched) {
+      alert.triggered = false;
+    }
+  });
+
+  saveAlerts();
+  renderAlerts();
+}
+
+function updateAlertValueField() {
+  const type = byId("alert-type").value;
+  const needsValue = ["score", "price_above", "price_below"].includes(type);
+  byId("alert-value-field").hidden = !needsValue;
+
+  const labels = {
+    score: ["MINIMUM SCORE", "الحد الأدنى للتقييم"],
+    price_above: ["PRICE ABOVE", "السعر أعلى من"],
+    price_below: ["PRICE BELOW", "السعر أقل من"]
+  };
+
+  byId("alert-value-label").textContent =
+    labels[type]?.[currentLanguage === "ar" ? 1 : 0] || "VALUE";
+}
+
+let alertMonitorRunning = false;
+
+async function monitorSmartAlerts() {
+  if (alertMonitorRunning || (!API_BASE && window.location.hostname === "saif6-arch.github.io")) return;
+
+  const activeAlerts = smartAlerts.filter((alert) => alert.active);
+  if (!activeAlerts.length) return;
+
+  alertMonitorRunning = true;
+
+  try {
+    const contexts = new Map();
+
+    activeAlerts.forEach((alert) => {
+      const key = [alert.symbol, alert.interval, alert.market, alert.exchange].join("|");
+      contexts.set(key, {
+        symbol: alert.symbol,
+        interval: alert.interval,
+        market: alert.market,
+        exchange: alert.exchange
+      });
+    });
+
+    for (const context of contexts.values()) {
+      try {
+        const query = new URLSearchParams(context);
+        const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+        checkSmartAlerts(data);
+      } catch (error) {
+        console.error(`Smart Alert check failed for ${context.symbol}:`, error);
+      }
+    }
+  } catch (error) {
+    console.error("Smart Alerts monitoring failed:", error);
+  } finally {
+    alertMonitorRunning = false;
+  }
+}
+
 const languageButton = document.getElementById("language-toggle");
 let currentLanguage = localStorage.getItem("cryptoscope-language") === "ar" ? "ar" : "en";
 
@@ -231,8 +466,6 @@ const uiTranslations = {
     "#derivatives .module-status": "وحدة قيد التخطيط",
     "#alerts .eyebrow": "مراقبة الإشارات",
     "#alerts h3": "التنبيهات الذكية",
-    "#alerts > p": "راقب ظروف السوق واحصل على تنبيهات عند تحقق الشروط المحددة.",
-    "#alerts .module-status": "وحدة قيد التخطيط",
     "#portfolio .eyebrow": "إدارة المخاطر",
     "#portfolio h3": "ذكاء المحفظة",
     "#portfolio > p": "قوائم المراقبة وتتبع المحفظة الافتراضية وتحليل مخاطرها.",
@@ -296,8 +529,6 @@ const uiTranslations = {
     "#derivatives .module-status": "PLANNED MODULE",
     "#alerts .eyebrow": "SIGNAL MONITORING",
     "#alerts h3": "Smart Alerts",
-    "#alerts > p": "Monitor market conditions and get notified when selected criteria are met.",
-    "#alerts .module-status": "PLANNED MODULE",
     "#portfolio .eyebrow": "RISK MANAGEMENT",
     "#portfolio h3": "Portfolio Intelligence",
     "#portfolio > p": "Watchlists, virtual portfolio tracking and portfolio risk insights.",
@@ -387,6 +618,34 @@ function indicatorLabel(key) {
     : key.replaceAll("_", " ").toUpperCase();
 }
 
+function applyAlertLanguage(lang) {
+  const ar = lang === "ar";
+
+  byId("alerts").querySelector(".section-description").textContent =
+    ar ? "أنشئ تنبيهات وراقب ظروف السوق تلقائيًا." : "Create alerts and monitor market conditions automatically.";
+
+  byId("alert-type").previousElementSibling.textContent =
+    ar ? "نوع التنبيه" : "ALERT TYPE";
+
+  const options = {
+    score: ["وصول التقييم الفني إلى", "Technical score reaches"],
+    bullish: ["إشارة صعودية", "Bullish signal"],
+    bearish: ["إشارة هبوطية", "Bearish signal"],
+    price_above: ["ارتفاع السعر فوق", "Price rises above"],
+    price_below: ["هبوط السعر تحت", "Price falls below"]
+  };
+
+  Array.from(byId("alert-type").options).forEach((option) => {
+    option.textContent = options[option.value]?.[ar ? 0 : 1] || option.value;
+  });
+
+  byId("add-alert").textContent = ar ? "إنشاء تنبيه" : "Create alert";
+  byId("clear-alerts").textContent = ar ? "مسح الكل" : "Clear all";
+
+  updateAlertValueField();
+  renderAlerts();
+}
+
 function applyLanguage(lang) {
   currentLanguage = lang;
   localStorage.setItem("cryptoscope-language", lang);
@@ -397,9 +656,26 @@ function applyLanguage(lang) {
     if (element) element.innerHTML = value;
   });
   languageButton.textContent = lang === "ar" ? "English" : "العربية";
+  applyAlertLanguage(lang);
 }
 
 applyLanguage(currentLanguage);
+
+byId("add-alert").addEventListener("click", createSmartAlert);
+byId("alerts-list").addEventListener("click", handleAlertAction);
+byId("alert-type").addEventListener("change", updateAlertValueField);
+byId("clear-alerts").addEventListener("click", () => {
+  if (!smartAlerts.length) return;
+  smartAlerts = [];
+  saveAlerts();
+  renderAlerts();
+});
+
+renderAlerts();
+updateAlertValueField();
+
+monitorSmartAlerts();
+window.setInterval(monitorSmartAlerts, 60_000);
 languageButton.addEventListener("click", () => {
   applyLanguage(currentLanguage === "en" ? "ar" : "en");
   byId("bias").textContent = message("Awaiting analysis");
