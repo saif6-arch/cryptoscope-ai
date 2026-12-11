@@ -10,3 +10,4 @@ htmlcov/
 
 # Local backup files
 static/*.backup
+static/*.pre-translation

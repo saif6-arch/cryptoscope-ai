@@ -75,8 +75,9 @@ async function analyzeMarket() {
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value });
+    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    checkSmartAlerts(data);
     byId("pair").textContent = data.symbol;
     byId("price").textContent = format(data.indicators.price);
     byId("score").textContent = `${data.score}/100`;
@@ -112,7 +113,7 @@ async function analyzeMarket() {
     if (candleSeries) {
       candleSeries.setData(data.candles);
       chart.timeScale().fitContent();
-      byId("chart-state").textContent = `${data.symbol} · ${data.interval}`;
+      byId("chart-state").textContent = `${data.symbol} · ${data.interval} · ${(data.exchange || "binance").toUpperCase()}`;
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
@@ -127,7 +128,7 @@ async function refreshScanner() {
   setLoading(button, true, "Refreshing…");
   byId("scanner-status").textContent = message("Scanning selected markets…");
   try {
-    const query = new URLSearchParams({ interval: byId("interval").value, market: byId("market").value, limit: "12" });
+    const query = new URLSearchParams({ interval: byId("interval").value, market: byId("market").value, limit: "12", exchange: byId("exchange").value });
     const data = await fetchJson(apiUrl(`/api/scan?${query}`));
     const body = byId("scanner");
     body.replaceChildren();
@@ -170,81 +171,369 @@ window.addEventListener("DOMContentLoaded", () => {
   refreshScanner();
 });
 
+
+const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts";
+
+function loadAlerts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ALERTS_STORAGE_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+let smartAlerts = loadAlerts();
+
+function saveAlerts() {
+  localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(smartAlerts));
+}
+
+function alertText(type) {
+  const labels = {
+    score: ["Technical score reaches", "وصول التقييم الفني إلى"],
+    bullish: ["Bullish signal", "إشارة صعودية"],
+    bearish: ["Bearish signal", "إشارة هبوطية"],
+    price_above: ["Price rises above", "ارتفاع السعر فوق"],
+    price_below: ["Price falls below", "هبوط السعر تحت"]
+  };
+  return labels[type]?.[currentLanguage === "ar" ? 1 : 0] || type;
+}
+
+function renderAlerts() {
+  const list = byId("alerts-list");
+  const status = byId("alerts-status");
+  if (!list || !status) return;
+
+  list.replaceChildren();
+
+  status.textContent = currentLanguage === "ar"
+    ? `${smartAlerts.length} تنبيه محفوظ`
+    : `${smartAlerts.length} saved alert${smartAlerts.length === 1 ? "" : "s"}`;
+
+  if (!smartAlerts.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = currentLanguage === "ar"
+      ? "لا توجد تنبيهات حتى الآن."
+      : "Your alerts will appear here.";
+    list.append(empty);
+    return;
+  }
+
+  smartAlerts.forEach((alert) => {
+    const row = document.createElement("div");
+    row.className = "alert-item";
+
+    const details = document.createElement("div");
+    details.className = "alert-details";
+
+    const title = document.createElement("strong");
+    title.textContent = `${alert.symbol} · ${alertText(alert.type)}`;
+
+    const meta = document.createElement("span");
+    const value = alert.value == null ? "" : ` · ${format(alert.value)}`;
+    meta.textContent = `${alert.exchange.toUpperCase()} · ${alert.interval} · ${alert.market}${value}`;
+
+    const state = document.createElement("span");
+    state.className = "alert-state";
+    state.textContent = alert.active
+      ? (currentLanguage === "ar" ? "نشط" : "Active")
+      : (currentLanguage === "ar" ? "متوقف" : "Paused");
+
+    details.append(title, meta, state);
+
+    const actions = document.createElement("div");
+    actions.className = "alert-actions";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "secondary-button";
+    toggle.dataset.alertAction = "toggle";
+    toggle.dataset.alertId = alert.id;
+    toggle.textContent = alert.active
+      ? (currentLanguage === "ar" ? "إيقاف" : "Pause")
+      : (currentLanguage === "ar" ? "تفعيل" : "Activate");
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "secondary-button";
+    remove.dataset.alertAction = "remove";
+    remove.dataset.alertId = alert.id;
+    remove.textContent = currentLanguage === "ar" ? "حذف" : "Delete";
+
+    actions.append(toggle, remove);
+    row.append(details, actions);
+    list.append(row);
+  });
+}
+
+function createSmartAlert() {
+  const type = byId("alert-type").value;
+  const value = Number(byId("alert-value").value);
+  const needsValue = ["score", "price_above", "price_below"].includes(type);
+
+  if (needsValue && (!Number.isFinite(value) || value <= 0 || (type === "score" && value > 100))) {
+    setStatus(currentLanguage === "ar"
+      ? "أدخل قيمة صحيحة للتنبيه."
+      : "Enter a valid alert value.", true);
+    return;
+  }
+
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  if (!symbol) {
+    setStatus(currentLanguage === "ar" ? "أدخل زوج التداول أولًا." : "Enter a trading pair first.", true);
+    return;
+  }
+
+  smartAlerts.push({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    symbol,
+    interval: byId("interval").value,
+    market: byId("market").value,
+    exchange: byId("exchange").value,
+    type,
+    value: needsValue ? value : null,
+    active: true,
+    triggered: false
+  });
+
+  saveAlerts();
+  renderAlerts();
+  setStatus(currentLanguage === "ar" ? "تم إنشاء التنبيه وحفظه." : "Alert created and saved.");
+}
+
+function handleAlertAction(event) {
+  const button = event.target.closest("button[data-alert-action]");
+  if (!button) return;
+
+  const alert = smartAlerts.find((item) => item.id === button.dataset.alertId);
+  if (!alert) return;
+
+  if (button.dataset.alertAction === "toggle") {
+    alert.active = !alert.active;
+  } else if (button.dataset.alertAction === "remove") {
+    smartAlerts = smartAlerts.filter((item) => item.id !== alert.id);
+  }
+
+  saveAlerts();
+  renderAlerts();
+}
+
+function checkSmartAlerts(data) {
+  smartAlerts.forEach((alert) => {
+    if (!alert.active ||
+        alert.symbol !== data.symbol ||
+        alert.interval !== data.interval ||
+        alert.market !== data.market ||
+        alert.exchange !== (data.exchange || "binance")) return;
+
+    const price = Number(data.indicators?.price);
+    let matched = false;
+
+    if (alert.type === "score") matched = data.score >= alert.value;
+    if (alert.type === "bullish") matched = data.bias === "Bullish";
+    if (alert.type === "bearish") matched = data.bias === "Bearish";
+    if (alert.type === "price_above") matched = price > alert.value;
+    if (alert.type === "price_below") matched = price < alert.value;
+
+    if (matched && !alert.triggered) {
+      alert.triggered = true;
+      setStatus(currentLanguage === "ar"
+        ? `تحقق تنبيه ${alert.symbol}: ${alertText(alert.type)}`
+        : `Alert triggered for ${alert.symbol}: ${alertText(alert.type)}`);
+    } else if (!matched) {
+      alert.triggered = false;
+    }
+  });
+
+  saveAlerts();
+  renderAlerts();
+}
+
+function updateAlertValueField() {
+  const type = byId("alert-type").value;
+  const needsValue = ["score", "price_above", "price_below"].includes(type);
+  byId("alert-value-field").hidden = !needsValue;
+
+  const labels = {
+    score: ["MINIMUM SCORE", "الحد الأدنى للتقييم"],
+    price_above: ["PRICE ABOVE", "السعر أعلى من"],
+    price_below: ["PRICE BELOW", "السعر أقل من"]
+  };
+
+  byId("alert-value-label").textContent =
+    labels[type]?.[currentLanguage === "ar" ? 1 : 0] || "VALUE";
+}
+
+let alertMonitorRunning = false;
+
+async function monitorSmartAlerts() {
+  if (alertMonitorRunning || (!API_BASE && window.location.hostname === "saif6-arch.github.io")) return;
+
+  const activeAlerts = smartAlerts.filter((alert) => alert.active);
+  if (!activeAlerts.length) return;
+
+  alertMonitorRunning = true;
+
+  try {
+    const contexts = new Map();
+
+    activeAlerts.forEach((alert) => {
+      const key = [alert.symbol, alert.interval, alert.market, alert.exchange].join("|");
+      contexts.set(key, {
+        symbol: alert.symbol,
+        interval: alert.interval,
+        market: alert.market,
+        exchange: alert.exchange
+      });
+    });
+
+    for (const context of contexts.values()) {
+      try {
+        const query = new URLSearchParams(context);
+        const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+        checkSmartAlerts(data);
+      } catch (error) {
+        console.error(`Smart Alert check failed for ${context.symbol}:`, error);
+      }
+    }
+  } catch (error) {
+    console.error("Smart Alerts monitoring failed:", error);
+  } finally {
+    alertMonitorRunning = false;
+  }
+}
+
 const languageButton = document.getElementById("language-toggle");
 let currentLanguage = localStorage.getItem("cryptoscope-language") === "ar" ? "ar" : "en";
 
 const uiTranslations = {
   ar: {
-    ".site-header .eyebrow": "ذكاء الأسواق · تجريبي",
-    ".hero .eyebrow": "تحليل ذكي قائم على البيانات",
-    ".hero h1": "افهم السوق.<br><span>وتداول بوعي.</span>",
-    ".hero-copy": "تحليل فني واضح لأسواق التداول الفوري والعقود الآجلة.",
+    ".sidebar-label:nth-of-type(1)": "مساحة العمل",
+    ".sidebar-label:nth-of-type(2)": "الذكاء المتقدم",
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(1)': '<span>◫</span> نظرة عامة على السوق',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(2)': '<span>⌁</span> تحليل الأصول',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)': '<span>⌕</span> ماسح الأسواق الذكي',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(1)': '<span>◈</span> المشتقات',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(2)': '<span>♧</span> التنبيهات الذكية',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(3)': '<span>▤</span> المحفظة',
+    ".system-status": '<span class="status-dot"></span> محرك التحليل جاهز',
+    ".topbar .eyebrow": "منصة ذكاء الأسواق",
+    ".topbar h1": "مركز ذكاء الأسواق",
+    ".market-status": '<span class="status-dot"></span> بيانات السوق المباشرة',
+    ".user-mode": "مساحة المحترفين",
+    ".hero-banner .eyebrow": "رؤية السوق بالبيانات",
+    ".hero-banner h2": "راقب السوق.<br><span>وافهم الإشارات.</span>",
+    ".hero-content > p:last-child": "استكشف حركة السوق من خلال تحليل فني واضح وإشارات منظمة وسياق لإدارة المخاطر.",
     ".symbol-field span": "زوج التداول",
-    ".controls .field:nth-child(2) span": "الإطار الزمني",
-    ".controls .field:nth-child(3) span": "السوق",
+    ".market-toolbar .field:nth-of-type(2) span": "الإطار الزمني",
+    ".market-toolbar .field:nth-of-type(3) span": "نوع السوق",
+    ".market-toolbar .field:nth-of-type(4) span": "البورصة",
     "#go": "حلّل السوق",
+    '.section-block[aria-label="Market overview"] .eyebrow': "ملخص السوق",
+    '.section-block[aria-label="Market overview"] h2': "نظرة عامة على السوق",
     ".metric-card:nth-child(1) .eyebrow": "آخر سعر",
     ".metric-card:nth-child(2) .eyebrow": "التقييم الفني",
-    ".metric-card:nth-child(3) .eyebrow": "مستوى المخاطر",
-    ".section-heading h2": "حركة السعر",
-    'main > section:nth-of-type(7) .section-heading h2': "ماسح الأسواق",
-    ".detail-grid article:first-child h2": "المؤشرات",
-    ".detail-grid article:last-child h2": "المستويات الرئيسية",
-    'main > section:nth-of-type(6) h2': "لماذا حصلنا على هذا التقييم؟",
-    'main > section:nth-of-type(6) .eyebrow': "تفصيل التقييم",
-    'main > section:nth-of-type(7) .eyebrow': "نظرة عامة على الأصول",
-    '.detail-grid article:first-child .eyebrow': "الزخم والاتجاه",
-    '.detail-grid article:last-child .eyebrow': "مستويات السعر",
-    'main > section:nth-of-type(4) #chart-state': "الرسم البياني للشموع",
-    '#market option[value="spot"]': "فوري",
-    '#market option[value="futures"]': "العقود الآجلة",
-    'thead th:nth-child(1)': "العملة",
-    'thead th:nth-child(2)': "الاتجاه",
-    'thead th:nth-child(3)': "التقييم",
-    'thead th:nth-child(4)': "المخاطر",
-    "#scan": "تحديث الماسح",
+    ".metric-card:nth-child(3) .eyebrow": "سياق المخاطر",
     "#bias": "في انتظار التحليل",
-    "#indicators dt": "في انتظار البيانات",
-    "#reasons li": "نفّذ تحليلًا لعرض الإشارات المؤثرة في التقييم.",
+    ".metric-card:nth-child(3) .muted": "مخاطر مستندة إلى تقلبات السوق",
+    "#analysis .section-title .eyebrow": "تحليل الأصول",
+    "#analysis .section-title h2": "التحليل الفني",
+    "#analysis .section-caption": "هيكل السعر وسلوك السوق",
+    "#analysis .section-heading .eyebrow": "هيكل السعر",
+    "#analysis .section-heading h3": "حركة السعر",
+    "#chart-state": "الرسم البياني للشموع",
+    ".detail-grid article:first-child .eyebrow": "الزخم والاتجاه",
+    ".detail-grid article:first-child h3": "المؤشرات الفنية",
+    ".detail-grid article:last-child .eyebrow": "مستويات السعر",
+    ".detail-grid article:last-child h3": "مستويات السوق الرئيسية",
+    "#analysis > article .eyebrow": "ذكاء الإشارات",
+    "#analysis > article h3": "لماذا حصلنا على هذا التقييم؟",
+    "#analysis > article .section-description": "تعرف على العوامل الفنية التي ساهمت في التقييم الحالي.",
+    "#scanner-section .section-heading .eyebrow": "تحليل عدة أصول",
+    "#scanner-section .section-heading h2": "ماسح الأسواق الذكي",
+    "#scan": "تحديث الماسح",
+    "#scanner-section .section-description": "قارن الاتجاهات والتقييمات ومستويات المخاطر عبر الأسواق المختارة.",
+    ".table-wrap th:nth-child(1)": "العملة",
+    ".table-wrap th:nth-child(2)": "الاتجاه",
+    ".table-wrap th:nth-child(3)": "التقييم",
+    ".table-wrap th:nth-child(4)": "المخاطر",
     ".table-wrap .muted": "لم يتم تشغيل الماسح بعد.",
-    ".metric-card:nth-child(3) .muted": "مستوى المخاطر مستند إلى التقلبات",
-    ".disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. تعتمد التقييمات على توافق المؤشرات الفنية وفق قواعد محددة، ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة. لا يتم احتساب تأثير الرافعة المالية أو التصفية في العقود الآجلة."
+    "#derivatives .eyebrow": "بيانات السوق المتقدمة",
+    "#derivatives h3": "ذكاء المشتقات",
+    "#derivatives > p": "معدلات التمويل والفائدة المفتوحة والتصفية وسياق العقود الآجلة.",
+    "#derivatives .module-status": "وحدة قيد التخطيط",
+    "#alerts .eyebrow": "مراقبة الإشارات",
+    "#alerts h3": "التنبيهات الذكية",
+    "#portfolio .eyebrow": "إدارة المخاطر",
+    "#portfolio h3": "ذكاء المحفظة",
+    "#portfolio > p": "قوائم المراقبة وتتبع المحفظة الافتراضية وتحليل مخاطرها.",
+    "#portfolio .module-status": "وحدة قيد التخطيط",
+    "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية وفق قواعد محددة، ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة. لا يتم احتساب تأثير الرافعة المالية أو التصفية في العقود الآجلة."
   },
   en: {
-    ".site-header .eyebrow": "MARKET INTELLIGENCE · BETA",
-    ".hero .eyebrow": "DATA-DRIVEN MARKET CONTEXT",
-    ".hero h1": "Understand the market.<br><span>Trade with context.</span>",
-    ".hero-copy": "Explainable technical analysis for Spot and Futures markets, powered by public market data.",
-    ".symbol-field span": "Trading pair",
-    ".controls .field:nth-child(2) span": "Timeframe",
-    ".controls .field:nth-child(3) span": "Market",
+    ".sidebar-label:nth-of-type(1)": "WORKSPACE",
+    ".sidebar-label:nth-of-type(2)": "INTELLIGENCE",
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(1)': '<span>◫</span> Market Overview',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(2)': '<span>⌁</span> Asset Intelligence',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)': '<span>⌕</span> Smart Scanner',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(1)': '<span>◈</span> Derivatives',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(2)': '<span>♧</span> Smart Alerts',
+    '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(3)': '<span>▤</span> Portfolio',
+    ".system-status": '<span class="status-dot"></span> Analysis engine ready',
+    ".topbar .eyebrow": "MARKET INTELLIGENCE PLATFORM",
+    ".topbar h1": "Intelligence Terminal",
+    ".market-status": '<span class="status-dot"></span> Live market data',
+    ".user-mode": "PRO WORKSPACE",
+    ".hero-banner .eyebrow": "DATA-DRIVEN MARKET CONTEXT",
+    ".hero-banner h2": "See the market.<br><span>Understand the signal.</span>",
+    ".hero-content > p:last-child": "Explore market behavior through explainable technical analysis, structured signals and risk context.",
+    ".symbol-field span": "TRADING PAIR",
+    ".market-toolbar .field:nth-of-type(2) span": "TIMEFRAME",
+    ".market-toolbar .field:nth-of-type(3) span": "MARKET TYPE",
+    ".market-toolbar .field:nth-of-type(4) span": "EXCHANGE",
     "#go": "Analyze market",
+    '.section-block[aria-label="Market overview"] .eyebrow': "MARKET SNAPSHOT",
+    '.section-block[aria-label="Market overview"] h2': "Market Overview",
     ".metric-card:nth-child(1) .eyebrow": "LAST PRICE",
     ".metric-card:nth-child(2) .eyebrow": "TECHNICAL SCORE",
     ".metric-card:nth-child(3) .eyebrow": "RISK CONTEXT",
-    ".section-heading h2": "Price action",
-    'main > section:nth-of-type(7) .section-heading h2': "Market scanner",
-    ".detail-grid article:first-child h2": "Indicators",
-    ".detail-grid article:last-child h2": "Key levels",
-    'main > section:nth-of-type(6) h2': "Why this score?",
-    'main > section:nth-of-type(6) .eyebrow': "SCORING BREAKDOWN",
-    'main > section:nth-of-type(7) .eyebrow': "MULTI-ASSET OVERVIEW",
-    '.detail-grid article:first-child .eyebrow': "MOMENTUM & TREND",
-    '.detail-grid article:last-child .eyebrow': "PRICE LEVELS",
-    'main > section:nth-of-type(4) #chart-state': "Candlestick chart",
-    '#market option[value="spot"]': "Spot",
-    '#market option[value="futures"]': "Futures",
-    'thead th:nth-child(1)': "Symbol",
-    'thead th:nth-child(2)': "Bias",
-    'thead th:nth-child(3)': "Score",
-    'thead th:nth-child(4)': "Risk",
-    "#scan": "Refresh scanner",
     "#bias": "Awaiting analysis",
-    "#indicators dt": "Waiting for data",
-    "#reasons li": "Run an analysis to see the contributing signals.",
-    ".table-wrap .muted": "Scanner has not run yet.",
     ".metric-card:nth-child(3) .muted": "Volatility-based context",
-    ".disclaimer": "Educational analysis only — not investment advice. Scores are rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled."
+    "#analysis .section-title .eyebrow": "ASSET INTELLIGENCE",
+    "#analysis .section-title h2": "Technical Analysis",
+    "#analysis .section-caption": "Price structure and market behavior",
+    "#analysis .section-heading .eyebrow": "PRICE STRUCTURE",
+    "#analysis .section-heading h3": "Price Action",
+    "#chart-state": "Candlestick chart",
+    ".detail-grid article:first-child .eyebrow": "MOMENTUM & TREND",
+    ".detail-grid article:first-child h3": "Technical Indicators",
+    ".detail-grid article:last-child .eyebrow": "PRICE LEVELS",
+    ".detail-grid article:last-child h3": "Key Market Levels",
+    "#analysis > article .eyebrow": "SIGNAL INTELLIGENCE",
+    "#analysis > article h3": "Why This Score?",
+    "#analysis > article .section-description": "Understand which technical factors contributed to the current assessment.",
+    "#scanner-section .section-heading .eyebrow": "MULTI-ASSET INTELLIGENCE",
+    "#scanner-section .section-heading h2": "Smart Market Scanner",
+    "#scan": "Refresh scanner",
+    "#scanner-section .section-description": "Compare technical bias, scores and risk context across selected markets.",
+    ".table-wrap th:nth-child(1)": "Symbol",
+    ".table-wrap th:nth-child(2)": "Bias",
+    ".table-wrap th:nth-child(3)": "Score",
+    ".table-wrap th:nth-child(4)": "Risk",
+    ".table-wrap .muted": "Scanner has not run yet.",
+    "#derivatives .eyebrow": "ADVANCED MARKET DATA",
+    "#derivatives h3": "Derivatives Intelligence",
+    "#derivatives > p": "Funding rates, open interest, liquidations and futures market context.",
+    "#derivatives .module-status": "PLANNED MODULE",
+    "#alerts .eyebrow": "SIGNAL MONITORING",
+    "#alerts h3": "Smart Alerts",
+    "#portfolio .eyebrow": "RISK MANAGEMENT",
+    "#portfolio h3": "Portfolio Intelligence",
+    "#portfolio > p": "Watchlists, virtual portfolio tracking and portfolio risk insights.",
+    "#portfolio .module-status": "PLANNED MODULE",
+    "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled."
   }
 };
 
@@ -329,6 +618,34 @@ function indicatorLabel(key) {
     : key.replaceAll("_", " ").toUpperCase();
 }
 
+function applyAlertLanguage(lang) {
+  const ar = lang === "ar";
+
+  byId("alerts").querySelector(".section-description").textContent =
+    ar ? "أنشئ تنبيهات وراقب ظروف السوق تلقائيًا." : "Create alerts and monitor market conditions automatically.";
+
+  byId("alert-type").previousElementSibling.textContent =
+    ar ? "نوع التنبيه" : "ALERT TYPE";
+
+  const options = {
+    score: ["وصول التقييم الفني إلى", "Technical score reaches"],
+    bullish: ["إشارة صعودية", "Bullish signal"],
+    bearish: ["إشارة هبوطية", "Bearish signal"],
+    price_above: ["ارتفاع السعر فوق", "Price rises above"],
+    price_below: ["هبوط السعر تحت", "Price falls below"]
+  };
+
+  Array.from(byId("alert-type").options).forEach((option) => {
+    option.textContent = options[option.value]?.[ar ? 0 : 1] || option.value;
+  });
+
+  byId("add-alert").textContent = ar ? "إنشاء تنبيه" : "Create alert";
+  byId("clear-alerts").textContent = ar ? "مسح الكل" : "Clear all";
+
+  updateAlertValueField();
+  renderAlerts();
+}
+
 function applyLanguage(lang) {
   currentLanguage = lang;
   localStorage.setItem("cryptoscope-language", lang);
@@ -339,9 +656,26 @@ function applyLanguage(lang) {
     if (element) element.innerHTML = value;
   });
   languageButton.textContent = lang === "ar" ? "English" : "العربية";
+  applyAlertLanguage(lang);
 }
 
 applyLanguage(currentLanguage);
+
+byId("add-alert").addEventListener("click", createSmartAlert);
+byId("alerts-list").addEventListener("click", handleAlertAction);
+byId("alert-type").addEventListener("change", updateAlertValueField);
+byId("clear-alerts").addEventListener("click", () => {
+  if (!smartAlerts.length) return;
+  smartAlerts = [];
+  saveAlerts();
+  renderAlerts();
+});
+
+renderAlerts();
+updateAlertValueField();
+
+monitorSmartAlerts();
+window.setInterval(monitorSmartAlerts, 60_000);
 languageButton.addEventListener("click", () => {
   applyLanguage(currentLanguage === "en" ? "ar" : "en");
   byId("bias").textContent = message("Awaiting analysis");
