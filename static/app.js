@@ -157,6 +157,175 @@ async function refreshScanner() {
   }
 }
 
+
+let globalMarketPage = 1;
+let globalMarketPages = 1;
+let globalMarketTimer = null;
+
+const globalVolumeFormat = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 2
+});
+
+function applyGlobalMarketLanguage(lang) {
+  const ar = lang === "ar";
+  const setText = (id, value) => {
+    const element = byId(id);
+    if (element) element.textContent = value;
+  };
+
+  const navLink = document.querySelector(
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)'
+  );
+  if (navLink) navLink.innerHTML = ar
+    ? '<span>◎</span> سوق العملات الشامل'
+    : '<span>◎</span> Global Crypto Market';
+
+  setText("global-market-refresh", ar ? "تحديث السوق" : "Refresh market");
+  setText("global-market-prev", ar ? "السابق" : "Previous");
+  setText("global-market-next", ar ? "التالي" : "Next");
+
+  const section = byId("global-market");
+  if (!section) return;
+
+  const eyebrow = section.querySelector(".eyebrow");
+  const heading = section.querySelector("h2");
+  const description = section.querySelector(".section-description");
+  const search = byId("global-market-search");
+  const sort = byId("global-market-sort");
+  const order = byId("global-market-order");
+  const headers = section.querySelectorAll("thead th");
+
+  if (eyebrow) eyebrow.textContent = ar ? "جميع أزواج التداول" : "ALL TRADING PAIRS";
+  if (heading) heading.textContent = ar ? "سوق العملات الرقمية الشامل" : "Global Crypto Market";
+  if (description) description.textContent = ar
+    ? "استكشف أزواج USDT النشطة عبر منصات التداول المدعومة."
+    : "Explore active USDT trading pairs across supported exchanges.";
+
+  if (search) search.placeholder = ar ? "ابحث عن العملة أو الرمز" : "Search coin or symbol";
+
+  if (sort) {
+    const labels = ar
+      ? ["حجم التداول خلال 24 ساعة", "التغير خلال 24 ساعة", "السعر", "الرمز"]
+      : ["24h Volume", "24h Change", "Price", "Symbol"];
+    Array.from(sort.options).forEach((option, i) => option.textContent = labels[i]);
+  }
+
+  if (order) {
+    order.options[0].textContent = ar ? "تنازلي" : "Descending";
+    order.options[1].textContent = ar ? "تصاعدي" : "Ascending";
+  }
+
+  const labels = ar
+    ? ["العملة", "السعر", "التغير 24 ساعة", "حجم التداول 24 ساعة"]
+    : ["ASSET", "PRICE", "24H CHANGE", "24H VOLUME"];
+  headers.forEach((header, i) => header.textContent = labels[i]);
+}
+
+async function loadGlobalMarket() {
+  const body = byId("global-market-list");
+  const status = byId("global-market-status");
+  if (!body || !status) return;
+
+  const ar = currentLanguage === "ar";
+  status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
+  body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
+
+  const params = new URLSearchParams({
+    exchange: byId("exchange").value,
+    market: byId("market").value,
+    search: byId("global-market-search").value.trim(),
+    page: String(globalMarketPage),
+    page_size: "50",
+    sort: byId("global-market-sort").value,
+    order: byId("global-market-order").value
+  });
+
+  try {
+    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    globalMarketPages = Math.max(1, Number(data.pages) || 1);
+
+    if (!data.items || data.items.length === 0) {
+      body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found."}</td></tr>`;
+    } else {
+      body.innerHTML = data.items.map((item) => {
+        const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+        if (!symbol) return "";
+        const change = Number(item.change24h);
+        const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
+        const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
+        return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
+          <td><strong>${symbol.replace(/USDT$/, "")}</strong><span class="muted"> / USDT</span></td>
+          <td>${format(item.price)}</td>
+          <td class="${changeClass}">${changeText}</td>
+          <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    status.textContent = ar
+      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("ar-EG")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
+      : `${Number(data.total || 0).toLocaleString()} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
+
+    byId("global-market-page").textContent = ar
+      ? `صفحة ${globalMarketPage} من ${globalMarketPages}`
+      : `Page ${globalMarketPage} of ${globalMarketPages}`;
+    byId("global-market-prev").disabled = globalMarketPage <= 1;
+    byId("global-market-next").disabled = globalMarketPage >= globalMarketPages;
+  } catch (error) {
+    console.error("Global market loading failed:", error);
+    status.textContent = ar
+      ? "تعذر تحميل السوق. حاول مرة أخرى."
+      : "Unable to load global market. Please try again.";
+    body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "بيانات السوق غير متاحة حاليًا." : "Market data is currently unavailable."}</td></tr>`;
+  }
+}
+
+function resetGlobalMarketPage() {
+  globalMarketPage = 1;
+  loadGlobalMarket();
+}
+
+byId("global-market-refresh").addEventListener("click", resetGlobalMarketPage);
+byId("global-market-prev").addEventListener("click", () => {
+  if (globalMarketPage > 1) {
+    globalMarketPage--;
+    loadGlobalMarket();
+  }
+});
+byId("global-market-next").addEventListener("click", () => {
+  if (globalMarketPage < globalMarketPages) {
+    globalMarketPage++;
+    loadGlobalMarket();
+  }
+});
+byId("global-market-search").addEventListener("input", () => {
+  window.clearTimeout(globalMarketTimer);
+  globalMarketTimer = window.setTimeout(resetGlobalMarketPage, 350);
+});
+byId("global-market-sort").addEventListener("change", resetGlobalMarketPage);
+byId("global-market-order").addEventListener("change", resetGlobalMarketPage);
+byId("exchange").addEventListener("change", resetGlobalMarketPage);
+byId("market").addEventListener("change", resetGlobalMarketPage);
+
+byId("global-market-list").addEventListener("click", async (event) => {
+  const row = event.target.closest(".global-market-row");
+  if (!row) return;
+  byId("symbol").value = row.dataset.symbol;
+  await analyzeMarket();
+  byId("analysis").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+byId("global-market-list").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    const row = event.target.closest(".global-market-row");
+    if (row) {
+      event.preventDefault();
+      row.click();
+    }
+  }
+});
+
 byId("go").addEventListener("click", analyzeMarket);
 byId("scan").addEventListener("click", refreshScanner);
 byId("symbol").addEventListener("keydown", (event) => {
@@ -414,7 +583,7 @@ const uiTranslations = {
     ".sidebar-label:nth-of-type(2)": "الذكاء المتقدم",
     '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(1)': '<span>◫</span> نظرة عامة على السوق',
     '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(2)': '<span>⌁</span> تحليل الأصول',
-    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)': '<span>⌕</span> ماسح الأسواق الذكي',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(4)': '<span>⌕</span> ماسح الأسواق الذكي',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(1)': '<span>◈</span> المشتقات',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(2)': '<span>♧</span> التنبيهات الذكية',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(3)': '<span>▤</span> المحفظة',
@@ -477,7 +646,7 @@ const uiTranslations = {
     ".sidebar-label:nth-of-type(2)": "INTELLIGENCE",
     '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(1)': '<span>◫</span> Market Overview',
     '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(2)': '<span>⌁</span> Asset Intelligence',
-    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)': '<span>⌕</span> Smart Scanner',
+    '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(4)': '<span>⌕</span> Smart Scanner',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(1)': '<span>◈</span> Derivatives',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(2)': '<span>♧</span> Smart Alerts',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(3)': '<span>▤</span> Portfolio',
@@ -657,6 +826,8 @@ function applyLanguage(lang) {
   });
   languageButton.textContent = lang === "ar" ? "English" : "العربية";
   applyAlertLanguage(lang);
+  applyGlobalMarketLanguage(lang);
+  loadGlobalMarket();
 }
 
 applyLanguage(currentLanguage);
