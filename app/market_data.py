@@ -319,3 +319,178 @@ async def ticker(
         else "/api/v3/ticker/24hr"
     )
     return await _get(path, {"symbol": symbol}, market)
+
+
+async def market_instruments(
+    market: str,
+    exchange: str = "binance",
+) -> list[dict[str, Any]]:
+    """Return active USDT trading pairs with their 24h market data."""
+    if market not in {"spot", "futures"}:
+        raise MarketDataError("Market must be spot or futures")
+
+    if exchange not in {"binance", "bybit", "okx"}:
+        raise MarketDataError(f"Unsupported exchange: {exchange}")
+
+    instruments = {}
+    tickers = {}
+
+    if exchange == "binance":
+        futures = market == "futures"
+        info_path = "/fapi/v1/exchangeInfo" if futures else "/api/v3/exchangeInfo"
+        ticker_path = "/fapi/v1/ticker/24hr" if futures else "/api/v3/ticker/24hr"
+
+        info = await _get(info_path, {}, market)
+        prices = await _get(ticker_path, {}, market)
+
+        for item in info.get("symbols", []):
+            if (
+                item.get("status") == "TRADING"
+                and item.get("quoteAsset") == "USDT"
+                and (not futures or item.get("contractType") == "PERPETUAL")
+                and (futures or item.get("isSpotTradingAllowed", True))
+            ):
+                instruments[item["symbol"]] = item
+
+        tickers = {
+            item["symbol"]: item
+            for item in prices
+            if item.get("symbol") in instruments
+        }
+
+    elif exchange == "bybit":
+        category = "linear" if market == "futures" else "spot"
+        cursor = None
+
+        while True:
+            params = {"category": category, "limit": 1000}
+            if cursor:
+                params["cursor"] = cursor
+
+            data = await _get(
+                "/v5/market/instruments-info",
+                params,
+                market,
+                exchange="bybit",
+            )
+
+            if not isinstance(data, dict) or data.get("retCode") != 0:
+                raise MarketDataError("Invalid Bybit instruments response")
+
+            result = data.get("result", {})
+            for item in result.get("list", []):
+                if (
+                    item.get("status") == "Trading"
+                    and item.get("quoteCoin") == "USDT"
+                    and item.get("symbol", "").endswith("USDT")
+                    and (
+                        market == "spot"
+                        or item.get("contractType") == "LinearPerpetual"
+                    )
+                ):
+                    instruments[item["symbol"]] = item
+
+            next_cursor = result.get("nextPageCursor")
+            if not next_cursor or next_cursor == cursor:
+                break
+            cursor = next_cursor
+
+        data = await _get(
+            "/v5/market/tickers",
+            {"category": category},
+            market,
+            exchange="bybit",
+        )
+        if not isinstance(data, dict) or data.get("retCode") != 0:
+            raise MarketDataError("Invalid Bybit tickers response")
+
+        tickers = {
+            item["symbol"]: item
+            for item in data.get("result", {}).get("list", [])
+            if item.get("symbol") in instruments
+        }
+
+    else:
+        inst_type = "SWAP" if market == "futures" else "SPOT"
+
+        info = await _get(
+            "/api/v5/public/instruments",
+            {"instType": inst_type},
+            market,
+            exchange="okx",
+        )
+        if not isinstance(info, dict) or info.get("code") != "0":
+            raise MarketDataError("Invalid OKX instruments response")
+
+        for item in info.get("data", []):
+            inst_id = item.get("instId", "")
+            valid = (
+                item.get("state") == "live"
+                and (
+                    item.get("settleCcy") == "USDT"
+                    if market == "futures"
+                    else item.get("quoteCcy") == "USDT"
+                )
+            )
+            if valid and inst_id.endswith("-USDT-SWAP" if market == "futures" else "-USDT"):
+                symbol = inst_id.replace("-USDT-SWAP", "").replace("-USDT", "") + "USDT"
+                instruments[symbol] = item
+
+        data = await _get(
+            "/api/v5/market/tickers",
+            {"instType": inst_type},
+            market,
+            exchange="okx",
+        )
+        if not isinstance(data, dict) or data.get("code") != "0":
+            raise MarketDataError("Invalid OKX tickers response")
+
+        for item in data.get("data", []):
+            inst_id = item.get("instId", "")
+            symbol = inst_id.replace("-USDT-SWAP", "").replace("-USDT", "") + "USDT"
+            if symbol in instruments:
+                tickers[symbol] = item
+
+    results = []
+
+    for symbol, instrument in instruments.items():
+        item = tickers.get(symbol)
+        if not item:
+            continue
+
+        try:
+            if exchange == "okx":
+                last = float(item["last"])
+                opened = float(item["open24h"])
+                if market == "spot":
+                    volume = float(item.get("volCcy24h", 0))
+                else:
+                    volume = float(item.get("volCcy24h", 0)) * last
+            else:
+                last = float(item["lastPrice"])
+                change = (
+                    float(item["priceChangePercent"])
+                    if exchange == "binance"
+                    else float(item["price24hPcnt"]) * 100
+                )
+                volume = float(
+                    item["quoteVolume"]
+                    if exchange == "binance"
+                    else item["turnover24h"]
+                )
+                opened = last / (1 + change / 100) if change != -100 else 0
+
+            if exchange == "okx":
+                change = (last - opened) / opened * 100 if opened > 0 else 0
+
+            results.append({
+                "symbol": symbol,
+                "baseAsset": symbol[:-4],
+                "price": last,
+                "change24h": change,
+                "volume": volume,
+            })
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+
+    return results

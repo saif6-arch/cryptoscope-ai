@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze
 from .indicators import calculate
-from .market_data import MarketDataError, klines, ticker
+from .market_data import MarketDataError, klines, ticker, market_instruments
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -114,6 +114,62 @@ async def api_analyze(
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+
+
+
+@app.get("/api/market-universe", tags=["market data"])
+async def market_universe(
+    market: str = "spot",
+    exchange: str = "binance",
+    search: str = "",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=100),
+    sort: str = "volume",
+    order: str = "desc",
+):
+    exchange = exchange.strip().lower()
+    if exchange not in {"binance", "bybit", "okx"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange")
+    if market not in {"spot", "futures"}:
+        raise HTTPException(status_code=400, detail="Market must be spot or futures")
+    if sort not in {"volume", "change", "price", "symbol"}:
+        raise HTTPException(status_code=400, detail="Unsupported sort field")
+    if order not in {"asc", "desc"}:
+        raise HTTPException(status_code=400, detail="Order must be asc or desc")
+
+    try:
+        items = await market_instruments(market, exchange)
+    except MarketDataError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to load global market data",
+        ) from exc
+
+    term = search.strip().upper()
+    if term:
+        items = [
+            item for item in items
+            if term in item["symbol"] or term in item["baseAsset"]
+        ]
+
+    reverse = order == "desc"
+    if sort == "symbol":
+        items.sort(key=lambda item: item["symbol"], reverse=reverse)
+    else:
+        items.sort(key=lambda item: item[sort if sort != "change" else "change24h"], reverse=reverse)
+
+    total = len(items)
+    start = (page - 1) * page_size
+
+    return {
+        "exchange": exchange,
+        "market": market,
+        "page": page,
+        "pageSize": page_size,
+        "total": total,
+        "pages": (total + page_size - 1) // page_size,
+        "items": items[start:start + page_size],
+    }
 
 @app.get("/api/markets", tags=["market data"])
 async def markets(

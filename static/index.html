@@ -27,6 +27,7 @@
       <nav class="main-nav" aria-label="Main navigation">
         <a class="nav-link active" href="#overview"><span>◫</span> Market Overview</a>
         <a class="nav-link" href="#analysis"><span>⌁</span> Asset Intelligence</a>
+        <a class="nav-link" href="#global-market"><span>◎</span> Global Crypto Market</a>
         <a class="nav-link" href="#scanner-section"><span>⌕</span> Smart Scanner</a>
       </nav>
 
@@ -177,6 +178,53 @@
           <ul id="reasons" class="reason-list">
             <li>Run an analysis to see the contributing signals.</li>
           </ul>
+        </article>
+      </section>
+
+      <section class="section-block" id="global-market">
+        <article class="panel section-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ALL TRADING PAIRS</p>
+              <h2>Global Crypto Market</h2>
+            </div>
+            <button id="global-market-refresh" class="secondary-button" type="button">Refresh market</button>
+          </div>
+          <p class="muted section-description">Explore active USDT trading pairs across supported exchanges.</p>
+          <div class="global-market-toolbar">
+            <input id="global-market-search" type="search" placeholder="Search coin or symbol" autocomplete="off">
+            <select id="global-market-sort">
+              <option value="volume">24h Volume</option>
+              <option value="change">24h Change</option>
+              <option value="price">Price</option>
+              <option value="symbol">Symbol</option>
+            </select>
+            <select id="global-market-order">
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </div>
+          <p id="global-market-status" class="muted" role="status">Market data will appear here.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ASSET</th>
+                  <th>PRICE</th>
+                  <th>24H CHANGE</th>
+                  <th>24H VOLUME</th>
+                </tr>
+              </thead>
+              <tbody id="global-market-list">
+                <tr><td colspan="4" class="muted">Loading market is not started yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="global-market-pagination">
+            <button id="global-market-prev" class="secondary-button" type="button" disabled>Previous</button>
+            <span id="global-market-page" class="muted">Page 1</span>
+            <button id="global-market-next" class="secondary-button" type="button" disabled>Next</button>
+          </div>
         </article>
       </section>
 
