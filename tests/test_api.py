@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from app import main
+from app import main, market_data
 
 client = TestClient(main.app)
 
@@ -67,22 +67,20 @@ def test_invalid_candle_payload_is_rejected():
 def test_scan_endpoint_returns_sorted_results(monkeypatch):
     async def fake_scan_one(symbol, interval, market):
         scores = {"BTCUSDT": 60, "ETHUSDT": 90, "BNBUSDT": 75}
-        return {
-            "symbol": symbol,
-            "bias": "bullish",
-            "score": scores[symbol],
-            "risk": "medium",
-        }
+        return {"symbol": symbol, "bias": "bullish", "score": scores[symbol], "risk": "medium"}
 
+    async def fake_universe(market, exchange):
+        return [{"symbol": symbol, "volume": volume} for symbol, volume in [("BTCUSDT", 300), ("ETHUSDT", 200), ("BNBUSDT", 100)]]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
     monkeypatch.setattr(main, "scan_one", fake_scan_one)
-
     response = client.get("/api/scan", params={"limit": 3})
-
     assert response.status_code == 200
     data = response.json()
     assert data["requested"] == 3
     assert data["successful"] == 3
     assert data["failed"] == 0
+    assert data["universeSource"] == "live_24h_quote_volume"
     assert [item["score"] for item in data["items"]] == [90, 75, 60]
 
 
@@ -90,17 +88,14 @@ def test_scan_endpoint_continues_when_symbol_fails(monkeypatch):
     async def fake_scan_one(symbol, interval, market):
         if symbol == "BTCUSDT":
             raise main.MarketDataError("Temporary provider error")
-        return {
-            "symbol": symbol,
-            "bias": "bullish",
-            "score": 75,
-            "risk": "medium",
-        }
+        return {"symbol": symbol, "bias": "bullish", "score": 75, "risk": "medium"}
 
+    async def fake_universe(market, exchange):
+        return [{"symbol": symbol, "volume": volume} for symbol, volume in [("BTCUSDT", 300), ("ETHUSDT", 200), ("BNBUSDT", 100)]]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
     monkeypatch.setattr(main, "scan_one", fake_scan_one)
-
     response = client.get("/api/scan", params={"limit": 3})
-
     assert response.status_code == 200
     data = response.json()
     assert data["requested"] == 3
@@ -126,3 +121,186 @@ def test_okx_rejects_unsupported_interval():
         assert exc.detail == "Unsupported OKX interval"
     else:
         assert False, "OKX should reject 8h"
+
+
+def test_market_intelligence_endpoint_calculates_breadth(monkeypatch):
+    async def fake_universe(market, exchange):
+        return [
+            {"symbol": "BTCUSDT", "change24h": 2.0, "volume": 100.0},
+            {"symbol": "ETHUSDT", "change24h": -1.0, "volume": 50.0},
+            {"symbol": "SOLUSDT", "change24h": 0.0, "volume": 25.0},
+        ]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
+    response = client.get("/api/market-intelligence", params={"exchange": "BINANCE"})
+    assert response.status_code == 200
+    data = response.json()
+    assert (data["advancing"], data["declining"], data["unchanged"]) == (1, 1, 1)
+    assert data["totalQuoteVolume24h"] == 175.0
+    assert data["leaders"][0]["symbol"] == "BTCUSDT"
+
+
+def test_derivatives_endpoint_returns_provider_snapshot(monkeypatch):
+    async def fake_snapshot(symbol, exchange):
+        return {"symbol": symbol, "exchange": exchange, "fundingRate": 0.0001, "openInterest": 123.0, "available": True}
+
+    monkeypatch.setattr(main, "derivatives_snapshot", fake_snapshot)
+    response = client.get("/api/derivatives", params={"symbol": "ethusdt", "exchange": "bybit"})
+    assert response.status_code == 200
+    assert response.json()["symbol"] == "ETHUSDT"
+    assert response.json()["openInterest"] == 123.0
+
+
+def test_order_book_endpoint_returns_normalized_snapshot(monkeypatch):
+    async def fake_book(symbol, market, exchange, limit):
+        return {"symbol": symbol, "market": market, "exchange": exchange, "bids": [], "asks": [], "imbalance": 0.2}
+
+    monkeypatch.setattr(main, "order_book", fake_book)
+    response = client.get("/api/order-book", params={"symbol": "BTCUSDT", "market": "futures", "exchange": "okx"})
+    assert response.status_code == 200
+    assert response.json()["imbalance"] == 0.2
+
+
+def test_derivatives_endpoint_rejects_invalid_symbol():
+    response = client.get("/api/derivatives", params={"symbol": "BTC/USDT"})
+    assert response.status_code == 400
+
+
+
+def test_futures_analysis_adds_confluence_without_breaking_on_context_failure(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    async def failed_derivatives(*args, **kwargs):
+        raise main.MarketDataError("temporary derivatives outage")
+
+    async def fake_book(*args, **kwargs):
+        return {"depthUnit": "USDT", "imbalance": 0.4, "bidDepthQuote": 1000, "askDepthQuote": 400}
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "derivatives_snapshot", failed_derivatives)
+    monkeypatch.setattr(main, "order_book", fake_book)
+    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h", "market": "futures"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["confluence"]["coverage"] == "multi_factor"
+    assert data["market_context_data"]["errors"]["derivatives"] == "temporary derivatives outage"
+    assert data["market_context_data"]["derivatives"] is None
+
+
+
+def test_all_exchange_timeframes_are_validated_for_both_markets():
+    expected = {
+        "binance": {
+            "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h",
+            "6h", "8h", "12h", "1d", "3d", "1w", "1M",
+        },
+        "bybit": {
+            "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h",
+            "6h", "12h", "1d", "1w", "1M",
+        },
+        "okx": {
+            "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h",
+            "6h", "12h", "1d", "3d", "1w", "1M",
+        },
+    }
+
+    for exchange, supported in expected.items():
+        for market in ("spot", "futures"):
+            for interval in supported:
+                assert main.validate_request(
+                    "BTCUSDT", interval, market, exchange
+                ) == "BTCUSDT"
+
+
+def test_unsupported_exchange_timeframes_are_rejected():
+    unsupported = {
+        "bybit": ("8h", "3d"),
+        "okx": ("8h",),
+    }
+
+    for exchange, intervals in unsupported.items():
+        for market in ("spot", "futures"):
+            for interval in intervals:
+                try:
+                    main.validate_request("BTCUSDT", interval, market, exchange)
+                except main.HTTPException as exc:
+                    assert exc.status_code == 400
+                else:
+                    raise AssertionError(
+                        f"{exchange} should reject {interval} on {market}"
+                    )
+
+
+def test_provider_interval_maps_match_supported_timeframes():
+    assert set(market_data._BYBIT_INTERVALS) == {
+        interval for interval in main.INTERVALS
+        if interval not in {"8h", "3d"}
+    }
+    assert set(market_data._OKX_INTERVALS) == (
+        main.INTERVALS - {"8h"}
+    )
+
+
+def test_binance_supports_all_declared_timeframes():
+    for market in ("spot", "futures"):
+        for interval in main.INTERVALS:
+            assert main.validate_request(
+                "BTCUSDT", interval, market, "binance"
+            ) == "BTCUSDT"
+
+
+def test_analyze_endpoint_returns_all_strategy_profiles(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+
+    response = client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    strategy_data = data["strategy_analysis"]
+
+    assert strategy_data["symbol"] == "BTCUSDT"
+    assert set(strategy_data["strategies"]) == {
+        "scalping", "intraday", "swing"
+    }
+    assert strategy_data["disclaimer"]
+
+
+def test_analyze_endpoint_can_select_one_strategy(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+
+    response = client.get(
+        "/api/analyze",
+        params={
+            "symbol": "BTCUSDT",
+            "interval": "1h",
+            "strategy": "intraday",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    strategy_data = data["strategy_analysis"]
+
+    assert strategy_data["selected"] == "intraday"
+    assert "result" in strategy_data
+    assert strategy_data["result"]["name"] == "Intraday"
+    assert "strategies" not in strategy_data
+
+
+def test_analyze_endpoint_rejects_unknown_strategy():
+    response = client.get(
+        "/api/analyze",
+        params={"strategy": "unknown"},
+    )
+
+    assert response.status_code == 422

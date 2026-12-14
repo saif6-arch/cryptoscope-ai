@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+import asyncio
 from typing import Any
 
 import httpx
@@ -494,3 +495,169 @@ async def market_instruments(
             continue
 
     return results
+
+
+async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[str, Any]:
+    """Return public perpetual-swap positioning metrics where the venue exposes them."""
+    if exchange == "binance":
+        premium, interest = await asyncio.gather(
+            _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures"),
+            _get("/fapi/v1/openInterest", {"symbol": symbol}, "futures"),
+        )
+        try:
+            return {
+                "exchange": exchange, "symbol": symbol,
+                "fundingRate": float(premium["lastFundingRate"]),
+                "nextFundingTime": int(premium["nextFundingTime"]),
+                "markPrice": float(premium["markPrice"]),
+                "indexPrice": float(premium["indexPrice"]),
+                "openInterest": float(interest["openInterest"]),
+                "openInterestUnit": "contracts",
+                "available": True,
+            }
+        except (KeyError, TypeError, ValueError) as exc:
+            raise MarketDataError("Invalid Binance derivatives response") from exc
+
+    if exchange == "bybit":
+        data = await _get("/v5/market/tickers", {"category": "linear", "symbol": symbol}, "futures", exchange="bybit")
+        if not isinstance(data, dict) or data.get("retCode") != 0:
+            raise MarketDataError("Invalid Bybit derivatives response")
+        try:
+            item = data["result"]["list"][0]
+            return {
+                "exchange": exchange, "symbol": symbol,
+                "fundingRate": float(item["fundingRate"]),
+                "nextFundingTime": int(item["nextFundingTime"]),
+                "markPrice": float(item["markPrice"]),
+                "indexPrice": float(item["indexPrice"]),
+                "openInterest": float(item["openInterest"]),
+                "openInterestUnit": "contracts",
+                "available": True,
+            }
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise MarketDataError("Invalid Bybit derivatives data") from exc
+
+    if exchange == "okx":
+        inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
+        funding, interest = await asyncio.gather(
+            _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx"),
+            _get("/api/v5/public/open-interest", {"instType": "SWAP", "instId": inst_id}, "futures", exchange="okx"),
+        )
+        if not isinstance(funding, dict) or funding.get("code") != "0" or not isinstance(interest, dict) or interest.get("code") != "0":
+            raise MarketDataError("Invalid OKX derivatives response")
+        try:
+            f = funding["data"][0]
+            oi = interest["data"][0]
+            return {
+                "exchange": exchange, "symbol": symbol,
+                "fundingRate": float(f["fundingRate"]),
+                "nextFundingTime": int(f["nextFundingTime"]),
+                "markPrice": None, "indexPrice": None,
+                "openInterest": float(oi["oi"]),
+                "openInterestUnit": oi.get("oiCcy", "contracts"),
+                "available": True,
+            }
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise MarketDataError("Invalid OKX derivatives data") from exc
+
+    raise MarketDataError(f"Unsupported exchange: {exchange}")
+
+
+async def order_book(symbol: str, market: str, exchange: str = "binance", limit: int = 20) -> dict[str, Any]:
+    """Return normalized public L2 order book; quantities remain in venue-native units."""
+    limit = min(100, max(5, int(limit)))
+    if exchange == "binance":
+        path = "/fapi/v1/depth" if market == "futures" else "/api/v3/depth"
+        data = await _get(path, {"symbol": symbol, "limit": limit}, market)
+        bids, asks = data.get("bids", []), data.get("asks", [])
+    elif exchange == "bybit":
+        data = await _get("/v5/market/orderbook", {"category": "linear" if market == "futures" else "spot", "symbol": symbol, "limit": limit}, market, exchange="bybit")
+        if not isinstance(data, dict) or data.get("retCode") != 0:
+            raise MarketDataError("Invalid Bybit order book response")
+        bids, asks = data.get("result", {}).get("b", []), data.get("result", {}).get("a", [])
+    elif exchange == "okx":
+        inst_id = symbol.replace("USDT", "-USDT") + ("-SWAP" if market == "futures" else "")
+        data = await _get("/api/v5/market/books", {"instId": inst_id, "sz": limit}, market, exchange="okx")
+        if not isinstance(data, dict) or data.get("code") != "0":
+            raise MarketDataError("Invalid OKX order book response")
+        try:
+            bids, asks = data["data"][0]["bids"], data["data"][0]["asks"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise MarketDataError("Invalid OKX order book data") from exc
+    else:
+        raise MarketDataError(f"Unsupported exchange: {exchange}")
+
+    try:
+        normalized_bids = [{"price": float(row[0]), "quantity": float(row[1])} for row in bids[:limit]]
+        normalized_asks = [{"price": float(row[0]), "quantity": float(row[1])} for row in asks[:limit]]
+        best_bid = normalized_bids[0]["price"] if normalized_bids else None
+        best_ask = normalized_asks[0]["price"] if normalized_asks else None
+        bid_depth = sum(level["price"] * level["quantity"] for level in normalized_bids)
+        ask_depth = sum(level["price"] * level["quantity"] for level in normalized_asks)
+
+        # Only expose normalized quote depth when instrument metadata proves
+        # that venue quantities can be converted into USDT notional.
+        bid_depth_normalized = None
+        ask_depth_normalized = None
+        depth_normalization = "unavailable"
+        if exchange == "binance":
+            info_path = "/fapi/v1/exchangeInfo" if market == "futures" else "/api/v3/exchangeInfo"
+            try:
+                info = await _get(info_path, {}, market)
+                instruments = info.get("symbols", []) if isinstance(info, dict) else []
+                instrument = next((item for item in instruments if item.get("symbol") == symbol), None)
+                verified = bool(
+                    instrument
+                    and instrument.get("status") == "TRADING"
+                    and instrument.get("quoteAsset") == "USDT"
+                    and (market != "spot" or instrument.get("isSpotTradingAllowed", True))
+                )
+                if verified:
+                    bid_depth_normalized = bid_depth
+                    ask_depth_normalized = ask_depth
+                    depth_normalization = "price_times_base_quantity"
+            except (MarketDataError, TypeError, AttributeError):
+                pass
+        elif exchange == "okx" and market == "futures":
+            inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
+            try:
+                info = await _get("/api/v5/public/instruments", {"instType": "SWAP", "instId": inst_id}, market, exchange="okx")
+                instruments = info.get("data", []) if isinstance(info, dict) and info.get("code") == "0" else []
+                instrument = next((item for item in instruments if item.get("instId") == inst_id), None)
+                if (
+                    instrument
+                    and instrument.get("ctType") == "linear"
+                    and instrument.get("settleCcy") == "USDT"
+                    and instrument.get("ctValCcy") not in {None, "USDT", "USD"}
+                ):
+                    contract_value = float(instrument["ctVal"])
+                    if contract_value > 0:
+                        bid_depth_normalized = sum(level["price"] * level["quantity"] * contract_value for level in normalized_bids)
+                        ask_depth_normalized = sum(level["price"] * level["quantity"] * contract_value for level in normalized_asks)
+                        depth_normalization = "contract_value"
+            except (MarketDataError, KeyError, TypeError, ValueError, AttributeError):
+                pass
+
+        total = bid_depth + ask_depth
+        normalized_total = (
+            bid_depth_normalized + ask_depth_normalized
+            if bid_depth_normalized is not None and ask_depth_normalized is not None
+            else None
+        )
+        return {
+            "exchange": exchange, "market": market, "symbol": symbol,
+            "bids": normalized_bids, "asks": normalized_asks,
+            "bestBid": best_bid, "bestAsk": best_ask,
+            "spread": (best_ask - best_bid) if best_bid is not None and best_ask is not None else None,
+            "spreadBps": ((best_ask - best_bid) / ((best_ask + best_bid) / 2) * 10000) if best_bid and best_ask else None,
+            "bidDepthQuote": bid_depth, "askDepthQuote": ask_depth,
+            "bidDepthQuoteNormalized": bid_depth_normalized,
+            "askDepthQuoteNormalized": ask_depth_normalized,
+            "depthNormalization": depth_normalization,
+            "imbalance": ((bid_depth_normalized - ask_depth_normalized) / normalized_total) if normalized_total else (((bid_depth - ask_depth) / total) if total else None),
+            "depthUnit": "USDT" if normalized_total is not None else None,
+            "levels": limit,
+            "disclaimer": "Snapshot of public order-book depth; not a prediction and may change immediately.",
+        }
+    except (TypeError, ValueError, IndexError) as exc:
+        raise MarketDataError("Invalid normalized order book data") from exc

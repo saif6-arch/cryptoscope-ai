@@ -8,11 +8,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Intelligence Terminal</title>
 
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/static/style.css">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-  <script defer src="./config.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="/static/config.js"></script>
+  <script defer src="/static/app.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +29,7 @@
         <a class="nav-link" href="#analysis"><span>⌁</span> Asset Intelligence</a>
         <a class="nav-link" href="#global-market"><span>◎</span> Global Crypto Market</a>
         <a class="nav-link" href="#scanner-section"><span>⌕</span> Smart Scanner</a>
+        <a class="nav-link" href="#market-intelligence"><span>◉</span> Market Breadth</a>
       </nav>
 
       <div class="sidebar-label">INTELLIGENCE</div>
@@ -36,6 +37,7 @@
         <a class="nav-link" href="#derivatives"><span>◈</span> Derivatives</a>
         <a class="nav-link" href="#alerts"><span>♧</span> Smart Alerts</a>
         <a class="nav-link" href="#portfolio"><span>▤</span> Portfolio</a>
+        <a class="nav-link professional-nav-link" href="#professional-workspace"><span>✦</span> Professional Workspace</a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -75,10 +77,21 @@
         <label class="field">
           <span>TIMEFRAME</span>
           <select id="interval">
+            <option value="1m">1m</option>
+            <option value="3m">3m</option>
+            <option value="5m">5m</option>
             <option value="15m">15m</option>
+            <option value="30m">30m</option>
             <option value="1h" selected>1h</option>
+            <option value="2h">2h</option>
             <option value="4h">4h</option>
+            <option value="6h">6h</option>
+            <option value="8h">8h</option>
+            <option value="12h">12h</option>
             <option value="1d">1d</option>
+            <option value="3d">3d</option>
+            <option value="1w">1w</option>
+            <option value="1M">1M</option>
           </select>
         </label>
         <label class="field">
@@ -94,6 +107,15 @@
             <option value="binance">Binance</option>
             <option value="bybit">Bybit</option>
             <option value="okx">OKX</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>STRATEGY</span>
+          <select id="strategy" aria-label="Trading strategy">
+            <option value="all">All strategies</option>
+            <option value="scalping">Scalping</option>
+            <option value="intraday">Intraday</option>
+            <option value="swing">Swing</option>
           </select>
         </label>
         <button id="go" class="primary-button" type="button">Analyze market</button>
@@ -132,7 +154,24 @@
         </div>
       </section>
 
+      <section class="section-block" id="strategy-intelligence">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">STRATEGY INTELLIGENCE</p>
+            <h2>Trading Strategy Analysis</h2>
+          </div>
+          <span class="section-caption">Scalping · Intraday · Swing</span>
+        </div>
+        <div id="strategy-cards" class="strategy-grid">
+          <p class="muted">Run an analysis to evaluate the strategies.</p>
+        </div>
+        <p id="strategy-disclaimer" class="muted strategy-disclaimer">
+          Scores are evidence assessments, not probabilities of profit.
+        </p>
+      </section>
+
       <section class="section-block" id="analysis">
+        <button id="asset-back" class="asset-back-button" type="button">← Back to Global Market</button>
         <div class="section-title">
           <div>
             <p class="eyebrow">ASSET INTELLIGENCE</p>
@@ -148,6 +187,13 @@
               <h3>Price Action</h3>
             </div>
             <span id="chart-state" class="muted">Candlestick chart</span>
+          </div>
+          <div class="chart-toolbar">
+            <div class="chart-indicator-tools">
+              <button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button>
+              <button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button>
+            </div>
+            <button type="button" class="chart-tool" id="chart-fit">Fit chart</button>
           </div>
           <div id="chart" role="img" aria-label="Candlestick price chart"></div>
         </article>
@@ -170,6 +216,29 @@
             </dl>
           </article>
         </div>
+
+        <article class="panel section-panel intelligence-breakdown">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">MULTI-FACTOR MODEL</p>
+              <h3>Signal Confluence</h3>
+            </div>
+            <span class="section-caption" id="model-context">Weighted technical context · Not a probability</span>
+          </div>
+          <div class="confluence-grid" id="confluence-grid">
+            <div class="confluence-item"><span>Trend</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
+            <div class="confluence-item"><span>Momentum</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
+            <div class="confluence-item"><span>Volume</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
+            <div class="confluence-item"><span>Volatility</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
+            <div class="confluence-item"><span>Structure</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
+          </div>
+          <div class="context-strip" id="market-context">
+            <div><span>ATR / Price</span><strong>—</strong></div>
+            <div><span>Range Position</span><strong>—</strong></div>
+            <div><span>Trend Strength</span><strong>—</strong></div>
+          </div>
+        </article>
+
 
         <article class="panel section-panel">
           <p class="eyebrow">SIGNAL INTELLIGENCE</p>
@@ -228,6 +297,82 @@
         </article>
       </section>
 
+      <div class="professional-workspace-shell" id="professional-workspace">
+        <div class="professional-workspace-heading">
+          <div>
+            <p class="eyebrow">ADVANCED MARKET OPERATIONS</p>
+            <h2>Professional Workspace</h2>
+            <p>One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.</p>
+          </div>
+          <span class="workspace-live-indicator"><i></i> DATA CONNECTED</span>
+        </div>
+
+        <nav class="workspace-quick-nav" aria-label="Professional workspace modules">
+          <a href="#market-confluence-panel"><span>01</span> Confluence</a>
+          <a href="#market-intelligence"><span>02</span> Market breadth</a>
+          <a href="#scanner-section"><span>03</span> Smart scanner</a>
+          <a href="#derivatives"><span>04</span> Derivatives & order book</a>
+          <a href="#alerts"><span>05</span> Smart alerts</a>
+          <a href="#portfolio"><span>06</span> Portfolio</a>
+        </nav>
+
+        <article class="panel section-panel market-confluence-panel" id="market-confluence-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CROSS-SIGNAL VALIDATION</p>
+              <h3>Market Confluence</h3>
+            </div>
+            <span class="confluence-status" id="confluence-coverage">Technical only</span>
+          </div>
+          <div class="market-confluence-summary">
+            <div class="confluence-score-ring" id="confluence-score-ring"><strong id="confluence-score">—</strong><span>/100</span></div>
+            <div class="market-confluence-copy">
+              <strong id="confluence-direction">Awaiting analysis</strong>
+              <p id="confluence-description" class="muted">Cross-check technical structure against validated market microstructure data when available.</p>
+            </div>
+          </div>
+          <div class="market-confluence-facts">
+            <div><span>Technical</span><strong id="confluence-technical">—</strong></div>
+            <div><span>Order book</span><strong id="confluence-orderbook">—</strong></div>
+            <div><span>Funding context</span><strong id="confluence-funding">—</strong></div>
+          </div>
+<!-- CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
+          <section class="unified-intelligence" id="unified-intelligence">
+            <div class="unified-intelligence-heading"><div><p class="eyebrow">UNIFIED EVIDENCE ENGINE</p><h4>Signal validation &amp; risk</h4></div><span id="unified-quality" class="unified-quality">Awaiting data</span></div>
+            <div class="unified-metrics">
+              <div><span>Overall assessment</span><strong id="unified-assessment">—</strong></div>
+              <div><span>Directional alignment</span><strong id="unified-alignment">—</strong></div>
+              <div><span>Data quality</span><strong id="unified-data-quality">—</strong></div>
+              <div><span>Risk level</span><strong id="unified-risk-level">—</strong></div>
+            </div>
+            <div class="unified-evidence-grid">
+              <article><h5>Evidence modules</h5><div id="unified-evidence" class="unified-evidence-list"><p class="muted">Run an analysis to load evidence.</p></div></article>
+              <article><h5>Conflicts &amp; risk flags</h5><div id="unified-conflicts" class="unified-evidence-list"><p class="muted">No validation data yet.</p></div></article>
+            </div>
+            <p id="unified-method" class="muted data-caveat">Funding and open-interest snapshots are context only. Unverified order-book depth is excluded from directional scoring.</p>
+          </section>
+          <!-- /CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
+          <p class="muted data-caveat" id="confluence-caveat">Order-book and funding snapshots are contextual inputs, not predictions or probabilities.</p>
+        </article>
+
+      <section class="section-block" id="market-intelligence">
+        <article class="panel section-panel">
+          <div class="section-heading"><div><p class="eyebrow">CROSS-MARKET BREADTH</p><h2>Market Regime & Breadth</h2></div><button id="breadth-refresh" class="secondary-button" type="button">Refresh breadth</button></div>
+          <p id="breadth-status" class="muted" role="status">Loading market breadth…</p>
+          <div class="breadth-metrics">
+            <article class="panel metric-card"><p class="eyebrow">ADVANCING</p><h3 id="breadth-advancing">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">DECLINING</p><h3 id="breadth-declining">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">AVG 24H CHANGE</p><h3 id="breadth-average">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">24H QUOTE VOLUME</p><h3 id="breadth-volume">—</h3></article>
+          </div>
+          <div class="detail-grid breadth-lists">
+            <article><h3>Top performers</h3><div id="breadth-leaders" class="breadth-list"><p class="muted">—</p></div></article>
+            <article><h3>Weakest performers</h3><div id="breadth-laggards" class="breadth-list"><p class="muted">—</p></div></article>
+          </div>
+          <p id="breadth-method" class="muted data-caveat">Breadth is calculated from active USDT pairs on the selected venue, not the entire crypto market.</p>
+        </article>
+      </section>
+
       <section class="section-block" id="scanner-section">
         <article class="panel section-panel">
           <div class="section-heading">
@@ -254,11 +399,24 @@
 
       <section class="section-block future-grid" aria-label="Platform modules">
 
-        <article class="panel future-card" id="derivatives">
-          <p class="eyebrow">ADVANCED MARKET DATA</p>
-          <h3>Derivatives Intelligence</h3>
-          <p>Funding rates, open interest, liquidations and futures market context.</p>
-          <span class="module-status">PLANNED MODULE</span>
+        <article class="panel section-panel derivatives-panel" id="derivatives">
+          <div class="section-heading">
+            <div><p class="eyebrow">PERPETUAL MARKET POSITIONING</p><h3>Derivatives Intelligence</h3></div>
+            <button id="derivatives-refresh" class="secondary-button" type="button">Refresh</button>
+          </div>
+          <p id="derivatives-status" class="muted" role="status">Select Futures to load public derivatives metrics.</p>
+          <div class="metric-grid derivatives-metrics">
+            <article class="panel metric-card"><p class="eyebrow">FUNDING RATE</p><h3 id="funding-rate">—</h3><span id="funding-next" class="muted">Next funding: —</span></article>
+            <article class="panel metric-card"><p class="eyebrow">OPEN INTEREST</p><h3 id="open-interest">—</h3><span id="open-interest-unit" class="muted">Venue-native contracts</span></article>
+            <article class="panel metric-card"><p class="eyebrow">MARK / INDEX</p><h3 id="mark-price">—</h3><span id="index-price" class="muted">Index: —</span></article>
+          </div>
+          <div class="orderbook-block">
+            <div class="section-heading"><div><p class="eyebrow">MARKET MICROSTRUCTURE</p><h3>Order Book Imbalance</h3></div><span id="book-spread" class="muted">Spread: —</span></div>
+            <div class="orderbook-summary"><span id="bid-depth">Bid depth: —</span><span id="book-imbalance">Imbalance: —</span><span id="ask-depth">Ask depth: —</span></div>
+            <div class="depth-track"><span id="bid-depth-bar"></span><span id="ask-depth-bar"></span></div>
+            <p id="orderbook-status" class="muted" role="status">Order-book snapshot not loaded.</p>
+          </div>
+          <p class="muted data-caveat">Public snapshots only. Liquidation events and account-level positioning are not included in this feed.</p>
         </article>
 
         <article class="panel section-panel alert-panel" id="alerts">
@@ -299,11 +457,12 @@
         <article class="panel future-card" id="portfolio">
           <p class="eyebrow">RISK MANAGEMENT</p>
           <h3>Portfolio Intelligence</h3>
-          <p>Watchlists, virtual portfolio tracking and portfolio risk insights.</p>
-          <span class="module-status">PLANNED MODULE</span>
+          <p>Portfolio tracking is on the roadmap. No exchange account, live positions or trading orders are connected in this version.</p>
+          <span class="module-status">ROADMAP · NOT CONNECTED</span>
         </article>
 
       </section>
+      </div>
 
       <footer class="disclaimer">
         Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.
