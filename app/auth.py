@@ -16,7 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 SESSION_COOKIE = "cs_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
 PASSWORD_ITERATIONS = 600_000
-EMAIL_PATTERN = re.compile(r"^[^@\\s]{1,64}@[^@\\s]{1,255}\\.[^@\\s]{2,}$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 
 class Credentials(BaseModel):
@@ -83,6 +83,8 @@ def _verify_password(password: str, encoded: str) -> bool:
     except (ValueError, TypeError):
         return False
 
+DUMMY_PASSWORD_HASH = _hash_password("constant-time-placeholder-password")
+
 def _allowed_origins() -> set[str]:
     configured = os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io")
     return {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
@@ -113,7 +115,7 @@ def _current_user(cs_session: Annotated[str | None, Cookie()] = None) -> dict:
         raise HTTPException(status_code=401, detail="Authentication required")
     token_hash = hashlib.sha256(cs_session.encode()).hexdigest()
     _initialize_database()
-    with _connect() as connection:
+    with _database() as connection:
         row = connection.execute("""
             SELECT users.id, users.email, subscriptions.plan, subscriptions.status,
                    subscriptions.current_period_end, auth_sessions.expires_at
@@ -139,7 +141,7 @@ def register(credentials: Credentials, response: Response,
     password_hash = _hash_password(credentials.password)
     _initialize_database()
     try:
-        with _connect() as connection:
+        with _database() as connection:
             connection.execute("INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
                                (user_id, email, password_hash, now))
             connection.execute(
@@ -155,9 +157,11 @@ def login(credentials: Credentials, response: Response,
           _origin: Annotated[None, Depends(_require_allowed_origin)]):
     email = credentials.email.strip().lower()
     _initialize_database()
-    with _connect() as connection:
+    with _database() as connection:
         row = connection.execute("SELECT id, email, password_hash FROM users WHERE email = ?", (email,)).fetchone()
-    if row is None or not _verify_password(credentials.password, row["password_hash"]):
+    stored_hash = row["password_hash"] if row is not None else DUMMY_PASSWORD_HASH
+    password_valid = _verify_password(credentials.password, stored_hash)
+    if row is None or not password_valid:
         raise HTTPException(status_code=401, detail="Email or password is incorrect")
     _issue_session(row["id"], response)
     return {"id": row["id"], "email": row["email"]}
@@ -168,7 +172,7 @@ def logout(response: Response, _origin: Annotated[None, Depends(_require_allowed
     if cs_session:
         token_hash = hashlib.sha256(cs_session.encode()).hexdigest()
         _initialize_database()
-        with _connect() as connection:
+        with _database() as connection:
             connection.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,))
     response.delete_cookie(
         key=SESSION_COOKIE, path="/", secure=os.getenv("CRYPTOSCOPE_COOKIE_SECURE", "true").lower() == "true",
