@@ -5,6 +5,7 @@ and operational controls before real customer accounts are enabled.
 """
 from __future__ import annotations
 import hashlib, hmac, os, re, secrets, sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
@@ -34,8 +35,17 @@ def _connect() -> sqlite3.Connection:
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
+@contextmanager
+def _database():
+    connection = _connect()
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
+
 def _initialize_database() -> None:
-    with _connect() as connection:
+    with _database() as connection:
         connection.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -87,7 +97,7 @@ def _issue_session(user_id: str, response: Response) -> None:
     now = _utc_now()
     expires = now + timedelta(seconds=SESSION_TTL_SECONDS)
     _initialize_database()
-    with _connect() as connection:
+    with _database() as connection:
         connection.execute(
             "INSERT INTO auth_sessions(token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
             (token_hash, user_id, expires.isoformat(), now.isoformat()),
