@@ -1615,7 +1615,7 @@ html[dir="rtl"] .workspace-quick-nav { direction: rtl; }
 .six-asset-watchlist .section-heading h2 { font-size: clamp(19px, 2vw, 23px); }
 .six-asset-watchlist .section-description { max-width: 760px; margin: 0 0 16px; font-size: 11px; }
 #six-assets-status { display: flex; align-items: center; min-height: 30px; margin: 0 0 12px; padding: 7px 10px; border: 1px solid rgba(104,133,164,.14); border-radius: 8px; background: rgba(255,255,255,.018); font-size: 10px; }
-.six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: 0; }
+.six-assets-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-top: 0; }
 .six-asset-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 15px; min-height: 142px; padding: 16px 17px; text-align: start; background: linear-gradient(145deg, rgba(25,40,59,.88), rgba(14,25,39,.96)); border: 1px solid rgba(104,133,164,.20); border-radius: 13px; box-shadow: inset 0 1px 0 rgba(255,255,255,.025); }
 .six-asset-card::after { position: absolute; inset-inline-end: 0; top: 15px; bottom: 15px; width: 2px; content: ""; border-radius: 3px; background: linear-gradient(180deg, transparent, rgba(67,224,174,.55), transparent); opacity: .65; }
 .six-asset-card:hover { border-color: rgba(67,224,174,.48); background: linear-gradient(145deg, rgba(28,49,66,.96), rgba(15,29,43,.98)); box-shadow: 0 12px 28px rgba(0,0,0,.18), 0 0 0 1px rgba(67,224,174,.06); transform: translateY(-3px); }
@@ -1638,5 +1638,6 @@ html[dir="rtl"] .workspace-quick-nav { direction: rtl; }
 .six-assets-note { margin: 15px 0 0; padding-top: 12px; border-top: 1px solid rgba(104,133,164,.14); font-size: 10px; line-height: 1.7; }
 html[dir="rtl"] .six-asset-arrow { transform: scaleX(-1); }
 html[dir="rtl"] .six-asset-card:hover .six-asset-arrow { transform: scaleX(-1) translate(2px,-2px); }
-@media(max-width: 900px) { .six-assets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media(max-width: 1050px) { .six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media(max-width: 760px) { .six-assets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media(max-width: 480px) { .six-assets-grid { grid-template-columns: 1fr; gap: 9px; } .six-asset-card { min-height: 124px; padding: 14px 15px; gap: 12px; } .six-asset-price { font-size: 19px; } .six-asset-watchlist .section-heading { align-items: flex-start; } .six-asset-watchlist .section-heading .secondary-button { min-height: 38px; white-space: nowrap; } }
