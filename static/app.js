@@ -511,7 +511,15 @@ async function refreshSixAssetWatchlist() {
       identity.className = "six-asset-identity";
       const symbol = document.createElement("span");
       symbol.className = "six-asset-symbol";
-      symbol.textContent = item.symbol.replace("USDT", "").slice(0, 1);
+      const coinImage = document.createElement("img");
+      coinImage.src = coinLogoUrl(item.symbol);
+      coinImage.alt = "";
+      coinImage.loading = "lazy";
+      coinImage.onerror = () => {
+        coinImage.remove();
+        symbol.textContent = coinBaseSymbol(item.symbol).slice(0, 1);
+      };
+      symbol.append(coinImage);
       symbol.setAttribute("aria-hidden", "true");
       const labels = document.createElement("span");
       labels.className = "six-asset-labels";
@@ -718,6 +726,69 @@ let globalMarketTimer = null;
 let pairSearchTimer = null;
 let pairLoadSequence = 0;
 
+const COIN_DISPLAY_NAMES = {
+  BTC: "Bitcoin", ETH: "Ethereum", BNB: "BNB", SOL: "Solana", XRP: "XRP",
+  ADA: "Cardano", LTC: "Litecoin", DOGE: "Dogecoin", TRX: "TRON", TON: "Toncoin",
+  LINK: "Chainlink", AVAX: "Avalanche", DOT: "Polkadot", BCH: "Bitcoin Cash",
+  ZEC: "Zcash", USD1: "World Liberty Financial USD", HYPE: "Hyperliquid",
+  NEAR: "NEAR Protocol", SUI: "Sui", UNI: "Uniswap", XLM: "Stellar",
+  AAVE: "Aave", ETC: "Ethereum Classic", FIL: "Filecoin", ATOM: "Cosmos"
+};
+function coinBaseSymbol(pair) {
+  const clean = String(pair || "").toUpperCase();
+  return clean.endsWith("USDT") ? clean.slice(0, -4) : clean.replace(/[^A-Z0-9]/g, "");
+}
+function coinLogoUrl(pair) {
+  const base = coinBaseSymbol(pair).toLowerCase();
+  return base ? `https://assets.coincap.io/assets/icons/${base}@2x.png` : "";
+}
+function coinDisplayName(pair) {
+  const base = coinBaseSymbol(pair);
+  return COIN_DISPLAY_NAMES[base] || base;
+}
+function renderCoinPicker(options, selectedSymbol) {
+  const trigger = byId("coin-picker-trigger");
+  const menu = byId("coin-picker-menu");
+  const native = byId("symbol");
+  if (!trigger || !menu || !native) return;
+  const selected = options.find(item => item.symbol === selectedSymbol) || {symbol:selectedSymbol || "BTCUSDT"};
+  const base = coinBaseSymbol(selected.symbol);
+  const currentLogo = byId("coin-picker-current-logo");
+  currentLogo.src = coinLogoUrl(selected.symbol);
+  currentLogo.alt = "";
+  currentLogo.style.display = "";
+  byId("coin-picker-current-name").textContent = coinDisplayName(selected.symbol);
+  byId("coin-picker-current-pair").textContent = `${base} / USDT · ${selected.symbol}`;
+  menu.replaceChildren();
+  options.forEach(item => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "coin-picker-option";
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-selected", String(item.symbol === selected.symbol));
+    row.dataset.symbol = item.symbol;
+    const logoWrap = document.createElement("span");
+    logoWrap.className = "coin-picker-option-logo";
+    const logo = document.createElement("img");
+    logo.src = coinLogoUrl(item.symbol);
+    logo.alt = "";
+    logo.loading = "lazy";
+    logo.onerror = () => { logo.style.display = "none"; logoWrap.classList.add("logo-unavailable"); };
+    logoWrap.append(logo);
+    const copy = document.createElement("span");
+    copy.className = "coin-picker-option-copy";
+    const name = document.createElement("strong");
+    name.textContent = coinDisplayName(item.symbol);
+    const pair = document.createElement("small");
+    pair.textContent = `${coinBaseSymbol(item.symbol)} / USDT · ${item.symbol}`;
+    copy.append(name, pair);
+    const check = document.createElement("span");
+    check.className = "coin-picker-check";
+    check.textContent = item.symbol === selected.symbol ? "✓" : "";
+    row.append(logoWrap, copy, check);
+    menu.append(row);
+  });
+}
 async function loadTradingPairs() {
   const select = byId("symbol");
   const search = byId("pair-search");
@@ -767,6 +838,7 @@ async function loadTradingPairs() {
       empty.textContent = ar ? "لا توجد أزواج مطابقة" : "No matching pairs";
       select.append(empty);
       select.value = "";
+      renderCoinPicker([], "");
       status.textContent = ar ? "جرّب اسم عملة أو رمزًا آخر." : "Try another coin name or symbol.";
       return;
     }
@@ -787,6 +859,7 @@ async function loadTradingPairs() {
       select.insertBefore(placeholder, select.firstChild);
       select.value = "";
     }
+    renderCoinPicker(options, select.value);
     status.textContent = ar
       ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
       : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
@@ -795,6 +868,33 @@ async function loadTradingPairs() {
     status.textContent = ar ? "تعذر تحميل الأزواج؛ تحقق من الاتصال وحاول مجددًا." : "Could not load pairs. Check the connection and retry.";
   }
 }
+
+byId("coin-picker-trigger").addEventListener("click", () => {
+  const menu = byId("coin-picker-menu");
+  const opening = menu.hidden;
+  menu.hidden = !opening;
+  byId("coin-picker-trigger").setAttribute("aria-expanded", String(opening));
+});
+byId("coin-picker-menu").addEventListener("click", event => {
+  const option = event.target.closest("[data-symbol]");
+  if (!option) return;
+  const select = byId("symbol");
+  select.value = option.dataset.symbol;
+  const options = [...select.options].filter(item => item.value).map(item => ({
+    symbol: item.value, label: item.textContent
+  }));
+  renderCoinPicker(options, select.value);
+  byId("coin-picker-menu").hidden = true;
+  byId("coin-picker-trigger").setAttribute("aria-expanded", "false");
+  select.dispatchEvent(new Event("change", {bubbles:true}));
+});
+document.addEventListener("click", event => {
+  const picker = byId("coin-picker");
+  if (picker && !picker.contains(event.target)) {
+    byId("coin-picker-menu").hidden = true;
+    byId("coin-picker-trigger").setAttribute("aria-expanded", "false");
+  }
+});
 
 function scheduleTradingPairSearch() {
   window.clearTimeout(pairSearchTimer);
@@ -992,6 +1092,8 @@ function openAssetPage(symbol) {
     pairSelect.add(option);
   }
   pairSelect.value = symbol;
+  const pickerOptions = [...pairSelect.options].filter(option => option.value).map(option => ({symbol:option.value, label:option.textContent}));
+  renderCoinPicker(pickerOptions, symbol);
   document.querySelector(".app-shell").classList.add("asset-detail-mode");
   byId("analysis").scrollIntoView({ behavior: "instant", block: "start" });
   if (chart) {
