@@ -1653,3 +1653,56 @@ html[dir="rtl"] .six-asset-card:hover .six-asset-arrow { transform: scaleX(-1) t
 @media (max-width: 420px) {
   .pair-search-field, .symbol-field { flex-basis: 100%; }
 }
+
+
+/* Virtual portfolio */
+.portfolio-panel { margin-top: 13px; }
+.portfolio-heading { align-items: center; margin-bottom: 8px; }
+.portfolio-heading h3 { margin: 0; font-size: 19px; }
+.portfolio-local-badge { color: #8fe4c5; border-color: rgba(66,230,178,.24); background: rgba(66,230,178,.08); }
+.portfolio-description { margin: 0 0 18px; }
+.portfolio-form { display: grid; grid-template-columns: minmax(130px,1fr) minmax(120px,.8fr) minmax(150px,1fr) auto; gap: 11px; align-items: end; }
+.portfolio-form .field { min-width: 0; }
+.portfolio-form .field span { display: block; margin-bottom: 7px; color: var(--muted); font-size: 9px; font-weight: 800; }
+.portfolio-form input { width: 100%; min-width: 0; }
+.portfolio-form button { min-height: 46px; white-space: nowrap; }
+.portfolio-status { min-height: 18px; margin: 12px 0; font-size: 11px; }
+.portfolio-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 17px 0; }
+.portfolio-metrics > div,.portfolio-risk-grid > div { min-width: 0; padding: 13px; border: 1px solid rgba(49,72,98,.55); border-radius: 10px; background: rgba(20,34,54,.62); }
+.portfolio-metrics span,.portfolio-risk-grid span { display: block; color: var(--muted); font-size: 9px; font-weight: 800; line-height: 1.5; }
+.portfolio-metrics strong,.portfolio-risk-grid strong { display: block; margin-top: 7px; color: #eaf3fb; font-size: clamp(13px,1.35vw,19px); overflow-wrap: anywhere; }
+.portfolio-positive { color: var(--accent) !important; }
+.portfolio-negative { color: var(--danger) !important; }
+.portfolio-holdings-wrap { margin-top: 20px; }
+.portfolio-holdings-wrap .section-heading { margin-bottom: 10px; }
+.portfolio-holdings-wrap h4,.portfolio-risk h4 { margin: 0; font-size: 14px; }
+.portfolio-holdings { display: grid; gap: 8px; }
+.portfolio-holding { display: grid; grid-template-columns: minmax(0,1fr) minmax(130px,auto) auto; align-items: center; gap: 13px; padding: 12px 14px; border: 1px solid rgba(49,72,98,.48); border-radius: 10px; background: rgba(12,22,36,.72); }
+.portfolio-asset,.portfolio-holding-price { display: grid; gap: 4px; min-width: 0; }
+.portfolio-asset strong,.portfolio-holding-price strong { color: #eaf3fb; font-size: 12px; overflow-wrap: anywhere; }
+.portfolio-asset span,.portfolio-holding-price span { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.portfolio-remove { padding: 7px 10px; border: 1px solid rgba(255,113,136,.25); border-radius: 7px; color: #ff9aaa; background: rgba(255,113,136,.07); cursor: pointer; font-size: 10px; }
+.portfolio-risk { margin-top: 19px; padding: 16px; border: 1px solid rgba(49,72,98,.55); border-radius: 11px; background: rgba(10,20,34,.58); }
+.portfolio-risk .section-heading { align-items: center; margin-bottom: 13px; }
+.portfolio-risk .eyebrow { margin-bottom: 5px; }
+.portfolio-risk-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
+.portfolio-risk-grid strong { font-size: 14px; }
+.portfolio-risk-high { color: var(--danger); font-size: 11px; }
+.portfolio-risk-moderate { color: var(--warning); font-size: 11px; }
+.portfolio-risk-lower { color: var(--accent); font-size: 11px; }
+.portfolio-risk-note,.portfolio-disclaimer { margin: 12px 0 0; font-size: 10px; line-height: 1.6; }
+@media(max-width:900px) {
+  .portfolio-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .portfolio-form button { width: 100%; }
+  .portfolio-metrics,.portfolio-risk-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:560px) {
+  .portfolio-form { grid-template-columns: 1fr; }
+  .portfolio-metrics { gap: 7px; }
+  .portfolio-metrics > div,.portfolio-risk-grid > div { padding: 10px; }
+  .portfolio-holding { grid-template-columns: minmax(0,1fr) auto; gap: 9px; }
+  .portfolio-holding-price { grid-column: 1; grid-row: 2; }
+  .portfolio-remove { grid-column: 2; grid-row: 1 / span 2; }
+  .portfolio-heading { align-items: flex-start; flex-direction: column; }
+}
+html[dir="rtl"] .portfolio-holding { direction: rtl; }
