@@ -94,11 +94,14 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
 
     # Additional decision-support layer. This does not alter the established
     # technical score or its weights; it describes agreement, regime and risk.
-    directional = [value for value in components.values() if value >= 55 or value <= 45]
-    bullish_votes = sum(value >= 55 for value in directional)
-    bearish_votes = sum(value <= 45 for value in directional)
+    # Only directional pillars vote on direction. Volume measures participation,
+    # while volatility describes risk; neither is inherently bullish or bearish.
+    directional_keys = ("trend", "momentum", "structure")
+    directional = {key: components[key] for key in directional_keys}
+    bullish_votes = sum(value >= 55 for value in directional.values())
+    bearish_votes = sum(value <= 45 for value in directional.values())
     aligned_votes = max(bullish_votes, bearish_votes)
-    agreement = round((aligned_votes / len(components)) * 100)
+    agreement = round((aligned_votes / len(directional)) * 100)
     if agreement >= 80:
         signal_quality = "High alignment"
     elif agreement >= 60:
@@ -146,8 +149,10 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
             "dominant_direction": dominant_direction,
             "bullish_components": bullish_votes,
             "bearish_components": bearish_votes,
-            "components_evaluated": len(components),
-            "meaning": "Measures agreement among technical components; it is not a probability of success.",
+            "components_evaluated": len(directional),
+            "directional_components": list(directional_keys),
+            "context_only_components": ["volume", "volatility"],
+            "meaning": "Measures agreement among trend, momentum, and structure only. Volume is participation context and volatility is risk context; this is not a probability of success.",
         },
         "regime_analysis": {
             "regime": regime,
