@@ -2013,6 +2013,7 @@ byId("portfolio-form").addEventListener("submit", event => {
   savePortfolio();
   byId("portfolio-form").reset();
   byId("portfolio-symbol").value = symbol;
+  updatePortfolioSymbolPreview();
   setPortfolioStatus(currentLanguage === "ar" ? "تم حفظ المركز الافتراضي في هذا المتصفح." : "Simulated holding saved in this browser.");
   renderPortfolio();
   refreshPortfolioPrices();
