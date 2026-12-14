@@ -363,6 +363,32 @@ function renderStrategyAnalysis(analysis) {
       card.append(ul);
     }
 
+    const translateStrategyReason = (value) => {
+      if (!ar) return String(value);
+      const exact = {
+        "Timeframe is outside this strategy's preferred intervals.": "الإطار الزمني الحالي خارج الفترات المناسبة لهذه الاستراتيجية. اختر إطارًا متوافقًا معها.",
+        "Volume confirmation is missing or below the profile threshold.": "تأكيد حجم التداول غير متاح أو أضعف من الحد المطلوب. نحتاج إلى نشاط تداول أوضح قبل اعتبار الاستراتيجية جاهزة.",
+        "Volatility is unavailable or above the profile threshold.": "بيانات التذبذب غير متاحة أو أن مستوى التذبذب أعلى من الحد المقبول لهذه الاستراتيجية.",
+        "Valid price is unavailable.": "سعر صالح للتحليل غير متاح حاليًا.",
+        "Leverage and liquidation risk are not modeled.": "مخاطر الرافعة المالية والتصفية غير محسوبة في هذا التقييم.",
+        "High observed ATR volatility.": "التذبذب المقاس بمؤشر ATR مرتفع."
+      };
+      if (exact[String(value)]) return exact[String(value)];
+      const directional = String(value).match(/^Directional evidence is incomplete: (.+)\\.$/);
+      if (directional) {
+        const names = {trend:"الاتجاه", momentum:"الزخم", structure:"هيكل السعر"};
+        const missing = directional[1].split(", ").map(name => names[name] || name);
+        return `الأدلة الاتجاهية غير مكتملة؛ البيانات الناقصة: ${missing.join("، ")}. لذلك لا يمكن تأكيد اتجاه واضح.`;
+      }
+      const inputs = {
+        price:"السعر", ema200:"المتوسط المتحرك EMA200", adx14:"مؤشر قوة الاتجاه ADX",
+        "ema20/ema50":"المتوسطان المتحركان EMA20 وEMA50", rsi14:"مؤشر RSI",
+        macd:"مؤشر MACD", volume_ratio:"نسبة حجم التداول", structure:"هيكل السعر",
+        atr14:"مؤشر متوسط المدى الحقيقي ATR"
+      };
+      return inputs[String(value)] || String(value);
+    };
+
     const addList = (title, values) => {
       if (!Array.isArray(values) || !values.length) return;
       const h = document.createElement("h4");
@@ -372,7 +398,7 @@ function renderStrategyAnalysis(analysis) {
       ul.className = "strategy-detail-list";
       values.forEach(value => {
         const li = document.createElement("li");
-        li.textContent = String(value);
+        li.textContent = translateStrategyReason(value);
         ul.append(li);
       });
       card.append(ul);
