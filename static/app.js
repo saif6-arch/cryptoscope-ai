@@ -525,7 +525,8 @@ async function refreshSixAssetWatchlist() {
       labels.className = "six-asset-labels";
       const name = document.createElement("strong");
       name.className = "six-asset-name";
-      name.textContent = item.symbol.replace("USDT", "");
+      const baseSymbol = coinBaseSymbol(item.symbol);
+      name.textContent = COIN_DISPLAY_NAMES[baseSymbol] || baseSymbol;
       const pair = document.createElement("span");
       pair.className = "six-asset-pair";
       pair.textContent = "/ USDT";
@@ -1005,7 +1006,7 @@ async function loadGlobalMarket() {
         const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
         const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
         return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><div class="global-market-asset"><span class="asset-mark">${symbol.replace(/USDT$/, "").slice(0, 2)}</span><span class="asset-details"><strong>${symbol.replace(/USDT$/, "")}</strong><span class="muted">USDT MARKET</span></span></div></td>
+          <td><div class="global-market-asset"><span class="asset-mark"><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${COIN_DISPLAY_NAMES[item.baseAsset || symbol.replace(/USDT$/, "")] || item.baseAsset || symbol.replace(/USDT$/, "")}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
           <td>${format(item.price)}</td>
           <td class="${changeClass}">${changeText}</td>
           <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
