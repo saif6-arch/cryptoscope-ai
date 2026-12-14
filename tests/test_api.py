@@ -329,3 +329,19 @@ def test_analyze_endpoint_rejects_unknown_strategy():
     )
 
     assert response.status_code == 422
+
+
+def test_analyze_endpoint_includes_explainable_trade_plan(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/analyze", params={"symbol":"BTCUSDT","interval":"1h","market":"spot"})
+    assert response.status_code == 200
+    plan = response.json()["trade_plan"]
+    assert plan["market"] == "spot" and plan["interval"] == "1h"
+    assert plan["status"] in {"entry_zone","wait_for_entry","no_setup","insufficient_data"}
+    if plan["status"] in {"entry_zone","wait_for_entry"}:
+        assert plan["entry"] is not None and plan["stop_loss"] is not None
+        assert plan["take_profit_1"] is not None and plan["take_profit_2"] is not None
+        assert plan["risk_reward_1"] == 1.5
+
