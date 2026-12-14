@@ -1847,3 +1847,21 @@ html, body { max-width: 100%; overflow-x: hidden; }
   #portfolio .portfolio-holding-price, #portfolio .portfolio-remove { grid-column: 1; grid-row: auto; }
   #portfolio .portfolio-remove { justify-self: start; }
 }
+
+
+/* Compact coin marks and make the portfolio asset field selectable from live pairs. */
+.coin-picker-current-logo, .coin-picker-option-logo {
+  flex-basis: 26px;
+  width: 26px;
+  height: 26px;
+}
+.coin-picker-trigger { gap: 8px; }
+.portfolio-symbol-logo, .portfolio-asset-logo {
+  flex-basis: 24px;
+  width: 24px;
+  height: 24px;
+}
+.portfolio-symbol-control { gap: 7px; }
+.portfolio-symbol-field > small { line-height: 1.4; }
+
+/* Portfolio coin select enhancement verified in PR #24. */

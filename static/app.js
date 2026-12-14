@@ -898,6 +898,7 @@ async function loadTradingPairs() {
       select.value = "";
     }
     renderCoinPicker(options, select.value);
+    syncPortfolioPairOptions(options);
     status.textContent = ar
       ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
       : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
@@ -1834,6 +1835,39 @@ function portfolioMoney(value) {
 function portfolioPercent(value) {
   return Number.isFinite(Number(value)) ? `${Number(value) >= 0 ? "+" : ""}${Number(value).toFixed(2)}%` : "—";
 }
+
+function syncPortfolioPairOptions(options = []) {
+  const select = byId("portfolio-pair-select");
+  if (!select) return;
+  const current = byId("portfolio-symbol")?.value?.trim().toUpperCase();
+  const unique = new Map();
+  options.forEach(item => {
+    const symbol = String(item.symbol || "").toUpperCase();
+    if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
+    const base = item.baseAsset || coinBaseSymbol(symbol);
+    unique.set(symbol, `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`);
+  });
+  if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
+    const base = coinBaseSymbol(current);
+    unique.set(current, `${COIN_DISPLAY_NAMES[base] || base} · ${current}`);
+  }
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "Choose an available coin…";
+  select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
+    const option = document.createElement("option");
+    option.value = symbol;
+    option.textContent = label;
+    return option;
+  }));
+  select.value = unique.has(current) ? current : "";
+}
+
+byId("portfolio-pair-select")?.addEventListener("change", event => {
+  if (!event.target.value) return;
+  byId("portfolio-symbol").value = event.target.value;
+  updatePortfolioSymbolPreview();
+});
 
 function updatePortfolioSymbolPreview() {
   const input = byId("portfolio-symbol");
