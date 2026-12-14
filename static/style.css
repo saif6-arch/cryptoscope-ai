@@ -1597,3 +1597,14 @@ html[dir="rtl"] .workspace-quick-nav { direction: rtl; }
 .trade-plan-grid span{color:var(--muted);font-size:10px}.trade-plan-grid strong{color:#e8eff8;font-size:13px;overflow-wrap:anywhere}
 .trade-plan-disclaimer{margin:15px 0 0;font-size:10px;line-height:1.6}
 @media(max-width:720px){.trade-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Six-asset live watchlist */
+.six-assets-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.six-asset-card{display:grid;gap:5px;min-width:0;padding:15px;text-align:start;color:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:border-color .18s,transform .18s}
+.six-asset-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.six-asset-symbol{font-size:17px}.six-asset-pair{color:var(--muted);font-size:10px}
+.six-asset-price{margin-top:7px;font-size:15px;overflow-wrap:anywhere}
+.six-asset-change{font-size:11px;font-weight:800}.six-asset-change.positive{color:var(--accent)}.six-asset-change.negative{color:var(--danger)}
+.six-assets-note{margin-top:12px;font-size:10px;line-height:1.6}
+@media(max-width:680px){.six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
