@@ -91,9 +91,9 @@
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
         </label>
-        <label class="field symbol-field">
+        <div class="field symbol-field">
           <span>CHOOSE TRADING PAIR</span>
-          <select id="symbol" class="native-pair-select" aria-label="Choose trading pair">
+          <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
             <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
           </select>
           <div class="coin-picker" id="coin-picker">
