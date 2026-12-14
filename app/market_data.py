@@ -454,6 +454,7 @@ async def market_instruments(
             {"instType": inst_type},
             market,
             exchange="okx",
+            stale_if_error=True,
         )
         if not isinstance(data, dict) or data.get("code") != "0":
             raise MarketDataError("Invalid OKX tickers response")
