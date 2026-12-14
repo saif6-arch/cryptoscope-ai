@@ -70,3 +70,10 @@ def test_database_stores_password_hash_not_plaintext(auth_client, tmp_path, monk
         stored = connection.execute("SELECT password_hash FROM users WHERE email = ?",
                                      ("hash@example.com",)).fetchone()[0]
     assert password not in stored and stored.startswith("pbkdf2_sha256$")
+
+def test_google_sign_in_is_disabled_without_provider_configuration(auth_client, monkeypatch):
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("GOOGLE_REDIRECT_URI", raising=False)
+    response = auth_client.get("/api/auth/google/start")
+    assert response.status_code == 503
