@@ -5,6 +5,7 @@ from app import main
 
 @pytest.fixture
 def auth_client(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "auth.sqlite3"))
     monkeypatch.setenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://testserver")
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SECURE", "true")
