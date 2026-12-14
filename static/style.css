@@ -1824,3 +1824,26 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .portfolio-remove { grid-column:1; grid-row:auto; justify-self:start; }
   .portfolio-risk .section-heading { align-items:flex-start; flex-wrap:wrap; }
 }
+
+
+/* Portfolio layout correction: keep the portfolio full-width in every grid mode. */
+.future-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.future-grid > #portfolio { grid-column: 1 / -1 !important; width: 100%; min-width: 0; }
+#portfolio .portfolio-form { width: 100%; grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr) auto; }
+#portfolio .portfolio-form > * { min-width: 0; }
+#portfolio .portfolio-symbol-control { width: 100%; }
+#portfolio .portfolio-symbol-control input { width: 100%; min-width: 0; }
+#portfolio .portfolio-metrics, #portfolio .portfolio-risk-grid { width: 100%; }
+@media (max-width: 1050px) {
+  .future-grid { grid-template-columns: minmax(0,1fr); }
+  .future-grid > #portfolio { grid-column: 1 / -1 !important; }
+  #portfolio .portfolio-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #portfolio .portfolio-form > button { width: 100%; }
+}
+@media (max-width: 560px) {
+  #portfolio .portfolio-form { grid-template-columns: minmax(0,1fr); }
+  #portfolio .portfolio-metrics, #portfolio .portfolio-risk-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #portfolio .portfolio-holding { grid-template-columns: minmax(0,1fr); }
+  #portfolio .portfolio-holding-price, #portfolio .portfolio-remove { grid-column: 1; grid-row: auto; }
+  #portfolio .portfolio-remove { justify-self: start; }
+}
