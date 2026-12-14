@@ -2160,6 +2160,8 @@ function applyIntelligenceLanguage(lang) {
       ? "مساحة موحدة لاتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات."
       : "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.";
     workspace.querySelector(".workspace-live-indicator").innerHTML = `<i></i>${ar ? "مصادر البيانات متصلة" : "DATA CONNECTED"}`;
+    const backButton = workspace.querySelector(".workspace-back-button span");
+    if (backButton) backButton.textContent = ar ? "العودة للوحة الرئيسية" : "Back to dashboard";
     const quickLabels = ar
       ? ["التوافق", "اتساع السوق", "الماسح الذكي", "المشتقات ودفتر الأوامر", "التنبيهات الذكية", "المحفظة"]
       : ["Confluence", "Market breadth", "Smart scanner", "Derivatives & order book", "Smart alerts", "Portfolio"];

@@ -1865,3 +1865,41 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .portfolio-symbol-field > small { line-height: 1.4; }
 
 /* Portfolio coin select enhancement verified in PR #24. */
+
+
+/* Clear return navigation from the professional workspace to the main dashboard. */
+.workspace-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.workspace-back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(67,224,174,.32);
+  border-radius: 10px;
+  color: #a9f2d8;
+  background: rgba(67,224,174,.10);
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.workspace-back-button:hover {
+  color: #effff8;
+  background: rgba(67,224,174,.18);
+  border-color: rgba(67,224,174,.58);
+  transform: translateY(-1px);
+}
+html[dir="rtl"] .workspace-heading-actions { justify-content: flex-start; }
+html[dir="rtl"] .workspace-back-button { direction: rtl; }
+@media (max-width: 640px) {
+  .workspace-heading-actions { width: 100%; justify-content: flex-start; }
+  .workspace-back-button { min-height: 42px; }
+}
