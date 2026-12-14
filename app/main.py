@@ -1,6 +1,7 @@
 """FastAPI application and HTTP endpoints for CryptoScope AI."""
 
 import asyncio
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -14,6 +15,7 @@ from .strategy_engine import evaluate_strategies
 from .indicators import calculate
 from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
+from .auth import router as auth_router
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -34,13 +36,14 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://saif6-arch.github.io"],
-    allow_credentials=False,
-    allow_methods=["GET"],
+    allow_origins=[origin.strip() for origin in os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io").split(",") if origin.strip()],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(auth_router)
 
 
 def validate_request(symbol: str, interval: str, market: str, exchange: str = "binance") -> str:
