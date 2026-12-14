@@ -1565,10 +1565,10 @@ function applyIntelligenceLanguage(lang) {
   const watchlist = byId("six-asset-watchlist");
   if (watchlist) {
     watchlist.querySelector(".eyebrow").textContent = ar ? "قائمة متابعة متعددة العملات" : "MULTI-ASSET SPOT WATCHLIST";
-    watchlist.querySelector("h2").textContent = ar ? "متابعة 6 عملات" : "Six-Asset Watchlist";
+    watchlist.querySelector("h2").textContent = ar ? "متابعة 7 عملات" : "Seven-Asset Watchlist";
     watchlist.querySelector(".section-description").textContent = ar
-      ? "أسعار مباشرة وتغير 24 ساعة لستة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
-      : "Live prices and 24h changes for six major USDT markets. Select any asset to open its full analysis and trade plan.";
+      ? "أسعار مباشرة وتغير 24 ساعة لسبعة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
+      : "Live prices and 24h changes for seven major USDT markets. Select any asset to open its full analysis and trade plan.";
     watchlist.querySelector("#six-assets-refresh").textContent = ar ? "تحديث الأسعار" : "Refresh prices";
     watchlist.querySelector(".six-assets-note").textContent = ar
       ? "هذه قائمة متابعة فقط؛ لا يوجد ضمان لانخفاض التذبذب. مستويات التحليل مرجعية فنية وليست تعليمات أو ضمانات."
