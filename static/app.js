@@ -715,6 +715,98 @@ let globalMarketPage = 1;
 let globalMarketPages = 1;
 let globalMarketTimer = null;
 
+let pairSearchTimer = null;
+let pairLoadSequence = 0;
+
+async function loadTradingPairs() {
+  const select = byId("symbol");
+  const search = byId("pair-search");
+  const status = byId("pair-picker-status");
+  if (!select || !search || !status) return;
+
+  const requestId = ++pairLoadSequence;
+  const currentSymbol = select.value || "BTCUSDT";
+  const term = search.value.trim();
+  const ar = currentLanguage === "ar";
+  status.textContent = ar ? "جارٍ تحميل أزواج التداول المتاحة…" : "Loading available trading pairs…";
+
+  const params = new URLSearchParams({
+    exchange: byId("exchange").value,
+    market: byId("market").value,
+    search: term,
+    page: "1",
+    page_size: "100",
+    sort: "volume",
+    order: "desc"
+  });
+
+  try {
+    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    if (requestId !== pairLoadSequence) return;
+
+    const items = Array.isArray(data.items) ? data.items : [];
+    const options = [];
+    const seen = new Set();
+    items.forEach((item) => {
+      const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+      if (!symbol || seen.has(symbol)) return;
+      seen.add(symbol);
+      const base = item.baseAsset || symbol.replace(/USDT$/, "");
+      const quote = item.quoteAsset || symbol.slice(base.length);
+      options.push({ symbol, label: `${base} / ${quote} · ${symbol}` });
+    });
+
+    if (!term && currentSymbol && !seen.has(currentSymbol)) {
+      options.unshift({ symbol: currentSymbol, label: `${currentSymbol} · ${ar ? "الزوج الحالي" : "current pair"}` });
+    }
+
+    select.replaceChildren();
+    if (!options.length) {
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = ar ? "لا توجد أزواج مطابقة" : "No matching pairs";
+      select.append(empty);
+      select.value = "";
+      status.textContent = ar ? "جرّب اسم عملة أو رمزًا آخر." : "Try another coin name or symbol.";
+      return;
+    }
+
+    options.forEach(({ symbol, label }) => {
+      const option = document.createElement("option");
+      option.value = symbol;
+      option.textContent = label;
+      select.append(option);
+    });
+
+    const preserved = options.some((item) => item.symbol === currentSymbol);
+    select.value = preserved ? currentSymbol : (term ? "" : options[0].symbol);
+    if (term && !preserved) {
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = ar ? "اختر زوجًا من النتائج" : "Choose a pair from results";
+      select.insertBefore(placeholder, select.firstChild);
+      select.value = "";
+    }
+    status.textContent = ar
+      ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
+      : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
+  } catch (error) {
+    if (requestId !== pairLoadSequence) return;
+    status.textContent = ar ? "تعذر تحميل الأزواج؛ تحقق من الاتصال وحاول مجددًا." : "Could not load pairs. Check the connection and retry.";
+  }
+}
+
+function scheduleTradingPairSearch() {
+  window.clearTimeout(pairSearchTimer);
+  pairSearchTimer = window.setTimeout(loadTradingPairs, 300);
+}
+
+byId("pair-search").addEventListener("input", scheduleTradingPairSearch);
+byId("symbol").addEventListener("change", () => {
+  if (!byId("symbol").value) return;
+  analyzeMarket();
+});
+
 const globalVolumeFormat = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 2
@@ -882,6 +974,7 @@ function updateTimeframeOptions() {
 updateTimeframeOptions();
 byId("exchange").addEventListener("change", () => {
   updateTimeframeOptions();
+  loadTradingPairs();
   resetGlobalMarketPage();
   loadMarketBreadth();
   loadDerivativesAndBook();
@@ -891,7 +984,14 @@ byId("exchange").addEventListener("change", () => {
 byId("market").addEventListener("change", resetGlobalMarketPage);
 
 function openAssetPage(symbol) {
-  byId("symbol").value = symbol;
+  const pairSelect = byId("symbol");
+  if (![...pairSelect.options].some((option) => option.value === symbol)) {
+    const option = document.createElement("option");
+    option.value = symbol;
+    option.textContent = symbol;
+    pairSelect.add(option);
+  }
+  pairSelect.value = symbol;
   document.querySelector(".app-shell").classList.add("asset-detail-mode");
   byId("analysis").scrollIntoView({ behavior: "instant", block: "start" });
   if (chart) {
@@ -949,11 +1049,8 @@ byId("chart-fit").addEventListener("click", () => {
 
 byId("go").addEventListener("click", analyzeMarket);
 byId("scan").addEventListener("click", refreshScanner);
-byId("symbol").addEventListener("keydown", (event) => {
-  if (event.key === "Enter") analyzeMarket();
-});
 byId("interval").addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
-byId("market").addEventListener("change", () => { analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
+byId("market").addEventListener("change", () => { loadTradingPairs(); analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
 
 async function loadMarketBreadth() {
   const status = byId("breadth-status");
@@ -1304,7 +1401,8 @@ const uiTranslations = {
     ".hero-banner .eyebrow": "رؤية السوق بالبيانات",
     ".hero-banner h2": "راقب السوق.<br><span>وافهم الإشارات.</span>",
     ".hero-content > p:last-child": "استكشف حركة السوق من خلال تحليل فني واضح وإشارات منظمة وسياق لإدارة المخاطر.",
-    ".symbol-field span": "زوج التداول",
+    ".pair-search-field span": "ابحث عن زوج",
+    ".symbol-field span": "اختار زوج التداول",
     ".market-toolbar .field:nth-of-type(2) span": "الإطار الزمني",
     ".market-toolbar .field:nth-of-type(3) span": "نوع السوق",
     ".market-toolbar .field:nth-of-type(4) span": "البورصة",
@@ -1562,6 +1660,10 @@ function applyAlertLanguage(lang) {
 
 function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
+  const pairSearch = byId("pair-search");
+  if (pairSearch) pairSearch.placeholder = ar ? "ابحث باسم العملة أو الرمز" : "Search symbol or coin";
+  const pairStatus = byId("pair-picker-status");
+  if (pairStatus) pairStatus.textContent = ar ? "اختر زوجًا من الأزواج المتاحة" : "Choose from available trading pairs";
   const watchlist = byId("six-asset-watchlist");
   if (watchlist) {
     watchlist.querySelector(".eyebrow").textContent = ar ? "قائمة متابعة متعددة العملات" : "MULTI-ASSET SPOT WATCHLIST";
@@ -1638,6 +1740,7 @@ function applyLanguage(lang) {
 }
 
 applyLanguage(currentLanguage);
+loadTradingPairs();
 byId("strategy").addEventListener("change", analyzeMarket);
 
 byId("add-alert").addEventListener("click", createSmartAlert);
