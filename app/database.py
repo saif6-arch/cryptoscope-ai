@@ -1,0 +1,65 @@
+"""SQLite for local/tests and PostgreSQL when DATABASE_URL is configured."""
+from __future__ import annotations
+import os, sqlite3, threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+ROOT_DIR=Path(__file__).resolve().parent.parent
+_SCHEMA=(
+"""CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL)""",
+"""CREATE TABLE IF NOT EXISTS subscriptions (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, plan TEXT NOT NULL CHECK (plan IN ('free','pro','premium')), status TEXT NOT NULL CHECK (status IN ('active','past_due','canceled','expired')), current_period_end TEXT, updated_at TEXT NOT NULL)""",
+"""CREATE TABLE IF NOT EXISTS auth_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)""",
+"CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions(user_id)",
+"CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions(expires_at)",
+)
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    INTEGRITY_ERRORS=(sqlite3.IntegrityError,psycopg.IntegrityError)
+except ImportError:
+    psycopg=None
+    dict_row=None
+    INTEGRITY_ERRORS=(sqlite3.IntegrityError,)
+_lock=threading.Lock()
+_initialized=set()
+
+def _target():
+    url=os.getenv("DATABASE_URL","").strip()
+    if url.startswith("postgres://"):
+        return "postgresql://"+url[len("postgres://"):]
+    return url or str(Path(os.getenv("CRYPTOSCOPE_DB_PATH",str(ROOT_DIR/"data"/"cryptoscope.sqlite3"))))
+
+def is_postgres_url(value:str)->bool:
+    return value.startswith(("postgres://","postgresql://"))
+
+class _PostgresConnection:
+    def __init__(self, connection): self.connection=connection
+    def execute(self, statement, parameters=()):
+        return self.connection.execute(statement.replace("?","%s"),parameters)
+
+@contextmanager
+def database()->Iterator[object]:
+    target=_target()
+    if is_postgres_url(target):
+        if psycopg is None: raise RuntimeError("Install psycopg[binary] to use PostgreSQL")
+        connection=psycopg.connect(target,connect_timeout=10,row_factory=dict_row)
+        try:
+            with connection.transaction(): yield _PostgresConnection(connection)
+        finally: connection.close()
+    else:
+        path=Path(target); path.parent.mkdir(parents=True,exist_ok=True)
+        connection=sqlite3.connect(path,timeout=10); connection.row_factory=sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        try:
+            with connection: yield connection
+        finally: connection.close()
+
+def initialize_database():
+    target=_target()
+    if target in _initialized: return
+    with _lock:
+        if target in _initialized: return
+        with database() as connection:
+            for statement in _SCHEMA: connection.execute(statement)
+        _initialized.add(target)
