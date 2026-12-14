@@ -39,6 +39,31 @@ def test_analyze_endpoint(monkeypatch):
     assert len(response.json()["candles"]) == 180
 
 
+def test_live_ticker_endpoint_returns_source_and_timestamp(monkeypatch):
+    async def fake_ticker(symbol, market, exchange="binance"):
+        return {"lastPrice": "65000.5", "priceChangePercent": "1.25"}
+
+    monkeypatch.setattr(main, "ticker", fake_ticker)
+    response = client.get("/api/ticker", params={"symbol": "btcusdt", "exchange": "binance"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["symbol"] == "BTCUSDT"
+    assert data["price"] == 65000.5
+    assert data["change24h"] == 1.25
+    assert data["source"] == "binance"
+    assert data["asOf"] > 0
+
+
+def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
+    async def failing_ticker(*args, **kwargs):
+        raise market_data.MarketDataError("provider unavailable")
+
+    monkeypatch.setattr(main, "ticker", failing_ticker)
+    response = client.get("/api/ticker", params={"symbol": "BTCUSDT"})
+    assert response.status_code == 502
+    assert "unavailable" in response.json()["detail"].lower()
+
+
 def test_invalid_symbol_is_rejected_before_provider_call():
     response = client.get("/api/analyze", params={"symbol": "BTC/USDT"})
     assert response.status_code == 400

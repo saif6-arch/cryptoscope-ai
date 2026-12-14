@@ -391,6 +391,67 @@ function renderStrategyAnalysis(analysis) {
   }
 }
 
+let liveTickerTimer = null;
+let liveAnalysisTimer = null;
+let liveTickerInFlight = false;
+
+function formatMarketTimestamp(timestamp) {
+  const date = new Date(Number(timestamp) * 1000);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return date.toLocaleTimeString(currentLanguage === "ar" ? "ar-EG" : undefined, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  });
+}
+
+async function refreshLiveTicker() {
+  if (liveTickerInFlight || document.hidden) return;
+  liveTickerInFlight = true;
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  const exchange = byId("exchange").value;
+  const market = byId("market").value;
+  try {
+    const query = new URLSearchParams({ symbol, exchange, market });
+    const data = await fetchJson(apiUrl(`/api/ticker?${query}`));
+    if (data.symbol !== byId("symbol").value.trim().toUpperCase()
+      || data.exchange !== byId("exchange").value
+      || data.market !== byId("market").value) return;
+    byId("price").textContent = format(data.price);
+    byId("pair").textContent = data.symbol;
+    const stamp = formatMarketTimestamp(data.asOf);
+    const status = byId("price-live-status");
+    if (status) status.textContent = currentLanguage === "ar"
+      ? `مباشر · ${data.source.toUpperCase()} · آخر تحديث ${stamp}`
+      : `LIVE · ${data.source.toUpperCase()} · Updated ${stamp}`;
+    byId("price").classList.remove("price-unavailable");
+  } catch (error) {
+    byId("price").textContent = "—";
+    byId("price").classList.add("price-unavailable");
+    const status = byId("price-live-status");
+    if (status) status.textContent = currentLanguage === "ar"
+      ? "السعر المباشر غير متاح — أعد المحاولة"
+      : "Live price unavailable — retrying";
+  } finally {
+    liveTickerInFlight = false;
+  }
+}
+
+function startLiveMarketRefresh() {
+  if (liveTickerTimer) window.clearInterval(liveTickerTimer);
+  if (liveAnalysisTimer) window.clearInterval(liveAnalysisTimer);
+  refreshLiveTicker();
+  liveTickerTimer = window.setInterval(refreshLiveTicker, 5000);
+  liveAnalysisTimer = window.setInterval(() => {
+    if (!document.hidden) analyzeMarket();
+  }, 60000);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    refreshLiveTicker();
+    analyzeMarket();
+  }
+});
+
 async function analyzeMarket() {
   const button = byId("go");
   const symbol = byId("symbol").value.trim().toUpperCase();
@@ -839,6 +900,7 @@ byId("derivatives-refresh").addEventListener("click", loadDerivativesAndBook);
 window.addEventListener("DOMContentLoaded", () => {
   initChart();
   analyzeMarket();
+  startLiveMarketRefresh();
   refreshScanner();
   loadMarketBreadth();
   loadDerivativesAndBook();
