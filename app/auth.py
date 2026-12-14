@@ -1,4 +1,4 @@
-"""Cookie-based account authentication and Free-plan provisioning.
+"Cookie-based account authentication and Free-plan provisioning.
 
 SQLite is a development foundation; production requires durable database storage
 and operational controls before real customer accounts are enabled.
@@ -72,6 +72,7 @@ def _current_user(cs_session: Annotated[str | None, Cookie()] = None) -> dict:
         raise HTTPException(status_code=401, detail="Authentication required")
     token_hash = hashlib.sha256(cs_session.encode()).hexdigest()
     _initialize_database()
+    expired = False
     with _database() as connection:
         row = connection.execute("""
             SELECT users.id, users.email, subscriptions.plan, subscriptions.status,
@@ -81,12 +82,14 @@ def _current_user(cs_session: Annotated[str | None, Cookie()] = None) -> dict:
             JOIN subscriptions ON subscriptions.user_id = users.id
             WHERE auth_sessions.token_hash = ?
         """, (token_hash,)).fetchone()
-        if row is None:
-            raise HTTPException(status_code=401, detail="Authentication required")
-        if row["expires_at"] <= _utc_now().isoformat():
+        if row is not None and row["expires_at"] <= _utc_now().isoformat():
             connection.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,))
-            raise HTTPException(status_code=401, detail="Session expired")
-        return dict(row)
+            expired = True
+    if row is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if expired:
+        raise HTTPException(status_code=401, detail="Session expired")
+    return dict(row)
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(credentials: Credentials, response: Response,
