@@ -1790,3 +1790,37 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .scanner-asset-copy { display:grid; gap:3px; min-width:0; }
 .scanner-asset-copy strong { color:#eaf2fa; font-size:11px; }
 .scanner-asset-copy small { color:var(--muted); font-size:9px; }
+
+
+/* Virtual portfolio identity and narrow-screen form polish */
+.portfolio-panel { grid-column: 1 / -1; width: 100%; max-width: 100%; }
+.portfolio-symbol-control { display:flex; align-items:center; gap:9px; min-width:0; }
+.portfolio-symbol-control input { flex:1; min-width:0; }
+.portfolio-symbol-logo, .portfolio-asset-logo {
+  position:relative; display:grid; place-items:center; flex:0 0 36px;
+  width:36px; height:36px; overflow:hidden; border-radius:50%;
+  border:1px solid rgba(67,224,174,.22); background:rgba(255,255,255,.06);
+}
+.portfolio-symbol-logo img, .portfolio-asset-logo img {
+  position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain;
+}
+#portfolio-symbol-fallback, .portfolio-asset-logo > span {
+  display:none; place-items:center; width:100%; height:100%;
+  color:#a8e9d2; font-size:13px; font-weight:900;
+}
+.portfolio-symbol-field > small { display:block; min-height:14px; margin-top:5px; color:var(--muted); font-size:10px; }
+.portfolio-asset-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.portfolio-asset-copy { display:grid; gap:3px; min-width:0; }
+.portfolio-asset-copy strong { color:#eaf3fb; font-size:12px; overflow-wrap:anywhere; }
+.portfolio-asset-copy small { color:var(--muted); font-size:10px; }
+.portfolio-asset-details { color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+.portfolio-asset-logo.logo-unavailable > span { display:grid; }
+@media (max-width:720px) {
+  .portfolio-panel { grid-column:1 / -1; }
+  .portfolio-form { grid-template-columns:minmax(0,1fr); }
+  .portfolio-form .field { width:100%; }
+  .portfolio-holding { grid-template-columns:minmax(0,1fr); align-items:start; }
+  .portfolio-holding-price { grid-column:1; grid-row:auto; }
+  .portfolio-remove { grid-column:1; grid-row:auto; justify-self:start; }
+  .portfolio-risk .section-heading { align-items:flex-start; flex-wrap:wrap; }
+}
