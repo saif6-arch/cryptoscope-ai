@@ -1587,3 +1587,13 @@ html[dir="rtl"] .workspace-quick-nav { direction: rtl; }
 }
 .strategy-card > p { font-size: 11px; line-height: 1.5; }
 .strategy-disclaimer { margin-top: 14px; font-size: 11px; }
+
+/* Trade plan */
+.trade-plan-panel{overflow:hidden}.trade-plan-status{display:inline-flex;padding:7px 11px;border:1px solid var(--border);border-radius:6px;color:var(--warning);background:var(--surface-2);font-size:11px;font-weight:800}
+.trade-plan-status[data-state="entry_zone"]{color:var(--accent);border-color:rgba(67,224,174,.35)}
+.trade-plan-status[data-state="no_setup"],.trade-plan-status[data-state="insufficient_data"]{color:var(--danger)}
+.trade-plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.trade-plan-grid>div{display:grid;gap:8px;min-height:70px;padding:13px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px}
+.trade-plan-grid span{color:var(--muted);font-size:10px}.trade-plan-grid strong{color:#e8eff8;font-size:13px;overflow-wrap:anywhere}
+.trade-plan-disclaimer{margin:15px 0 0;font-size:10px;line-height:1.6}
+@media(max-width:720px){.trade-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
