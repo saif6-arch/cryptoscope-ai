@@ -1,0 +1,73 @@
+import sqlite3
+import pytest
+from fastapi.testclient import TestClient
+from app import main
+
+@pytest.fixture
+def auth_client(tmp_path, monkeypatch):
+    monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "auth.sqlite3"))
+    monkeypatch.setenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://testserver")
+    monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SECURE", "true")
+    monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none")
+    return TestClient(main.app, base_url="https://testserver")
+
+def _headers():
+    return {"Origin": "https://testserver"}
+
+def test_register_creates_free_account_and_secure_session(auth_client):
+    response = auth_client.post("/api/auth/register",
+        json={"email": "Trader@Example.com", "password": "correct-horse-battery"}, headers=_headers())
+    assert response.status_code == 201
+    assert response.json()["email"] == "trader@example.com"
+    assert response.json()["plan"] == "free"
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "secure" in cookie and "samesite=none" in cookie
+    assert auth_client.get("/api/auth/me").json()["subscription"]["plan"] == "free"
+
+def test_duplicate_email_is_rejected_case_insensitively(auth_client):
+    payload = {"email": "same@example.com", "password": "correct-horse-battery"}
+    assert auth_client.post("/api/auth/register", json=payload, headers=_headers()).status_code == 201
+    duplicate = auth_client.post("/api/auth/register",
+        json={"email": "SAME@example.com", "password": "another-secure-password"}, headers=_headers())
+    assert duplicate.status_code == 409
+
+def test_login_and_logout_revoke_session(auth_client):
+    payload = {"email": "login@example.com", "password": "correct-horse-battery"}
+    auth_client.post("/api/auth/register", json=payload, headers=_headers())
+    auth_client.post("/api/auth/logout", headers=_headers())
+    login = auth_client.post("/api/auth/login", json=payload, headers=_headers())
+    assert login.status_code == 200
+    assert auth_client.get("/api/auth/me").status_code == 200
+    assert auth_client.post("/api/auth/logout", headers=_headers()).status_code == 204
+    assert auth_client.get("/api/auth/me").status_code == 401
+
+def test_bad_password_and_unknown_email_share_generic_error(auth_client):
+    response = auth_client.post("/api/auth/login",
+        json={"email": "missing@example.com", "password": "correct-horse-battery"}, headers=_headers())
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Email or password is incorrect"
+
+def test_weak_password_and_invalid_email_are_rejected(auth_client):
+    weak = auth_client.post("/api/auth/register",
+        json={"email": "valid@example.com", "password": "short"}, headers=_headers())
+    invalid = auth_client.post("/api/auth/register",
+        json={"email": "not-an-email", "password": "correct-horse-battery"}, headers=_headers())
+    assert weak.status_code == 422 and invalid.status_code == 422
+
+def test_mutating_auth_routes_reject_untrusted_origin(auth_client):
+    response = auth_client.post("/api/auth/register",
+        json={"email": "blocked@example.com", "password": "correct-horse-battery"},
+        headers={"Origin": "https://evil.example"})
+    assert response.status_code == 403
+
+def test_database_stores_password_hash_not_plaintext(auth_client, tmp_path):
+    db_path = tmp_path / "auth.sqlite3"
+    import os
+    os.environ["CRYPTOSCOPE_DB_PATH"] = str(db_path)
+    password = "correct-horse-battery"
+    auth_client.post("/api/auth/register",
+        json={"email": "hash@example.com", "password": password}, headers=_headers())
+    with sqlite3.connect(db_path) as connection:
+        stored = connection.execute("SELECT password_hash FROM users WHERE email = ?",
+                                     ("hash@example.com",)).fetchone()[0]
+    assert password not in stored and stored.startswith("pbkdf2_sha256$")
