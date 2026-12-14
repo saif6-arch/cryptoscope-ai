@@ -75,5 +75,6 @@ def test_google_sign_in_is_disabled_without_provider_configuration(auth_client, 
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     monkeypatch.delenv("GOOGLE_REDIRECT_URI", raising=False)
+    monkeypatch.delenv("CRYPTOSCOPE_SESSION_SECRET", raising=False)
     response = auth_client.get("/api/auth/google/start")
     assert response.status_code == 503
