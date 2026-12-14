@@ -1641,3 +1641,15 @@ html[dir="rtl"] .six-asset-card:hover .six-asset-arrow { transform: scaleX(-1) t
 @media(max-width: 1050px) { .six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media(max-width: 760px) { .six-assets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media(max-width: 480px) { .six-assets-grid { grid-template-columns: 1fr; gap: 9px; } .six-asset-card { min-height: 124px; padding: 14px 15px; gap: 12px; } .six-asset-price { font-size: 19px; } .six-asset-watchlist .section-heading { align-items: flex-start; } .six-asset-watchlist .section-heading .secondary-button { min-height: 38px; white-space: nowrap; } }
+
+
+/* Searchable exchange-backed trading-pair picker */
+.pair-search-field { flex: 1.35; min-width: 175px; }
+.symbol-field { flex: 1.65; min-width: 205px; }
+.pair-picker-status { min-height: 12px; color: var(--muted); font-size: 9px; font-weight: 500; letter-spacing: 0; }
+@media (max-width: 720px) {
+  .pair-search-field, .symbol-field { flex-basis: calc(50% - 8px); }
+}
+@media (max-width: 420px) {
+  .pair-search-field, .symbol-field { flex-basis: 100%; }
+}

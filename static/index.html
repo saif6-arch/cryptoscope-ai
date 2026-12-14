@@ -8,11 +8,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Intelligence Terminal</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261214-watchlist-polish2">
+  <link rel="stylesheet" href="/static/style.css?v=20261214-pair-picker1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-sixassets1"></script>
-  <script defer src="/static/app.js?v=20261214-watchlist-polish2"></script>
+  <script defer src="/static/app.js?v=20261214-pair-picker1"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -70,9 +70,16 @@
       </section>
 
       <section class="market-toolbar panel" aria-label="Analysis settings">
+        <label class="field pair-search-field">
+          <span>SEARCH PAIRS</span>
+          <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
+        </label>
         <label class="field symbol-field">
-          <span>TRADING PAIR</span>
-          <input id="symbol" value="BTCUSDT" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Trading pair">
+          <span>CHOOSE TRADING PAIR</span>
+          <select id="symbol" aria-label="Choose trading pair">
+            <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
+          </select>
+          <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
         </label>
         <label class="field">
           <span>TIMEFRAME</span>
