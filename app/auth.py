@@ -1,4 +1,4 @@
-"Cookie-based account authentication and Free-plan provisioning.
+"""Cookie-based account authentication and Free-plan provisioning.
 
 SQLite is a development foundation; production requires durable database storage
 and operational controls before real customer accounts are enabled.
