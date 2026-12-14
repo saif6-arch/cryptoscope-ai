@@ -94,11 +94,15 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
 
     # Additional decision-support layer. This does not alter the established
     # technical score or its weights; it describes agreement, regime and risk.
-    directional = [value for value in components.values() if value >= 55 or value <= 45]
+    # Only directional evidence contributes to directional agreement.
+    # Volume is participation/confirmation context and volatility is risk context;
+    # neither should cast a bullish or bearish vote.
+    directional_keys = ("trend", "momentum", "structure")
+    directional = [components[key] for key in directional_keys if key in components]
     bullish_votes = sum(value >= 55 for value in directional)
     bearish_votes = sum(value <= 45 for value in directional)
     aligned_votes = max(bullish_votes, bearish_votes)
-    agreement = round((aligned_votes / len(components)) * 100)
+    agreement = round((aligned_votes / len(directional)) * 100) if directional else 0
     if agreement >= 80:
         signal_quality = "High alignment"
     elif agreement >= 60:
@@ -139,14 +143,15 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
                            "trend_strength": "Strong" if (adx or 0) >= 25 else "Developing",
                            "range_high": resistance, "range_low": support},
         "score_breakdown": {"components": components, "weights": weights,
-                            "method": "Weighted technical confluence; component values are directional context, not probabilities."},
+                            "method": "Weighted technical confluence; volume and volatility are confirmation/risk context, not directional votes."},
         "signal_quality": {
             "label": signal_quality,
             "agreement_percent": agreement,
             "dominant_direction": dominant_direction,
             "bullish_components": bullish_votes,
             "bearish_components": bearish_votes,
-            "components_evaluated": len(components),
+            "components_evaluated": len(directional),
+            "directional_components": list(directional_keys),
             "meaning": "Measures agreement among technical components; it is not a probability of success.",
         },
         "regime_analysis": {
