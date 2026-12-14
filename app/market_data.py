@@ -19,6 +19,8 @@ from .config import (
 )
 
 _cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
+STALE_MARKET_CACHE_SECONDS = 600
+_REQUEST_SEMAPHORE = asyncio.Semaphore(8)
 
 
 class MarketDataError(RuntimeError):
@@ -69,6 +71,7 @@ async def _get(
     params: dict[str, Any],
     market: str,
     exchange: str = "binance",
+    stale_if_error: bool = False,
 ) -> Any:
     if exchange == "bybit":
         base_url = BYBIT_BASE_URL
@@ -90,11 +93,14 @@ async def _get(
         return cached[1]
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            response = await client.get(f"{base_url}{path}", params=params)
-            response.raise_for_status()
-            data = response.json()
+        async with _REQUEST_SEMAPHORE:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0))) as client:
+                response = await client.get(f"{base_url}{path}", params=params)
+                response.raise_for_status()
+                data = response.json()
     except (httpx.HTTPError, ValueError) as exc:
+        if stale_if_error and cached and now - cached[0] <= STALE_MARKET_CACHE_SECONDS:
+            return cached[1]
         raise MarketDataError(
             f"Unable to retrieve valid market data from {exchange}"
         ) from exc
@@ -287,6 +293,7 @@ async def ticker(
             {"instId": inst_id},
             market,
             exchange="okx",
+            stale_if_error=True,
         )
         if not isinstance(data, dict) or data.get("code") != "0":
             raise MarketDataError("Invalid OKX ticker response")
@@ -341,8 +348,10 @@ async def market_instruments(
         info_path = "/fapi/v1/exchangeInfo" if futures else "/api/v3/exchangeInfo"
         ticker_path = "/fapi/v1/ticker/24hr" if futures else "/api/v3/ticker/24hr"
 
-        info = await _get(info_path, {}, market)
-        prices = await _get(ticker_path, {}, market)
+        info, prices = await asyncio.gather(
+            _get(info_path, {}, market, stale_if_error=True),
+            _get(ticker_path, {}, market, stale_if_error=True),
+        )
 
         for item in info.get("symbols", []):
             if (
@@ -373,6 +382,7 @@ async def market_instruments(
                 params,
                 market,
                 exchange="bybit",
+                stale_if_error=True,
             )
 
             if not isinstance(data, dict) or data.get("retCode") != 0:
@@ -401,6 +411,7 @@ async def market_instruments(
             {"category": category},
             market,
             exchange="bybit",
+            stale_if_error=True,
         )
         if not isinstance(data, dict) or data.get("retCode") != 0:
             raise MarketDataError("Invalid Bybit tickers response")
@@ -419,6 +430,7 @@ async def market_instruments(
             {"instType": inst_type},
             market,
             exchange="okx",
+            stale_if_error=True,
         )
         if not isinstance(info, dict) or info.get("code") != "0":
             raise MarketDataError("Invalid OKX instruments response")
