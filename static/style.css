@@ -1863,3 +1863,5 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .portfolio-symbol-control { gap: 7px; }
 .portfolio-symbol-field > small { line-height: 1.4; }
+
+/* Portfolio coin select enhancement verified in PR #24. */
