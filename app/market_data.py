@@ -293,7 +293,6 @@ async def ticker(
             {"instId": inst_id},
             market,
             exchange="okx",
-            stale_if_error=True,
         )
         if not isinstance(data, dict) or data.get("code") != "0":
             raise MarketDataError("Invalid OKX ticker response")
