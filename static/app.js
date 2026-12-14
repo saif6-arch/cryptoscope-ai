@@ -480,7 +480,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
-const SIX_ASSET_SYMBOLS = ["ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
+const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
 let sixAssetRefreshTimer = null;
 let sixAssetRefreshInFlight = false;
 
@@ -489,7 +489,7 @@ async function refreshSixAssetWatchlist() {
   sixAssetRefreshInFlight = true;
   const status = byId("six-assets-status");
   const grid = byId("six-assets-grid");
-  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات الست..." : "Refreshing six live asset prices…";
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات السبع..." : "Refreshing seven live asset prices…";
   try {
     const query = new URLSearchParams({
       symbols: SIX_ASSET_SYMBOLS.join(","),
@@ -546,12 +546,12 @@ async function refreshSixAssetWatchlist() {
       grid.append(button);
     });
     if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحديث ${data.items.length} من 6 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
+      ? `تم تحديث ${data.items.length} من 7 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
       : `${data.items.length} of 6 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
   } catch (error) {
     if (status) status.textContent = currentLanguage === "ar"
       ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
-      : "Unable to refresh the six-asset list. It will retry automatically.";
+      : "Unable to refresh the seven-asset list. It will retry automatically.";
   } finally {
     sixAssetRefreshInFlight = false;
   }
