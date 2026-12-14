@@ -1877,7 +1877,6 @@ function updatePortfolioSymbolPreview() {
 }
 byId("portfolio-symbol").addEventListener("input", updatePortfolioSymbolPreview);
 byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
-byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
 updatePortfolioSymbolPreview();
 
 function setPortfolioStatus(text, isError = false) {
