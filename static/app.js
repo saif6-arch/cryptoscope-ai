@@ -480,7 +480,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
-const SIX_ASSET_SYMBOLS = ["ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
+const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
 let sixAssetRefreshTimer = null;
 let sixAssetRefreshInFlight = false;
 
@@ -489,7 +489,7 @@ async function refreshSixAssetWatchlist() {
   sixAssetRefreshInFlight = true;
   const status = byId("six-assets-status");
   const grid = byId("six-assets-grid");
-  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات الست..." : "Refreshing six live asset prices…";
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات السبع..." : "Refreshing seven live asset prices…";
   try {
     const query = new URLSearchParams({
       symbols: SIX_ASSET_SYMBOLS.join(","),
@@ -504,30 +504,54 @@ async function refreshSixAssetWatchlist() {
       button.type = "button";
       button.className = "six-asset-card";
       button.dataset.symbol = item.symbol;
-      button.setAttribute("aria-label", `${item.symbol}: ${format(item.price)}`);
-      const symbol = document.createElement("strong");
+      button.setAttribute("aria-label", item.symbol + ": " + format(item.price));
+      const heading = document.createElement("span");
+      heading.className = "six-asset-heading";
+      const identity = document.createElement("span");
+      identity.className = "six-asset-identity";
+      const symbol = document.createElement("span");
       symbol.className = "six-asset-symbol";
-      symbol.textContent = item.symbol.replace("USDT", "");
+      symbol.textContent = item.symbol.replace("USDT", "").slice(0, 1);
+      symbol.setAttribute("aria-hidden", "true");
+      const labels = document.createElement("span");
+      labels.className = "six-asset-labels";
+      const name = document.createElement("strong");
+      name.className = "six-asset-name";
+      name.textContent = item.symbol.replace("USDT", "");
       const pair = document.createElement("span");
       pair.className = "six-asset-pair";
-      pair.textContent = item.symbol;
+      pair.textContent = "/ USDT";
+      labels.append(name, pair);
+      identity.append(symbol, labels);
+      const arrow = document.createElement("span");
+      arrow.className = "six-asset-arrow";
+      arrow.textContent = "↗";
+      arrow.setAttribute("aria-hidden", "true");
+      heading.append(identity, arrow);
       const price = document.createElement("strong");
       price.className = "six-asset-price";
       price.textContent = format(item.price);
+      const footer = document.createElement("span");
+      footer.className = "six-asset-footer";
       const change = document.createElement("span");
       const changeValue = Number(item.change24h);
-      change.className = "six-asset-change " + (changeValue > 0 ? "positive" : changeValue < 0 ? "negative" : "");
-      change.textContent = `${changeValue > 0 ? "+" : ""}${changeValue.toFixed(2)}% · 24h`;
-      button.append(symbol, pair, price, change);
+      const direction = changeValue > 0 ? "positive" : changeValue < 0 ? "negative" : "flat";
+      change.className = "six-asset-change " + direction;
+      change.textContent = (changeValue > 0 ? "+" : "") + changeValue.toFixed(2) + "%";
+      const period = document.createElement("span");
+      period.className = "six-asset-period";
+      period.textContent = currentLanguage === "ar" ? "تغير 24 ساعة" : "24H CHANGE";
+      footer.append(change, period);
+      button.append(heading, price, footer);
       grid.append(button);
     });
     if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحديث ${data.items.length} من 6 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
-      : `${data.items.length} of 6 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+      ? `تم تحديث ${data.items.length} من 7 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
+      : `${data.items.length} of 7 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
   } catch (error) {
     if (status) status.textContent = currentLanguage === "ar"
       ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
-      : "Unable to refresh the six-asset list. It will retry automatically.";
+      : "Unable to refresh the seven-asset list. It will retry automatically.";
   } finally {
     sixAssetRefreshInFlight = false;
   }
@@ -1541,10 +1565,10 @@ function applyIntelligenceLanguage(lang) {
   const watchlist = byId("six-asset-watchlist");
   if (watchlist) {
     watchlist.querySelector(".eyebrow").textContent = ar ? "قائمة متابعة متعددة العملات" : "MULTI-ASSET SPOT WATCHLIST";
-    watchlist.querySelector("h2").textContent = ar ? "متابعة 6 عملات" : "Six-Asset Watchlist";
+    watchlist.querySelector("h2").textContent = ar ? "متابعة 7 عملات" : "Seven-Asset Watchlist";
     watchlist.querySelector(".section-description").textContent = ar
-      ? "أسعار مباشرة وتغير 24 ساعة لستة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
-      : "Live prices and 24h changes for six major USDT markets. Select any asset to open its full analysis and trade plan.";
+      ? "أسعار مباشرة وتغير 24 ساعة لسبعة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
+      : "Live prices and 24h changes for seven major USDT markets. Select any asset to open its full analysis and trade plan.";
     watchlist.querySelector("#six-assets-refresh").textContent = ar ? "تحديث الأسعار" : "Refresh prices";
     watchlist.querySelector(".six-assets-note").textContent = ar
       ? "هذه قائمة متابعة فقط؛ لا يوجد ضمان لانخفاض التذبذب. مستويات التحليل مرجعية فنية وليست تعليمات أو ضمانات."
