@@ -8,11 +8,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Intelligence Terminal</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261214-pair-picker1">
+  <link rel="stylesheet" href="/static/style.css?v=20261214-portfolio1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-  <script defer src="/static/config.js?v=20261214-sixassets1"></script>
-  <script defer src="/static/app.js?v=20261214-pair-picker1"></script>
+  <script defer src="/static/config.js?v=20261214-portfolio1"></script>
+  <script defer src="/static/app.js?v=20261214-portfolio1"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -491,11 +491,40 @@
           </div>
         </article>
 
-        <article class="panel future-card" id="portfolio">
-          <p class="eyebrow">RISK MANAGEMENT</p>
-          <h3>Portfolio Intelligence</h3>
-          <p>Portfolio tracking is on the roadmap. No exchange account, live positions or trading orders are connected in this version.</p>
-          <span class="module-status">ROADMAP · NOT CONNECTED</span>
+        <article class="panel section-panel portfolio-panel" id="portfolio">
+          <div class="section-heading portfolio-heading">
+            <div><p class="eyebrow">RISK MANAGEMENT</p><h3>Virtual Portfolio</h3></div>
+            <span class="module-status portfolio-local-badge">SAVED IN THIS BROWSER</span>
+          </div>
+          <p class="section-description portfolio-description">Track a simulated portfolio using public market prices. Nothing is sent to an exchange.</p>
+          <form id="portfolio-form" class="portfolio-form">
+            <label class="field"><span id="portfolio-symbol-label">TRADING PAIR</span><input id="portfolio-symbol" type="text" maxlength="20" value="BTCUSDT" autocomplete="off" required></label>
+            <label class="field"><span id="portfolio-quantity-label">QUANTITY</span><input id="portfolio-quantity" type="number" min="0.00000001" step="any" placeholder="0.25" required></label>
+            <label class="field"><span id="portfolio-entry-label">AVERAGE BUY PRICE (USDT)</span><input id="portfolio-entry" type="number" min="0.00000001" step="any" placeholder="65000" required></label>
+            <button id="portfolio-add" class="primary-button" type="submit">Add to portfolio</button>
+          </form>
+          <p id="portfolio-status" class="muted portfolio-status" role="status" aria-live="polite">Add your first simulated holding to get started.</p>
+          <div class="portfolio-metrics">
+            <div><span id="portfolio-value-label">CURRENT VALUE</span><strong id="portfolio-current-value">—</strong></div>
+            <div><span id="portfolio-cost-label">COST BASIS</span><strong id="portfolio-cost-value">—</strong></div>
+            <div><span id="portfolio-pnl-label">UNREALIZED P&amp;L</span><strong id="portfolio-pnl-value">—</strong></div>
+            <div><span id="portfolio-return-label">TOTAL RETURN</span><strong id="portfolio-return-value">—</strong></div>
+          </div>
+          <div class="portfolio-holdings-wrap">
+            <div class="section-heading"><h4 id="portfolio-holdings-title">Your holdings</h4><button id="portfolio-refresh" class="secondary-button" type="button">Refresh prices</button></div>
+            <div id="portfolio-holdings" class="portfolio-holdings"><p class="muted">No holdings yet.</p></div>
+          </div>
+          <div class="portfolio-risk">
+            <div class="section-heading"><div><p class="eyebrow">PORTFOLIO RISK SNAPSHOT</p><h4 id="portfolio-risk-title">Concentration &amp; market exposure</h4></div><strong id="portfolio-risk-level">—</strong></div>
+            <div class="portfolio-risk-grid">
+              <div><span id="portfolio-assets-label">ASSETS</span><strong id="portfolio-assets">—</strong></div>
+              <div><span id="portfolio-largest-label">LARGEST HOLDING</span><strong id="portfolio-largest">—</strong></div>
+              <div><span id="portfolio-top3-label">TOP 3 CONCENTRATION</span><strong id="portfolio-top3">—</strong></div>
+              <div><span id="portfolio-move-label">WEIGHTED 24H MOVE</span><strong id="portfolio-move">—</strong></div>
+            </div>
+            <p id="portfolio-risk-note" class="muted">Risk indicators are simple portfolio concentration and 24h market-move estimates, not a forecast or a full volatility model.</p>
+          </div>
+          <p class="muted data-caveat portfolio-disclaimer">Simulated holdings only. Data is saved in this browser; clearing browser storage removes it. No exchange account, wallet, or trading orders are connected.</p>
         </article>
 
       </section>
