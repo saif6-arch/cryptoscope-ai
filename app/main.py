@@ -321,6 +321,34 @@ async def api_order_book(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/ticker", tags=["market data"])
+async def live_ticker(
+    symbol: str = "BTCUSDT",
+    market: str = "spot",
+    exchange: str = "binance",
+):
+    """Return a fresh public venue ticker with an explicit server timestamp."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, "1h", market, exchange)
+    try:
+        data = await ticker(normalized, market, exchange=exchange)
+        price = float(data["lastPrice"])
+        change = float(data["priceChangePercent"])
+        if not __import__("math").isfinite(price) or price <= 0 or not __import__("math").isfinite(change):
+            raise ValueError("Invalid ticker values")
+    except (MarketDataError, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Live market price is temporarily unavailable") from exc
+    return {
+        "symbol": normalized,
+        "price": price,
+        "change24h": change,
+        "exchange": exchange,
+        "market": market,
+        "source": exchange,
+        "asOf": __import__("time").time(),
+    }
+
+
 @app.get("/api/markets", tags=["market data"])
 async def markets(
     symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT",
