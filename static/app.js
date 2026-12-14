@@ -102,12 +102,35 @@ function updateChartIndicators(candles) {
 }
 
 async function fetchJson(url) {
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
-  let payload;
-  try { payload = await response.json(); }
-  catch { throw new Error("The server returned an invalid response."); }
-  if (!response.ok) throw new Error(payload.detail || `Request failed (${response.status}).`);
-  return payload;
+  const retryableStatuses = new Set([502, 503, 520, 521, 522, 523, 524]);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response;
+    try {
+      response = await fetch(url, { headers: { Accept: "application/json" } });
+    } catch {
+      if (attempt === 0) {
+        await new Promise(resolve => window.setTimeout(resolve, 700));
+        continue;
+      }
+      throw new Error(message("Market data service is temporarily unavailable. Please try again."));
+    }
+    let payload = null;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      try { payload = await response.json(); } catch { payload = null; }
+    }
+    if (response.ok && payload !== null) return payload;
+    if (attempt === 0 && retryableStatuses.has(response.status)) {
+      await new Promise(resolve => window.setTimeout(resolve, 900));
+      continue;
+    }
+    if (payload?.detail && response.status < 500) throw new Error(payload.detail);
+    if (retryableStatuses.has(response.status) || !payload) {
+      throw new Error(message("Market data service is temporarily unavailable. Please try again."));
+    }
+    throw new Error(message("The server could not complete this request. Please try again."));
+  }
+  throw new Error(message("Market data service is temporarily unavailable. Please try again."));
 }
 
 function renderConfluence(data) {
@@ -282,7 +305,7 @@ function renderStrategyAnalysis(analysis) {
   };
 
   byId("strategy-disclaimer").textContent =
-    analysis?.disclaimer || t.disclaimer;
+    ar ? t.disclaimer : (analysis?.disclaimer || t.disclaimer);
   root.replaceChildren();
 
   let entries = [];
@@ -308,7 +331,8 @@ function renderStrategyAnalysis(analysis) {
     heading.className = "strategy-card-heading";
 
     const name = document.createElement("h3");
-    name.textContent = item.name || key;
+    const strategyNames = ar ? {scalping:"المضاربة السريعة",intraday:"التداول اليومي",swing:"التداول متوسط المدى"} : {scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
+    name.textContent = strategyNames[key] || item.name || key;
     heading.append(name);
 
     const status = document.createElement("span");
@@ -480,7 +504,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
-const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
+const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT", "DOGEUSDT", "LINKUSDT"];
 let sixAssetRefreshTimer = null;
 let sixAssetRefreshInFlight = false;
 
@@ -489,7 +513,7 @@ async function refreshSixAssetWatchlist() {
   sixAssetRefreshInFlight = true;
   const status = byId("six-assets-status");
   const grid = byId("six-assets-grid");
-  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات السبع..." : "Refreshing seven live asset prices…";
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات التسع..." : "Refreshing nine live asset prices…";
   try {
     const query = new URLSearchParams({
       symbols: SIX_ASSET_SYMBOLS.join(","),
@@ -526,7 +550,7 @@ async function refreshSixAssetWatchlist() {
       const name = document.createElement("strong");
       name.className = "six-asset-name";
       const baseSymbol = coinBaseSymbol(item.symbol);
-      name.textContent = COIN_DISPLAY_NAMES[baseSymbol] || baseSymbol;
+      name.textContent = coinDisplayName(baseSymbol);
       const pair = document.createElement("span");
       pair.className = "six-asset-pair";
       pair.textContent = "/ USDT";
@@ -554,9 +578,10 @@ async function refreshSixAssetWatchlist() {
       button.append(heading, price, footer);
       grid.append(button);
     });
+    const unavailableCount = Array.isArray(data.unavailable) ? data.unavailable.length : Math.max(0, 9 - data.items.length);
     if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحديث ${data.items.length} من 7 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
-      : `${data.items.length} of 7 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+      ? `تم تحديث ${data.items.length} من 9 أزواج · ${unavailableCount ? `تعذر تحميل ${unavailableCount}` : "كل الأسعار متاحة"} · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
+      : `${data.items.length} of 9 pairs updated · ${unavailableCount} unavailable · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
   } catch (error) {
     if (status) status.textContent = currentLanguage === "ar"
       ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
@@ -709,7 +734,7 @@ async function refreshScanner() {
       logoWrap.append(logo);
       const label = document.createElement("strong");
       const base = coinBaseSymbol(item.symbol);
-      label.textContent = COIN_DISPLAY_NAMES[base] || base;
+      label.textContent = coinDisplayName(base);
       const pair = document.createElement("small");
       pair.textContent = item.symbol;
       const copy = document.createElement("span");
@@ -733,7 +758,9 @@ async function refreshScanner() {
       row.append(cell);
       body.append(row);
     }
-    byId("scanner-status").textContent = `${data.successful} of ${data.requested} markets loaded · ${data.failed} unavailable.`;
+    byId("scanner-status").textContent = currentLanguage === "ar"
+      ? `تم تحميل ${data.successful} من ${data.requested} أسواق · ${data.failed} غير متاح.`
+      : `${data.successful} of ${data.requested} markets loaded · ${data.failed} unavailable.`;
   } catch (error) {
     byId("scanner-status").textContent = message(error.message || "Scanner unavailable.");
   } finally {
@@ -769,17 +796,22 @@ const COIN_DISPLAY_NAMES = {
   USDT: "Tether", BERA: "Berachain", APT: "Aptos", EGLD: "MultiversX",
   IOTA: "IOTA", FLOW: "Flow", HBAR: "Hedera", XMR: "Monero"
 };
+const COIN_DISPLAY_NAMES_AR = {
+  BTC: "بيتكوين", ETH: "إيثيريوم", BNB: "باينانس كوين", SOL: "سولانا", XRP: "ريبل",
+  ADA: "كاردانو", LTC: "لايتكوين", DOGE: "دوجكوين", LINK: "تشين لينك"
+};
 function coinBaseSymbol(pair) {
   const clean = String(pair || "").toUpperCase();
   return clean.endsWith("USDT") ? clean.slice(0, -4) : clean.replace(/[^A-Z0-9]/g, "");
 }
+function coinDisplayName(pair) {
+  const base = coinBaseSymbol(pair);
+  if (currentLanguage === "ar") return COIN_DISPLAY_NAMES_AR[base] || COIN_DISPLAY_NAMES[base] || base;
+  return COIN_DISPLAY_NAMES[base] || base;
+}
 function coinLogoUrl(pair) {
   const base = coinBaseSymbol(pair).toLowerCase();
   return base ? `https://assets.coincap.io/assets/icons/${base}@2x.png` : "";
-}
-function coinDisplayName(pair) {
-  const base = coinBaseSymbol(pair);
-  return COIN_DISPLAY_NAMES[base] || base;
 }
 function renderCoinPicker(options, selectedSymbol) {
   const trigger = byId("coin-picker-trigger");
@@ -793,7 +825,7 @@ function renderCoinPicker(options, selectedSymbol) {
   currentLogo.src = coinLogoUrl(base);
   currentLogo.alt = "";
   currentLogo.style.display = "";
-  byId("coin-picker-current-name").textContent = COIN_DISPLAY_NAMES[base] || base;
+  byId("coin-picker-current-name").textContent = coinDisplayName(base);
   byId("coin-picker-current-pair").textContent = `${base} / ${quote} · ${selected.symbol}`;
   menu.replaceChildren();
   options.forEach(item => {
@@ -814,7 +846,7 @@ function renderCoinPicker(options, selectedSymbol) {
     const copy = document.createElement("span");
     copy.className = "coin-picker-option-copy";
     const name = document.createElement("strong");
-    name.textContent = COIN_DISPLAY_NAMES[item.baseAsset || coinBaseSymbol(item.symbol)] || item.baseAsset || coinDisplayName(item.symbol);
+    name.textContent = coinDisplayName(item.baseAsset || item.symbol);
     const pair = document.createElement("small");
     pair.textContent = `${item.baseAsset || coinBaseSymbol(item.symbol)} / ${item.quoteAsset || "USDT"} · ${item.symbol}`;
     copy.append(name, pair);
@@ -1041,7 +1073,7 @@ async function loadGlobalMarket() {
         const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
         const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
         return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">${(item.baseAsset || symbol.replace(/USDT$/, "")).slice(0, 2)}</span><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${COIN_DISPLAY_NAMES[item.baseAsset || symbol.replace(/USDT$/, "")] || item.baseAsset || symbol.replace(/USDT$/, "")}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
+          <td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">${(item.baseAsset || symbol.replace(/USDT$/, "")).slice(0, 2)}</span><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${coinDisplayName(item.baseAsset || symbol.replace(/USDT$/, ""))}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
           <td>${format(item.price)}</td>
           <td class="${changeClass}">${changeText}</td>
           <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
@@ -1230,12 +1262,14 @@ async function loadMarketBreadth() {
     };
     renderList("breadth-leaders", data.leaders || []);
     renderList("breadth-laggards", data.laggards || []);
-    status.textContent = `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات 24 ساعة" : "24h venue data"}`;
+    status.textContent = currentLanguage === "ar"
+      ? `${Number(data.universeSize).toLocaleString("ar-EG")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
+      : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · 24h venue data`;
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;
   } catch (error) {
-    status.textContent = error.message || "Market breadth unavailable.";
+    status.textContent = error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable.");
   }
 }
 
@@ -1250,11 +1284,11 @@ async function loadDerivativesAndBook() {
       const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`));
       byId("funding-rate").textContent = `${(Number(data.fundingRate) * 100).toFixed(4)}%`;
       byId("funding-rate").className = Number(data.fundingRate) >= 0 ? "positive" : "negative";
-      byId("funding-next").textContent = data.nextFundingTime ? `${currentLanguage === "ar" ? "التمويل التالي" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString()}` : "Next funding: —";
+      byId("funding-next").textContent = data.nextFundingTime ? `${currentLanguage === "ar" ? "التمويل التالي" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString()}` : (currentLanguage === "ar" ? "التمويل التالي: —" : "Next funding: —");
       byId("open-interest").textContent = globalVolumeFormat.format(Number(data.openInterest));
       byId("open-interest-unit").textContent = data.openInterestUnit || "Venue-native units";
       byId("mark-price").textContent = data.markPrice == null ? "—" : format(data.markPrice);
-      byId("index-price").textContent = data.indexPrice == null ? "Index: unavailable" : `Index: ${format(data.indexPrice)}`;
+      byId("index-price").textContent = data.indexPrice == null ? (currentLanguage === "ar" ? "المؤشر: غير متاح" : "Index: unavailable") : `${currentLanguage === "ar" ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
       byId("derivatives-status").textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات عامة مباشرة" : "Public venue data"}`;
     } catch (error) {
       byId("derivatives-status").textContent = error.message || "Derivatives data unavailable.";
@@ -1550,6 +1584,31 @@ const uiTranslations = {
     ".hero-banner .eyebrow": "رؤية السوق بالبيانات",
     ".hero-banner h2": "راقب السوق.<br><span>وافهم الإشارات.</span>",
     ".hero-content > p:last-child": "استكشف حركة السوق من خلال تحليل فني واضح وإشارات منظمة وسياق لإدارة المخاطر.",
+    "#strategy-intelligence .eyebrow": "ذكاء الاستراتيجيات",
+    "#strategy-intelligence h2": "تحليل استراتيجيات التداول",
+    "#strategy-intelligence .section-caption": "مضاربة سريعة · تداول يومي · تداول متوسط المدى",
+    "#strategy-disclaimer": "التقييمات تقيس توافق الأدلة وليست احتمالات ربح أو تعليمات تداول.",
+    "#trade-plan .eyebrow": "إعداد الصفقة",
+    "#trade-plan h2": "خطة التداول",
+    "#trade-plan .section-caption": "الدخول · وقف الخسارة · الأهداف",
+    "#trade-plan-status": "شغّل التحليل لحساب خطة التداول.",
+    "#trade-plan-reason": "تُحسب المستويات من القمم والقيعان الأخيرة ومتوسط المدى الحقيقي.",
+    ".trade-plan-grid > div:nth-child(1) span": "الاتجاه",
+    ".trade-plan-grid > div:nth-child(2) span": "الدعم",
+    ".trade-plan-grid > div:nth-child(3) span": "المقاومة",
+    ".trade-plan-grid > div:nth-child(4) span": "منطقة الدخول",
+    ".trade-plan-grid > div:nth-child(5) span": "وقف الخسارة",
+    ".trade-plan-grid > div:nth-child(6) span": "الهدف الأول",
+    ".trade-plan-grid > div:nth-child(7) span": "الهدف الثاني",
+    ".trade-plan-grid > div:nth-child(8) span": "العائد إلى المخاطرة",
+    "#trade-plan-disclaimer": "سيناريو تقديري فقط؛ لا يتم تنفيذ أوامر تداول تلقائيًا.",
+    "#asset-back": "← العودة إلى سوق العملات",
+    "#chart-fit": "ملاءمة الرسم",
+    "#analysis .intelligence-breakdown .eyebrow": "نموذج متعدد العوامل",
+    "#analysis .intelligence-breakdown h3": "توافق الإشارات",
+    "#analysis .context-strip > div:nth-child(1) span": "ATR إلى السعر",
+    "#analysis .context-strip > div:nth-child(2) span": "موضع النطاق",
+    "#analysis .context-strip > div:nth-child(3) span": "قوة الاتجاه",
     ".pair-search-field span": "ابحث عن زوج",
     ".symbol-field span": "اختار زوج التداول",
     ".market-toolbar .field:nth-of-type(3) span": "الإطار الزمني",
@@ -1756,7 +1815,9 @@ function message(key) {
       "Chart library unavailable": "مكتبة الرسم البياني غير متاحة",
       "Candlestick chart": "الرسم البياني للشموع",
       "Awaiting analysis": "في انتظار التحليل",
-      "Scanner has not run yet.": "لم يتم تشغيل الماسح بعد."
+      "Scanner has not run yet.": "لم يتم تشغيل الماسح بعد.",
+      "Market data service is temporarily unavailable. Please try again.": "خدمة بيانات السوق غير متاحة مؤقتًا؛ ستتم إعادة المحاولة، حاول بعد لحظات.",
+      "The server could not complete this request. Please try again.": "تعذر على الخادم إكمال الطلب. حاول مرة أخرى بعد قليل."
     },
     en: {}
   };
@@ -1845,11 +1906,11 @@ function syncPortfolioPairOptions(options = []) {
     const symbol = String(item.symbol || "").toUpperCase();
     if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
     const base = item.baseAsset || coinBaseSymbol(symbol);
-    unique.set(symbol, `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`);
+    unique.set(symbol, `${coinDisplayName(base)} · ${symbol}`);
   });
   if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
     const base = coinBaseSymbol(current);
-    unique.set(current, `${COIN_DISPLAY_NAMES[base] || base} · ${current}`);
+    unique.set(current, `${coinDisplayName(base)} · ${current}`);
   }
   const placeholder = document.createElement("option");
   placeholder.value = "";
@@ -1877,7 +1938,7 @@ function updatePortfolioSymbolPreview() {
   if (!input || !image || !fallback || !label) return;
   const symbol = input.value.trim().toUpperCase().replace(/\\s+/g, "");
   const base = coinBaseSymbol(symbol);
-  const name = COIN_DISPLAY_NAMES[base] || base || (currentLanguage === "ar" ? "اختر العملة" : "Choose an asset");
+  const name = (base ? coinDisplayName(base) : (currentLanguage === "ar" ? "اختر العملة" : "Choose an asset"));
   label.textContent = base ? `${name} · ${symbol}` : name;
   fallback.textContent = (base || "?").slice(0, 1);
   image.onerror = () => { image.style.display = "none"; fallback.style.display = "grid"; };
@@ -2074,6 +2135,15 @@ function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
   const pairSearch = byId("pair-search");
   if (pairSearch) pairSearch.placeholder = ar ? "ابحث باسم العملة أو الرمز" : "Search symbol or coin";
+  const marketSelect = byId("market");
+  if (marketSelect) Array.from(marketSelect.options).forEach(option => {
+    option.textContent = ar ? ({spot:"السوق الفوري",futures:"العقود الآجلة"}[option.value] || option.value) : ({spot:"Spot",futures:"Futures"}[option.value] || option.value);
+  });
+  const strategySelect = byId("strategy");
+  if (strategySelect) Array.from(strategySelect.options).forEach(option => {
+    const labels = ar ? {all:"كل الاستراتيجيات",scalping:"مضاربة سريعة",intraday:"تداول يومي",swing:"تداول متوسط المدى"} : {all:"All strategies",scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
+    option.textContent = labels[option.value] || option.value;
+  });
   const pairStatus = byId("pair-picker-status");
   if (pairStatus) pairStatus.textContent = ar ? "اختر زوجًا من الأزواج المتاحة" : "Choose from available trading pairs";
   const portfolioLabels = {
@@ -2130,10 +2200,10 @@ function applyIntelligenceLanguage(lang) {
   const watchlist = byId("six-asset-watchlist");
   if (watchlist) {
     watchlist.querySelector(".eyebrow").textContent = ar ? "قائمة متابعة متعددة العملات" : "MULTI-ASSET SPOT WATCHLIST";
-    watchlist.querySelector("h2").textContent = ar ? "متابعة 7 عملات" : "Seven-Asset Watchlist";
+    watchlist.querySelector("h2").textContent = ar ? "متابعة 9 عملات" : "Nine-Asset Watchlist";
     watchlist.querySelector(".section-description").textContent = ar
-      ? "أسعار مباشرة وتغير 24 ساعة لسبعة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
-      : "Live prices and 24h changes for seven major USDT markets. Select any asset to open its full analysis and trade plan.";
+      ? "أسعار مباشرة وتغير 24 ساعة لتسعة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
+      : "Live prices and 24h changes for nine major USDT markets. Select any asset to open its full analysis and trade plan.";
     watchlist.querySelector("#six-assets-refresh").textContent = ar ? "تحديث الأسعار" : "Refresh prices";
     watchlist.querySelector(".six-assets-note").textContent = ar
       ? "هذه قائمة متابعة فقط؛ لا يوجد ضمان لانخفاض التذبذب. مستويات التحليل مرجعية فنية وليست تعليمات أو ضمانات."

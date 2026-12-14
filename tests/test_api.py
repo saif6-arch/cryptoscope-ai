@@ -1,3 +1,5 @@
+import asyncio
+
 import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -39,6 +41,34 @@ def test_analyze_endpoint(monkeypatch):
     assert len(response.json()["candles"]) == 180
 
 
+def test_market_universe_uses_recent_cached_provider_snapshot_on_network_error(monkeypatch):
+    class FailingClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback):
+            return False
+
+        async def get(self, *args, **kwargs):
+            raise market_data.httpx.ConnectError("temporary provider outage")
+
+    market_data._cache.clear()
+    key = ("binance:spot:/api/v3/exchangeInfo", ())
+    cached_payload = {"symbols": [{"symbol": "BTCUSDT"}]}
+    market_data._cache[key] = (market_data.time.monotonic() - 30, cached_payload)
+    monkeypatch.setattr(market_data.httpx, "AsyncClient", lambda **kwargs: FailingClient())
+
+    async def request_snapshot():
+        return await market_data._get(
+            "/api/v3/exchangeInfo", {}, "spot", stale_if_error=True
+        )
+
+    try:
+        assert asyncio.run(request_snapshot()) == cached_payload
+    finally:
+        market_data._cache.clear()
+
+
 def test_live_ticker_endpoint_returns_source_and_timestamp(monkeypatch):
     async def fake_ticker(symbol, market, exchange="binance"):
         return {"lastPrice": "65000.5", "priceChangePercent": "1.25"}
@@ -52,6 +82,24 @@ def test_live_ticker_endpoint_returns_source_and_timestamp(monkeypatch):
     assert data["change24h"] == 1.25
     assert data["source"] == "binance"
     assert data["asOf"] > 0
+
+
+def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeypatch):
+    async def fake_ticker(symbol, market, exchange="binance"):
+        if symbol == "ETHUSDT":
+            raise market_data.MarketDataError("temporary provider outage")
+        return {"lastPrice": "100", "priceChangePercent": "1.5", "quoteVolume": "250000"}
+
+    monkeypatch.setattr(main, "ticker", fake_ticker)
+    response = client.get(
+        "/api/markets",
+        params={"symbols": "BTCUSDT,ETHUSDT,SOLUSDT", "market": "spot", "exchange": "binance"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["requested"] == 3
+    assert [item["symbol"] for item in data["items"]] == ["BTCUSDT", "SOLUSDT"]
+    assert data["unavailable"] == ["ETHUSDT"]
 
 
 def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
