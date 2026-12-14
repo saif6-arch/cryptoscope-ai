@@ -1538,6 +1538,18 @@ function applyAlertLanguage(lang) {
 
 function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
+  const watchlist = byId("six-asset-watchlist");
+  if (watchlist) {
+    watchlist.querySelector(".eyebrow").textContent = ar ? "قائمة متابعة متعددة العملات" : "MULTI-ASSET SPOT WATCHLIST";
+    watchlist.querySelector("h2").textContent = ar ? "متابعة 6 عملات" : "Six-Asset Watchlist";
+    watchlist.querySelector(".section-description").textContent = ar
+      ? "أسعار مباشرة وتغير 24 ساعة لستة أزواج رئيسية. اختر أي عملة لفتح تحليلها الكامل وخطة الصفقة."
+      : "Live prices and 24h changes for six major USDT markets. Select any asset to open its full analysis and trade plan.";
+    watchlist.querySelector("#six-assets-refresh").textContent = ar ? "تحديث الأسعار" : "Refresh prices";
+    watchlist.querySelector(".six-assets-note").textContent = ar
+      ? "هذه قائمة متابعة فقط؛ لا يوجد ضمان لانخفاض التذبذب. مستويات التحليل مرجعية فنية وليست تعليمات أو ضمانات."
+      : "Market selection only; lower volatility is not guaranteed. Trade levels are technical references, not instructions or guarantees.";
+  }
   const text = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
   const nav = document.querySelector('.main-nav[aria-label="Main navigation"] .nav-link:nth-child(5)');
   if (nav) nav.innerHTML = ar ? '<span>◉</span> اتساع السوق' : '<span>◉</span> Market Breadth';
