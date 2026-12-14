@@ -8,6 +8,8 @@ const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
 let chart;
 let candleSeries;
+let ema20Series;
+let ema50Series;
 let resizeObserver;
 
 function setStatus(message, isError = false) {
@@ -50,10 +52,53 @@ function initChart() {
     wickUpColor: "#48d9a5", wickDownColor: "#ff6978",
     borderVisible: false,
   });
+  ema20Series = chart.addLineSeries({
+    color: "#f5c451",
+    lineWidth: 2,
+    crosshairMarkerVisible: false,
+    lastValueVisible: true,
+    priceLineVisible: false,
+  });
+  ema50Series = chart.addLineSeries({
+    color: "#54a8ff",
+    lineWidth: 2,
+    crosshairMarkerVisible: false,
+    lastValueVisible: true,
+    priceLineVisible: false,
+  });
   if ("ResizeObserver" in window) {
     resizeObserver = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth }));
     resizeObserver.observe(element);
   }
+}
+
+
+function calculateEMA(candles, period) {
+  if (!Array.isArray(candles) || candles.length < period) return [];
+  const multiplier = 2 / (period + 1);
+  let previous = candles.slice(0, period)
+    .reduce((sum, candle) => sum + Number(candle.close), 0) / period;
+
+  const result = [{ time: candles[period - 1].time, value: previous }];
+
+  for (let i = period; i < candles.length; i++) {
+    const close = Number(candles[i].close);
+    previous = (close - previous) * multiplier + previous;
+    result.push({ time: candles[i].time, value: previous });
+  }
+  return result;
+}
+
+function updateChartIndicators(candles) {
+  if (!ema20Series || !ema50Series) return;
+  ema20Series.setData(calculateEMA(candles, 20));
+  ema50Series.setData(calculateEMA(candles, 50));
+  ema20Series.applyOptions({
+    visible: byId("ema20-toggle").classList.contains("active"),
+  });
+  ema50Series.applyOptions({
+    visible: byId("ema50-toggle").classList.contains("active"),
+  });
 }
 
 async function fetchJson(url) {
@@ -63,6 +108,287 @@ async function fetchJson(url) {
   catch { throw new Error("The server returned an invalid response."); }
   if (!response.ok) throw new Error(payload.detail || `Request failed (${response.status}).`);
   return payload;
+}
+
+function renderConfluence(data) {
+  const ar = currentLanguage === "ar";
+  const labels = ar
+    ? {trend:"الاتجاه", momentum:"الزخم", volume:"الحجم", volatility:"التذبذب", structure:"هيكل السعر"}
+    : {trend:"Trend", momentum:"Momentum", volume:"Volume", volatility:"Volatility", structure:"Structure"};
+  const components = data.score_breakdown?.components || {};
+  const grid = byId("confluence-grid");
+  grid.replaceChildren();
+  Object.entries(labels).forEach(([key, label]) => {
+    const value = Math.max(0, Math.min(100, Number(components[key] ?? 50)));
+    const item = document.createElement("div");
+    item.className = "confluence-item";
+    const heading = document.createElement("div");
+    heading.className = "confluence-heading";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const score = document.createElement("strong");
+    score.textContent = `${Math.round(value)}/100`;
+    heading.append(name, score);
+    const track = document.createElement("div");
+    track.className = "confluence-track";
+    const fill = document.createElement("i");
+    fill.style.width = `${value}%`;
+    fill.className = value >= 60 ? "positive-fill" : value <= 40 ? "negative-fill" : "";
+    track.append(fill);
+    item.append(heading, track);
+    grid.append(item);
+  });
+  const context = data.market_context || {};
+  const metrics = [
+    [ar ? "ATR / السعر" : "ATR / Price", `${context.atr_percent ?? "—"}%`],
+    [ar ? "موضع النطاق" : "Range Position", `${context.range_position ?? "—"}%`],
+    [ar ? "قوة الاتجاه" : "Trend Strength", ar
+      ? (context.trend_strength === "Strong" ? "قوي" : "نامٍ")
+      : (context.trend_strength || "—")]
+  ];
+  const strip = byId("market-context");
+  strip.replaceChildren();
+  metrics.forEach(([label, value]) => {
+    const cell = document.createElement("div");
+    const caption = document.createElement("span");
+    const strong = document.createElement("strong");
+    caption.textContent = label;
+    strong.textContent = value;
+    cell.append(caption, strong);
+    strip.append(cell);
+  });
+  byId("model-context").textContent = ar
+    ? "ترجيح متعدد العوامل · ليس احتمالًا للربح"
+    : "Weighted technical context · Not a probability";
+}
+
+function renderMarketConfluence(data) {
+  const ar = currentLanguage === "ar";
+  const model = data.confluence || {};
+  const score = Number(model.score);
+  const validScore = Number.isFinite(score);
+  byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : "—";
+  byId("confluence-direction").textContent = validScore
+    ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
+    : (ar ? "في انتظار التحليل" : "Awaiting analysis");
+  byId("confluence-technical").textContent = model.technicalScore == null ? "—" : `${model.technicalScore}/100`;
+  byId("confluence-orderbook").textContent = model.orderBookScore == null ? "—" : `${model.orderBookScore}/100`;
+  const funding = model.fundingRate;
+  byId("confluence-funding").textContent = funding == null
+    ? "—"
+    : `${(Number(funding) * 100).toFixed(4)}% · ${model.fundingContext || "context"}`;
+  byId("confluence-coverage").textContent = model.coverage === "multi_factor"
+    ? (ar ? "تغطية متعددة العوامل" : "Multi-factor coverage")
+    : (ar ? "التحليل الفني فقط" : "Technical only");
+  byId("confluence-description").textContent = model.coverage === "multi_factor"
+    ? (ar ? "تمت مقارنة التقييم الفني مع اختلال عمق دفتر أوامر مقوّم بـ USDT." : "Technical score cross-checked with USDT-denominated order-book depth.")
+    : (ar ? "التقييم الفني متاح؛ لم تتوفر بيانات دفتر أوامر موثوقة لإضافتها إلى الدرجة." : "Technical analysis is available; no validated order-book input was available for the composite score.");
+  byId("confluence-caveat").textContent = ar
+    ? "معدل التمويل سياق للازدحام فقط، وليس إشارة شراء أو بيع. الدرجة ليست احتمالًا للربح."
+    : "Funding is positioning context, not a buy/sell trigger. The score is not a probability of profit.";
+  // CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1: render engine evidence without inventing signals.
+  const unified = model.unified || {};
+  const risk = unified.risk_assessment || {};
+  const evidenceRoot = byId("unified-evidence");
+  const conflictsRoot = byId("unified-conflicts");
+  const setUnifiedText = (id, value) => { const node=byId(id); if(node) node.textContent=value==null||value===""?"—":String(value); };
+  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط"}[v]||v||"—") : (v||"—"));
+  const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"غير متاح أو وحدة غير موثّقة",unavailable:"غير متاح"}[v]||v||"—") : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unavailable / unverified units",unavailable:"Unavailable"}[v]||v||"—");
+  setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
+  setUnifiedText("unified-alignment",Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:"—");
+  setUnifiedText("unified-data-quality",unified.data_quality||"—");
+  setUnifiedText("unified-risk-level",risk.level||"—");
+  setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"}`:(ar?"في انتظار البيانات":"Awaiting data"));
+  if(evidenceRoot){
+    evidenceRoot.replaceChildren();
+    const rows=Array.isArray(unified.evidence)?unified.evidence:[];
+    if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد أدلة موحّدة متاحة لهذا التحليل.":"No unified evidence available for this analysis.";evidenceRoot.append(p);}
+    rows.forEach(item=>{
+      const row=document.createElement("div");row.className="unified-evidence-item";
+      const title=document.createElement("strong"),detail=document.createElement("span");
+      const names=ar?{technical:"التحليل الفني",funding:"معدل التمويل",open_interest:"الفائدة المفتوحة",order_book:"دفتر الأوامر"}:{technical:"Technical",funding:"Funding",open_interest:"Open interest",order_book:"Order book"};
+      title.textContent=names[item.module]||item.module||"Evidence";
+      const bits=[statusLabel(item.status)];if(item.direction)bits.push(directionLabel(item.direction));
+      if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
+      if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
+      if(item.open_interest!=null)bits.push(`${ar?"فائدة مفتوحة":"OI"} ${item.open_interest} ${item.open_interest_unit||""}`.trim());
+      if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
+      detail.textContent=bits.join(" · ");row.append(title,detail);evidenceRoot.append(row);
+    });
+  }
+  if(conflictsRoot){
+    conflictsRoot.replaceChildren();const entries=[];
+    (Array.isArray(unified.conflicts)?unified.conflicts:[]).forEach(v=>entries.push({kind:"conflict",text:typeof v==="string"?v:JSON.stringify(v)}));
+    (Array.isArray(risk.flags)?risk.flags:[]).forEach(v=>entries.push({kind:"risk",text:typeof v==="string"?v:JSON.stringify(v)}));
+    if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
+    entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${e.text}`;conflictsRoot.append(p);});
+  }
+  const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes:[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
+
+  const ring = byId("confluence-score-ring");
+  ring.style.setProperty("--score-angle", `${validScore ? Math.max(0, Math.min(100, score)) * 3.6 : 0}deg`);
+  ring.dataset.bias = model.direction || "Neutral";
+}
+
+
+let latestStrategyAnalysis = null;
+
+function renderStrategyAnalysis(analysis) {
+  latestStrategyAnalysis = analysis;
+  const root = byId("strategy-cards");
+  if (!root) return;
+
+  const ar = currentLanguage === "ar";
+  const t = ar ? {
+    empty: "شغّل التحليل لعرض النتائج.",
+    score: "تقييم الأدلة",
+    direction: "الاتجاه",
+    timeframe: "توافق الإطار الزمني",
+    yes: "متوافق",
+    no: "غير متوافق",
+    components: "مكونات التقييم",
+    blockers: "أسباب عدم الجاهزية",
+    missing: "مدخلات ناقصة",
+    risks: "تحذيرات المخاطر",
+    disclaimer: "التقييمات تقيس توافق الأدلة وليست احتمالات ربح أو تعليمات تداول.",
+    watchlist_candidate: "مرشح لقائمة المراقبة",
+    not_ready: "غير جاهزة",
+    no_directional_setup: "لا يوجد إعداد اتجاهي",
+    insufficient_data: "بيانات غير كافية",
+    Bullish: "صعودي", Bearish: "هبوطي", Neutral: "محايد",
+    trend: "الاتجاه", momentum: "الزخم", volume: "الحجم",
+    structure: "هيكل السعر", volatility: "التذبذب",
+    atr: "تذبذب ATR"
+  } : {
+    empty: "Run an analysis to evaluate the strategies.",
+    score: "Evidence score",
+    direction: "Direction",
+    timeframe: "Timeframe fit",
+    yes: "Compatible",
+    no: "Not compatible",
+    components: "Score components",
+    blockers: "Readiness blockers",
+    missing: "Missing inputs",
+    risks: "Risk warnings",
+    disclaimer: "Scores assess evidence alignment, not profit probabilities or trade instructions.",
+    watchlist_candidate: "Watchlist candidate",
+    not_ready: "Not ready",
+    no_directional_setup: "No directional setup",
+    insufficient_data: "Insufficient data",
+    Bullish: "Bullish", Bearish: "Bearish", Neutral: "Neutral",
+    trend: "Trend", momentum: "Momentum", volume: "Volume",
+    structure: "Price structure", volatility: "Volatility",
+    atr: "ATR volatility"
+  };
+
+  byId("strategy-disclaimer").textContent =
+    analysis?.disclaimer || t.disclaimer;
+  root.replaceChildren();
+
+  let entries = [];
+  if (analysis?.strategies) {
+    entries = Object.entries(analysis.strategies);
+  } else if (analysis?.selected && analysis?.result) {
+    entries = [[analysis.selected, analysis.result]];
+  }
+
+  if (!entries.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = t.empty;
+    root.append(p);
+    return;
+  }
+
+  for (const [key, item] of entries) {
+    const card = document.createElement("article");
+    card.className = "panel strategy-card";
+
+    const heading = document.createElement("div");
+    heading.className = "strategy-card-heading";
+
+    const name = document.createElement("h3");
+    name.textContent = item.name || key;
+    heading.append(name);
+
+    const status = document.createElement("span");
+    status.className = "strategy-status " + (item.status || "");
+    status.textContent = t[item.status] || item.status || "—";
+    heading.append(status);
+    card.append(heading);
+
+    if (item.score != null) {
+      const row = document.createElement("div");
+      row.className = "strategy-score-row";
+      const label = document.createElement("span");
+      label.textContent = t.score;
+      const value = document.createElement("strong");
+      value.textContent = `${item.score}/100`;
+      row.append(label, value);
+      card.append(row);
+
+      const track = document.createElement("div");
+      track.className = "strategy-score-track";
+      const fill = document.createElement("div");
+      fill.className = "strategy-score-fill";
+      fill.style.width = `${Math.max(0, Math.min(100, Number(item.score) || 0))}%`;
+      track.append(fill);
+      card.append(track);
+    }
+
+    if (item.direction) {
+      const p = document.createElement("p");
+      p.textContent = `${t.direction}: ${t[item.direction] || item.direction}`;
+      card.append(p);
+    }
+
+    if (item.timeframe_fit !== undefined) {
+      const p = document.createElement("p");
+      p.textContent = `${t.timeframe}: ${item.timeframe_fit ? t.yes : t.no}`;
+      card.append(p);
+    }
+
+    if (item.components) {
+      const h = document.createElement("h4");
+      h.textContent = t.components;
+      card.append(h);
+      const ul = document.createElement("ul");
+      ul.className = "strategy-detail-list";
+      for (const key of ["trend", "momentum", "volume", "structure", "volatility"]) {
+        if (item.components[key] === undefined) continue;
+        const li = document.createElement("li");
+        li.textContent = `${t[key]}: ${item.components[key]}/100`;
+        ul.append(li);
+      }
+      card.append(ul);
+    }
+
+    const addList = (title, values) => {
+      if (!Array.isArray(values) || !values.length) return;
+      const h = document.createElement("h4");
+      h.textContent = title;
+      card.append(h);
+      const ul = document.createElement("ul");
+      ul.className = "strategy-detail-list";
+      values.forEach(value => {
+        const li = document.createElement("li");
+        li.textContent = String(value);
+        ul.append(li);
+      });
+      card.append(ul);
+    };
+
+    addList(t.blockers, item.blockers);
+    addList(t.missing, item.missing_inputs);
+
+    if (item.risk?.atr_percent != null) {
+      const p = document.createElement("p");
+      p.textContent = `${t.atr}: ${item.risk.atr_percent}%`;
+      card.append(p);
+    }
+    addList(t.risks, item.risk?.flags);
+    root.append(card);
+  }
 }
 
 async function analyzeMarket() {
@@ -75,9 +401,11 @@ async function analyzeMarket() {
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value });
+    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    renderStrategyAnalysis(data.strategy_analysis);
     checkSmartAlerts(data);
+    loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
     byId("price").textContent = format(data.indicators.price);
     byId("score").textContent = `${data.score}/100`;
@@ -97,6 +425,29 @@ async function analyzeMarket() {
     addDefinitionRow(levels, translated("Upside reference"), data.scenarios.upside_reference);
     addDefinitionRow(levels, translated("Downside reference"), data.scenarios.downside_reference);
 
+    renderConfluence(data);
+
+    // Fetch unified evidence after legacy confluence rendering,
+    // so the legacy renderer cannot overwrite the unified payload.
+    try {
+      const unifiedQuery = new URLSearchParams({
+      symbol,
+      interval: byId("interval").value,
+      market: byId("market").value,
+      exchange: byId("exchange").value
+    });
+      const unifiedData = await fetchJson(apiUrl(`/api/unified-intelligence?${unifiedQuery}`));
+      data.confluence = {
+        ...(data.confluence || {}),
+        unified: unifiedData
+      };
+    } catch (unifiedError) {
+      console.warn("Unified intelligence unavailable:", unifiedError);
+      data.confluence = { ...(data.confluence || {}), unified: null };
+    }
+
+    renderMarketConfluence(data);
+
     const reasons = byId("reasons");
     reasons.replaceChildren();
     data.reasons.forEach((reason) => {
@@ -112,6 +463,7 @@ async function analyzeMarket() {
 
     if (candleSeries) {
       candleSeries.setData(data.candles);
+      updateChartIndicators(data.candles);
       chart.timeScale().fitContent();
       byId("chart-state").textContent = `${data.symbol} · ${data.interval} · ${(data.exchange || "binance").toUpperCase()}`;
     }
@@ -255,7 +607,7 @@ async function loadGlobalMarket() {
         const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
         const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
         return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><strong>${symbol.replace(/USDT$/, "")}</strong><span class="muted"> / USDT</span></td>
+          <td><div class="global-market-asset"><span class="asset-mark">${symbol.replace(/USDT$/, "").slice(0, 2)}</span><span class="asset-details"><strong>${symbol.replace(/USDT$/, "")}</strong><span class="muted">USDT MARKET</span></span></div></td>
           <td>${format(item.price)}</td>
           <td class="${changeClass}">${changeText}</td>
           <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
@@ -305,15 +657,66 @@ byId("global-market-search").addEventListener("input", () => {
 });
 byId("global-market-sort").addEventListener("change", resetGlobalMarketPage);
 byId("global-market-order").addEventListener("change", resetGlobalMarketPage);
-byId("exchange").addEventListener("change", resetGlobalMarketPage);
+const TIMEFRAMES_BY_EXCHANGE = {
+  binance: ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"],
+  bybit:   ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d", "1w", "1M"],
+  okx:     ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d", "3d", "1w", "1M"]
+};
+
+function updateTimeframeOptions() {
+  const select = byId("interval");
+  const current = select.value;
+  const supported = TIMEFRAMES_BY_EXCHANGE[byId("exchange").value] || TIMEFRAMES_BY_EXCHANGE.binance;
+
+  select.replaceChildren(...supported.map((interval) => {
+    const option = document.createElement("option");
+    option.value = interval;
+    option.textContent = interval;
+    return option;
+  }));
+
+  select.value = supported.includes(current) ? current : "1h";
+}
+
+updateTimeframeOptions();
+byId("exchange").addEventListener("change", () => {
+  updateTimeframeOptions();
+  resetGlobalMarketPage();
+  loadMarketBreadth();
+  loadDerivativesAndBook();
+  analyzeMarket();
+  refreshScanner();
+});
 byId("market").addEventListener("change", resetGlobalMarketPage);
 
-byId("global-market-list").addEventListener("click", async (event) => {
+function openAssetPage(symbol) {
+  byId("symbol").value = symbol;
+  document.querySelector(".app-shell").classList.add("asset-detail-mode");
+  byId("analysis").scrollIntoView({ behavior: "instant", block: "start" });
+  if (chart) {
+    requestAnimationFrame(() => chart.applyOptions({
+      width: byId("chart").clientWidth,
+    }));
+  }
+  analyzeMarket();
+}
+
+function closeAssetPage() {
+  document.querySelector(".app-shell").classList.remove("asset-detail-mode");
+  byId("global-market").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (chart) {
+    requestAnimationFrame(() => chart.applyOptions({
+      width: byId("chart").clientWidth,
+    }));
+  }
+}
+
+byId("asset-back").addEventListener("click", closeAssetPage);
+
+byId("global-market-list").addEventListener("click", (event) => {
   const row = event.target.closest(".global-market-row");
   if (!row) return;
-  byId("symbol").value = row.dataset.symbol;
-  await analyzeMarket();
-  byId("analysis").scrollIntoView({ behavior: "smooth", block: "start" });
+  openAssetPage(row.dataset.symbol);
 });
 
 byId("global-market-list").addEventListener("keydown", (event) => {
@@ -326,18 +729,119 @@ byId("global-market-list").addEventListener("keydown", (event) => {
   }
 });
 
+
+byId("ema20-toggle").addEventListener("click", () => {
+  const button = byId("ema20-toggle");
+  button.classList.toggle("active");
+  if (ema20Series) ema20Series.applyOptions({ visible: button.classList.contains("active") });
+});
+
+byId("ema50-toggle").addEventListener("click", () => {
+  const button = byId("ema50-toggle");
+  button.classList.toggle("active");
+  if (ema50Series) ema50Series.applyOptions({ visible: button.classList.contains("active") });
+});
+
+byId("chart-fit").addEventListener("click", () => {
+  if (chart) chart.timeScale().fitContent();
+});
+
 byId("go").addEventListener("click", analyzeMarket);
 byId("scan").addEventListener("click", refreshScanner);
 byId("symbol").addEventListener("keydown", (event) => {
   if (event.key === "Enter") analyzeMarket();
 });
 byId("interval").addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
-byId("market").addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
+byId("market").addEventListener("change", () => { analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
+
+async function loadMarketBreadth() {
+  const status = byId("breadth-status");
+  if (!status) return;
+  status.textContent = currentLanguage === "ar" ? "جارٍ حساب اتساع السوق من بيانات المنصة…" : "Calculating breadth from venue market data…";
+  const query = new URLSearchParams({ market: byId("market").value, exchange: byId("exchange").value });
+  try {
+    const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`));
+    byId("breadth-advancing").textContent = format(data.advancing);
+    byId("breadth-declining").textContent = format(data.declining);
+    byId("breadth-average").textContent = `${Number(data.averageChange24h).toFixed(2)}%`;
+    byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
+    byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
+    const renderList = (id, rows) => {
+      const root = byId(id);
+      root.replaceChildren();
+      rows.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "breadth-row";
+        const symbol = document.createElement("strong");
+        symbol.textContent = item.symbol;
+        const change = document.createElement("span");
+        change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
+        change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        row.append(symbol, change);
+        root.append(row);
+      });
+    };
+    renderList("breadth-leaders", data.leaders || []);
+    renderList("breadth-laggards", data.laggards || []);
+    status.textContent = `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات 24 ساعة" : "24h venue data"}`;
+    byId("breadth-method").textContent = currentLanguage === "ar"
+      ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
+      : data.method;
+  } catch (error) {
+    status.textContent = error.message || "Market breadth unavailable.";
+  }
+}
+
+async function loadDerivativesAndBook() {
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  const exchange = byId("exchange").value;
+  const market = byId("market").value;
+  const bookStatus = byId("orderbook-status");
+  if (market === "futures") {
+    byId("derivatives-status").textContent = currentLanguage === "ar" ? "جارٍ تحميل بيانات العقود الدائمة…" : "Loading perpetual derivatives metrics…";
+    try {
+      const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`));
+      byId("funding-rate").textContent = `${(Number(data.fundingRate) * 100).toFixed(4)}%`;
+      byId("funding-rate").className = Number(data.fundingRate) >= 0 ? "positive" : "negative";
+      byId("funding-next").textContent = data.nextFundingTime ? `${currentLanguage === "ar" ? "التمويل التالي" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString()}` : "Next funding: —";
+      byId("open-interest").textContent = globalVolumeFormat.format(Number(data.openInterest));
+      byId("open-interest-unit").textContent = data.openInterestUnit || "Venue-native units";
+      byId("mark-price").textContent = data.markPrice == null ? "—" : format(data.markPrice);
+      byId("index-price").textContent = data.indexPrice == null ? "Index: unavailable" : `Index: ${format(data.indexPrice)}`;
+      byId("derivatives-status").textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات عامة مباشرة" : "Public venue data"}`;
+    } catch (error) {
+      byId("derivatives-status").textContent = error.message || "Derivatives data unavailable.";
+      ["funding-rate", "open-interest", "mark-price"].forEach((id) => byId(id).textContent = "—");
+    }
+  } else {
+    byId("derivatives-status").textContent = currentLanguage === "ar" ? "حوّل نوع السوق إلى Futures لعرض التمويل والفائدة المفتوحة." : "Switch Market Type to Futures to view funding and open interest.";
+    ["funding-rate", "open-interest", "mark-price"].forEach((id) => byId(id).textContent = "—");
+  }
+  try {
+    const data = await fetchJson(apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`));
+    byId("book-spread").textContent = `Spread: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`;
+    byId("bid-depth").textContent = `Bid depth: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
+    byId("ask-depth").textContent = `Ask depth: ${globalVolumeFormat.format(data.askDepthQuote)}`;
+    const imbalance = Number(data.imbalance || 0);
+    byId("book-imbalance").textContent = `Imbalance: ${(imbalance * 100).toFixed(1)}%`;
+    const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
+    byId("bid-depth-bar").style.width = `${bidShare}%`;
+    byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
+    bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} levels per side · ${currentLanguage === "ar" ? "لقطة دفتر أوامر" : "Order-book snapshot"}`;
+  } catch (error) {
+    bookStatus.textContent = error.message || "Order book unavailable.";
+  }
+}
+
+byId("breadth-refresh").addEventListener("click", loadMarketBreadth);
+byId("derivatives-refresh").addEventListener("click", loadDerivativesAndBook);
 
 window.addEventListener("DOMContentLoaded", () => {
   initChart();
   analyzeMarket();
   refreshScanner();
+  loadMarketBreadth();
+  loadDerivativesAndBook();
 });
 
 
@@ -632,7 +1136,18 @@ const uiTranslations = {
     "#derivatives .eyebrow": "بيانات السوق المتقدمة",
     "#derivatives h3": "ذكاء المشتقات",
     "#derivatives > p": "معدلات التمويل والفائدة المفتوحة والتصفية وسياق العقود الآجلة.",
-    "#derivatives .module-status": "وحدة قيد التخطيط",
+    "#derivatives .module-status": "بيانات المشتقات ودفتر الأوامر متاحة",
+    "#confluence-description": "مقارنة التحليل الفني ببيانات دفتر الأوامر والتمويل عند توافرها والتحقق منها.",
+    "#unified-intelligence .unified-intelligence-heading .eyebrow": "محرك الأدلة الموحد",
+    "#unified-intelligence h4": "التحقق من الإشارات والمخاطر",
+    "#unified-quality": "في انتظار البيانات",
+    "#unified-intelligence .unified-metrics > div:nth-child(1) span": "التقييم العام",
+    "#unified-intelligence .unified-metrics > div:nth-child(2) span": "التوافق الاتجاهي",
+    "#unified-intelligence .unified-metrics > div:nth-child(3) span": "جودة البيانات",
+    "#unified-intelligence .unified-metrics > div:nth-child(4) span": "مستوى المخاطر",
+    "#unified-intelligence .unified-evidence-grid article:first-child h5": "وحدات الأدلة",
+    "#unified-intelligence .unified-evidence-grid article:last-child h5": "التعارضات ومؤشرات المخاطر",
+    "#unified-method": "معدلات التمويل والفائدة المفتوحة بيانات سياقية فقط. لا تدخل بيانات عمق دفتر الأوامر غير المتحقق منها في التقييم الاتجاهي.",
     "#alerts .eyebrow": "مراقبة الإشارات",
     "#alerts h3": "التنبيهات الذكية",
     "#portfolio .eyebrow": "إدارة المخاطر",
@@ -695,7 +1210,18 @@ const uiTranslations = {
     "#derivatives .eyebrow": "ADVANCED MARKET DATA",
     "#derivatives h3": "Derivatives Intelligence",
     "#derivatives > p": "Funding rates, open interest, liquidations and futures market context.",
-    "#derivatives .module-status": "PLANNED MODULE",
+    "#derivatives .module-status": "LIVE MARKET DATA",
+    "#confluence-description": "Cross-check technical analysis against order-book and funding data when available and validated.",
+    "#unified-intelligence .unified-intelligence-heading .eyebrow": "UNIFIED EVIDENCE ENGINE",
+    "#unified-intelligence h4": "Signal validation & risk",
+    "#unified-quality": "Awaiting data",
+    "#unified-intelligence .unified-metrics > div:nth-child(1) span": "Overall assessment",
+    "#unified-intelligence .unified-metrics > div:nth-child(2) span": "Directional alignment",
+    "#unified-intelligence .unified-metrics > div:nth-child(3) span": "Data quality",
+    "#unified-intelligence .unified-metrics > div:nth-child(4) span": "Risk level",
+    "#unified-intelligence .unified-evidence-grid article:first-child h5": "Evidence modules",
+    "#unified-intelligence .unified-evidence-grid article:last-child h5": "Conflicts & risk flags",
+    "#unified-method": "Funding and open-interest snapshots are context only. Unverified order-book depth is excluded from directional scoring.",
     "#alerts .eyebrow": "SIGNAL MONITORING",
     "#alerts h3": "Smart Alerts",
     "#portfolio .eyebrow": "RISK MANAGEMENT",
@@ -712,6 +1238,14 @@ const dynamicTranslations = {
     "Bullish": "صعودي",
     "Bearish": "هبوطي",
     "Neutral": "محايد",
+    "Mixed / Neutral": "مختلط / محايد",
+    "Complete": "مكتملة",
+    "Partial": "جزئية",
+    "Unavailable": "غير متاحة",
+    "available": "متاح",
+    "context_only": "سياق فقط",
+    "normalized": "تم التحقق من الوحدات",
+    "unavailable_or_unverified_units": "غير متاح أو وحداته غير مؤكدة",
     "High": "مرتفع",
     "Moderate": "متوسط",
     "Lower": "منخفض",
@@ -782,8 +1316,14 @@ function message(key) {
 
 function indicatorLabel(key) {
   const normalized = key.toLowerCase();
+  const extraArabic = {
+    adx14: "قوة الاتجاه ADX", plus_di14: "مؤشر الاتجاه الموجب",
+    minus_di14: "مؤشر الاتجاه السالب", bb_upper: "الحد العلوي لبولينجر",
+    bb_middle: "متوسط بولينجر", bb_lower: "الحد السفلي لبولينجر",
+    stochastic_k: "مؤشر ستوكاستك"
+  };
   return currentLanguage === "ar"
-    ? (dynamicTranslations.ar[normalized] || key.replaceAll("_", " ").toUpperCase())
+    ? (dynamicTranslations.ar[normalized] || extraArabic[normalized] || key.replaceAll("_", " ").toUpperCase())
     : key.replaceAll("_", " ").toUpperCase();
 }
 
@@ -815,6 +1355,53 @@ function applyAlertLanguage(lang) {
   renderAlerts();
 }
 
+function applyIntelligenceLanguage(lang) {
+  const ar = lang === "ar";
+  const text = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
+  const nav = document.querySelector('.main-nav[aria-label="Main navigation"] .nav-link:nth-child(5)');
+  if (nav) nav.innerHTML = ar ? '<span>◉</span> اتساع السوق' : '<span>◉</span> Market Breadth';
+  text("breadth-refresh", ar ? "تحديث الاتساع" : "Refresh breadth");
+  text("derivatives-refresh", ar ? "تحديث" : "Refresh");
+  const breadth = byId("market-intelligence");
+  if (breadth) {
+    breadth.querySelector(".eyebrow").textContent = ar ? "اتساع السوق عبر المنصات" : "CROSS-MARKET BREADTH";
+    breadth.querySelector("h2").textContent = ar ? "حالة السوق واتساعه" : "Market Regime & Breadth";
+    breadth.querySelectorAll(".metric-card .eyebrow").forEach((node, i) => {
+      node.textContent = (ar ? ["ارتفاع", "انخفاض", "متوسط تغير 24 ساعة", "حجم تداول 24 ساعة"] : ["ADVANCING", "DECLINING", "AVG 24H CHANGE", "24H QUOTE VOLUME"])[i];
+    });
+    breadth.querySelectorAll(".breadth-lists h3").forEach((node, i) => node.textContent = (ar ? ["الأداء الأقوى", "الأداء الأضعف"] : ["Top performers", "Weakest performers"])[i]);
+  }
+  const workspace = byId("professional-workspace");
+  if (workspace) {
+    workspace.querySelector(".professional-workspace-heading h2").textContent = ar ? "مساحة المحترفين" : "Professional Workspace";
+    workspace.querySelector(".professional-workspace-heading p").textContent = ar
+      ? "مساحة موحدة لاتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات."
+      : "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.";
+    workspace.querySelector(".workspace-live-indicator").innerHTML = `<i></i>${ar ? "مصادر البيانات متصلة" : "DATA CONNECTED"}`;
+    const quickLabels = ar
+      ? ["التوافق", "اتساع السوق", "الماسح الذكي", "المشتقات ودفتر الأوامر", "التنبيهات الذكية", "المحفظة"]
+      : ["Confluence", "Market breadth", "Smart scanner", "Derivatives & order book", "Smart alerts", "Portfolio"];
+    workspace.querySelectorAll(".workspace-quick-nav a").forEach((link, i) => {
+      const number = String(i + 1).padStart(2, "0");
+      link.innerHTML = `<span>${number}</span> ${quickLabels[i]}`;
+    });
+  }
+  const confluencePanel = byId("market-confluence-panel");
+  if (confluencePanel) {
+    confluencePanel.querySelector(".eyebrow").textContent = ar ? "التحقق من توافق الإشارات" : "CROSS-SIGNAL VALIDATION";
+    confluencePanel.querySelector("h3").textContent = ar ? "توافق السوق" : "Market Confluence";
+  }
+  const derivatives = byId("derivatives");
+  if (derivatives) {
+    derivatives.querySelector(".eyebrow").textContent = ar ? "مراكز سوق العقود الدائمة" : "PERPETUAL MARKET POSITIONING";
+    derivatives.querySelector("h3").textContent = ar ? "استخبارات المشتقات" : "Derivatives Intelligence";
+    derivatives.querySelectorAll(".derivatives-metrics .eyebrow").forEach((node, i) => node.textContent = (ar ? ["معدل التمويل", "الفائدة المفتوحة", "سعر العلامة / المؤشر"] : ["FUNDING RATE", "OPEN INTEREST", "MARK / INDEX"])[i]);
+    derivatives.querySelector(".orderbook-block .eyebrow").textContent = ar ? "بنية السوق الدقيقة" : "MARKET MICROSTRUCTURE";
+    derivatives.querySelector(".orderbook-block h3").textContent = ar ? "اختلال دفتر الأوامر" : "Order Book Imbalance";
+    derivatives.querySelector(".data-caveat").textContent = ar ? "لقطات عامة فقط. لا تتضمن هذه البيانات أحداث التصفية أو مراكز حسابات المتداولين." : "Public snapshots only. Liquidation events and account-level positioning are not included in this feed.";
+  }
+}
+
 function applyLanguage(lang) {
   currentLanguage = lang;
   localStorage.setItem("cryptoscope-language", lang);
@@ -827,10 +1414,14 @@ function applyLanguage(lang) {
   languageButton.textContent = lang === "ar" ? "English" : "العربية";
   applyAlertLanguage(lang);
   applyGlobalMarketLanguage(lang);
+  applyIntelligenceLanguage(lang);
+  renderStrategyAnalysis(latestStrategyAnalysis);
   loadGlobalMarket();
+  loadMarketBreadth();
 }
 
 applyLanguage(currentLanguage);
+byId("strategy").addEventListener("change", analyzeMarket);
 
 byId("add-alert").addEventListener("click", createSmartAlert);
 byId("alerts-list").addEventListener("click", handleAlertAction);
@@ -854,3 +1445,34 @@ languageButton.addEventListener("click", () => {
   analyzeMarket();
   refreshScanner();
 });
+
+
+/* Professional terminal navigation and section awareness. */
+(() => {
+  const links = Array.from(document.querySelectorAll(".nav-link[href^='#']"));
+  const targets = links.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+  if (!("IntersectionObserver" in window) || !targets.length) return;
+  const observer = new IntersectionObserver((entries) => {
+    const visible = entries.filter((entry) => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (!visible) return;
+    links.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`));
+  }, { rootMargin: "-18% 0px -68% 0px", threshold: [0, 0.15, 0.35, 0.6] });
+  targets.forEach((target) => observer.observe(target));
+})();
+
+
+/* Keep the workspace module rail synchronized with the visible module. */
+(() => {
+  const rail = document.querySelector(".workspace-quick-nav");
+  if (!rail || !("IntersectionObserver" in window)) return;
+  const links = Array.from(rail.querySelectorAll("a[href^='#']"));
+  const targets = links.map((link) => document.querySelector(link.getAttribute("href"))).filter(Boolean);
+  const observer = new IntersectionObserver((entries) => {
+    const visible = entries.filter((entry) => entry.isIntersecting)
+      .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (!visible) return;
+    links.forEach((link) => link.classList.toggle("active", link.hash === `#${visible.target.id}`));
+  }, { rootMargin: "-18% 0px -68% 0px", threshold: [0, 0.15, 0.35, 0.6] });
+  targets.forEach((target) => observer.observe(target));
+})();

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cryptoscope-ai-api
+    name: cryptoscope-ai
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

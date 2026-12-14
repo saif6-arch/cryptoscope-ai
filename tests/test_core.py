@@ -35,6 +35,9 @@ def test_calculate_returns_expected_indicators():
     assert indicators["ema200"] is not None
     assert 0 <= indicators["rsi14"] <= 100
     assert indicators["atr14"] > 0
+    assert indicators["adx14"] is None or 0 <= indicators["adx14"] <= 100
+    assert indicators["bb_upper"] >= indicators["bb_lower"]
+    assert indicators["stochastic_k"] is None or 0 <= indicators["stochastic_k"] <= 100
 
 
 def test_analysis_payload_is_explainable_and_bounded():
@@ -45,6 +48,9 @@ def test_analysis_payload_is_explainable_and_bounded():
     assert result["bias"] == "Bullish"
     assert len(result["candles"]) == 180
     assert result["reasons"]
+    assert set(result["score_breakdown"]["components"]) == {"trend", "momentum", "volume", "volatility", "structure"}
+    assert set(result["market_context"]) == {"atr_percent", "range_position", "trend_strength", "range_high", "range_low"}
+    assert 0 <= result["market_context"]["range_position"] <= 100
     assert "not a probability" in result["explanation"]
 
 

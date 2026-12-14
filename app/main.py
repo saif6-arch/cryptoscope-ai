@@ -10,8 +10,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze
+from .strategy_engine import evaluate_strategies
 from .indicators import calculate
-from .market_data import MarketDataError, klines, ticker, market_instruments
+from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
+from .confluence import build_unified_intelligence, build_confluence
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -99,6 +101,7 @@ async def api_analyze(
     market: str = "spot",
     limit: int = Query(default=300, ge=100, le=1000),
     exchange: str = "binance",
+    strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
 ):
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
@@ -108,13 +111,92 @@ async def api_analyze(
         else:
             raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
         frame = candles_to_frame(raw)
-        result = analyze(calculate(frame), frame, normalized_symbol, interval, market)
+        indicators = calculate(frame)
+        result = analyze(indicators, frame, normalized_symbol, interval, market)
         result["exchange"] = exchange
+
+        strategy_result = evaluate_strategies(indicators, frame, interval, market)
+        strategy_result["symbol"] = normalized_symbol
+
+        if strategy == "all":
+            result["strategy_analysis"] = strategy_result
+        else:
+            result["strategy_analysis"] = {
+                "symbol": normalized_symbol,
+                "interval": interval,
+                "market": market,
+                "selected": strategy,
+                "result": strategy_result["strategies"][strategy],
+                "disclaimer": strategy_result["disclaimer"],
+            }
+
+        # Optional futures context must never break the technical analysis response.
+        if market in {"spot", "futures"}:
+            async def optional_context_call(coro):
+                try:
+                    return await coro, None
+                except Exception as exc:
+                    return None, str(exc)
+
+            (derivatives_result, derivatives_error), (book_result, book_error) = await asyncio.gather(
+                optional_context_call(derivatives_snapshot(normalized_symbol, exchange)),
+                optional_context_call(order_book(normalized_symbol, market, exchange, 20)),
+            )
+            result["confluence"] = build_confluence(result, derivatives_result, book_result)
+            result["market_context_data"] = {
+                "derivatives": derivatives_result,
+                "order_book": book_result,
+                "errors": {
+                    key: value
+                    for key, value in (
+                        ("derivatives", derivatives_error),
+                        ("order_book", book_error),
+                    )
+                    if value is not None
+                },
+            }
         return result
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+
+
+@app.get("/api/unified-intelligence", tags=["analysis", "market intelligence"])
+async def unified_intelligence(
+    symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot",
+    exchange: str = "binance", limit: int = Query(default=20, ge=5, le=100),
+):
+    """Combine technical analysis with optional derivatives and verified order-book context."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, interval, market, exchange)
+    try:
+        raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
+        frame = candles_to_frame(raw)
+        technical = analyze(calculate(frame), frame, normalized, interval, market)
+        technical["exchange"] = exchange
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    async def optional_call(coro):
+        try:
+            return await coro
+        except (MarketDataError, KeyError, TypeError, ValueError, HTTPException):
+            return None
+
+    derivatives_result, book_result = await asyncio.gather(
+        optional_call(derivatives_snapshot(normalized, exchange)),
+        optional_call(order_book(normalized, market, exchange, limit)),
+    )
+    result = build_unified_intelligence(technical, derivatives_result, book_result)
+    result["interval"] = interval
+    result["market"] = market
+    result["source_status"] = {
+        "technical": "available",
+        "derivatives": "available" if derivatives_result else "unavailable",
+        "order_book": "available" if book_result else "unavailable",
+    }
+    return result
 
 
 @app.get("/api/market-universe", tags=["market data"])
@@ -171,6 +253,61 @@ async def market_universe(
         "items": items[start:start + page_size],
     }
 
+
+@app.get("/api/market-intelligence", tags=["market intelligence"])
+async def market_intelligence(
+    market: str = "spot",
+    exchange: str = "binance",
+):
+    """Market breadth and leaders/laggards calculated from live 24h venue tickers."""
+    exchange = exchange.strip().lower()
+    if exchange not in {"binance", "bybit", "okx"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange")
+    if market not in {"spot", "futures"}:
+        raise HTTPException(status_code=400, detail="Market must be spot or futures")
+    try:
+        items = await market_instruments(market, exchange)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail="Unable to load market breadth") from exc
+    if not items:
+        raise HTTPException(status_code=502, detail="No market breadth data available")
+    advancing = sum(1 for item in items if item["change24h"] > 0)
+    declining = sum(1 for item in items if item["change24h"] < 0)
+    unchanged = len(items) - advancing - declining
+    total_volume = sum(max(0.0, float(item["volume"])) for item in items)
+    average_change = sum(float(item["change24h"]) for item in items) / len(items)
+    return {
+        "exchange": exchange, "market": market, "asOf": __import__("time").time(),
+        "universeSize": len(items), "advancing": advancing, "declining": declining,
+        "unchanged": unchanged, "advanceDeclineRatio": round(advancing / declining, 3) if declining else None,
+        "averageChange24h": round(average_change, 4), "totalQuoteVolume24h": total_volume,
+        "leaders": sorted(items, key=lambda item: item["change24h"], reverse=True)[:5],
+        "laggards": sorted(items, key=lambda item: item["change24h"])[:5],
+        "source": exchange, "method": "Equal-weight average of listed active USDT pairs; volume is summed from venue 24h tickers.",
+    }
+
+
+@app.get("/api/derivatives", tags=["derivatives"])
+async def api_derivatives(symbol: str = "BTCUSDT", exchange: str = "binance"):
+    normalized = validate_request(symbol, "1h", "futures", exchange.strip().lower())
+    try:
+        return await derivatives_snapshot(normalized, exchange.strip().lower())
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/order-book", tags=["market microstructure"])
+async def api_order_book(
+    symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance",
+    limit: int = Query(default=20, ge=5, le=100),
+):
+    normalized = validate_request(symbol, "1h", market, exchange.strip().lower())
+    try:
+        return await order_book(normalized, market, exchange.strip().lower(), limit)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @app.get("/api/markets", tags=["market data"])
 async def markets(
     symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT",
@@ -202,6 +339,105 @@ async def markets(
     return {"market": market, "exchange": exchange, "items": results}
 
 
+@app.get("/api/opportunity-radar", tags=["market intelligence"])
+async def opportunity_radar(
+    interval: str = "1h",
+    market: str = "futures",
+    exchange: str = "binance",
+    limit: int = Query(default=8, ge=1, le=12),
+    min_volume: float = Query(default=1_000_000, ge=0),
+):
+    """Rank live markets by explainable cross-module alignment, never by win probability.
+
+    The endpoint uses active USDT instruments, technical candles, derivatives context,
+    and quote-normalized order-book depth. Missing optional sources remain visible.
+    """
+    exchange = exchange.strip().lower()
+    validate_request("BTCUSDT", interval, market, exchange)
+    try:
+        universe = await market_instruments(market, exchange)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
+
+    eligible = [
+        item for item in universe
+        if float(item.get("volume") or 0) >= min_volume
+        and str(item.get("symbol", "")).endswith("USDT")
+    ]
+    eligible.sort(key=lambda item: float(item.get("volume") or 0), reverse=True)
+    symbols = [item["symbol"] for item in eligible[:limit]]
+    if not symbols:
+        raise HTTPException(status_code=502, detail="No markets meet the requested liquidity threshold")
+
+    semaphore = asyncio.Semaphore(3)
+
+    async def analyze_symbol(symbol: str):
+        async with semaphore:
+            async def optional(coro):
+                try:
+                    return await coro, None
+                except Exception as exc:
+                    return None, str(exc)[:240]
+
+            try:
+                candles_task = klines(symbol, interval, 300, market) if exchange == "binance" else klines(symbol, interval, 300, market, exchange=exchange)
+                raw, (derivatives_data, derivatives_error), (book_data, book_error) = await asyncio.gather(
+                    candles_task,
+                    optional(derivatives_snapshot(symbol, exchange)),
+                    optional(order_book(symbol, market, exchange, 20)),
+                )
+                frame = candles_to_frame(raw)
+                technical = analyze(calculate(frame), frame, symbol, interval, market)
+                technical["exchange"] = exchange
+                intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
+                source_status = {
+                    "technical": "available",
+                    "derivatives": "available" if derivatives_data else "unavailable",
+                    "order_book": "available" if book_data and book_data.get("depthNormalization") in {"price_times_base_quantity", "contract_value"} else "unverified_or_unavailable",
+                }
+                return {
+                    "symbol": symbol,
+                    "quote_volume_24h": next((float(item.get("volume") or 0) for item in eligible if item["symbol"] == symbol), None),
+                    "technical_score": intelligence["technical_score"],
+                    "technical_bias": intelligence["technical_bias"],
+                    "overall_assessment": intelligence["overall_assessment"],
+                    "directional_alignment_percent": intelligence["directional_alignment_percent"],
+                    "data_quality": intelligence["data_quality"],
+                    "available_modules": intelligence["available_modules"],
+                    "modules_expected": intelligence["modules_expected"],
+                    "evidence": intelligence["evidence"],
+                    "conflicts": intelligence["conflicts"],
+                    "risk_assessment": intelligence["risk_assessment"],
+                    "source_status": source_status,
+                    "source_errors": {k: v for k, v in (("derivatives", derivatives_error), ("order_book", book_error)) if v},
+                    "method": intelligence["method"],
+                }
+            except Exception as exc:
+                return {"symbol": symbol, "status": "failed", "error": str(exc)[:240]}
+
+    results = await asyncio.gather(*(analyze_symbol(symbol) for symbol in symbols))
+    successful = [item for item in results if item.get("status") != "failed"]
+    successful.sort(
+        key=lambda item: (
+            item["directional_alignment_percent"],
+            item["available_modules"],
+            item["quote_volume_24h"] or 0,
+        ),
+        reverse=True,
+    )
+    return {
+        "exchange": exchange, "market": market, "interval": interval,
+        "as_of": __import__("time").time(),
+        "universe_source": "live_active_usdt_quote_volume",
+        "ranking_basis": ["directional_alignment_percent", "available_modules", "quote_volume_24h"],
+        "ranking_warning": "Alignment is evidence agreement, not probability of profit or a guaranteed opportunity.",
+        "requested": len(symbols), "successful": len(successful),
+        "failed": len(results) - len(successful),
+        "items": successful,
+        "failures": [item for item in results if item.get("status") == "failed"],
+    }
+
+
 async def scan_one(symbol: str, interval: str, market: str, exchange: str = "binance"):
     if exchange == "binance":
         raw = await klines(symbol, interval, 250, market)
@@ -221,6 +457,15 @@ async def scan(
 ):
     exchange = exchange.strip().lower()
     validate_request("BTCUSDT", interval, market, exchange)
+    # Build the scan universe from live venue tickers, ranked by 24h quote volume.
+    try:
+        universe = await market_instruments(market, exchange)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail="Unable to build live scanner universe") from exc
+    symbols = [item["symbol"] for item in sorted(universe, key=lambda item: item["volume"], reverse=True)[:limit]]
+    if not symbols:
+        raise HTTPException(status_code=502, detail="No active USDT markets available for scanning")
+
     # A small concurrency cap makes scans faster without flooding the public API.
     semaphore = asyncio.Semaphore(5)
 
@@ -233,14 +478,15 @@ async def scan(
             except (MarketDataError, HTTPException, KeyError, TypeError, ValueError):
                 return None
 
-    responses = await asyncio.gather(*(bounded_scan(symbol) for symbol in SCAN_SYMBOLS[:limit]))
+    responses = await asyncio.gather(*(bounded_scan(symbol) for symbol in symbols))
     items = sorted((item for item in responses if item is not None), key=lambda item: item["score"], reverse=True)
     return {
         "market": market,
         "exchange": exchange,
         "interval": interval,
-        "requested": min(limit, len(SCAN_SYMBOLS)),
+        "requested": len(symbols),
         "successful": len(items),
-        "failed": min(limit, len(SCAN_SYMBOLS)) - len(items),
+        "failed": len(symbols) - len(items),
+        "universeSource": "live_24h_quote_volume",
         "items": items,
     }

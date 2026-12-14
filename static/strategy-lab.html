@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CryptoScope AI — Strategy Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0e17;--panel:#121a29;--line:#26344a;--muted:#91a1b8;--text:#edf3ff;--green:#36d69a;--red:#ff7185;--blue:#73a9ff;--yellow:#f5c66b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1250px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:25px;margin:0}h2{font-size:17px;margin:0 0 15px}
+.sub,.muted{color:var(--muted);font-size:13px}
+.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+input,select,button{width:100%;border:1px solid var(--line);border-radius:9px;background:#0c1422;color:var(--text);padding:11px;font:inherit}
+button{background:#2458a4;border:0;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:13px;margin-top:15px}
+.card{min-width:0}.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.status{font-size:11px;border-radius:30px;padding:5px 9px;background:#26344a;color:var(--yellow)}
+.score{font-size:39px;font-weight:800;margin:14px 0 2px}
+.direction{font-size:13px;color:var(--muted)}
+.metric{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin:10px 0}
+.track{height:7px;background:#26344a;border-radius:9px;overflow:hidden;margin-top:5px}
+.fill{height:100%;background:var(--blue);border-radius:9px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tag{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;color:#c8d6ec}
+.blocker{font-size:12px;padding:8px;margin-top:7px;border-radius:8px;background:#2b202b;color:#ffc1c9}
+.good{background:#15352e;color:#a6f0d1}
+.section{margin-top:17px}.basis{font-size:12px;color:var(--blue);margin-top:10px}
+#message{padding:12px;margin-top:12px;border-radius:9px;background:#172338;color:var(--muted);font-size:13px}
+footer{margin-top:20px;color:var(--muted);font-size:11px;line-height:1.8}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div>
+  <h1>مختبر الاستراتيجيات</h1>
+  <div class="sub">CryptoScope AI · Strategy Lab · تحليل مباشر من بيانات السوق</div>
+ </div>
+ <div style="min-width:145px"><button id="refresh">تحديث التحليل ↻</button></div>
+</header>
+
+<section class="panel">
+ <h2>إعدادات السوق</h2>
+ <div class="controls">
+  <div><label>العملة</label><input id="symbol" value="BTCUSDT" maxlength="24"></div>
+  <div><label>الإطار الزمني</label><select id="interval">
+   <option>1m</option><option>3m</option><option>5m</option><option>15m</option>
+   <option selected>1h</option><option>2h</option><option>4h</option>
+   <option>6h</option><option>12h</option><option>1d</option><option>1w</option>
+  </select></div>
+  <div><label>السوق</label><select id="market"><option value="spot">Spot</option><option value="futures">Futures</option></select></div>
+  <div><label>المنصة</label><select id="exchange">
+   <option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option>
+  </select></div>
+ </div>
+ <div class="sub">النتائج تُحمّل من واجهة التحليل الحالية، ولا يتم إنشاء إشارات تداول وهمية.</div>
+</section>
+
+<div id="message">اضغط تحديث التحليل لعرض النتائج.</div>
+<div id="cards" class="grid"></div>
+
+<section class="panel section">
+ <h2>كيف تُحسب الدرجة؟</h2>
+ <div class="sub">الدرجة تقيس قوة الأدلة الاتجاهية المتاحة، وليست احتمال ربح أو نسبة نجاح متوقعة.</div>
+ <div class="tags">
+  <span class="tag">Trend — الاتجاه</span>
+  <span class="tag">Momentum — الزخم</span>
+  <span class="tag">Structure — هيكل السعر</span>
+ </div>
+ <p class="sub">الحجم والتذبذب عوامل تأكيد ومخاطر مستقلة، ولا يدخلان في الدرجة الاتجاهية.</p>
+</section>
+
+<footer>
+CryptoScope AI · Decision support only · ليست توصية شراء أو بيع.
+<br>الاستراتيجية غير الجاهزة لا تتحول إلى إشارة دخول.
+</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const names={scalping:'Scalping · سكالبينج',intraday:'Intraday · تداول يومي',swing:'Swing · سوينج'};
+const labels={trend:'الاتجاه',momentum:'الزخم',structure:'هيكل السعر',volume:'الحجم',volatility:'التذبذب'};
+function componentHTML(key,value){
+ if(value===null||value===undefined)return '';
+ const n=Number(value);if(!Number.isFinite(n))return '';
+ const v=Math.max(0,Math.min(100,n));
+ return `<div class="metric"><span>${labels[key]||esc(key)}</span><b>${n.toFixed(1)}</b></div><div class="track"><div class="fill" style="width:${v}%"></div></div>`;
+}
+function renderCard(key,x){
+ const score=x.score;
+ const scoreText=score===null||score===undefined?'—':esc(score);
+ const direction=esc(x.direction||'غير محدد');
+ const status=esc(x.status||'unknown');
+ const components=x.components||{};
+ const basis=(x.score_basis||[]).map(esc);
+ const blockers=(x.blockers||[]).map(b=>`<div class="blocker">${esc(b)}</div>`).join('');
+ const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(v)}</span>`).join('');
+ const bars=Object.entries(components).map(([k,v])=>componentHTML(k,v)).join('');
+ return `<article class="card">
+  <div class="cardhead"><b>${names[key]||esc(key)}</b><span class="status">${status}</span></div>
+  <div class="score">${scoreText}</div><div class="direction">${direction} · درجة أدلة وليست احتمال ربح</div>
+  <div class="section">${bars}</div>
+  <div class="basis">أساس الدرجة: ${basis.length?basis.join(' · '):'لا توجد أدلة كافية'}</div>
+  <div class="section"><b style="font-size:12px">أسباب عدم الجاهزية / التنبيهات</b>
+   ${blockers||'<div class="tag good">لا توجد موانع مسجلة</div>'}
+  </div>
+  ${missing?`<div class="section"><b style="font-size:12px">مدخلات ناقصة</b><div class="tags">${missing}</div></div>`:''}
+  <div class="section sub">الإطار: ${esc(x.timeframe||'—')} · ملاءمة الإطار: ${x.timeframe_fit===true?'نعم':x.timeframe_fit===false?'لا':'غير محددة'}</div>
+ </article>`;
+}
+async function load(){
+ const btn=$('refresh');btn.disabled=true;btn.textContent='جارٍ التحليل...';
+ $('message').textContent='جارٍ طلب بيانات السوق وتحليل الاستراتيجيات...';
+ $('cards').innerHTML='';
+ try{
+  const p=new URLSearchParams({
+   symbol:$('symbol').value.trim().toUpperCase(),
+   interval:$('interval').value,market:$('market').value,
+   exchange:$('exchange').value,strategy:'all'
+  });
+  if(!p.get('symbol'))throw new Error('اكتب رمز العملة أولاً.');
+  const r=await fetch('/api/analyze?'+p.toString(),{headers:{'Accept':'application/json'}});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.detail||'فشل طلب التحليل: HTTP '+r.status);
+  const analysis=data.strategy_analysis||{};
+  const strategies=analysis.strategies||{};
+  const keys=['scalping','intraday','swing'];
+  const available=keys.filter(k=>strategies[k]);
+  if(!available.length)throw new Error('الـ API لم يرجع بيانات الاستراتيجيات. راجع سجل السيرفر.');
+  $('cards').innerHTML=available.map(k=>renderCard(k,strategies[k])).join('');
+  $('message').textContent=`تم التحليل بنجاح · ${esc(p.get('symbol'))} · ${esc(p.get('interval'))} · ${esc(p.get('exchange'))} · ${available.length} استراتيجيات`;
+ }catch(e){
+  $('message').textContent='تعذر عرض التحليل: '+e.message;
+ }finally{
+  btn.disabled=false;btn.textContent='تحديث التحليل ↻';
+ }
+}
+$('refresh').addEventListener('click',load);
+['symbol','interval','market','exchange'].forEach(id=>$(id).addEventListener('change',()=>{}));
+load();
+</script>
+</body>
+</html>

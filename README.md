@@ -98,3 +98,52 @@ Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h
 - The market-data cache is in-memory and local to one application process.
 - Before a public or paid launch, add deployment-appropriate HTTPS, rate limiting, monitoring, authentication and operational controls. Review Binance availability, terms and data redistribution requirements in every target market.
 - This project is an educational analysis tool. No result is guaranteed and nothing here is financial advice.
+
+
+## Live market intelligence endpoints
+
+- `GET /api/market-intelligence`: venue-specific breadth, equal-weight average 24h change, aggregate quote volume, and leaders/laggards from active USDT instruments.
+- `GET /api/derivatives?symbol=BTCUSDT&exchange=binance`: public perpetual funding rate and open interest from Binance, Bybit, or OKX.
+- `GET /api/order-book?symbol=BTCUSDT&market=futures&exchange=binance`: normalized public L2 snapshot, spread, displayed depth, and imbalance.
+- `GET /api/scan`: scans the highest-24h-volume active USDT pairs from the selected venue, rather than a hard-coded symbol list.
+
+Data limitations: public order-book snapshots are transient; open-interest units are venue-native; cross-venue liquidation events, trader-account positioning, and portfolio balances are not included. The breadth average is calculated over the selected venue's active USDT universe and is not a global market-cap-weighted index.
+
+## Professional Opportunity Radar (new)
+
+- `GET /api/opportunity-radar?exchange=binance&market=futures&interval=1h&limit=8&min_volume=1000000`
+- Builds its universe from live active USDT instruments ranked by 24-hour quote volume.
+- For each selected market, combines technical analysis with public derivatives context and normalized order-book depth where the venue provides verifiable units.
+- Returns evidence, source availability, conflicts, risk flags, per-symbol failures, and the ranking methodology.
+- Ranking is based on directional evidence alignment, module coverage, and liquidity. It is **not** a probability of profit, prediction, or trade instruction.
+- Optional derivatives/order-book failures do not erase a valid technical result; they are explicitly reported.
+
+This first implementation is an API/backend milestone. The existing scanner UI has not yet been replaced with a dedicated Opportunity Radar screen. Persistent historical storage, server-side alert workers, authentication, billing, and production deployment remain subsequent milestones.
+
+## Android / Termux quick start
+
+```bash
+pkg update && pkg upgrade
+pkg install python clang make rust
+unzip cryptoscope-release.zip -d cryptoscope
+cd cryptoscope
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+python -m pytest -q
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000` in the Android browser. Keep Termux running while using the local server. Some Python wheels may require build tools on older Android/Termux environments.
+
+## Apply and rollback
+
+From the extracted release directory:
+
+```bash
+bash apply.sh --apply /path/to/existing/cryptoscope
+bash apply.sh --rollback /path/to/existing/cryptoscope
+```
+
+The script backs up the folders it replaces (`app`, `static`, `tests`) and `README.md` under `.cryptoscope-backups/` before applying. Keep an independent copy of the project as well.

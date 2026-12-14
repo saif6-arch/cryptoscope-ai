@@ -1,13 +1,17 @@
 .venv/
 __pycache__/
 .pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
 .env
+.cryptoscope-backups/
 *.py[cod]
-.DS_Store
 
-# Local backup files
-static/*.backup
-static/*.pre-translation
+# Deployment safety: local backups and diagnostics
+*.bak*
+*.backup
+*.before-*
+*.before_*
+*.pre-*
+*.log
+*-audit.txt
+server-*.log
+.cryptoscope-backups/
