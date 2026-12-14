@@ -163,8 +163,8 @@ def login(credentials: Credentials, response: Response,
     return {"id": row["id"], "email": row["email"]}
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response, cs_session: Annotated[str | None, Cookie()] = None,
-           _origin: Annotated[None, Depends(_require_allowed_origin)] = None):
+def logout(response: Response, _origin: Annotated[None, Depends(_require_allowed_origin)],
+           cs_session: Annotated[str | None, Cookie()] = None):
     if cs_session:
         token_hash = hashlib.sha256(cs_session.encode()).hexdigest()
         _initialize_database()
@@ -174,7 +174,7 @@ def logout(response: Response, cs_session: Annotated[str | None, Cookie()] = Non
         key=SESSION_COOKIE, path="/", secure=os.getenv("CRYPTOSCOPE_COOKIE_SECURE", "true").lower() == "true",
         httponly=True, samesite=os.getenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none").lower(),
     )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return None
 
 @router.get("/me")
 def me(user: Annotated[dict, Depends(_current_user)]):
