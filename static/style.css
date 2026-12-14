@@ -1780,3 +1780,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
 
 .asset-mark { display:grid; place-items:center; overflow:hidden; }
 .asset-mark img { display:block; width:100%; height:100%; object-fit:contain; border-radius:50%; }
+
+.asset-mark { position:relative; }
+.asset-mark .asset-fallback { position:absolute; inset:0; display:grid; place-items:center; font-size:10px; font-weight:800; color:#a8e9d2; }
+.asset-mark img { position:absolute; inset:0; width:100%; height:100%; }
+.scanner-asset { display:flex; align-items:center; gap:9px; min-width:145px; }
+.scanner-asset-logo { display:grid; place-items:center; flex:0 0 30px; width:30px; height:30px; overflow:hidden; border:1px solid rgba(67,224,174,.2); border-radius:50%; background:rgba(255,255,255,.05); }
+.scanner-asset-logo img { display:block; width:100%; height:100%; object-fit:contain; }
+.scanner-asset-copy { display:grid; gap:3px; min-width:0; }
+.scanner-asset-copy strong { color:#eaf2fa; font-size:11px; }
+.scanner-asset-copy small { color:var(--muted); font-size:9px; }
