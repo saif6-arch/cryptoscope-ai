@@ -1837,28 +1837,37 @@ function portfolioPercent(value) {
 }
 
 function syncPortfolioPairOptions(options = []) {
-  const datalist = byId("portfolio-pair-options");
-  if (!datalist) return;
+  const select = byId("portfolio-pair-select");
+  if (!select) return;
   const current = byId("portfolio-symbol")?.value?.trim().toUpperCase();
   const unique = new Map();
   options.forEach(item => {
     const symbol = String(item.symbol || "").toUpperCase();
     if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
     const base = item.baseAsset || coinBaseSymbol(symbol);
-    const quote = item.quoteAsset || "USDT";
-    unique.set(symbol, {symbol, label: `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`});
+    unique.set(symbol, `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`);
   });
   if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
     const base = coinBaseSymbol(current);
-    unique.set(current, {symbol:current,label:`${COIN_DISPLAY_NAMES[base] || base} · ${current}`});
+    unique.set(current, `${COIN_DISPLAY_NAMES[base] || base} · ${current}`);
   }
-  datalist.replaceChildren(...[...unique.values()].map(item => {
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "Choose an available coin…";
+  select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
     const option = document.createElement("option");
-    option.value = item.symbol;
-    option.label = item.label;
+    option.value = symbol;
+    option.textContent = label;
     return option;
   }));
+  select.value = unique.has(current) ? current : "";
 }
+
+byId("portfolio-pair-select")?.addEventListener("change", event => {
+  if (!event.target.value) return;
+  byId("portfolio-symbol").value = event.target.value;
+  updatePortfolioSymbolPreview();
+});
 
 function updatePortfolioSymbolPreview() {
   const input = byId("portfolio-symbol");
