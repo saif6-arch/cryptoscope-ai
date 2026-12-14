@@ -364,20 +364,37 @@ async def markets(
     if not requested or len(requested) > 20:
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 symbols")
 
-    results = []
-    try:
-        for symbol in requested:
-            normalized = validate_request(symbol, "1h", market, exchange)
-            data = await ticker(normalized, market, exchange=exchange)
-            results.append({
-                "symbol": normalized,
-                "price": float(data["lastPrice"]),
-                "change24h": float(data["priceChangePercent"]),
-                "volume": float(data["quoteVolume"]),
-            })
-    except (MarketDataError, KeyError, TypeError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="Unable to load market ticker data") from exc
-    return {"market": market, "exchange": exchange, "items": results}
+    normalized_symbols = [validate_request(symbol, "1h", market, exchange) for symbol in requested]
+    semaphore = asyncio.Semaphore(4)
+
+    async def load_one(normalized: str):
+        async with semaphore:
+            try:
+                data = await ticker(normalized, market, exchange=exchange)
+                price = float(data["lastPrice"])
+                change = float(data["priceChangePercent"])
+                volume = float(data["quoteVolume"])
+                if not __import__("math").isfinite(price) or price <= 0 or not __import__("math").isfinite(change):
+                    raise ValueError("Invalid ticker values")
+                return {
+                    "symbol": normalized,
+                    "price": price,
+                    "change24h": change,
+                    "volume": volume,
+                }, None
+            except (MarketDataError, KeyError, TypeError, ValueError) as exc:
+                return None, normalized
+
+    loaded = await asyncio.gather(*(load_one(symbol) for symbol in normalized_symbols))
+    results = [item for item, error in loaded if item is not None]
+    unavailable = [error for item, error in loaded if error is not None]
+    return {
+        "market": market,
+        "exchange": exchange,
+        "items": results,
+        "unavailable": unavailable,
+        "requested": len(normalized_symbols),
+    }
 
 
 @app.get("/api/opportunity-radar", tags=["market intelligence"])
