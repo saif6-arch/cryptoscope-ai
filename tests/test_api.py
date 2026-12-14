@@ -84,6 +84,24 @@ def test_live_ticker_endpoint_returns_source_and_timestamp(monkeypatch):
     assert data["asOf"] > 0
 
 
+def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeypatch):
+    async def fake_ticker(symbol, market, exchange="binance"):
+        if symbol == "ETHUSDT":
+            raise market_data.MarketDataError("temporary provider outage")
+        return {"lastPrice": "100", "priceChangePercent": "1.5", "quoteVolume": "250000"}
+
+    monkeypatch.setattr(main, "ticker", fake_ticker)
+    response = client.get(
+        "/api/markets",
+        params={"symbols": "BTCUSDT,ETHUSDT,SOLUSDT", "market": "spot", "exchange": "binance"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["requested"] == 3
+    assert [item["symbol"] for item in data["items"]] == ["BTCUSDT", "SOLUSDT"]
+    assert data["unavailable"] == ["ETHUSDT"]
+
+
 def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
     async def failing_ticker(*args, **kwargs):
         raise market_data.MarketDataError("provider unavailable")
