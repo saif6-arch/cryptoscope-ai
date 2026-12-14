@@ -1706,3 +1706,87 @@ html[dir="rtl"] .six-asset-card:hover .six-asset-arrow { transform: scaleX(-1) t
   .portfolio-heading { align-items: flex-start; flex-direction: column; }
 }
 html[dir="rtl"] .portfolio-holding { direction: rtl; }
+
+
+/* Mobile layout hardening and branded coin picker */
+html, body { max-width: 100%; overflow-x: hidden; }
+.app-shell, .main-content, .professional-workspace-shell, .section-block,
+.panel, .section-panel { min-width: 0; }
+.future-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.future-grid > #portfolio { grid-column: 1 / -1; width: 100%; }
+.future-grid > #derivatives, .future-grid > #alerts { min-width: 0; }
+.portfolio-panel, .portfolio-form, .portfolio-metrics, .portfolio-risk-grid { min-width: 0; }
+.portfolio-panel { width: 100%; }
+.portfolio-metrics, .portfolio-risk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.coin-picker { position: relative; width: 100%; }
+.native-pair-select { position: absolute; width: 1px; height: 1px; min-height: 1px; padding: 0; opacity: 0; pointer-events: none; }
+.coin-picker-trigger {
+  display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px;
+  padding: 8px 11px; color: #edf5fc; text-align: start; background: #0a1422;
+  border: 1px solid #31465f; border-radius: 9px;
+}
+.coin-picker-trigger:hover { border-color: var(--accent); }
+.coin-picker-current-logo, .coin-picker-option-logo {
+  display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px;
+  overflow: hidden; border-radius: 50%; background: rgba(255,255,255,.07);
+}
+.coin-picker-current-logo img, .coin-picker-option-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.coin-picker-current-copy, .coin-picker-option-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.coin-picker-current-copy strong, .coin-picker-option-copy strong { color: #eef5fc; font-size: 12px; font-weight: 800; }
+.coin-picker-current-copy small, .coin-picker-option-copy small { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.coin-picker-chevron { margin-inline-start: auto; color: var(--muted); font-size: 17px; }
+.coin-picker-menu {
+  position: absolute; z-index: 30; inset: calc(100% + 6px) 0 auto; max-height:  min(360px, 55vh);
+  overflow-y: auto; padding: 6px; border: 1px solid #344b65; border-radius: 11px;
+  background: #111d2d; box-shadow: 0 18px 40px rgba(0,0,0,.45);
+}
+.coin-picker-menu[hidden] { display: none; }
+.coin-picker-option {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px;
+  padding: 8px 10px; color: #edf5fc; text-align: start; background: transparent;
+  border: 0; border-bottom: 1px solid rgba(104,133,164,.12); border-radius: 7px;
+}
+.coin-picker-option:last-child { border-bottom: 0; }
+.coin-picker-option:hover, .coin-picker-option[aria-selected="true"] { background: rgba(67,224,174,.09); }
+.coin-picker-check { min-width: 18px; color: var(--accent); font-weight: 900; }
+.six-asset-symbol img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+.six-asset-symbol { overflow: hidden; }
+@media (max-width: 900px) {
+  .future-grid { grid-template-columns: minmax(0, 1fr); }
+  .future-grid > #portfolio { grid-column: auto; }
+  .portfolio-metrics, .portfolio-risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .professional-workspace-shell { margin: 22px 0; padding: 13px; border-radius: 14px; }
+  .professional-workspace-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .workspace-quick-nav { max-width: 100%; overflow-x: auto; }
+  .future-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .future-grid > * { width: 100%; min-width: 0; }
+  .portfolio-form { grid-template-columns: minmax(0, 1fr); }
+  .portfolio-metrics, .portfolio-risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portfolio-holding { grid-template-columns: minmax(0, 1fr) auto; }
+  .portfolio-holding-price { grid-column: 1; grid-row: 2; }
+  .portfolio-remove { grid-column: 2; grid-row: 1 / span 2; }
+  .section-heading, .portfolio-heading { min-width: 0; flex-wrap: wrap; }
+  .market-toolbar .field, .market-toolbar .symbol-field, .market-toolbar .pair-search-field { flex-basis: 100%; min-width: 0; }
+  .coin-picker-menu { max-height: 48vh; }
+}
+@media (max-width: 420px) {
+  .main-content { padding-right: 10px; padding-left: 10px; }
+  .section-panel { padding: 13px; }
+  .portfolio-metrics > div, .portfolio-risk-grid > div { padding: 9px; }
+  .portfolio-metrics strong, .portfolio-risk-grid strong { font-size: 13px; }
+}
+
+.asset-mark { display:grid; place-items:center; overflow:hidden; }
+.asset-mark img { display:block; width:100%; height:100%; object-fit:contain; border-radius:50%; }
+
+.asset-mark { position:relative; }
+.asset-mark .asset-fallback { position:absolute; inset:0; display:grid; place-items:center; font-size:10px; font-weight:800; color:#a8e9d2; }
+.asset-mark img { position:absolute; inset:0; width:100%; height:100%; }
+.scanner-asset { display:flex; align-items:center; gap:9px; min-width:145px; }
+.scanner-asset-logo { display:grid; place-items:center; flex:0 0 30px; width:30px; height:30px; overflow:hidden; border:1px solid rgba(67,224,174,.2); border-radius:50%; background:rgba(255,255,255,.05); }
+.scanner-asset-logo img { display:block; width:100%; height:100%; object-fit:contain; }
+.scanner-asset-copy { display:grid; gap:3px; min-width:0; }
+.scanner-asset-copy strong { color:#eaf2fa; font-size:11px; }
+.scanner-asset-copy small { color:var(--muted); font-size:9px; }

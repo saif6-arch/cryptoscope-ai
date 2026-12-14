@@ -29,7 +29,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261214-portfolio1"></script>
+  <script defer src="/static/app.js?v=20261214-mobile-coins1"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -91,11 +91,19 @@
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
         </label>
-        <label class="field symbol-field">
+        <div class="field symbol-field">
           <span>CHOOSE TRADING PAIR</span>
-          <select id="symbol" aria-label="Choose trading pair">
+          <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
             <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
           </select>
+          <div class="coin-picker" id="coin-picker">
+            <button class="coin-picker-trigger" id="coin-picker-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="coin-picker-current-logo"><img id="coin-picker-current-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt="" onerror="this.style.display='none'"></span>
+              <span class="coin-picker-current-copy"><strong id="coin-picker-current-name">Bitcoin</strong><small id="coin-picker-current-pair">BTC / USDT · BTCUSDT</small></span>
+              <span class="coin-picker-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div class="coin-picker-menu" id="coin-picker-menu" role="listbox" aria-label="Available trading pairs" hidden></div>
+          </div>
           <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
         </label>
         <label class="field">
