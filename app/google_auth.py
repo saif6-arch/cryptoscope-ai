@@ -20,7 +20,8 @@ def _google_client():
     client_id = os.getenv("GOOGLE_CLIENT_ID")
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET")
     redirect_uri = os.getenv("GOOGLE_REDIRECT_URI")
-    if not client_id or not client_secret or not redirect_uri:
+    session_secret = os.getenv("CRYPTOSCOPE_SESSION_SECRET")
+    if not client_id or not client_secret or not redirect_uri or not session_secret:
         raise HTTPException(status_code=503, detail="Google sign-in is not configured")
     oauth = OAuth()
     oauth.register(
