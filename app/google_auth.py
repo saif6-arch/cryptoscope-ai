@@ -10,7 +10,6 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .auth import _hash_password, _initialize_database, _database, _issue_session, _utc_now
-from .database import INTEGRITY_ERRORS
 
 router = APIRouter(prefix="/api/auth/google", tags=["authentication"])
 GOOGLE_METADATA_URL = "https://accounts.google.com/.well-known/openid-configuration"
@@ -59,29 +58,26 @@ async def google_callback(request: Request):
 
     _initialize_database()
     with _database() as connection:
+        proposed_user_id = secrets.token_urlsafe(18)
+        now = _utc_now().isoformat()
+        # OAuth-only accounts get a random password that the user never receives.
+        password_hash = _hash_password(secrets.token_urlsafe(48))
+        # ON CONFLICT is supported by both SQLite and PostgreSQL. It avoids
+        # leaving a PostgreSQL transaction aborted after a concurrent signup.
+        connection.execute(
+            "INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(email) DO NOTHING",
+            (proposed_user_id, email, password_hash, now),
+        )
         row = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         if row is None:
-            user_id = secrets.token_urlsafe(18)
-            now = _utc_now().isoformat()
-            # OAuth-only accounts get a random password that the user never receives.
-            password_hash = _hash_password(secrets.token_urlsafe(48))
-            try:
-                connection.execute(
-                    "INSERT INTO users(id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                    (user_id, email, password_hash, now),
-                )
-                connection.execute(
-                    "INSERT INTO subscriptions(user_id, plan, status, current_period_end, updated_at) "
-                    "VALUES (?, 'free', 'active', NULL, ?)",
-                    (user_id, now),
-                )
-            except INTEGRITY_ERRORS:
-                row = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-                if row is None:
-                    raise HTTPException(status_code=409, detail="Unable to create the account")
-                user_id = row["id"]
-        else:
-            user_id = row["id"]
+            raise HTTPException(status_code=409, detail="Unable to create the account")
+        user_id = row["id"]
+        connection.execute(
+            "INSERT INTO subscriptions(user_id, plan, status, current_period_end, updated_at) "
+            "VALUES (?, 'free', 'active', NULL, ?) ON CONFLICT(user_id) DO NOTHING",
+            (user_id, now),
+        )
 
     response = RedirectResponse(
         url=f"{_frontend_url()}/?{urlencode({'auth': 'google_success'})}"
