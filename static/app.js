@@ -1261,12 +1261,14 @@ async function loadMarketBreadth() {
     };
     renderList("breadth-leaders", data.leaders || []);
     renderList("breadth-laggards", data.laggards || []);
-    status.textContent = `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات 24 ساعة" : "24h venue data"}`;
+    status.textContent = currentLanguage === "ar"
+      ? `${Number(data.universeSize).toLocaleString("ar-EG")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
+      : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · 24h venue data`;
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;
   } catch (error) {
-    status.textContent = error.message || "Market breadth unavailable.";
+    status.textContent = error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable.");
   }
 }
 
@@ -1281,11 +1283,11 @@ async function loadDerivativesAndBook() {
       const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`));
       byId("funding-rate").textContent = `${(Number(data.fundingRate) * 100).toFixed(4)}%`;
       byId("funding-rate").className = Number(data.fundingRate) >= 0 ? "positive" : "negative";
-      byId("funding-next").textContent = data.nextFundingTime ? `${currentLanguage === "ar" ? "التمويل التالي" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString()}` : "Next funding: —";
+      byId("funding-next").textContent = data.nextFundingTime ? `${currentLanguage === "ar" ? "التمويل التالي" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString()}` : (currentLanguage === "ar" ? "التمويل التالي: —" : "Next funding: —");
       byId("open-interest").textContent = globalVolumeFormat.format(Number(data.openInterest));
       byId("open-interest-unit").textContent = data.openInterestUnit || "Venue-native units";
       byId("mark-price").textContent = data.markPrice == null ? "—" : format(data.markPrice);
-      byId("index-price").textContent = data.indexPrice == null ? "Index: unavailable" : `Index: ${format(data.indexPrice)}`;
+      byId("index-price").textContent = data.indexPrice == null ? (currentLanguage === "ar" ? "المؤشر: غير متاح" : "Index: unavailable") : `${currentLanguage === "ar" ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
       byId("derivatives-status").textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${currentLanguage === "ar" ? "بيانات عامة مباشرة" : "Public venue data"}`;
     } catch (error) {
       byId("derivatives-status").textContent = error.message || "Derivatives data unavailable.";
@@ -2132,6 +2134,15 @@ function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
   const pairSearch = byId("pair-search");
   if (pairSearch) pairSearch.placeholder = ar ? "ابحث باسم العملة أو الرمز" : "Search symbol or coin";
+  const marketSelect = byId("market");
+  if (marketSelect) Array.from(marketSelect.options).forEach(option => {
+    option.textContent = ar ? ({spot:"السوق الفوري",futures:"العقود الآجلة"}[option.value] || option.value) : ({spot:"Spot",futures:"Futures"}[option.value] || option.value);
+  });
+  const strategySelect = byId("strategy");
+  if (strategySelect) Array.from(strategySelect.options).forEach(option => {
+    const labels = ar ? {all:"كل الاستراتيجيات",scalping:"مضاربة سريعة",intraday:"تداول يومي",swing:"تداول متوسط المدى"} : {all:"All strategies",scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
+    option.textContent = labels[option.value] || option.value;
+  });
   const pairStatus = byId("pair-picker-status");
   if (pairStatus) pairStatus.textContent = ar ? "اختر زوجًا من الأزواج المتاحة" : "Choose from available trading pairs";
   const portfolioLabels = {
