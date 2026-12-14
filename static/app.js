@@ -733,7 +733,19 @@ const COIN_DISPLAY_NAMES = {
   LINK: "Chainlink", AVAX: "Avalanche", DOT: "Polkadot", BCH: "Bitcoin Cash",
   ZEC: "Zcash", USD1: "World Liberty Financial USD", HYPE: "Hyperliquid",
   NEAR: "NEAR Protocol", SUI: "Sui", UNI: "Uniswap", XLM: "Stellar",
-  AAVE: "Aave", ETC: "Ethereum Classic", FIL: "Filecoin", ATOM: "Cosmos"
+  AAVE: "Aave", ETC: "Ethereum Classic", FIL: "Filecoin", ATOM: "Cosmos",
+  WLD: "Worldcoin", OP: "Optimism", ARB: "Arbitrum", INJ: "Injective",
+  ICP: "Internet Computer", FET: "Artificial Superintelligence", RENDER: "Render",
+  TIA: "Celestia", SEI: "Sei", PEPE: "Pepe", SHIB: "Shiba Inu",
+  BONK: "Bonk", WIF: "dogwifhat", MATIC: "Polygon", POL: "Polygon",
+  GRT: "The Graph", VET: "VeChain", ALGO: "Algorand", EOS: "EOS",
+  XTZ: "Tezos", SAND: "The Sandbox", MANA: "Decentraland", CRV: "Curve DAO",
+  COMP: "Compound", MKR: "Maker", LDO: "Lido DAO", SNX: "Synthetix",
+  RUNE: "THORChain", KAS: "Kaspa", TAO: "Bittensor", JUP: "Jupiter",
+  PENDLE: "Pendle", PYTH: "Pyth Network", ENA: "Ethena", ONDO: "Ondo",
+  PAXG: "PAX Gold", XAUT: "Tether Gold", DAI: "Dai", USDC: "USD Coin",
+  USDT: "Tether", BERA: "Berachain", APT: "Aptos", EGLD: "MultiversX",
+  IOTA: "IOTA", FLOW: "Flow", HBAR: "Hedera", XMR: "Monero"
 };
 function coinBaseSymbol(pair) {
   const clean = String(pair || "").toUpperCase();
