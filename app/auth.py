@@ -4,66 +4,23 @@ SQLite is a development foundation; production requires durable database storage
 and operational controls before real customer accounts are enabled.
 """
 from __future__ import annotations
-import hashlib, hmac, os, re, secrets, sqlite3
-from contextlib import contextmanager
+import hashlib, hmac, os, re, secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
+from .database import database as _database, initialize_database as _initialize_database, INTEGRITY_ERRORS
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
 SESSION_COOKIE = "cs_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
 PASSWORD_ITERATIONS = 600_000
-EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
+EMAIL_PATTERN = re.compile(r"^[^@\\s]{1,64}@[^@\\s]{1,255}\\.[^@\\s]{2,}$")
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 
 class Credentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=12, max_length=128)
-
-def _database_path() -> Path:
-    return Path(os.getenv("CRYPTOSCOPE_DB_PATH", str(ROOT_DIR / "data" / "cryptoscope.sqlite3")))
-
-def _connect() -> sqlite3.Connection:
-    path = _database_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path, timeout=10)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
-
-@contextmanager
-def _database():
-    connection = _connect()
-    try:
-        with connection:
-            yield connection
-    finally:
-        connection.close()
-
-def _initialize_database() -> None:
-    with _database() as connection:
-        connection.executescript("""
-        CREATE TABLE IF NOT EXISTS users (
-            id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-            password_hash TEXT NOT NULL, created_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS subscriptions (
-            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-            plan TEXT NOT NULL CHECK (plan IN ('free', 'pro', 'premium')),
-            status TEXT NOT NULL CHECK (status IN ('active', 'past_due', 'canceled', 'expired')),
-            current_period_end TEXT, updated_at TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS auth_sessions (
-            token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            expires_at TEXT NOT NULL, created_at TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions(user_id);
-        CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions(expires_at);
-        """)
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -147,7 +104,7 @@ def register(credentials: Credentials, response: Response,
             connection.execute(
                 "INSERT INTO subscriptions(user_id, plan, status, current_period_end, updated_at) VALUES (?, 'free', 'active', NULL, ?)",
                 (user_id, now))
-    except sqlite3.IntegrityError as exc:
+    except INTEGRITY_ERRORS as exc:
         raise HTTPException(status_code=409, detail="An account with this email already exists") from exc
     _issue_session(user_id, response)
     return {"id": user_id, "email": email, "plan": "free", "status": "active"}
