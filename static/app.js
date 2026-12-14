@@ -578,9 +578,10 @@ async function refreshSixAssetWatchlist() {
       button.append(heading, price, footer);
       grid.append(button);
     });
+    const unavailableCount = Array.isArray(data.unavailable) ? data.unavailable.length : Math.max(0, 9 - data.items.length);
     if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحديث ${data.items.length} من 9 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
-      : `${data.items.length} of 9 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+      ? `تم تحديث ${data.items.length} من 9 أزواج · ${unavailableCount ? `تعذر تحميل ${unavailableCount}` : "كل الأسعار متاحة"} · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
+      : `${data.items.length} of 9 pairs updated · ${unavailableCount} unavailable · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
   } catch (error) {
     if (status) status.textContent = currentLanguage === "ar"
       ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
