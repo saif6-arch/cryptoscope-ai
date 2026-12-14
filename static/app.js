@@ -696,7 +696,29 @@ async function refreshScanner() {
     body.replaceChildren();
     data.items.forEach((item) => {
       const row = document.createElement("tr");
-      [item.symbol, translated(item.bias), `${item.score}/100`, translated(item.risk)].forEach((value) => {
+      const assetCell = document.createElement("td");
+      const asset = document.createElement("div");
+      asset.className = "scanner-asset";
+      const logoWrap = document.createElement("span");
+      logoWrap.className = "scanner-asset-logo";
+      const logo = document.createElement("img");
+      logo.src = coinLogoUrl(item.symbol);
+      logo.alt = "";
+      logo.loading = "lazy";
+      logo.onerror = () => { logo.style.display = "none"; };
+      logoWrap.append(logo);
+      const label = document.createElement("strong");
+      const base = coinBaseSymbol(item.symbol);
+      label.textContent = COIN_DISPLAY_NAMES[base] || base;
+      const pair = document.createElement("small");
+      pair.textContent = item.symbol;
+      const copy = document.createElement("span");
+      copy.className = "scanner-asset-copy";
+      copy.append(label, pair);
+      asset.append(logoWrap, copy);
+      assetCell.append(asset);
+      row.append(assetCell);
+      [translated(item.bias), `${item.score}/100`, translated(item.risk)].forEach((value) => {
         const cell = document.createElement("td");
         cell.textContent = value;
         row.append(cell);
@@ -1018,7 +1040,7 @@ async function loadGlobalMarket() {
         const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
         const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
         return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><div class="global-market-asset"><span class="asset-mark"><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${COIN_DISPLAY_NAMES[item.baseAsset || symbol.replace(/USDT$/, "")] || item.baseAsset || symbol.replace(/USDT$/, "")}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
+          <td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">${(item.baseAsset || symbol.replace(/USDT$/, "")).slice(0, 2)}</span><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${COIN_DISPLAY_NAMES[item.baseAsset || symbol.replace(/USDT$/, "")] || item.baseAsset || symbol.replace(/USDT$/, "")}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
           <td>${format(item.price)}</td>
           <td class="${changeClass}">${changeText}</td>
           <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
