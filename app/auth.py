@@ -14,7 +14,7 @@ from .database import database as _database, initialize_database as _initialize_
 SESSION_COOKIE = "cs_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
 PASSWORD_ITERATIONS = 600_000
-EMAIL_PATTERN = re.compile(r"^[^@\\s]{1,64}@[^@\\s]{1,255}\\.[^@\\s]{2,}$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 
 class Credentials(BaseModel):
