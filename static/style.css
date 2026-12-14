@@ -1777,3 +1777,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .portfolio-metrics > div, .portfolio-risk-grid > div { padding: 9px; }
   .portfolio-metrics strong, .portfolio-risk-grid strong { font-size: 13px; }
 }
+
+.asset-mark { display:grid; place-items:center; overflow:hidden; }
+.asset-mark img { display:block; width:100%; height:100%; object-fit:contain; border-radius:50%; }
