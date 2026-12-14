@@ -898,6 +898,7 @@ async function loadTradingPairs() {
       select.value = "";
     }
     renderCoinPicker(options, select.value);
+    syncPortfolioPairOptions(options);
     status.textContent = ar
       ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
       : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
@@ -1835,6 +1836,30 @@ function portfolioPercent(value) {
   return Number.isFinite(Number(value)) ? `${Number(value) >= 0 ? "+" : ""}${Number(value).toFixed(2)}%` : "—";
 }
 
+function syncPortfolioPairOptions(options = []) {
+  const datalist = byId("portfolio-pair-options");
+  if (!datalist) return;
+  const current = byId("portfolio-symbol")?.value?.trim().toUpperCase();
+  const unique = new Map();
+  options.forEach(item => {
+    const symbol = String(item.symbol || "").toUpperCase();
+    if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
+    const base = item.baseAsset || coinBaseSymbol(symbol);
+    const quote = item.quoteAsset || "USDT";
+    unique.set(symbol, {symbol, label: `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`});
+  });
+  if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
+    const base = coinBaseSymbol(current);
+    unique.set(current, {symbol:current,label:`${COIN_DISPLAY_NAMES[base] || base} · ${current}`});
+  }
+  datalist.replaceChildren(...[...unique.values()].map(item => {
+    const option = document.createElement("option");
+    option.value = item.symbol;
+    option.label = item.label;
+    return option;
+  }));
+}
+
 function updatePortfolioSymbolPreview() {
   const input = byId("portfolio-symbol");
   const image = byId("portfolio-symbol-logo");
@@ -1851,6 +1876,7 @@ function updatePortfolioSymbolPreview() {
   image.src = coinLogoUrl(symbol);
 }
 byId("portfolio-symbol").addEventListener("input", updatePortfolioSymbolPreview);
+byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
 byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
 updatePortfolioSymbolPreview();
 
