@@ -474,10 +474,73 @@ function startLiveMarketRefresh() {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
     refreshLiveTicker();
+    refreshSixAssetWatchlist();
     analyzeMarket();
   }
 });
 
+
+const SIX_ASSET_SYMBOLS = ["ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT"];
+let sixAssetRefreshTimer = null;
+let sixAssetRefreshInFlight = false;
+
+async function refreshSixAssetWatchlist() {
+  if (sixAssetRefreshInFlight || document.hidden) return;
+  sixAssetRefreshInFlight = true;
+  const status = byId("six-assets-status");
+  const grid = byId("six-assets-grid");
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ تحديث أسعار العملات الست..." : "Refreshing six live asset prices…";
+  try {
+    const query = new URLSearchParams({
+      symbols: SIX_ASSET_SYMBOLS.join(","),
+      market: byId("market").value,
+      exchange: byId("exchange").value
+    });
+    const data = await fetchJson(apiUrl(`/api/markets?${query}`));
+    if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
+    grid.replaceChildren();
+    data.items.forEach((item) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "six-asset-card";
+      button.dataset.symbol = item.symbol;
+      button.setAttribute("aria-label", `${item.symbol}: ${format(item.price)}`);
+      const symbol = document.createElement("strong");
+      symbol.className = "six-asset-symbol";
+      symbol.textContent = item.symbol.replace("USDT", "");
+      const pair = document.createElement("span");
+      pair.className = "six-asset-pair";
+      pair.textContent = item.symbol;
+      const price = document.createElement("strong");
+      price.className = "six-asset-price";
+      price.textContent = format(item.price);
+      const change = document.createElement("span");
+      const changeValue = Number(item.change24h);
+      change.className = "six-asset-change " + (changeValue > 0 ? "positive" : changeValue < 0 ? "negative" : "");
+      change.textContent = `${changeValue > 0 ? "+" : ""}${changeValue.toFixed(2)}% · 24h`;
+      button.append(symbol, pair, price, change);
+      grid.append(button);
+    });
+    if (status) status.textContent = currentLanguage === "ar"
+      ? `تم تحديث ${data.items.length} من 6 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
+      : `${data.items.length} of 6 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+  } catch (error) {
+    if (status) status.textContent = currentLanguage === "ar"
+      ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
+      : "Unable to refresh the six-asset list. It will retry automatically.";
+  } finally {
+    sixAssetRefreshInFlight = false;
+  }
+}
+
+byId("six-assets-refresh").addEventListener("click", refreshSixAssetWatchlist);
+byId("six-assets-grid").addEventListener("click", (event) => {
+  const card = event.target.closest("[data-symbol]");
+  if (!card) return;
+  openAssetPage(card.dataset.symbol);
+});
+byId("exchange").addEventListener("change", refreshSixAssetWatchlist);
+byId("market").addEventListener("change", refreshSixAssetWatchlist);
 
 function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
@@ -954,6 +1017,9 @@ window.addEventListener("DOMContentLoaded", () => {
   initChart();
   analyzeMarket();
   startLiveMarketRefresh();
+  refreshSixAssetWatchlist();
+  if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer);
+  sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000);
   refreshScanner();
   loadMarketBreadth();
   loadDerivativesAndBook();
