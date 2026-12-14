@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import pytest
 from fastapi.testclient import TestClient
@@ -71,6 +72,24 @@ def test_database_stores_password_hash_not_plaintext(auth_client, tmp_path, monk
         stored = connection.execute("SELECT password_hash FROM users WHERE email = ?",
                                      ("hash@example.com",)).fetchone()[0]
     assert password not in stored and stored.startswith("pbkdf2_sha256$")
+
+def test_expired_session_is_deleted_from_database(auth_client, tmp_path):
+    payload = {"email": "expired@example.com", "password": "correct-horse-battery"}
+    assert auth_client.post("/api/auth/register", json=payload, headers=_headers()).status_code == 201
+    raw_token = auth_client.cookies.get("cs_session")
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    db_path = tmp_path / "auth.sqlite3"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ?",
+            ("2000-01-01T00:00:00+00:00", token_hash),
+        )
+    assert auth_client.get("/api/auth/me").status_code == 401
+    with sqlite3.connect(db_path) as connection:
+        remaining = connection.execute(
+            "SELECT COUNT(*) FROM auth_sessions WHERE token_hash = ?", (token_hash,)
+        ).fetchone()[0]
+    assert remaining == 0
 
 def test_google_sign_in_is_disabled_without_provider_configuration(auth_client, monkeypatch):
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
