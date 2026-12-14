@@ -1835,6 +1835,25 @@ function portfolioPercent(value) {
   return Number.isFinite(Number(value)) ? `${Number(value) >= 0 ? "+" : ""}${Number(value).toFixed(2)}%` : "—";
 }
 
+function updatePortfolioSymbolPreview() {
+  const input = byId("portfolio-symbol");
+  const image = byId("portfolio-symbol-logo");
+  const fallback = byId("portfolio-symbol-fallback");
+  const label = byId("portfolio-symbol-name");
+  if (!input || !image || !fallback || !label) return;
+  const symbol = input.value.trim().toUpperCase().replace(/\\s+/g, "");
+  const base = coinBaseSymbol(symbol);
+  const name = COIN_DISPLAY_NAMES[base] || base || (currentLanguage === "ar" ? "اختر العملة" : "Choose an asset");
+  label.textContent = base ? `${name} · ${symbol}` : name;
+  fallback.textContent = (base || "?").slice(0, 1);
+  image.onerror = () => { image.style.display = "none"; fallback.style.display = "grid"; };
+  image.onload = () => { image.style.display = "block"; fallback.style.display = "none"; };
+  image.src = coinLogoUrl(symbol);
+}
+byId("portfolio-symbol").addEventListener("input", updatePortfolioSymbolPreview);
+byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
+updatePortfolioSymbolPreview();
+
 function setPortfolioStatus(text, isError = false) {
   const node = byId("portfolio-status");
   if (!node) return;
@@ -1881,11 +1900,30 @@ function renderPortfolio() {
       row.className = "portfolio-holding";
       const asset = document.createElement("div");
       asset.className = "portfolio-asset";
-      const symbol = document.createElement("strong");
-      symbol.textContent = item.symbol;
+      const identity = document.createElement("div");
+      identity.className = "portfolio-asset-identity";
+      const logoWrap = document.createElement("span");
+      logoWrap.className = "portfolio-asset-logo";
+      const logo = document.createElement("img");
+      logo.src = coinLogoUrl(item.symbol);
+      logo.alt = "";
+      logo.loading = "lazy";
+      const fallback = document.createElement("span");
+      fallback.textContent = coinBaseSymbol(item.symbol).slice(0, 1) || "?";
+      logo.onerror = () => { logo.remove(); logoWrap.classList.add("logo-unavailable"); };
+      logoWrap.append(logo, fallback);
+      const copy = document.createElement("span");
+      copy.className = "portfolio-asset-copy";
+      const name = document.createElement("strong");
+      name.textContent = coinDisplayName(item.symbol);
+      const pair = document.createElement("small");
+      pair.textContent = item.symbol;
+      copy.append(name, pair);
+      identity.append(logoWrap, copy);
       const details = document.createElement("span");
+      details.className = "portfolio-asset-details";
       details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
-      asset.append(symbol, details);
+      asset.append(identity, details);
       const price = document.createElement("div");
       price.className = "portfolio-holding-price";
       const current = document.createElement("strong");
@@ -1914,7 +1952,7 @@ function renderPortfolio() {
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h || 0),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
-  byId("portfolio-largest").textContent = largest == null ? "—" : `${sorted[0].symbol} · ${largest.toFixed(1)}%`;
+  byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
   byId("portfolio-top3").textContent = largest == null ? "—" : `${top3.toFixed(1)}%`;
   byId("portfolio-move").textContent = weightedMove == null ? "—" : portfolioPercent(weightedMove);
   byId("portfolio-risk-level").textContent = risk == null ? "—" : ar
