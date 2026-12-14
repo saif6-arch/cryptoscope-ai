@@ -78,3 +78,9 @@ def test_google_sign_in_is_disabled_without_provider_configuration(auth_client, 
     monkeypatch.delenv("CRYPTOSCOPE_SESSION_SECRET", raising=False)
     response = auth_client.get("/api/auth/google/start")
     assert response.status_code == 503
+
+def test_database_backend_detects_postgres_urls():
+    from app.database import is_postgres_url
+    assert is_postgres_url("postgresql://user:pass@localhost/db")
+    assert is_postgres_url("postgres://user:pass@localhost/db")
+    assert not is_postgres_url("sqlite:///tmp/test.db")
