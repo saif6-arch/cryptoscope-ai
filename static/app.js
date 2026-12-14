@@ -752,13 +752,14 @@ function renderCoinPicker(options, selectedSymbol) {
   const native = byId("symbol");
   if (!trigger || !menu || !native) return;
   const selected = options.find(item => item.symbol === selectedSymbol) || {symbol:selectedSymbol || "BTCUSDT"};
-  const base = coinBaseSymbol(selected.symbol);
+  const base = selected.baseAsset || coinBaseSymbol(selected.symbol);
+  const quote = selected.quoteAsset || "USDT";
   const currentLogo = byId("coin-picker-current-logo");
-  currentLogo.src = coinLogoUrl(selected.symbol);
+  currentLogo.src = coinLogoUrl(base);
   currentLogo.alt = "";
   currentLogo.style.display = "";
-  byId("coin-picker-current-name").textContent = coinDisplayName(selected.symbol);
-  byId("coin-picker-current-pair").textContent = `${base} / USDT · ${selected.symbol}`;
+  byId("coin-picker-current-name").textContent = COIN_DISPLAY_NAMES[base] || base;
+  byId("coin-picker-current-pair").textContent = `${base} / ${quote} · ${selected.symbol}`;
   menu.replaceChildren();
   options.forEach(item => {
     const row = document.createElement("button");
@@ -770,7 +771,7 @@ function renderCoinPicker(options, selectedSymbol) {
     const logoWrap = document.createElement("span");
     logoWrap.className = "coin-picker-option-logo";
     const logo = document.createElement("img");
-    logo.src = coinLogoUrl(item.symbol);
+    logo.src = coinLogoUrl(item.baseAsset || item.symbol);
     logo.alt = "";
     logo.loading = "lazy";
     logo.onerror = () => { logo.style.display = "none"; logoWrap.classList.add("logo-unavailable"); };
@@ -778,9 +779,9 @@ function renderCoinPicker(options, selectedSymbol) {
     const copy = document.createElement("span");
     copy.className = "coin-picker-option-copy";
     const name = document.createElement("strong");
-    name.textContent = coinDisplayName(item.symbol);
+    name.textContent = COIN_DISPLAY_NAMES[item.baseAsset || coinBaseSymbol(item.symbol)] || item.baseAsset || coinDisplayName(item.symbol);
     const pair = document.createElement("small");
-    pair.textContent = `${coinBaseSymbol(item.symbol)} / USDT · ${item.symbol}`;
+    pair.textContent = `${item.baseAsset || coinBaseSymbol(item.symbol)} / ${item.quoteAsset || "USDT"} · ${item.symbol}`;
     copy.append(name, pair);
     const check = document.createElement("span");
     check.className = "coin-picker-check";
@@ -824,7 +825,7 @@ async function loadTradingPairs() {
       seen.add(symbol);
       const base = item.baseAsset || symbol.replace(/USDT$/, "");
       const quote = item.quoteAsset || symbol.slice(base.length);
-      options.push({ symbol, label: `${base} / ${quote} · ${symbol}` });
+      options.push({ symbol, baseAsset: base, quoteAsset: quote, label: `${base} / ${quote} · ${symbol}` });
     });
 
     if (!term && currentSymbol && !seen.has(currentSymbol)) {
@@ -846,6 +847,8 @@ async function loadTradingPairs() {
     options.forEach(({ symbol, label }) => {
       const option = document.createElement("option");
       option.value = symbol;
+      option.dataset.baseAsset = options.find(item => item.symbol === symbol)?.baseAsset || coinBaseSymbol(symbol);
+      option.dataset.quoteAsset = options.find(item => item.symbol === symbol)?.quoteAsset || "USDT";
       option.textContent = label;
       select.append(option);
     });
@@ -881,7 +884,9 @@ byId("coin-picker-menu").addEventListener("click", event => {
   const select = byId("symbol");
   select.value = option.dataset.symbol;
   const options = [...select.options].filter(item => item.value).map(item => ({
-    symbol: item.value, label: item.textContent
+    symbol: item.value, label: item.textContent,
+    baseAsset: item.dataset.baseAsset || coinBaseSymbol(item.value),
+    quoteAsset: item.dataset.quoteAsset || "USDT"
   }));
   renderCoinPicker(options, select.value);
   byId("coin-picker-menu").hidden = true;
@@ -1088,11 +1093,17 @@ function openAssetPage(symbol) {
   if (![...pairSelect.options].some((option) => option.value === symbol)) {
     const option = document.createElement("option");
     option.value = symbol;
+    option.dataset.baseAsset = coinBaseSymbol(symbol);
+    option.dataset.quoteAsset = "USDT";
     option.textContent = symbol;
     pairSelect.add(option);
   }
   pairSelect.value = symbol;
-  const pickerOptions = [...pairSelect.options].filter(option => option.value).map(option => ({symbol:option.value, label:option.textContent}));
+  const pickerOptions = [...pairSelect.options].filter(option => option.value).map(option => ({
+    symbol:option.value, label:option.textContent,
+    baseAsset:option.dataset.baseAsset || coinBaseSymbol(option.value),
+    quoteAsset:option.dataset.quoteAsset || "USDT"
+  }));
   renderCoinPicker(pickerOptions, symbol);
   document.querySelector(".app-shell").classList.add("asset-detail-mode");
   byId("analysis").scrollIntoView({ behavior: "instant", block: "start" });
