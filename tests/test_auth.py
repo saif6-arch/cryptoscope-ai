@@ -60,10 +60,9 @@ def test_mutating_auth_routes_reject_untrusted_origin(auth_client):
         headers={"Origin": "https://evil.example"})
     assert response.status_code == 403
 
-def test_database_stores_password_hash_not_plaintext(auth_client, tmp_path):
+def test_database_stores_password_hash_not_plaintext(auth_client, tmp_path, monkeypatch):
     db_path = tmp_path / "auth.sqlite3"
-    import os
-    os.environ["CRYPTOSCOPE_DB_PATH"] = str(db_path)
+    monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(db_path))
     password = "correct-horse-battery"
     auth_client.post("/api/auth/register",
         json={"email": "hash@example.com", "password": password}, headers=_headers())
