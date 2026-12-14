@@ -1666,7 +1666,7 @@ let portfolioHoldings = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY) || "[]");
     return Array.isArray(saved) ? saved.filter(item =>
-      item && /^[A-Z0-9]{3,20}$/.test(item.symbol) &&
+      item && /^[A-Z0-9]{1,16}USDT$/.test(item.symbol) &&
       Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
       Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
     ).slice(0, 20) : [];
@@ -1710,9 +1710,10 @@ function renderPortfolio() {
   const pricedRows = priced.filter(item => item.value != null);
   const totalValue = pricedRows.reduce((sum, item) => sum + item.value, 0);
   const totalCost = priced.reduce((sum, item) => sum + item.cost, 0);
-  const totalPnl = pricedRows.length === priced.length && priced.length ? totalValue - totalCost : null;
+  const allPriced = pricedRows.length === priced.length && priced.length > 0;
+  const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
-  byId("portfolio-current-value").textContent = pricedRows.length ? portfolioMoney(totalValue) : "—";
+  byId("portfolio-current-value").textContent = allPriced ? portfolioMoney(totalValue) : "—";
   byId("portfolio-cost-value").textContent = portfolioMoney(totalCost);
   byId("portfolio-pnl-value").textContent = totalPnl == null ? "—" : portfolioMoney(totalPnl);
   byId("portfolio-return-value").textContent = totalReturn == null ? "—" : portfolioPercent(totalReturn);
@@ -1758,10 +1759,10 @@ function renderPortfolio() {
   }
 
   const sorted = pricedRows.slice().sort((a,b) => b.value - a.value);
-  const concentration = totalValue > 0 ? sorted.map(item => item.value / totalValue * 100) : [];
+  const concentration = allPriced && totalValue > 0 ? sorted.map(item => item.value / totalValue * 100) : [];
   const largest = concentration[0] ?? null;
   const top3 = concentration.slice(0,3).reduce((sum,value) => sum + value,0);
-  const weightedMove = totalValue > 0 && pricedRows.length === priced.length
+  const weightedMove = allPriced && totalValue > 0
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h || 0),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
@@ -1808,8 +1809,8 @@ byId("portfolio-form").addEventListener("submit", event => {
   const symbol = byId("portfolio-symbol").value.trim().toUpperCase();
   const quantity = Number(byId("portfolio-quantity").value);
   const entryPrice = Number(byId("portfolio-entry").value);
-  if (!/^[A-Z0-9]{3,20}$/.test(symbol) || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(entryPrice) || entryPrice <= 0) {
-    setPortfolioStatus(currentLanguage === "ar" ? "تحقق من رمز العملة والكمية وسعر الشراء." : "Check the symbol, quantity and average buy price.", true);
+  if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol) || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(entryPrice) || entryPrice <= 0) {
+    setPortfolioStatus(currentLanguage === "ar" ? "أدخل زوجًا صحيحًا ينتهي بـ USDT مع الكمية وسعر الشراء." : "Use a valid USDT pair, quantity and average buy price.", true);
     return;
   }
   const existing = portfolioHoldings.find(item => item.symbol === symbol);
