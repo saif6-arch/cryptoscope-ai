@@ -2,11 +2,13 @@
 
 import asyncio
 import os
+import secrets
 from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -16,6 +18,7 @@ from .indicators import calculate
 from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import router as auth_router
+from .google_auth import router as google_auth_router
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -35,6 +38,12 @@ app = FastAPI(
     description="Explainable cryptocurrency market analysis using public Binance, Bybit, and OKX data.",
 )
 app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("CRYPTOSCOPE_SESSION_SECRET") or secrets.token_urlsafe(32),
+    same_site="none",
+    https_only=True,
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io").split(",") if origin.strip()],
     allow_credentials=True,
@@ -44,6 +53,7 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
+app.include_router(google_auth_router)
 
 
 def validate_request(symbol: str, interval: str, market: str, exchange: str = "binance") -> str:
