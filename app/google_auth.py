@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import secrets
-import sqlite3
 from urllib.parse import urlencode
 
 from authlib.integrations.starlette_client import OAuth
@@ -11,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .auth import _hash_password, _initialize_database, _database, _issue_session, _utc_now
+from .database import INTEGRITY_ERRORS
 
 router = APIRouter(prefix="/api/auth/google", tags=["authentication"])
 GOOGLE_METADATA_URL = "https://accounts.google.com/.well-known/openid-configuration"
@@ -75,7 +75,7 @@ async def google_callback(request: Request):
                     "VALUES (?, 'free', 'active', NULL, ?)",
                     (user_id, now),
                 )
-            except sqlite3.IntegrityError:
+            except INTEGRITY_ERRORS:
                 row = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
                 if row is None:
                     raise HTTPException(status_code=409, detail="Unable to create the account")
