@@ -547,7 +547,7 @@ async function refreshSixAssetWatchlist() {
     });
     if (status) status.textContent = currentLanguage === "ar"
       ? `تم تحديث ${data.items.length} من 7 أزواج · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
-      : `${data.items.length} of 6 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+      : `${data.items.length} of 7 pairs updated · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
   } catch (error) {
     if (status) status.textContent = currentLanguage === "ar"
       ? "تعذر تحديث قائمة العملات الآن؛ ستتم إعادة المحاولة تلقائيًا."
