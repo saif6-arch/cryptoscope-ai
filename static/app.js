@@ -824,7 +824,7 @@ function renderCoinPicker(options, selectedSymbol) {
   currentLogo.src = coinLogoUrl(base);
   currentLogo.alt = "";
   currentLogo.style.display = "";
-  byId("coin-picker-current-name").textContent = COIN_DISPLAY_NAMES[base] || base;
+  byId("coin-picker-current-name").textContent = coinDisplayName(base);
   byId("coin-picker-current-pair").textContent = `${base} / ${quote} · ${selected.symbol}`;
   menu.replaceChildren();
   options.forEach(item => {
@@ -1903,11 +1903,11 @@ function syncPortfolioPairOptions(options = []) {
     const symbol = String(item.symbol || "").toUpperCase();
     if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
     const base = item.baseAsset || coinBaseSymbol(symbol);
-    unique.set(symbol, `${COIN_DISPLAY_NAMES[base] || base} · ${symbol}`);
+    unique.set(symbol, `${coinDisplayName(base)} · ${symbol}`);
   });
   if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
     const base = coinBaseSymbol(current);
-    unique.set(current, `${COIN_DISPLAY_NAMES[base] || base} · ${current}`);
+    unique.set(current, `${coinDisplayName(base)} · ${current}`);
   }
   const placeholder = document.createElement("option");
   placeholder.value = "";
