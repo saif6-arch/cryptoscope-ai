@@ -618,14 +618,14 @@ async function refreshSixAssetWatchlist() {
   }
 }
 
-byId("six-assets-refresh").addEventListener("click", refreshSixAssetWatchlist);
-byId("six-assets-grid").addEventListener("click", (event) => {
+byId("six-assets-refresh")?.addEventListener("click", refreshSixAssetWatchlist);
+byId("six-assets-grid")?.addEventListener("click", (event) => {
   const card = event.target.closest("[data-symbol]");
   if (!card) return;
   openAssetPage(card.dataset.symbol);
 });
-byId("exchange").addEventListener("change", refreshSixAssetWatchlist);
-byId("market").addEventListener("change", refreshSixAssetWatchlist);
+byId("exchange")?.addEventListener("change", refreshSixAssetWatchlist);
+byId("market")?.addEventListener("change", refreshSixAssetWatchlist);
 
 function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
@@ -1094,13 +1094,13 @@ async function loadTradingPairs() {
   }
 }
 
-byId("coin-picker-trigger").addEventListener("click", () => {
+byId("coin-picker-trigger")?.addEventListener("click", () => {
   const menu = byId("coin-picker-menu");
   const opening = menu.hidden;
   menu.hidden = !opening;
   byId("coin-picker-trigger").setAttribute("aria-expanded", String(opening));
 });
-byId("coin-picker-menu").addEventListener("click", async event => {
+byId("coin-picker-menu")?.addEventListener("click", async event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "show-more") { await expandTradingPairList(); return; }
   if (action === "show-less") { pairPickerExpanded = false; renderCoinPicker(pairPickerOptions, byId("symbol").value); return; }
@@ -1131,8 +1131,8 @@ function scheduleTradingPairSearch() {
   pairSearchTimer = window.setTimeout(loadTradingPairs, 300);
 }
 
-byId("pair-search").addEventListener("input", scheduleTradingPairSearch);
-byId("symbol").addEventListener("change", () => {
+byId("pair-search")?.addEventListener("input", scheduleTradingPairSearch);
+byId("symbol")?.addEventListener("change", () => {
   if (!byId("symbol").value) return;
   analyzeMarket();
 });
@@ -1302,30 +1302,30 @@ function resetGlobalMarketPage() {
   loadGlobalMarket();
 }
 
-byId("global-market-refresh").addEventListener("click", resetGlobalMarketPage);
-byId("global-market-more").addEventListener("click", () => {
+byId("global-market-refresh")?.addEventListener("click", resetGlobalMarketPage);
+byId("global-market-more")?.addEventListener("click", () => {
   globalMarketExpanded = !globalMarketExpanded;
   renderGlobalMarketRows(globalMarketCurrentItems);
   updateGlobalMarketMoreButton();
 });
-byId("global-market-prev").addEventListener("click", () => {
+byId("global-market-prev")?.addEventListener("click", () => {
   if (globalMarketPage > 1) {
     globalMarketPage--;
     loadGlobalMarket();
   }
 });
-byId("global-market-next").addEventListener("click", () => {
+byId("global-market-next")?.addEventListener("click", () => {
   if (globalMarketPage < globalMarketPages) {
     globalMarketPage++;
     loadGlobalMarket();
   }
 });
-byId("global-market-search").addEventListener("input", () => {
+byId("global-market-search")?.addEventListener("input", () => {
   window.clearTimeout(globalMarketTimer);
   globalMarketTimer = window.setTimeout(resetGlobalMarketPage, 350);
 });
-byId("global-market-sort").addEventListener("change", resetGlobalMarketPage);
-byId("global-market-order").addEventListener("change", resetGlobalMarketPage);
+byId("global-market-sort")?.addEventListener("change", resetGlobalMarketPage);
+byId("global-market-order")?.addEventListener("change", resetGlobalMarketPage);
 const TIMEFRAMES_BY_EXCHANGE = {
   binance: ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"],
   bybit:   ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "12h", "1d", "1w", "1M"],
@@ -1348,7 +1348,7 @@ function updateTimeframeOptions() {
 }
 
 updateTimeframeOptions();
-byId("exchange").addEventListener("change", () => {
+byId("exchange")?.addEventListener("change", () => {
   updateTimeframeOptions();
   loadTradingPairs();
   resetGlobalMarketPage();
@@ -1357,7 +1357,7 @@ byId("exchange").addEventListener("change", () => {
   analyzeMarket();
   refreshScanner();
 });
-byId("market").addEventListener("change", resetGlobalMarketPage);
+byId("market")?.addEventListener("change", resetGlobalMarketPage);
 
 function openAssetPage(symbol) {
   const pairSelect = byId("symbol");
@@ -1396,15 +1396,15 @@ function closeAssetPage() {
   }
 }
 
-byId("asset-back").addEventListener("click", closeAssetPage);
+byId("asset-back")?.addEventListener("click", closeAssetPage);
 
-byId("global-market-list").addEventListener("click", (event) => {
+byId("global-market-list")?.addEventListener("click", (event) => {
   const row = event.target.closest(".global-market-row");
   if (!row) return;
   openAssetPage(row.dataset.symbol);
 });
 
-byId("global-market-list").addEventListener("keydown", (event) => {
+byId("global-market-list")?.addEventListener("keydown", (event) => {
   if (event.key === "Enter" || event.key === " ") {
     const row = event.target.closest(".global-market-row");
     if (row) {
@@ -1415,26 +1415,26 @@ byId("global-market-list").addEventListener("keydown", (event) => {
 });
 
 
-byId("ema20-toggle").addEventListener("click", () => {
+byId("ema20-toggle")?.addEventListener("click", () => {
   const button = byId("ema20-toggle");
   button.classList.toggle("active");
   if (ema20Series) ema20Series.applyOptions({ visible: button.classList.contains("active") });
 });
 
-byId("ema50-toggle").addEventListener("click", () => {
+byId("ema50-toggle")?.addEventListener("click", () => {
   const button = byId("ema50-toggle");
   button.classList.toggle("active");
   if (ema50Series) ema50Series.applyOptions({ visible: button.classList.contains("active") });
 });
 
-byId("chart-fit").addEventListener("click", () => {
+byId("chart-fit")?.addEventListener("click", () => {
   if (chart) chart.timeScale().fitContent();
 });
 
-byId("go").addEventListener("click", analyzeMarket);
-byId("scan").addEventListener("click", refreshScanner);
-byId("interval").addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
-byId("market").addEventListener("change", () => { loadTradingPairs(); analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
+byId("go")?.addEventListener("click", analyzeMarket);
+byId("scan")?.addEventListener("click", refreshScanner);
+byId("interval")?.addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
+byId("market")?.addEventListener("change", () => { loadTradingPairs(); analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
 
 async function loadMarketBreadth() {
   const status = byId("breadth-status");
@@ -1540,20 +1540,17 @@ async function loadDerivativesAndBook() {
   }
 }
 
-byId("breadth-refresh").addEventListener("click", loadMarketBreadth);
-byId("derivatives-refresh").addEventListener("click", loadDerivativesAndBook);
+byId("breadth-refresh")?.addEventListener("click", loadMarketBreadth);
+byId("derivatives-refresh")?.addEventListener("click", loadDerivativesAndBook);
 
 window.addEventListener("DOMContentLoaded", () => {
-  initChart();
-  analyzeMarket();
-  startLiveMarketRefresh();
-  refreshSixAssetWatchlist();
-  if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer);
-  sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000);
-  refreshScanner();
-  loadMarketBreadth();
-  loadDerivativesAndBook();
-  window.setInterval(loadDerivativesAndBook, 30000);
+  if (byId("chart")) { initChart(); analyzeMarket(); startLiveMarketRefresh(); }
+  if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000); }
+  if (byId("scanner")) refreshScanner();
+  if (byId("breadth-refresh")) loadMarketBreadth();
+  if (byId("derivatives-refresh")) { loadDerivativesAndBook(); window.setInterval(loadDerivativesAndBook, 30000); }
+  if (byId("alerts-list")) { renderAlerts(); monitorSmartAlerts(); }
+  if (byId("portfolio-holdings")) renderPortfolio();
 });
 
 
@@ -2174,8 +2171,8 @@ function updatePortfolioSymbolPreview() {
   image.onload = () => { image.style.display = "block"; fallback.style.display = "none"; };
   image.src = coinLogoUrl(symbol);
 }
-byId("portfolio-symbol").addEventListener("input", updatePortfolioSymbolPreview);
-byId("portfolio-symbol").addEventListener("change", updatePortfolioSymbolPreview);
+byId("portfolio-symbol")?.addEventListener("input", updatePortfolioSymbolPreview);
+byId("portfolio-symbol")?.addEventListener("change", updatePortfolioSymbolPreview);
 updatePortfolioSymbolPreview();
 
 function setPortfolioStatus(text, isError = false) {
@@ -2314,7 +2311,7 @@ async function refreshPortfolioPrices() {
   }
 }
 
-byId("portfolio-form").addEventListener("submit", event => {
+byId("portfolio-form")?.addEventListener("submit", event => {
   event.preventDefault();
   const symbol = byId("portfolio-symbol").value.trim().toUpperCase();
   const quantity = Number(byId("portfolio-quantity").value);
@@ -2343,7 +2340,7 @@ byId("portfolio-form").addEventListener("submit", event => {
   refreshPortfolioPrices();
 });
 
-byId("portfolio-holdings").addEventListener("click", event => {
+byId("portfolio-holdings")?.addEventListener("click", event => {
   const button = event.target.closest("button[data-symbol]");
   if (!button) return;
   portfolioHoldings = portfolioHoldings.filter(item => item.symbol !== button.dataset.symbol);
@@ -2353,9 +2350,9 @@ byId("portfolio-holdings").addEventListener("click", event => {
   setPortfolioStatus(currentLanguage === "ar" ? "تم حذف المركز الافتراضي." : "Simulated holding removed.");
 });
 
-byId("portfolio-refresh").addEventListener("click", refreshPortfolioPrices);
-byId("exchange").addEventListener("change", refreshPortfolioPrices);
-byId("market").addEventListener("change", refreshPortfolioPrices);
+byId("portfolio-refresh")?.addEventListener("click", refreshPortfolioPrices);
+byId("exchange")?.addEventListener("change", refreshPortfolioPrices);
+byId("market")?.addEventListener("change", refreshPortfolioPrices);
 renderPortfolio();
 refreshPortfolioPrices();
 window.setInterval(refreshPortfolioPrices, 30_000);
@@ -2711,13 +2708,13 @@ function applyLanguage(lang) {
 
 applyLanguage(currentLanguage);
 loadTradingPairs();
-byId("strategy").addEventListener("change", analyzeMarket);
-byId("backtest-run").addEventListener("click", runHistoricalBacktest);
+byId("strategy")?.addEventListener("change", analyzeMarket);
+byId("backtest-run")?.addEventListener("click", runHistoricalBacktest);
 
-byId("add-alert").addEventListener("click", createSmartAlert);
-byId("alerts-list").addEventListener("click", handleAlertAction);
-byId("alert-type").addEventListener("change", updateAlertValueField);
-byId("clear-alerts").addEventListener("click", () => {
+byId("add-alert")?.addEventListener("click", createSmartAlert);
+byId("alerts-list")?.addEventListener("click", handleAlertAction);
+byId("alert-type")?.addEventListener("change", updateAlertValueField);
+byId("clear-alerts")?.addEventListener("click", () => {
   if (!smartAlerts.length) return;
   smartAlerts = [];
   saveAlerts();

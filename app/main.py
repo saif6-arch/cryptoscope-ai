@@ -105,6 +105,60 @@ def candles_to_frame(raw) -> pd.DataFrame:
 async def home():
     return FileResponse(STATIC_DIR / "index.html")
 
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/analysis", include_in_schema=False)
+async def analysis_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/market-scanner", include_in_schema=False)
+async def market_scanner_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/signals", include_in_schema=False)
+async def signals_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/derivatives", include_in_schema=False)
+async def derivatives_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/order-book", include_in_schema=False)
+async def order_book_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/alerts", include_in_schema=False)
+async def alerts_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/portfolio", include_in_schema=False)
+async def portfolio_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/market-breadth", include_in_schema=False)
+async def market_breadth_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/global-market", include_in_schema=False)
+async def global_market_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/opportunities", include_in_schema=False)
+async def opportunities_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/strategy-lab", include_in_schema=False)
+async def strategy_lab_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.get("/workspace", include_in_schema=False)
+async def workspace_page():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+
 
 @app.get("/api/health", tags=["system"])
 async def health():
