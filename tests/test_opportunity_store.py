@@ -4,6 +4,7 @@ from app import database as database_module
 
 
 def test_signal_ledger_is_idempotent_and_keeps_closed_outcomes(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "signals.sqlite3"))
     database_module._initialized.clear()
     database_module.initialize_database()
