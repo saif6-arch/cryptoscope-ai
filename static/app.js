@@ -662,7 +662,7 @@ async function analyzeMarket() {
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value });
+    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200" });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
@@ -726,8 +726,12 @@ async function analyzeMarket() {
     if (candleSeries) {
       candleSeries.setData(data.candles);
       updateChartIndicators(data.candles);
-      chart.timeScale().fitContent();
       const candleCount = data.candles.length;
+      // Keep the full multi-month history loaded, but start with a readable recent window.
+      chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, candleCount - 300),
+        to: Math.max(300, candleCount + 8),
+      });
       byId("chart-state").textContent = currentLanguage === "ar"
         ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
         : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
@@ -743,10 +747,18 @@ async function analyzeMarket() {
 async function refreshScanner() {
   const button = byId("scan");
   setLoading(button, true, "Refreshing…");
-  byId("scanner-status").textContent = message("Scanning selected markets…");
+  byId("scanner-status").textContent = currentLanguage === "ar"
+    ? "جارٍ فحص العملات وإشارات الاستراتيجيات..."
+    : "Scanning live markets and strategy setups...";
   try {
-    const query = new URLSearchParams({ interval: byId("interval").value, market: byId("market").value, limit: "12", exchange: byId("exchange").value });
-    const data = await fetchJson(apiUrl(`/api/scan?${query}`));
+    const query = new URLSearchParams({
+      interval: byId("interval").value,
+      market: byId("market").value,
+      limit: "12",
+      min_volume: "1000000",
+      exchange: byId("exchange").value
+    });
+    const data = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`));
     const body = byId("scanner");
     body.replaceChildren();
     data.items.forEach((item) => {
@@ -763,8 +775,7 @@ async function refreshScanner() {
       logo.onerror = () => { logo.style.display = "none"; };
       logoWrap.append(logo);
       const label = document.createElement("strong");
-      const base = coinBaseSymbol(item.symbol);
-      label.textContent = coinDisplayName(base);
+      label.textContent = coinDisplayName(coinBaseSymbol(item.symbol));
       const pair = document.createElement("small");
       pair.textContent = item.symbol;
       const copy = document.createElement("span");
@@ -773,24 +784,45 @@ async function refreshScanner() {
       asset.append(logoWrap, copy);
       assetCell.append(asset);
       row.append(assetCell);
-      [translated(item.bias), `${item.score}/100`, translated(item.risk)].forEach((value) => {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.append(cell);
-      });
+
+      const candidate = item.opportunity_status === "candidate";
+      const status = document.createElement("td");
+      status.textContent = currentLanguage === "ar"
+        ? (candidate ? "مرشح للمراقبة" : "قيد المتابعة")
+        : (candidate ? "Watchlist candidate" : "Watch");
+      status.className = candidate ? "opportunity-candidate" : "opportunity-watch";
+      row.append(status);
+
+      const strategy = document.createElement("td");
+      const strategyNames = currentLanguage === "ar"
+        ? {scalping:"سكالبينج",intraday:"يومي",swing:"سوينج"}
+        : {scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
+      strategy.textContent = `${strategyNames[item.strategy] || item.strategy} · ${item.strategy_direction === "Bullish" ? (currentLanguage === "ar" ? "صاعد" : "Bullish") : item.strategy_direction === "Bearish" ? (currentLanguage === "ar" ? "هابط" : "Bearish") : (currentLanguage === "ar" ? "محايد" : "Neutral")}`;
+      row.append(strategy);
+
+      const score = document.createElement("td");
+      score.textContent = item.strategy_score == null ? "—" : `${item.strategy_score}/100`;
+      row.append(score);
+
+      const alignment = document.createElement("td");
+      alignment.textContent = `${Math.round(item.directional_alignment_percent)}%`;
+      row.append(alignment);
       body.append(row);
     });
     if (!data.items.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 4;
-      cell.textContent = message("No market data could be loaded. Try again shortly.");
+      cell.colSpan = 5;
+      cell.textContent = currentLanguage === "ar"
+        ? "لم تتوفر بيانات كافية من الأسواق حاليًا. حاول التحديث بعد قليل."
+        : "No sufficient live market data is available right now. Try again shortly.";
       row.append(cell);
       body.append(row);
     }
+    const candidates = data.items.filter(item => item.opportunity_status === "candidate").length;
     byId("scanner-status").textContent = currentLanguage === "ar"
-      ? `تم تحميل ${data.successful} من ${data.requested} أسواق · ${data.failed} غير متاح.`
-      : `${data.successful} of ${data.requested} markets loaded · ${data.failed} unavailable.`;
+      ? `تم فحص ${data.successful} سوقًا؛ ${candidates} مرشح مستوفٍ لشروط المراقبة، و${data.failed} تعذر تحليله. لا توجد ضمانات.`
+      : `${data.successful} markets scanned; ${candidates} watchlist candidates; ${data.failed} could not be analyzed. No guarantees.`;
   } catch (error) {
     byId("scanner-status").textContent = message(error.message || "Scanner unavailable.");
   } finally {
