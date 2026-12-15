@@ -1,0 +1,86 @@
+name: Live market and deployment diagnostics
+
+on:
+  push:
+    branches: ["feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install application dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start FastAPI locally with ephemeral non-production settings
+        env:
+          CRYPTOSCOPE_SESSION_SECRET: ci-ephemeral-session-secret-not-used-in-production
+        run: |
+          mkdir -p test-reports
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > test-reports/uvicorn.log 2>&1 &
+          echo $! > test-reports/uvicorn.pid
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8000/api/health > /dev/null; then
+              echo "Local FastAPI health check passed"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat test-reports/uvicorn.log
+          exit 1
+
+      - name: Test local FastAPI endpoints against real exchange APIs
+        run: |
+          set +e
+          python scripts/termux_live_test.py --base-url http://127.0.0.1:8000
+          result=$?
+          echo "$result" > test-reports/local-test-exit-code.txt
+          exit "$result"
+
+      - name: Test the currently published Enzonic service without deploying
+        continue-on-error: true
+        run: |
+          set +e
+          python scripts/termux_live_test.py --base-url https://cryptoscope-ai.enzonic.dev
+          result=$?
+          echo "$result" > test-reports/published-test-exit-code.txt
+          exit 0
+
+      - name: Install Chromium for real browser diagnostics
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Run Chromium against local FastAPI pages
+        continue-on-error: true
+        env:
+          CRYPTOSCOPE_BASE_URL: http://127.0.0.1:8000
+        run: |
+          python tests/browser_smoke.py
+
+      - name: Upload live diagnostic reports and server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptoscope-live-diagnostics-${{ github.sha }}
+          path: |
+            test-reports/
+            /tmp/cryptoscope-browser-report.json
+          if-no-files-found: warn
+          retention-days: 14
