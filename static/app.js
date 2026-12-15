@@ -951,6 +951,7 @@ function renderCoinPicker(options, selectedSymbol) {
 async function expandTradingPairList() {
   if (pairPickerExpanded || pairPickerLoadingMore) return;
   pairPickerLoadingMore = true;
+  const requestId = pairLoadSequence;
   renderCoinPicker(pairPickerOptions, byId("symbol").value);
   try {
     const params = new URLSearchParams({
@@ -963,6 +964,7 @@ async function expandTradingPairList() {
       order: "desc"
     });
     const firstPage = await fetchJson(apiUrl("/api/market-universe?" + params));
+    if (requestId !== pairLoadSequence) return;
     const pages = Math.max(1, Number(firstPage.pages) || 1);
     const allItems = [...(firstPage.items || [])];
     // Fetch pages sequentially to avoid bursting the hosting server or venue APIs.
@@ -970,6 +972,7 @@ async function expandTradingPairList() {
       const pageParams = new URLSearchParams(params);
       pageParams.set("page", String(page));
       const result = await fetchJson(apiUrl("/api/market-universe?" + pageParams));
+      if (requestId !== pairLoadSequence) return;
       allItems.push(...(result.items || []));
     }
     const seen = new Set();
