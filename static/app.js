@@ -834,9 +834,15 @@ async function refreshScanner() {
 let globalMarketPage = 1;
 let globalMarketPages = 1;
 let globalMarketTimer = null;
+let globalMarketExpanded = false;
+let globalMarketCurrentItems = [];
+let globalMarketRequestId = 0;
 
 let pairSearchTimer = null;
 let pairLoadSequence = 0;
+let pairPickerOptions = [];
+let pairPickerExpanded = false;
+let pairPickerLoadingMore = false;
 
 const COIN_DISPLAY_NAMES = {
   BTC: "Bitcoin", ETH: "Ethereum", BNB: "BNB", SOL: "Solana", XRP: "XRP",
@@ -888,9 +894,16 @@ function renderCoinPicker(options, selectedSymbol) {
   currentLogo.alt = "";
   currentLogo.style.display = "";
   byId("coin-picker-current-name").textContent = coinDisplayName(base);
-  byId("coin-picker-current-pair").textContent = `${base} / ${quote} · ${selected.symbol}`;
+  byId("coin-picker-current-pair").textContent = base + " / " + quote + " · " + selected.symbol;
   menu.replaceChildren();
-  options.forEach(item => {
+
+  const visibleOptions = pairPickerExpanded ? options.slice() : options.slice(0, 5);
+  if (!pairPickerExpanded && selected.symbol && !visibleOptions.some(item => item.symbol === selected.symbol)) {
+    const selectedItem = options.find(item => item.symbol === selected.symbol);
+    if (selectedItem && visibleOptions.length) visibleOptions[visibleOptions.length - 1] = selectedItem;
+  }
+
+  visibleOptions.forEach(item => {
     const row = document.createElement("button");
     row.type = "button";
     row.className = "coin-picker-option";
@@ -910,7 +923,7 @@ function renderCoinPicker(options, selectedSymbol) {
     const name = document.createElement("strong");
     name.textContent = coinDisplayName(item.baseAsset || item.symbol);
     const pair = document.createElement("small");
-    pair.textContent = `${item.baseAsset || coinBaseSymbol(item.symbol)} / ${item.quoteAsset || "USDT"} · ${item.symbol}`;
+    pair.textContent = (item.baseAsset || coinBaseSymbol(item.symbol)) + " / " + (item.quoteAsset || "USDT") + " · " + item.symbol;
     copy.append(name, pair);
     const check = document.createElement("span");
     check.className = "coin-picker-check";
@@ -918,7 +931,83 @@ function renderCoinPicker(options, selectedSymbol) {
     row.append(logoWrap, copy, check);
     menu.append(row);
   });
+
+  if (options.length > 5) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "coin-picker-more";
+    more.dataset.action = pairPickerExpanded ? "show-less" : "show-more";
+    more.disabled = pairPickerLoadingMore;
+    const ar = currentLanguage === "ar";
+    more.textContent = pairPickerLoadingMore
+      ? (ar ? "جارٍ تحميل بقية العملات…" : "Loading remaining pairs…")
+      : pairPickerExpanded
+        ? (ar ? "عرض أقل" : "Show less")
+        : (ar ? "عرض المزيد من العملات" : "Show more assets");
+    menu.append(more);
+  }
 }
+
+async function expandTradingPairList() {
+  if (pairPickerExpanded || pairPickerLoadingMore) return;
+  pairPickerLoadingMore = true;
+  const requestId = pairLoadSequence;
+  renderCoinPicker(pairPickerOptions, byId("symbol").value);
+  try {
+    const params = new URLSearchParams({
+      exchange: byId("exchange").value,
+      market: byId("market").value,
+      search: byId("pair-search").value.trim(),
+      page: "1",
+      page_size: "100",
+      sort: "volume",
+      order: "desc"
+    });
+    const firstPage = await fetchJson(apiUrl("/api/market-universe?" + params));
+    if (requestId !== pairLoadSequence) return;
+    const pages = Math.max(1, Number(firstPage.pages) || 1);
+    const allItems = [...(firstPage.items || [])];
+    // Fetch pages sequentially to avoid bursting the hosting server or venue APIs.
+    for (let page = 2; page <= pages; page++) {
+      const pageParams = new URLSearchParams(params);
+      pageParams.set("page", String(page));
+      const result = await fetchJson(apiUrl("/api/market-universe?" + pageParams));
+      if (requestId !== pairLoadSequence) return;
+      allItems.push(...(result.items || []));
+    }
+    const seen = new Set();
+    pairPickerOptions = allItems.flatMap(item => {
+      const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+      if (!symbol || seen.has(symbol)) return [];
+      seen.add(symbol);
+      const baseAsset = item.baseAsset || symbol.replace(/USDT$/, "");
+      const quoteAsset = item.quoteAsset || "USDT";
+      return [{symbol, baseAsset, quoteAsset, label: baseAsset + " / " + quoteAsset + " · " + symbol}];
+    });
+    pairPickerExpanded = true;
+    const nativeSelect = byId("symbol");
+    const existingSymbols = new Set([...nativeSelect.options].map(option => option.value));
+    pairPickerOptions.forEach(item => {
+      if (existingSymbols.has(item.symbol)) return;
+      const option = document.createElement("option");
+      option.value = item.symbol;
+      option.dataset.baseAsset = item.baseAsset;
+      option.dataset.quoteAsset = item.quoteAsset;
+      option.textContent = item.label;
+      nativeSelect.append(option);
+    });
+    syncPortfolioPairOptions(pairPickerOptions);
+  } catch (error) {
+    const status = byId("pair-picker-status");
+    if (status) status.textContent = currentLanguage === "ar"
+      ? "تعذر تحميل بقية العملات. حاول مرة أخرى."
+      : "Could not load the remaining pairs. Please try again.";
+  } finally {
+    pairPickerLoadingMore = false;
+    renderCoinPicker(pairPickerOptions, byId("symbol").value);
+  }
+}
+
 async function loadTradingPairs() {
   const select = byId("symbol");
   const search = byId("pair-search");
@@ -991,6 +1080,8 @@ async function loadTradingPairs() {
       select.insertBefore(placeholder, select.firstChild);
       select.value = "";
     }
+    pairPickerOptions = options;
+    pairPickerExpanded = false;
     renderCoinPicker(options, select.value);
     syncPortfolioPairOptions(options);
     status.textContent = ar
@@ -1008,7 +1099,10 @@ byId("coin-picker-trigger").addEventListener("click", () => {
   menu.hidden = !opening;
   byId("coin-picker-trigger").setAttribute("aria-expanded", String(opening));
 });
-byId("coin-picker-menu").addEventListener("click", event => {
+byId("coin-picker-menu").addEventListener("click", async event => {
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action === "show-more") { await expandTradingPairList(); return; }
+  if (action === "show-less") { pairPickerExpanded = false; renderCoinPicker(pairPickerOptions, byId("symbol").value); return; }
   const option = event.target.closest("[data-symbol]");
   if (!option) return;
   const select = byId("symbol");
@@ -1100,6 +1194,56 @@ function applyGlobalMarketLanguage(lang) {
     ? ["العملة", "السعر", "التغير 24 ساعة", "حجم التداول 24 ساعة"]
     : ["ASSET", "PRICE", "24H CHANGE", "24H VOLUME"];
   headers.forEach((header, i) => header.textContent = labels[i]);
+  updateGlobalMarketMoreButton();
+}
+
+function escapeMarketText(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function renderGlobalMarketRows(items) {
+  const body = byId("global-market-list");
+  if (!body) return;
+  const ar = currentLanguage === "ar";
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">' + (ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found.") + '</td></tr>';
+    return;
+  }
+  const visible = globalMarketExpanded ? items : items.slice(0, 5);
+  body.innerHTML = visible.map(item => {
+    const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+    if (!symbol) return "";
+    const base = item.baseAsset || symbol.replace(/USDT$/, "");
+    const quote = item.quoteAsset || "USDT";
+    const safeSymbol = escapeMarketText(symbol);
+    const safeBase = escapeMarketText(base);
+    const safeQuote = escapeMarketText(quote);
+    const safeName = escapeMarketText(coinDisplayName(base));
+    const change = Number(item.change24h);
+    const changeText = Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+    const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
+    const priceText = escapeMarketText(format(item.price));
+    const volumeText = Number.isFinite(Number(item.volume)) ? escapeMarketText(globalVolumeFormat.format(Number(item.volume))) : "—";
+    const logo = escapeMarketText(coinLogoUrl(base));
+    return '<tr class="global-market-row" data-symbol="' + safeSymbol + '" tabindex="0" role="button">' +
+      '<td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">' + safeBase.slice(0, 2) + '</span><img src="' + logo + '" alt="" loading="lazy" onerror="this.style.display=&quot;none&quot;"></span>' +
+      '<span class="asset-details"><strong>' + safeName + '</strong><span class="muted">' + safeBase + ' / ' + safeQuote + '</span></span></div></td>' +
+      '<td>' + priceText + '</td><td class="' + changeClass + '">' + changeText + '</td><td>' + volumeText + '</td></tr>';
+  }).join("");
+}
+
+function updateGlobalMarketMoreButton() {
+  const button = byId("global-market-more");
+  if (!button) return;
+  const available = globalMarketCurrentItems.length;
+  button.hidden = available <= 5;
+  const ar = currentLanguage === "ar";
+  button.textContent = globalMarketExpanded
+    ? (ar ? "عرض أقل" : "Show less")
+    : (ar ? "عرض المزيد · " + available + " عملة" : "Show more · " + available + " assets");
+  button.setAttribute("aria-expanded", String(globalMarketExpanded));
 }
 
 async function loadGlobalMarket() {
@@ -1107,6 +1251,7 @@ async function loadGlobalMarket() {
   const status = byId("global-market-status");
   if (!body || !status) return;
 
+  const requestId = ++globalMarketRequestId;
   const ar = currentLanguage === "ar";
   status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
   body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
@@ -1116,32 +1261,20 @@ async function loadGlobalMarket() {
     market: byId("market").value,
     search: byId("global-market-search").value.trim(),
     page: String(globalMarketPage),
-    page_size: "50",
+    page_size: "100",
     sort: byId("global-market-sort").value,
     order: byId("global-market-order").value
   });
 
   try {
     const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    if (requestId !== globalMarketRequestId) return;
     globalMarketPages = Math.max(1, Number(data.pages) || 1);
 
-    if (!data.items || data.items.length === 0) {
-      body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found."}</td></tr>`;
-    } else {
-      body.innerHTML = data.items.map((item) => {
-        const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
-        if (!symbol) return "";
-        const change = Number(item.change24h);
-        const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
-        const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
-        return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">${(item.baseAsset || symbol.replace(/USDT$/, "")).slice(0, 2)}</span><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${coinDisplayName(item.baseAsset || symbol.replace(/USDT$/, ""))}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
-          <td>${format(item.price)}</td>
-          <td class="${changeClass}">${changeText}</td>
-          <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
-        </tr>`;
-      }).join("");
-    }
+    globalMarketCurrentItems = Array.isArray(data.items) ? data.items : [];
+    globalMarketExpanded = false;
+    renderGlobalMarketRows(globalMarketCurrentItems);
+    updateGlobalMarketMoreButton();
 
     status.textContent = ar
       ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("ar-EG")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
@@ -1153,6 +1286,7 @@ async function loadGlobalMarket() {
     byId("global-market-prev").disabled = globalMarketPage <= 1;
     byId("global-market-next").disabled = globalMarketPage >= globalMarketPages;
   } catch (error) {
+    if (requestId !== globalMarketRequestId) return;
     console.error("Global market loading failed:", error);
     status.textContent = ar
       ? "تعذر تحميل السوق. حاول مرة أخرى."
@@ -1162,11 +1296,17 @@ async function loadGlobalMarket() {
 }
 
 function resetGlobalMarketPage() {
+  globalMarketExpanded = false;
   globalMarketPage = 1;
   loadGlobalMarket();
 }
 
 byId("global-market-refresh").addEventListener("click", resetGlobalMarketPage);
+byId("global-market-more").addEventListener("click", () => {
+  globalMarketExpanded = !globalMarketExpanded;
+  renderGlobalMarketRows(globalMarketCurrentItems);
+  updateGlobalMarketMoreButton();
+});
 byId("global-market-prev").addEventListener("click", () => {
   if (globalMarketPage > 1) {
     globalMarketPage--;
@@ -2538,6 +2678,7 @@ function applyLanguage(lang) {
   applyIntelligenceLanguage(lang);
   applyPlatformLanguage(lang);
   applyBacktestLanguage(lang);
+  renderCoinPicker(pairPickerOptions, byId("symbol").value);
   renderStrategyAnalysis(latestStrategyAnalysis);
   loadGlobalMarket();
   loadMarketBreadth();
