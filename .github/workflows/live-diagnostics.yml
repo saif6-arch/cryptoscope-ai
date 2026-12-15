@@ -67,10 +67,14 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
 
-      - name: Run Chromium against local FastAPI pages
-        continue-on-error: true
+      - name: Run Chromium against the real FastAPI origin
         env:
           CRYPTOSCOPE_BASE_URL: http://127.0.0.1:8000
+        run: |
+          python tests/live_browser_smoke.py
+
+      - name: Run isolated frontend interaction regression suite
+        continue-on-error: true
         run: |
           python tests/browser_smoke.py
 
