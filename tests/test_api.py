@@ -38,7 +38,7 @@ def test_analyze_endpoint(monkeypatch):
     response = client.get("/api/analyze", params={"symbol": "btcusdt", "interval": "1h"})
     assert response.status_code == 200
     assert response.json()["symbol"] == "BTCUSDT"
-    assert len(response.json()["candles"]) == 180
+    assert len(response.json()["candles"]) == 260
 
 
 def test_market_universe_uses_recent_cached_provider_snapshot_on_network_error(monkeypatch):
@@ -399,3 +399,78 @@ def test_analyze_endpoint_includes_explainable_trade_plan(monkeypatch):
         assert plan["take_profit_1"] is not None and plan["take_profit_2"] is not None
         assert plan["risk_reward_1"] == 1.5
 
+
+
+def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    async def fake_universe(market, exchange):
+        return [
+            {"symbol": "BTCUSDT", "volume": 2_000_000.0},
+            {"symbol": "ETHUSDT", "volume": 1_500_000.0},
+        ]
+
+    async def fake_derivatives(*args, **kwargs):
+        return {"available": True}
+
+    async def fake_book(*args, **kwargs):
+        return {"depthNormalization": "price_times_base_quantity"}
+
+    def fake_unified(*args, **kwargs):
+        return {
+            "technical_score": 72,
+            "technical_bias": "Bullish",
+            "overall_assessment": "Bullish",
+            "directional_alignment_percent": 80,
+            "data_quality": "good",
+            "available_modules": 3,
+            "modules_expected": 3,
+            "evidence": [],
+            "conflicts": [],
+            "risk_assessment": {"level": "moderate", "flags": []},
+            "method": "test",
+        }
+
+    def fake_strategies(*args, **kwargs):
+        return {
+            "strategies": {
+                "intraday": {
+                    "strategy": "intraday",
+                    "status": "watchlist_candidate",
+                    "direction": "Bullish",
+                    "score": 78,
+                    "timeframe_fit": True,
+                    "blockers": [],
+                    "warnings": [],
+                },
+                "swing": {
+                    "strategy": "swing",
+                    "status": "not_ready",
+                    "direction": "Neutral",
+                    "score": 50,
+                    "timeframe_fit": False,
+                    "blockers": ["Timeframe mismatch"],
+                    "warnings": [],
+                },
+            }
+        }
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
+    monkeypatch.setattr(main, "derivatives_snapshot", fake_derivatives)
+    monkeypatch.setattr(main, "order_book", fake_book)
+    monkeypatch.setattr(main, "build_unified_intelligence", fake_unified)
+    monkeypatch.setattr(main, "evaluate_strategies", fake_strategies)
+
+    response = client.get(
+        "/api/opportunity-radar",
+        params={"interval": "1h", "market": "spot", "limit": 2, "min_volume": 1_000_000},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["successful"] == 2
+    assert data["items"][0]["opportunity_status"] == "candidate"
+    assert data["items"][0]["strategy"] == "intraday"
+    assert data["items"][0]["strategy_score"] == 78
+    assert data["items"][0]["strategy_candidates"][0]["status"] == "watchlist_candidate"

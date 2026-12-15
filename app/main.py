@@ -431,9 +431,18 @@ async def opportunity_radar(
                     optional(order_book(symbol, market, exchange, 20)),
                 )
                 frame = candles_to_frame(raw)
-                technical = analyze(calculate(frame), frame, symbol, interval, market)
+                indicators = calculate(frame)
+                technical = analyze(indicators, frame, symbol, interval, market)
                 technical["exchange"] = exchange
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
+                strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
+                profiles = list(strategy_analysis["strategies"].values())
+                timeframe_profiles = [profile for profile in profiles if profile.get("timeframe_fit")]
+                candidates = [profile for profile in timeframe_profiles if profile.get("status") == "watchlist_candidate"]
+                best_profile = max(
+                    candidates or timeframe_profiles or profiles,
+                    key=lambda profile: profile.get("score") if profile.get("score") is not None else -1,
+                )
                 source_status = {
                     "technical": "available",
                     "derivatives": "available" if derivatives_data else "unavailable",
@@ -445,6 +454,25 @@ async def opportunity_radar(
                     "technical_score": intelligence["technical_score"],
                     "technical_bias": intelligence["technical_bias"],
                     "overall_assessment": intelligence["overall_assessment"],
+                    "opportunity_status": "candidate" if candidates else "watch",
+                    "strategy": best_profile["strategy"],
+                    "strategy_status": best_profile["status"],
+                    "strategy_direction": best_profile["direction"],
+                    "strategy_score": best_profile["score"],
+                    "strategy_blockers": best_profile.get("blockers", []),
+                    "strategy_warnings": best_profile.get("warnings", []),
+                    "strategy_candidates": [
+                        {
+                            "strategy": profile["strategy"],
+                            "status": profile["status"],
+                            "direction": profile["direction"],
+                            "score": profile["score"],
+                            "timeframe_fit": profile["timeframe_fit"],
+                            "blockers": profile.get("blockers", []),
+                            "warnings": profile.get("warnings", []),
+                        }
+                        for profile in profiles
+                    ],
                     "directional_alignment_percent": intelligence["directional_alignment_percent"],
                     "data_quality": intelligence["data_quality"],
                     "available_modules": intelligence["available_modules"],
@@ -463,6 +491,8 @@ async def opportunity_radar(
     successful = [item for item in results if item.get("status") != "failed"]
     successful.sort(
         key=lambda item: (
+            item.get("opportunity_status") == "candidate",
+            item.get("strategy_score") if item.get("strategy_score") is not None else -1,
             item["directional_alignment_percent"],
             item["available_modules"],
             item["quote_volume_24h"] or 0,

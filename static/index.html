@@ -8,7 +8,7 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Intelligence Terminal</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261215-mobile-layout2">
+  <link rel="stylesheet" href="/static/style.css?v=20261215-first-screen3">
   <style id="dark-theme-failsafe">
     :root { color-scheme: dark; background: #070b12; color: #e8eff8; }
     html, body { min-height: 100%; background-color: #070b12; color: #e8eff8; }
@@ -29,7 +29,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261215-market-history2"></script>
+  <script defer src="/static/app.js?v=20261215-opportunity-radar3"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -444,15 +444,15 @@
             </div>
             <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
           </div>
-          <p class="muted section-description">Compare technical bias, scores and risk context across selected markets.</p>
+          <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
           <p id="scanner-status" class="muted" role="status"></p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>ASSET</th><th>MARKET BIAS</th><th>SCORE</th><th>RISK</th></tr>
+                <tr><th>ASSET</th><th>SETUP</th><th>STRATEGY / DIRECTION</th><th>STRATEGY SCORE</th><th>EVIDENCE ALIGNMENT</th></tr>
               </thead>
               <tbody id="scanner">
-                <tr><td colspan="4" class="muted">Scanner has not run yet.</td></tr>
+                <tr><td colspan="5" class="muted">Scanner has not run yet.</td></tr>
               </tbody>
             </table>
           </div>

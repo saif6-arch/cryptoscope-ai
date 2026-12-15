@@ -46,7 +46,7 @@ def test_analysis_payload_is_explainable_and_bounded():
     result = analyze(indicators, frame, "TESTUSDT", "1h", "spot")
     assert 0 <= result["score"] <= 100
     assert result["bias"] == "Bullish"
-    assert len(result["candles"]) == 180
+    assert len(result["candles"]) == len(frame)
     assert result["reasons"]
     assert set(result["score_breakdown"]["components"]) == {"trend", "momentum", "volume", "volatility", "structure"}
     assert set(result["market_context"]) == {"atr_percent", "range_position", "trend_strength", "range_high", "range_low"}

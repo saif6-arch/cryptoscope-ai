@@ -173,9 +173,10 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
         "method": "Illustrative ATR distances only; not personalized stop-loss or take-profit instructions.",
     }
 
+    # Keep the full validated history returned by the provider; the chart controls its initial zoom.
     candles = [{"time": int(row.open_time // 1000), "open": float(row.open), "high": float(row.high),
                 "low": float(row.low), "close": float(row.close)}
-               for row in frame.tail(180).itertuples()]
+               for row in frame.itertuples()]
     return {
         "symbol": symbol, "interval": interval, "market": market, "bias": bias, "score": score,
         "trade_plan": build_trade_plan(indicators, frame, market, interval),
