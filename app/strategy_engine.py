@@ -216,10 +216,11 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
     )
 
     blockers = []
+    warnings = []
     if not timeframe_fit:
         blockers.append("Timeframe is outside this strategy's preferred intervals.")
     if not volume_ok:
-        blockers.append("Volume confirmation is missing or below the profile threshold.")
+        warnings.append("Volume confirmation is missing or below the profile threshold.")
     if not volatility_ok:
         blockers.append("Volatility is unavailable or above the profile threshold.")
 
@@ -270,6 +271,7 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         "score_basis": list(available),
         "missing_inputs": sorted(set(missing)),
         "blockers": blockers,
+        "warnings": warnings,
         "risk": {
             "atr_percent": round(atr_percent, 3) if atr_percent is not None else None,
             "flags": risk_flags,
