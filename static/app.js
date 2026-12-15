@@ -834,6 +834,8 @@ async function refreshScanner() {
 let globalMarketPage = 1;
 let globalMarketPages = 1;
 let globalMarketTimer = null;
+let globalMarketExpanded = false;
+let globalMarketCurrentItems = [];
 
 let pairSearchTimer = null;
 let pairLoadSequence = 0;
@@ -1188,6 +1190,55 @@ function applyGlobalMarketLanguage(lang) {
   headers.forEach((header, i) => header.textContent = labels[i]);
 }
 
+function escapeMarketText(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function renderGlobalMarketRows(items) {
+  const body = byId("global-market-list");
+  if (!body) return;
+  const ar = currentLanguage === "ar";
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">' + (ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found.") + '</td></tr>';
+    return;
+  }
+  const visible = globalMarketExpanded ? items : items.slice(0, 5);
+  body.innerHTML = visible.map(item => {
+    const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+    if (!symbol) return "";
+    const base = item.baseAsset || symbol.replace(/USDT$/, "");
+    const quote = item.quoteAsset || "USDT";
+    const safeSymbol = escapeMarketText(symbol);
+    const safeBase = escapeMarketText(base);
+    const safeQuote = escapeMarketText(quote);
+    const safeName = escapeMarketText(coinDisplayName(base));
+    const change = Number(item.change24h);
+    const changeText = Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+    const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
+    const priceText = escapeMarketText(format(item.price));
+    const volumeText = Number.isFinite(Number(item.volume)) ? escapeMarketText(globalVolumeFormat.format(Number(item.volume))) : "—";
+    const logo = escapeMarketText(coinLogoUrl(base));
+    return '<tr class="global-market-row" data-symbol="' + safeSymbol + '" tabindex="0" role="button">' +
+      '<td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">' + safeBase.slice(0, 2) + '</span><img src="' + logo + '" alt="" loading="lazy" onerror="this.style.display=\\'none\\'"></span>' +
+      '<span class="asset-details"><strong>' + safeName + '</strong><span class="muted">' + safeBase + ' / ' + safeQuote + '</span></span></div></td>' +
+      '<td>' + priceText + '</td><td class="' + changeClass + '">' + changeText + '</td><td>' + volumeText + '</td></tr>';
+  }).join("");
+}
+
+function updateGlobalMarketMoreButton() {
+  const button = byId("global-market-more");
+  if (!button) return;
+  const available = globalMarketCurrentItems.length;
+  button.hidden = available <= 5;
+  const ar = currentLanguage === "ar";
+  button.textContent = globalMarketExpanded
+    ? (ar ? "عرض أقل" : "Show less")
+    : (ar ? "عرض المزيد · " + available + " عملة" : "Show more · " + available + " assets");
+  button.setAttribute("aria-expanded", String(globalMarketExpanded));
+}
+
 async function loadGlobalMarket() {
   const body = byId("global-market-list");
   const status = byId("global-market-status");
@@ -1202,7 +1253,7 @@ async function loadGlobalMarket() {
     market: byId("market").value,
     search: byId("global-market-search").value.trim(),
     page: String(globalMarketPage),
-    page_size: "50",
+    page_size: "100",
     sort: byId("global-market-sort").value,
     order: byId("global-market-order").value
   });
@@ -1211,23 +1262,10 @@ async function loadGlobalMarket() {
     const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
     globalMarketPages = Math.max(1, Number(data.pages) || 1);
 
-    if (!data.items || data.items.length === 0) {
-      body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found."}</td></tr>`;
-    } else {
-      body.innerHTML = data.items.map((item) => {
-        const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
-        if (!symbol) return "";
-        const change = Number(item.change24h);
-        const changeText = Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—";
-        const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
-        return `<tr class="global-market-row" data-symbol="${symbol}" tabindex="0" role="button">
-          <td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">${(item.baseAsset || symbol.replace(/USDT$/, "")).slice(0, 2)}</span><img src="${coinLogoUrl(item.baseAsset || symbol.replace(/USDT$/, ""))}" alt="" loading="lazy" onerror="this.style.display='none'"></span><span class="asset-details"><strong>${coinDisplayName(item.baseAsset || symbol.replace(/USDT$/, ""))}</strong><span class="muted">${item.baseAsset || symbol.replace(/USDT$/, "")} / ${item.quoteAsset || "USDT"}</span></span></div></td>
-          <td>${format(item.price)}</td>
-          <td class="${changeClass}">${changeText}</td>
-          <td>${Number.isFinite(Number(item.volume)) ? globalVolumeFormat.format(Number(item.volume)) : "—"}</td>
-        </tr>`;
-      }).join("");
-    }
+    globalMarketCurrentItems = Array.isArray(data.items) ? data.items : [];
+    globalMarketExpanded = false;
+    renderGlobalMarketRows(globalMarketCurrentItems);
+    updateGlobalMarketMoreButton();
 
     status.textContent = ar
       ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("ar-EG")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
@@ -1248,11 +1286,17 @@ async function loadGlobalMarket() {
 }
 
 function resetGlobalMarketPage() {
+  globalMarketExpanded = false;
   globalMarketPage = 1;
   loadGlobalMarket();
 }
 
 byId("global-market-refresh").addEventListener("click", resetGlobalMarketPage);
+byId("global-market-more").addEventListener("click", () => {
+  globalMarketExpanded = !globalMarketExpanded;
+  renderGlobalMarketRows(globalMarketCurrentItems);
+  updateGlobalMarketMoreButton();
+});
 byId("global-market-prev").addEventListener("click", () => {
   if (globalMarketPage > 1) {
     globalMarketPage--;
