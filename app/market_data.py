@@ -266,12 +266,36 @@ async def klines(
         raise MarketDataError(f"Unsupported exchange: {exchange}")
 
     path = "/fapi/v1/klines" if market == "futures" else "/api/v3/klines"
+    rows_by_time = {}
+    end_time = None
 
-    return await _get(
-        path,
-        {"symbol": symbol, "interval": interval, "limit": safe_limit},
-        market,
-    )
+    while len(rows_by_time) < safe_limit:
+        request_limit = min(1000, safe_limit - len(rows_by_time))
+        params = {"symbol": symbol, "interval": interval, "limit": request_limit}
+        if end_time is not None:
+            params["endTime"] = end_time
+        data = await _get(path, params, market)
+        if not isinstance(data, list):
+            raise MarketDataError("Invalid Binance kline response")
+        if not data:
+            break
+        try:
+            timestamps = [int(row[0]) for row in data if len(row) >= 6]
+            if not timestamps:
+                break
+            oldest = min(timestamps)
+            if end_time is not None and oldest >= end_time:
+                break
+            for row in data:
+                if len(row) >= 6:
+                    rows_by_time[int(row[0])] = row
+            end_time = oldest - 1
+        except (TypeError, ValueError, IndexError) as exc:
+            raise MarketDataError("Invalid Binance kline data") from exc
+        if len(data) < request_limit:
+            break
+
+    return [rows_by_time[key] for key in sorted(rows_by_time)][-safe_limit:]
 
 
 async def ticker(
