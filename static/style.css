@@ -1954,3 +1954,92 @@ html[dir="rtl"] .workspace-back-button { direction: rtl; }
 #scanner-section table {
   min-width: 690px;
 }
+
+
+/* Desktop-first Arabic layout polish: preserve the fixed desktop rail while
+   mirroring it for RTL and reclaiming content width on compact desktop screens. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .sidebar {
+    width: 190px;
+    padding: 20px 12px 16px;
+  }
+  .brand {
+    gap: 8px;
+    padding: 0 5px 25px;
+    font-size: 17px;
+  }
+  .nav-link {
+    min-height: 41px;
+    gap: 8px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+  .main-content {
+    width: calc(100% - 190px);
+    margin-left: 190px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+  .topbar { gap: 10px; }
+  .topbar-right { gap: 8px; }
+  .market-status { font-size: 9px; }
+  .user-mode { padding: 7px 8px; font-size: 8px; }
+  .section-panel { padding: 16px; }
+  .backtest-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .backtest-toolbar .primary-button { width: 100%; }
+  .future-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+html[dir="rtl"] .sidebar {
+  inset: 0 0 0 auto;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 35px rgba(0, 0, 0, .13);
+}
+html[dir="rtl"] .main-content {
+  margin-left: 0;
+  margin-right: 246px;
+}
+html[dir="rtl"] .nav-link.active {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+html[dir="rtl"] table { text-align: right; }
+html[dir="rtl"] .data-list dd { text-align: left; }
+html[dir="rtl"] .hero-decoration { right: auto; left: 7%; }
+html[dir="rtl"] .field { letter-spacing: 0; }
+html[dir="rtl"] .eyebrow,
+html[dir="rtl"] .user-mode,
+html[dir="rtl"] th { letter-spacing: 0; }
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  html[dir="rtl"] .main-content {
+    width: calc(100% - 190px);
+    margin-left: 0;
+    margin-right: 190px;
+  }
+}
+@media (max-width: 900px) {
+  html[dir="rtl"] .sidebar {
+    position: sticky;
+    inset: 0 0 auto;
+    width: 100%;
+    border-left: 0;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, .2);
+  }
+  html[dir="rtl"] .main-content {
+    width: 100%;
+    margin: 0;
+  }
+  html[dir="rtl"] .main-nav { direction: rtl; }
+  html[dir="rtl"] .section-caption { text-align: left; }
+}
+@media (max-width: 600px) {
+  .topbar { align-items: flex-start; padding: 13px 0; }
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+  .backtest-toolbar { grid-template-columns: 1fr; }
+}
