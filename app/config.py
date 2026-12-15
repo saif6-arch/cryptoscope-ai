@@ -28,7 +28,7 @@ FUTURES_BASE_URL = os.getenv(
 
 TIMEOUT = max(1.0, float(os.getenv("REQUEST_TIMEOUT", "12")))
 CACHE_TTL_SECONDS = max(0, int(os.getenv("CACHE_TTL_SECONDS", "20")))
-MAX_CANDLES = min(1000, max(100, int(os.getenv("MAX_CANDLES", "500"))))
+MAX_CANDLES = min(3000, max(100, int(os.getenv("MAX_CANDLES", "2200"))))
 CACHE_MAX_ENTRIES = 256
 
 for name, url in (

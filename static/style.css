@@ -235,7 +235,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .main-content { width: calc(100% - 205px); margin-left: 205px; padding-right: 23px; padding-left: 23px; }
   .future-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .sidebar {
     position: sticky;
     inset: 0 0 auto;

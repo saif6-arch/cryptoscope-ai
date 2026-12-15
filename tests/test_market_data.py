@@ -8,7 +8,7 @@ class FakeResponse:
         pass
 
     def json(self):
-        return {"success": True}
+        return [[str(index * 3_600_000), "100", "101", "99", "100", "10", "0", "1000", "1", "5", "500", "0"] for index in range(100)]
 
 
 class FakeClient:

@@ -112,7 +112,7 @@ async def api_analyze(
     symbol: str = "BTCUSDT",
     interval: str = "1h",
     market: str = "spot",
-    limit: int = Query(default=300, ge=100, le=1000),
+    limit: int = Query(default=2200, ge=100, le=3000),
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
 ):
@@ -355,45 +355,31 @@ async def markets(
     market: str = "spot",
     exchange: str = "binance",
 ):
-    exchange = exchange.strip().lower()
     if exchange not in {"binance", "bybit", "okx"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
-    requested = [item.strip().upper() for item in symbols.split(",") if item.strip()]
+    requested = list(dict.fromkeys(
+        item.strip().upper() for item in symbols.split(",") if item.strip()
+    ))
     if not requested or len(requested) > 20:
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 symbols")
 
-    normalized_symbols = [validate_request(symbol, "1h", market, exchange) for symbol in requested]
-    semaphore = asyncio.Semaphore(4)
+    try:
+        # Use the venue's bulk 24h ticker feed instead of issuing one request per asset.
+        universe = await market_instruments(market, exchange)
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail="Live market prices are temporarily unavailable") from exc
 
-    async def load_one(normalized: str):
-        async with semaphore:
-            try:
-                data = await ticker(normalized, market, exchange=exchange)
-                price = float(data["lastPrice"])
-                change = float(data["priceChangePercent"])
-                volume = float(data["quoteVolume"])
-                if not __import__("math").isfinite(price) or price <= 0 or not __import__("math").isfinite(change):
-                    raise ValueError("Invalid ticker values")
-                return {
-                    "symbol": normalized,
-                    "price": price,
-                    "change24h": change,
-                    "volume": volume,
-                }, None
-            except (MarketDataError, KeyError, TypeError, ValueError) as exc:
-                return None, normalized
-
-    loaded = await asyncio.gather(*(load_one(symbol) for symbol in normalized_symbols))
-    results = [item for item, error in loaded if item is not None]
-    unavailable = [error for item, error in loaded if error is not None]
+    by_symbol = {item["symbol"]: item for item in universe}
+    items = [by_symbol[symbol] for symbol in requested if symbol in by_symbol]
+    unavailable = [symbol for symbol in requested if symbol not in by_symbol]
     return {
         "market": market,
         "exchange": exchange,
-        "items": results,
+        "items": items,
         "unavailable": unavailable,
-        "requested": len(normalized_symbols),
+        "requested": len(requested),
     }
 
 

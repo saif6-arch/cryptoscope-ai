@@ -126,38 +126,54 @@ async def _bybit_klines(
         raise MarketDataError(f"Unsupported Bybit interval: {interval}")
 
     category = "linear" if market == "futures" else "spot"
+    rows_by_time = {}
+    end_time = None
 
-    data = await _get(
-        "/v5/market/kline",
-        {
+    while len(rows_by_time) < limit:
+        request_limit = min(1000, limit - len(rows_by_time))
+        params = {
             "category": category,
             "symbol": symbol,
             "interval": bybit_interval,
-            "limit": limit,
-        },
-        market,
-        exchange="bybit",
-    )
+            "limit": request_limit,
+        }
+        if end_time is not None:
+            params["end"] = end_time
 
-    if not isinstance(data, dict) or data.get("retCode") != 0:
-        message = data.get("retMsg", "Invalid Bybit response") if isinstance(data, dict) else "Invalid Bybit response"
-        raise MarketDataError(f"Bybit API error: {message}")
+        data = await _get(
+            "/v5/market/kline",
+            params,
+            market,
+            exchange="bybit",
+        )
+        if not isinstance(data, dict) or data.get("retCode") != 0:
+            message = data.get("retMsg", "Invalid Bybit response") if isinstance(data, dict) else "Invalid Bybit response"
+            raise MarketDataError(f"Bybit API error: {message}")
 
-    try:
-        raw_rows = data["result"]["list"]
-        rows = [
-            [
-                row[0], row[1], row[2], row[3], row[4], row[5],
-                None, row[6], None, None, None, None,
-            ]
-            for row in raw_rows
-            if len(row) >= 7
-        ]
-    except (KeyError, TypeError, IndexError) as exc:
-        raise MarketDataError("Invalid Bybit kline data") from exc
+        try:
+            raw_rows = data["result"]["list"]
+            if not raw_rows:
+                break
+            timestamps = [int(row[0]) for row in raw_rows if len(row) >= 7]
+            if not timestamps:
+                break
+            oldest = min(timestamps)
+            if end_time is not None and oldest >= end_time:
+                break
+            for row in raw_rows:
+                if len(row) >= 7:
+                    rows_by_time[int(row[0])] = [
+                        row[0], row[1], row[2], row[3], row[4], row[5],
+                        None, row[6], None, None, None, None,
+                    ]
+            end_time = oldest - 1
+        except (KeyError, TypeError, IndexError, ValueError) as exc:
+            raise MarketDataError("Invalid Bybit kline data") from exc
 
-    rows.sort(key=lambda row: int(row[0]))
-    return rows
+        if len(raw_rows) < request_limit:
+            break
+
+    return [rows_by_time[key] for key in sorted(rows_by_time)][-limit:]
 
 
 async def _okx_klines(
@@ -250,12 +266,36 @@ async def klines(
         raise MarketDataError(f"Unsupported exchange: {exchange}")
 
     path = "/fapi/v1/klines" if market == "futures" else "/api/v3/klines"
+    rows_by_time = {}
+    end_time = None
 
-    return await _get(
-        path,
-        {"symbol": symbol, "interval": interval, "limit": safe_limit},
-        market,
-    )
+    while len(rows_by_time) < safe_limit:
+        request_limit = min(1000, safe_limit - len(rows_by_time))
+        params = {"symbol": symbol, "interval": interval, "limit": request_limit}
+        if end_time is not None:
+            params["endTime"] = end_time
+        data = await _get(path, params, market)
+        if not isinstance(data, list):
+            raise MarketDataError("Invalid Binance kline response")
+        if not data:
+            break
+        try:
+            timestamps = [int(row[0]) for row in data if len(row) >= 6]
+            if not timestamps:
+                break
+            oldest = min(timestamps)
+            if end_time is not None and oldest >= end_time:
+                break
+            for row in data:
+                if len(row) >= 6:
+                    rows_by_time[int(row[0])] = row
+            end_time = oldest - 1
+        except (TypeError, ValueError, IndexError) as exc:
+            raise MarketDataError("Invalid Binance kline data") from exc
+        if len(data) < request_limit:
+            break
+
+    return [rows_by_time[key] for key in sorted(rows_by_time)][-safe_limit:]
 
 
 async def ticker(

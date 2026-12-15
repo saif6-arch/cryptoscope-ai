@@ -99,8 +99,25 @@ def test_volume_does_not_change_directional_score():
 
     assert low["score"] == high["score"]
     assert low["direction"] == high["direction"]
-    assert low["status"] == "not_ready"
-    assert high["status"] != "not_ready"
+    assert low["status"] == high["status"] == "watchlist_candidate"
+    assert low["blockers"] == high["blockers"] == []
+    assert low["warnings"]
+    assert high["warnings"] == []
+
+
+
+def test_low_volume_is_warning_not_a_hard_directional_blocker():
+    frame = sample_frame()
+    indicators = calculate(frame)
+    indicators["volume_ratio"] = 0.2
+
+    result = evaluate_strategies(
+        indicators, frame, "1h", "spot"
+    )["strategies"]["intraday"]
+
+    assert result["status"] == "watchlist_candidate"
+    assert result["blockers"] == []
+    assert any("Volume confirmation" in warning for warning in result["warnings"])
 
 
 def test_volatility_does_not_change_directional_score():
