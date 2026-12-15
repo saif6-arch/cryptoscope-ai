@@ -2430,6 +2430,82 @@ function applyIntelligenceLanguage(lang) {
   }
 }
 
+
+function applyPlatformLanguage(lang) {
+  const ar = lang === "ar";
+  const setText = (selector, value) => {
+    const node = document.querySelector(selector);
+    if (node) node.textContent = value;
+  };
+  const setHTML = (selector, value) => {
+    const node = document.querySelector(selector);
+    if (node) node.innerHTML = value;
+  };
+  const labels = ar ? {
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": "مختبر الاستراتيجيات",
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": "مساحة المحترفين",
+    "#strategy-lab .eyebrow": "التحقق التاريخي",
+    "#backtest-title": "مختبر الاستراتيجيات · اختبار السوق الفوري",
+    "#backtest-caption": "شموع تاريخية عامة من Binance · لا توجد أوامر حقيقية",
+    "#backtest-description": "اختبر تقاطع EMA على شموع Binance Spot المكتملة. تُحسب الإشارة عند إغلاق الشمعة ويكون التنفيذ عند افتتاح الشمعة التالية، مع احتساب الرسوم والانزلاق السعري.",
+    "#backtest-status": "لم يتم تشغيل اختبار تاريخي بعد.",
+    "#live-opportunities .eyebrow": "سوق Binance الفوري · شموع مكتملة",
+    "#live-opportunities-title": "فرص التداول المباشرة",
+    "#opportunity-scan": "ابحث عن إشارات جديدة",
+    "#opportunity-history-title": "سجل الإشارات",
+    "#live-opportunities .data-caveat": "Binance Spot فقط · دون رافعة مالية · لا تُرسل أوامر إلى منصة التداول. إذا لامست شمعة واحدة وقف الخسارة والهدف معًا، يُسجّل وقف الخسارة أولًا.",
+    "#professional-workspace .professional-workspace-heading h2": "مساحة المحترفين",
+    "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
+    "#professional-workspace .workspace-back-button span": "العودة إلى لوحة التحكم",
+    "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
+    ".pair-search-field input": "ابحث باسم العملة أو الرمز",
+    "#asset-back": "العودة إلى سوق العملات",
+    "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة."
+  } : {
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": "Strategy Lab",
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": "Professional Workspace",
+    "#strategy-lab .eyebrow": "HISTORICAL VALIDATION",
+    "#backtest-title": "Strategy Lab · Spot Backtest",
+    "#backtest-caption": "Binance public historical candles · No live orders",
+    "#backtest-description": "Test a transparent EMA crossover against completed Binance Spot candles. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.",
+    "#backtest-status": "No backtest has been run yet.",
+    "#live-opportunities .eyebrow": "BINANCE SPOT · COMPLETED CANDLES",
+    "#live-opportunities-title": "Live Spot Opportunities",
+    "#opportunity-scan": "Scan for new signals",
+    "#opportunity-history-title": "Signal history",
+    "#live-opportunities .data-caveat": "Binance Spot only · No leverage · No orders are sent to an exchange. If one candle touches both stop and target, the tracker records the stop first.",
+    "#professional-workspace .professional-workspace-heading h2": "Professional Workspace",
+    "#professional-workspace .professional-workspace-heading p": "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.",
+    "#professional-workspace .workspace-back-button span": "Back to dashboard",
+    "#professional-workspace .workspace-live-indicator": "DATA CONNECTED",
+    "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed."
+  };
+  Object.entries(labels).forEach(([selector, value]) => {
+    if (selector === ".pair-search-field input") {
+      const node = document.querySelector(selector);
+      if (node) node.placeholder = value;
+    } else if (selector === "#professional-workspace .workspace-live-indicator") {
+      const node = document.querySelector(selector);
+      if (node) node.innerHTML = `<i></i>${value}`;
+    } else if (selector.startsWith(".main-nav")) {
+      const node = document.querySelector(selector);
+      if (node) node.lastChild.textContent = " " + value;
+    } else {
+      setText(selector, value);
+    }
+  });
+  const liveHeaders = document.querySelectorAll("#live-opportunities thead th");
+  const liveAr = ["الزوج", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
+  const liveEn = ["PAIR", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];
+  liveHeaders.forEach((node, i) => { node.textContent = (ar ? liveAr : liveEn)[i] || node.textContent; });
+  const historyHeaders = document.querySelectorAll("#opportunity-history-title + .table-wrap thead th");
+  const historyAr = ["الزوج", "تاريخ الإنشاء", "الدخول", "الخروج", "النتيجة"];
+  const historyEn = ["PAIR", "CREATED", "ENTRY", "EXIT", "RESULT"];
+  historyHeaders.forEach((node, i) => { node.textContent = (ar ? historyAr : historyEn)[i] || node.textContent; });
+  const navLive = document.querySelector('.main-nav[aria-label="Main navigation"] .nav-link[href="#live-opportunities"]');
+  if (navLive) navLive.lastChild.textContent = ar ? " فرص التداول المباشرة" : " Live Opportunities";
+}
+
 function applyLanguage(lang) {
   currentLanguage = lang;
   localStorage.setItem("cryptoscope-language", lang);
@@ -2443,6 +2519,7 @@ function applyLanguage(lang) {
   applyAlertLanguage(lang);
   applyGlobalMarketLanguage(lang);
   applyIntelligenceLanguage(lang);
+  applyPlatformLanguage(lang);
   applyBacktestLanguage(lang);
   renderStrategyAnalysis(latestStrategyAnalysis);
   loadGlobalMarket();
