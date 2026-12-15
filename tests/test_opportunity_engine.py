@@ -16,7 +16,7 @@ def _candles(closes, start=0):
 
 def test_only_confirmed_ema_crossover_creates_signal():
     # Smooth downtrend followed by a sharp recovery produces a completed-candle cross.
-    closes = [120 - i * 0.5 for i in range(55)] + [95 + i * 1.5 for i in range(10)]
+    closes = [120 - i * 0.5 for i in range(55)] + [95 + i * 2.0 for i in range(13)]
     signal = build_spot_signal(_candles(closes), "TESTUSDT", "1h", "2026-01-01T00:00:00+00:00")
     assert signal is not None
     assert signal["market"] == "spot"
