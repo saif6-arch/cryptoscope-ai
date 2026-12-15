@@ -120,3 +120,47 @@ def test_okx_klines_excludes_unclosed_candles(monkeypatch):
     )
 
     assert result == []
+
+
+
+def test_okx_derivatives_uses_usd_open_interest_and_prices(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance"):
+        if path == "/api/v5/public/funding-rate":
+            return {"code": "0", "data": [{"fundingRate": "0.0001", "nextFundingTime": "1700000000000"}]}
+        if path == "/api/v5/public/open-interest":
+            return {"code": "0", "data": [{"oi": "120", "oiCcy": "0.12", "oiUsd": "10000"}]}
+        if path == "/api/v5/public/mark-price":
+            assert params["instId"] == "BTC-USDT-SWAP"
+            return {"code": "0", "data": [{"markPx": "99950"}]}
+        if path == "/api/v5/market/index-tickers":
+            assert params["instId"] == "BTC-USDT"
+            return {"code": "0", "data": [{"idxPx": "99900"}]}
+        raise AssertionError(f"Unexpected OKX endpoint: {path}")
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    result = asyncio.run(market_data.derivatives_snapshot("BTCUSDT", "okx"))
+
+    assert result["openInterest"] == 10000
+    assert result["openInterestUnit"] == "USD notional"
+    assert result["markPrice"] == 99950
+    assert result["indexPrice"] == 99900
+    assert result["fundingRate"] == 0.0001
+
+
+def test_okx_derivatives_falls_back_to_contract_units(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance"):
+        if path == "/api/v5/public/funding-rate":
+            return {"code": "0", "data": [{"fundingRate": "0.0002", "nextFundingTime": "1700000000000"}]}
+        if path == "/api/v5/public/open-interest":
+            return {"code": "0", "data": [{"oi": "120", "oiCcy": "0.12"}]}
+        if path in {"/api/v5/public/mark-price", "/api/v5/market/index-tickers"}:
+            return {"code": "50000", "data": []}
+        raise AssertionError(f"Unexpected OKX endpoint: {path}")
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    result = asyncio.run(market_data.derivatives_snapshot("BTCUSDT", "okx"))
+
+    assert result["openInterest"] == 120
+    assert result["openInterestUnit"] == "contracts"
+    assert result["markPrice"] is None
+    assert result["indexPrice"] is None
