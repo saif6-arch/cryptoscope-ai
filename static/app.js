@@ -977,6 +977,18 @@ async function expandTradingPairList() {
       return [{symbol, baseAsset, quoteAsset, label: baseAsset + " / " + quoteAsset + " · " + symbol}];
     });
     pairPickerExpanded = true;
+    const nativeSelect = byId("symbol");
+    const existingSymbols = new Set([...nativeSelect.options].map(option => option.value));
+    pairPickerOptions.forEach(item => {
+      if (existingSymbols.has(item.symbol)) return;
+      const option = document.createElement("option");
+      option.value = item.symbol;
+      option.dataset.baseAsset = item.baseAsset;
+      option.dataset.quoteAsset = item.quoteAsset;
+      option.textContent = item.label;
+      nativeSelect.append(option);
+    });
+    syncPortfolioPairOptions(pairPickerOptions);
   } catch (error) {
     const status = byId("pair-picker-status");
     if (status) status.textContent = currentLanguage === "ar"
