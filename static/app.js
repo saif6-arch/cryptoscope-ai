@@ -624,8 +624,10 @@ byId("six-assets-grid")?.addEventListener("click", (event) => {
   if (!card) return;
   openAssetPage(card.dataset.symbol);
 });
-byId("exchange")?.addEventListener("change", refreshSixAssetWatchlist);
-byId("market")?.addEventListener("change", refreshSixAssetWatchlist);
+if (byId("six-assets-grid")) {
+  byId("exchange")?.addEventListener("change", refreshSixAssetWatchlist);
+  byId("market")?.addEventListener("change", refreshSixAssetWatchlist);
+}
 
 function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
@@ -1351,13 +1353,13 @@ updateTimeframeOptions();
 byId("exchange")?.addEventListener("change", () => {
   updateTimeframeOptions();
   loadTradingPairs();
-  resetGlobalMarketPage();
-  loadMarketBreadth();
-  loadDerivativesAndBook();
-  analyzeMarket();
-  refreshScanner();
+  if (byId("global-market-list")) resetGlobalMarketPage();
+  if (byId("breadth-status")) loadMarketBreadth();
+  if (byId("derivatives")) loadDerivativesAndBook();
+  if (byId("chart")) analyzeMarket();
+  if (byId("scanner")) refreshScanner();
 });
-byId("market")?.addEventListener("change", resetGlobalMarketPage);
+if (byId("global-market-list")) byId("market")?.addEventListener("change", resetGlobalMarketPage);
 
 function openAssetPage(symbol) {
   const pairSelect = byId("symbol");
@@ -1431,7 +1433,7 @@ byId("chart-fit")?.addEventListener("click", () => {
   if (chart) chart.timeScale().fitContent();
 });
 
-byId("go")?.addEventListener("click", analyzeMarket);
+if (byId("chart")) byId("go")?.addEventListener("click", analyzeMarket);
 byId("scan")?.addEventListener("click", refreshScanner);
 byId("interval")?.addEventListener("change", () => { if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); });
 byId("market")?.addEventListener("change", () => { loadTradingPairs(); if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); if (byId("breadth-status")) loadMarketBreadth(); });
@@ -2351,8 +2353,10 @@ byId("portfolio-holdings")?.addEventListener("click", event => {
 });
 
 byId("portfolio-refresh")?.addEventListener("click", refreshPortfolioPrices);
-byId("exchange")?.addEventListener("change", refreshPortfolioPrices);
-byId("market")?.addEventListener("change", refreshPortfolioPrices);
+if (byId("portfolio-holdings")) {
+  byId("exchange")?.addEventListener("change", refreshPortfolioPrices);
+  byId("market")?.addEventListener("change", refreshPortfolioPrices);
+}
 renderPortfolio();
 refreshPortfolioPrices();
 window.setInterval(refreshPortfolioPrices, 30_000);
@@ -2709,7 +2713,7 @@ function applyLanguage(lang) {
 
 applyLanguage(currentLanguage);
 loadTradingPairs();
-byId("strategy")?.addEventListener("change", analyzeMarket);
+if (byId("chart")) byId("strategy")?.addEventListener("change", analyzeMarket);
 byId("backtest-run")?.addEventListener("click", runHistoricalBacktest);
 
 byId("add-alert")?.addEventListener("click", createSmartAlert);
