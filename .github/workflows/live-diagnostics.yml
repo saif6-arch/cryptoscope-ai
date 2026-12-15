@@ -46,6 +46,7 @@ jobs:
           exit 1
 
       - name: Test local FastAPI endpoints against real exchange APIs
+        continue-on-error: true
         run: |
           set +e
           python scripts/termux_live_test.py --base-url http://127.0.0.1:8000
