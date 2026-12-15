@@ -834,6 +834,7 @@ async function refreshScanner() {
 let globalMarketPage = 1;
 let globalMarketPages = 1;
 let globalMarketTimer = null;
+let derivativesRequestSequence = 0;
 let globalMarketExpanded = false;
 let globalMarketCurrentItems = [];
 let globalMarketRequestId = 0;
@@ -1482,12 +1483,14 @@ async function loadDerivativesAndBook() {
   const derivativesStatus = byId("derivatives-status");
   const bookStatus = byId("orderbook-status");
   const ar = currentLanguage === "ar";
+  const requestId = ++derivativesRequestSequence;
 
   // Perpetual derivatives are independent of the chart's Spot/Futures selector.
   // Always request the derivatives feed; the selector only controls the order book.
   derivativesStatus.textContent = ar ? "جارٍ تحميل بيانات المشتقات…" : "Loading live derivatives data…";
   try {
     const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`));
+    if (requestId !== derivativesRequestSequence) return;
     const fundingRate = Number(data.fundingRate);
     const openInterest = Number(data.openInterest);
     byId("funding-rate").textContent = Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—";
@@ -1503,7 +1506,9 @@ async function loadDerivativesAndBook() {
       : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
     derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"}`;
   } catch (error) {
-    derivativesStatus.textContent = `${ar ? "تعذر تحميل المشتقات" : "Derivatives feed unavailable"}: ${error.message || "API error"}`;
+    if (requestId !== derivativesRequestSequence) return;
+    console.warn("Derivatives feed unavailable:", error);
+    derivativesStatus.textContent = ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.";
     ["funding-rate", "open-interest", "mark-price"].forEach((id) => {
       byId(id).textContent = "—";
       byId(id).className = "";
@@ -1515,6 +1520,7 @@ async function loadDerivativesAndBook() {
 
   try {
     const data = await fetchJson(apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`));
+    if (requestId !== derivativesRequestSequence) return;
     byId("book-spread").textContent = `${ar ? "الفارق" : "Spread"}: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`;
     byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
     byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
@@ -1525,7 +1531,9 @@ async function loadDerivativesAndBook() {
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
     bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ${ar ? "لقطة دفتر الأوامر" : "Order-book snapshot"}`;
   } catch (error) {
-    bookStatus.textContent = `${ar ? "دفتر الأوامر غير متاح" : "Order book unavailable"}: ${error.message || "API error"}`;
+    if (requestId !== derivativesRequestSequence) return;
+    console.warn("Order-book feed unavailable:", error);
+    bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
     ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => byId(id).textContent = "—");
     byId("bid-depth-bar").style.width = "50%";
     byId("ask-depth-bar").style.width = "50%";
@@ -2578,6 +2586,22 @@ function applyIntelligenceLanguage(lang) {
   }
   const derivatives = byId("derivatives");
   if (derivatives) {
+    const refresh = byId("derivatives-refresh");
+    if (refresh) refresh.textContent = ar ? "تحديث البيانات" : "Refresh data";
+    const derivativesStatus = byId("derivatives-status");
+    if (derivativesStatus && /Select Futures|Loading live derivatives|اختر العقود|جارٍ تحميل بيانات المشتقات/.test(derivativesStatus.textContent)) {
+      derivativesStatus.textContent = ar ? "بيانات عامة للعقود الدائمة للزوج المحدد." : "Public perpetual-contract metrics for the selected pair.";
+    }
+    const fundingNext = byId("funding-next");
+    if (fundingNext && /Next funding|التمويل القادم/.test(fundingNext.textContent)) fundingNext.textContent = ar ? "التمويل القادم: —" : "Next funding: —";
+    const interestUnit = byId("open-interest-unit");
+    if (interestUnit && /Venue-native|وحدة المنصة/.test(interestUnit.textContent)) interestUnit.textContent = ar ? "وحدات العقود لدى المنصة" : "Venue-native contract units";
+    const indexPrice = byId("index-price");
+    if (indexPrice && /Index: —|المؤشر: —/.test(indexPrice.textContent)) indexPrice.textContent = ar ? "المؤشر: —" : "Index: —";
+    const orderbookStatus = byId("orderbook-status");
+    if (orderbookStatus && /Order-book snapshot not loaded|لم يتم تحميل لقطة دفتر الأوامر/.test(orderbookStatus.textContent)) orderbookStatus.textContent = ar ? "لم يتم تحميل لقطة دفتر الأوامر بعد." : "Order-book snapshot not loaded.";
+    const spread = byId("book-spread");
+    if (spread && /Spread: —|الفارق: —/.test(spread.textContent)) spread.textContent = ar ? "الفارق: —" : "Spread: —";
     derivatives.querySelector(".eyebrow").textContent = ar ? "مراكز سوق العقود الدائمة" : "PERPETUAL MARKET POSITIONING";
     derivatives.querySelector("h3").textContent = ar ? "استخبارات المشتقات" : "Derivatives Intelligence";
     derivatives.querySelectorAll(".derivatives-metrics .eyebrow").forEach((node, i) => node.textContent = (ar ? ["معدل التمويل", "الفائدة المفتوحة", "سعر العلامة / المؤشر"] : ["FUNDING RATE", "OPEN INTEREST", "MARK / INDEX"])[i]);
@@ -2679,6 +2703,7 @@ function applyLanguage(lang) {
   applyPlatformLanguage(lang);
   applyBacktestLanguage(lang);
   renderCoinPicker(pairPickerOptions, byId("symbol").value);
+  loadDerivativesAndBook();
   renderStrategyAnalysis(latestStrategyAnalysis);
   loadGlobalMarket();
   loadMarketBreadth();
