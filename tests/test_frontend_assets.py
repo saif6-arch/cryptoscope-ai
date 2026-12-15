@@ -60,6 +60,7 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
         assert links == expected, (page.name, sorted(expected - links))
         active = source.count('aria-current="page"')
         assert active == 1, (page.name, active)
+        assert 'class="nav-link active"' in source
 
 
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
