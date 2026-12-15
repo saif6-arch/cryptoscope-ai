@@ -38,6 +38,9 @@ jobs:
       - name: Run Python and frontend integration tests
         run: python -m pytest -q
 
+      - name: Compile Python modules
+        run: python -m compileall -q app tests
+
       - name: Check frontend JavaScript syntax
         run: node --check static/app.js
 
