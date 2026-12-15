@@ -69,7 +69,7 @@ def test_mobile_drawer_has_accessible_open_close_paths():
     js = APP.read_text(encoding="utf-8")
     assert {"primary-sidebar", "mobile-nav-toggle", "sidebar-backdrop"} <= html.ids
     for token in (
-        'aria-expanded', 'Escape', 'backdrop.addEventListener("click",close)',
+        "aria-expanded", "Escape", 'backdrop.addEventListener("click",close)',
         'sidebar.querySelectorAll(".nav-link")',
     ):
         assert token in js, token
