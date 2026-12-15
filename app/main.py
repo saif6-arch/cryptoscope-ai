@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze
 from .strategy_engine import evaluate_strategies
+from .backtest_engine import run_ema_backtest
 from .indicators import calculate
 from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
@@ -173,6 +174,56 @@ async def api_analyze(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+
+
+@app.get("/api/backtest", tags=["backtesting"])
+async def api_backtest(
+    symbol: str = "BTCUSDT",
+    interval: str = "1h",
+    limit: int = Query(default=1000, ge=100, le=3000),
+    initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
+    fast_period: int = Query(default=20, ge=2, le=200),
+    slow_period: int = Query(default=50, ge=3, le=500),
+    fee_rate: float = Query(default=0.001, ge=0, le=0.05),
+    slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
+):
+    """Backtest a transparent long-only spot EMA crossover on completed Binance candles."""
+    normalized = validate_request(symbol, interval, "spot", "binance")
+    if fast_period >= slow_period:
+        raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
+    try:
+        raw = await klines(normalized, interval, limit, "spot")
+        frame = candles_to_frame(raw)
+        # Exclude the still-forming candle so it cannot create a premature signal.
+        now_ms = int(__import__("time").time() * 1000)
+        if "close_time" in frame:
+            frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+        if len(frame) <= slow_period + 2:
+            raise HTTPException(status_code=502, detail="Not enough completed candles for this backtest")
+        result = run_ema_backtest(
+            frame[["open_time", "open", "high", "low", "close"]].to_dict("records"),
+            initial_capital=initial_capital,
+            fast_period=fast_period,
+            slow_period=slow_period,
+            fee_rate=fee_rate,
+            slippage_rate=slippage_rate,
+        )
+        result.update({
+            "symbol": normalized,
+            "exchange": "binance",
+            "market": "spot",
+            "interval": interval,
+            "candle_count": len(frame),
+            "period_start": int(frame.iloc[0]["open_time"]),
+            "period_end": int(frame.iloc[-1]["close_time"]),
+            "data_source": "Binance public spot klines",
+            "as_of": now_ms,
+        })
+        return result
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/unified-intelligence", tags=["analysis", "market intelligence"])
