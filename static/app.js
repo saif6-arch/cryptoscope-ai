@@ -1188,6 +1188,7 @@ function applyGlobalMarketLanguage(lang) {
     ? ["العملة", "السعر", "التغير 24 ساعة", "حجم التداول 24 ساعة"]
     : ["ASSET", "PRICE", "24H CHANGE", "24H VOLUME"];
   headers.forEach((header, i) => header.textContent = labels[i]);
+  updateGlobalMarketMoreButton();
 }
 
 function escapeMarketText(value) {
