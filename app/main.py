@@ -656,9 +656,9 @@ async def _refresh_open_opportunities() -> None:
                         """UPDATE opportunity_signals
                         SET status = ?, last_price = ?, outcome = ?, closed_at = ?,
                             exit_price = ?, exit_reason = ?
-                        WHERE id = ? AND status = 'open'""",
+                        WHERE signal_key = ? AND status = 'open'""",
                         (updated["status"], updated["last_price"], updated["outcome"],
-                         updated["closed_at"], updated["exit_price"], updated["exit_reason"], signal["id"]),
+                         updated["closed_at"], updated["exit_price"], updated["exit_reason"], signal["signal_key"]),
                     )
         except (MarketDataError, HTTPException, KeyError, TypeError, ValueError):
             # Keep the signal open when fresh verified data is unavailable; never infer an outcome.
