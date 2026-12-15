@@ -125,10 +125,6 @@ async def signals_page():
 async def derivatives_page():
     return FileResponse(STATIC_DIR / "index.html")
 
-@app.get("/order-book", include_in_schema=False)
-async def order_book_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
 @app.get("/alerts", include_in_schema=False)
 async def alerts_page():
     return FileResponse(STATIC_DIR / "index.html")
