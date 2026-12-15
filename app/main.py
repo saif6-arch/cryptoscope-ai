@@ -89,6 +89,7 @@ def candles_to_frame(raw) -> pd.DataFrame:
     numeric_columns = ["open_time", "open", "high", "low", "close", "volume"]
     for column in numeric_columns:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    frame["close_time"] = pd.to_numeric(frame["close_time"], errors="coerce")
     frame = frame.dropna(subset=numeric_columns)
     frame = frame[(frame.open > 0) & (frame.high > 0) & (frame.low > 0) & (frame.close > 0) & (frame.volume >= 0)]
     frame = frame[frame.high >= frame.low]
