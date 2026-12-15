@@ -19,10 +19,10 @@ CASES=[
 ("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50}),
 ("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{})]
 SOURCES={
-"binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/time"),
-"binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/time"),
-"bybit":("BYBIT_BASE_URL","https://api.bybit.com","/v5/market/time"),
-"okx":("OKX_BASE_URL","https://www.okx.com","/api/v5/public/time")}
+"binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/ticker/24hr?symbol=BTCUSDT"),
+"binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/ticker/24hr?symbol=BTCUSDT"),
+"bybit":("BYBIT_BASE_URL","https://api.bybit.com","/v5/market/tickers?category=spot&symbol=BTCUSDT"),
+"okx":("OKX_BASE_URL","https://www.okx.com","/api/v5/market/ticker?instId=BTC-USDT")}
 PAGES=["/dashboard","/analysis","/global-market","/scanner","/opportunities","/market-breadth","/signals","/derivatives","/alerts","/portfolio","/strategy-lab","/workspace"]
 CHART="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"
 def errtype(e):
@@ -86,7 +86,7 @@ def main():
  if not a.skip_exchanges:
   for name,(env,default,path) in SOURCES.items():
    origin=os.getenv(env,default).rstrip("/");r=request(origin+path);d=decode(r.pop("body",b""))
-   valid=isinstance(d,dict) and ((("serverTime" in d) or ("time" in d)) if name.startswith("binance") else (d.get("retCode")==0 if name=="bybit" else d.get("code")=="0"))
+   valid=isinstance(d,dict) and (("symbol" in d and "lastPrice" in d) if name.startswith("binance") else (d.get("retCode")==0 and bool((d.get("result") or {}).get("list")) if name=="bybit" else d.get("code")=="0" and bool(d.get("data"))))
    if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
    r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
   for ex,market in [(e,m) for e in ("binance","bybit","okx") for m in ("spot","futures")]:
