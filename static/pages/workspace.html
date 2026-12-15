@@ -1,0 +1,361 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090C">
+  <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
+  <title>CryptoScope AI — Professional Workspace</title>
+
+  <link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">
+
+  <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+  <script defer src="/static/config.js?v=20261214-portfolio1"></script>
+  <script defer src="/static/app.js?v=20261216-pages2"></script>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="primary-sidebar">
+      <a class="brand" href="/dashboard" aria-label="CryptoScope AI home">
+        <span class="brand-mark">◈</span>
+        <span>CryptoScope <strong>AI</strong></span>
+      </a>
+
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a>
+        <a class="nav-link" href="/analysis"><span>⌁</span> Asset Intelligence</a>
+        <a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a>
+        <a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a>
+        <a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a>
+        <a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a>
+      </nav>
+
+      <div class="sidebar-label">INTELLIGENCE</div>
+      <nav class="main-nav" aria-label="Signal navigation"><a class="nav-link" href="/signals"><span>✧</span> Signals &amp; Confluence</a></nav>
+      <nav class="main-nav" aria-label="Intelligence navigation">
+        <a class="nav-link" href="/derivatives"><span>◈</span> Derivatives</a>
+        <a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a>
+        <a class="nav-link" href="/portfolio"><span>▤</span> Portfolio</a>
+        <a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a>
+        <a class="nav-link professional-nav-link" href="/workspace" class="nav-link active" aria-current="page"><span>✦</span> Professional Workspace</a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="system-status"><span class="status-dot"></span> Analysis engine ready</div>
+        <div class="sidebar-version">CRYPTOSCOPE AI · BETA</div>
+      </div>
+    </aside>
+<button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+<main class="main-content">
+<header class="topbar">
+        <div>
+          <p class="eyebrow">MARKET INTELLIGENCE PLATFORM</p>
+          <h1>Professional Workspace</h1>
+        </div>
+        <div class="topbar-right">
+          <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">☰</button>
+          <button id="language-toggle" type="button">العربية</button>
+          <span class="market-status"><span class="status-dot"></span> Live market data</span>
+          <span class="user-mode">PRO WORKSPACE</span>
+        </div>
+      </header>
+<section class="market-toolbar panel" aria-label="Analysis settings">
+        <label class="field pair-search-field">
+          <span>SEARCH PAIRS</span>
+          <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
+        </label>
+        <div class="field symbol-field">
+          <span>CHOOSE TRADING PAIR</span>
+          <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
+            <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
+          </select>
+          <div class="coin-picker" id="coin-picker">
+            <button class="coin-picker-trigger" id="coin-picker-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="coin-picker-current-logo"><img id="coin-picker-current-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt="" onerror="this.style.display='none'"></span>
+              <span class="coin-picker-current-copy"><strong id="coin-picker-current-name">Bitcoin</strong><small id="coin-picker-current-pair">BTC / USDT · BTCUSDT</small></span>
+              <span class="coin-picker-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div class="coin-picker-menu" id="coin-picker-menu" role="listbox" aria-label="Available trading pairs" hidden></div>
+          </div>
+          <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
+        </label>
+        <label class="field">
+          <span>TIMEFRAME</span>
+          <select id="interval">
+            <option value="1m">1m</option>
+            <option value="3m">3m</option>
+            <option value="5m">5m</option>
+            <option value="15m">15m</option>
+            <option value="30m">30m</option>
+            <option value="1h" selected>1h</option>
+            <option value="2h">2h</option>
+            <option value="4h">4h</option>
+            <option value="6h">6h</option>
+            <option value="8h">8h</option>
+            <option value="12h">12h</option>
+            <option value="1d">1d</option>
+            <option value="3d">3d</option>
+            <option value="1w">1w</option>
+            <option value="1M">1M</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>MARKET TYPE</span>
+          <select id="market">
+            <option value="spot">Spot</option>
+            <option value="futures">Futures</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>EXCHANGE</span>
+          <select id="exchange">
+            <option value="binance">Binance</option>
+            <option value="bybit">Bybit</option>
+            <option value="okx">OKX</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>STRATEGY</span>
+          <select id="strategy" aria-label="Trading strategy">
+            <option value="all">All strategies</option>
+            <option value="scalping">Scalping</option>
+            <option value="intraday">Intraday</option>
+            <option value="swing">Swing</option>
+          </select>
+        </label>
+        <button id="go" class="primary-button" type="button">Analyze market</button>
+      </section>
+<p id="error" class="status-message" role="status" aria-live="polite"></p>
+<div class="page-content" data-page="workspace">
+<div class="professional-workspace-shell" id="professional-workspace">
+        <div class="professional-workspace-heading">
+          <div>
+            <p class="eyebrow">ADVANCED MARKET OPERATIONS</p>
+            <h2>Professional Workspace</h2>
+            <p>One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.</p>
+          </div>
+          <div class="workspace-heading-actions"><a class="workspace-back-button" href="#overview" aria-label="Back to main dashboard">← <span>Back to dashboard</span></a><span class="workspace-live-indicator"><i></i> DATA CONNECTED</span></div>
+        </div>
+
+        <nav class="workspace-quick-nav" aria-label="Professional workspace modules">
+          <a href="#market-confluence-panel"><span>01</span> Confluence</a>
+          <a href="#market-intelligence"><span>02</span> Market breadth</a>
+          <a href="#scanner-section"><span>03</span> Smart scanner</a>
+          <a href="#derivatives"><span>04</span> Derivatives & order book</a>
+          <a href="#alerts"><span>05</span> Smart alerts</a>
+          <a href="#portfolio"><span>06</span> Portfolio</a>
+        </nav>
+
+        <article class="panel section-panel market-confluence-panel" id="market-confluence-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">CROSS-SIGNAL VALIDATION</p>
+              <h3>Market Confluence</h3>
+            </div>
+            <span class="confluence-status" id="confluence-coverage">Technical only</span>
+          </div>
+          <div class="market-confluence-summary">
+            <div class="confluence-score-ring" id="confluence-score-ring"><strong id="confluence-score">—</strong><span>/100</span></div>
+            <div class="market-confluence-copy">
+              <strong id="confluence-direction">Awaiting analysis</strong>
+              <p id="confluence-description" class="muted">Cross-check technical structure against validated market microstructure data when available.</p>
+            </div>
+          </div>
+          <div class="market-confluence-facts">
+            <div><span>Technical</span><strong id="confluence-technical">—</strong></div>
+            <div><span>Order book</span><strong id="confluence-orderbook">—</strong></div>
+            <div><span>Funding context</span><strong id="confluence-funding">—</strong></div>
+          </div>
+<!-- CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
+          <section class="unified-intelligence" id="unified-intelligence">
+            <div class="unified-intelligence-heading"><div><p class="eyebrow">UNIFIED EVIDENCE ENGINE</p><h4>Signal validation &amp; risk</h4></div><span id="unified-quality" class="unified-quality">Awaiting data</span></div>
+            <div class="unified-metrics">
+              <div><span>Overall assessment</span><strong id="unified-assessment">—</strong></div>
+              <div><span>Directional alignment</span><strong id="unified-alignment">—</strong></div>
+              <div><span>Data quality</span><strong id="unified-data-quality">—</strong></div>
+              <div><span>Risk level</span><strong id="unified-risk-level">—</strong></div>
+            </div>
+            <div class="unified-evidence-grid">
+              <article><h5>Evidence modules</h5><div id="unified-evidence" class="unified-evidence-list"><p class="muted">Run an analysis to load evidence.</p></div></article>
+              <article><h5>Conflicts &amp; risk flags</h5><div id="unified-conflicts" class="unified-evidence-list"><p class="muted">No validation data yet.</p></div></article>
+            </div>
+            <p id="unified-method" class="muted data-caveat">Funding and open-interest snapshots are context only. Unverified order-book depth is excluded from directional scoring.</p>
+          </section>
+          <!-- /CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
+          <p class="muted data-caveat" id="confluence-caveat">Order-book and funding snapshots are contextual inputs, not predictions or probabilities.</p>
+        </article>
+
+      <section class="section-block" id="market-intelligence">
+        <article class="panel section-panel">
+          <div class="section-heading"><div><p class="eyebrow">CROSS-MARKET BREADTH</p><h2>Market Regime & Breadth</h2></div><button id="breadth-refresh" class="secondary-button" type="button">Refresh breadth</button></div>
+          <p id="breadth-status" class="muted" role="status">Loading market breadth…</p>
+          <div class="breadth-metrics">
+            <article class="panel metric-card"><p class="eyebrow">ADVANCING</p><h3 id="breadth-advancing">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">DECLINING</p><h3 id="breadth-declining">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">AVG 24H CHANGE</p><h3 id="breadth-average">—</h3></article>
+            <article class="panel metric-card"><p class="eyebrow">24H QUOTE VOLUME</p><h3 id="breadth-volume">—</h3></article>
+          </div>
+          <div class="detail-grid breadth-lists">
+            <article><h3>Top performers</h3><div id="breadth-leaders" class="breadth-list"><p class="muted">—</p></div></article>
+            <article><h3>Weakest performers</h3><div id="breadth-laggards" class="breadth-list"><p class="muted">—</p></div></article>
+          </div>
+          <p id="breadth-method" class="muted data-caveat">Breadth is calculated from active USDT pairs on the selected venue, not the entire crypto market.</p>
+        </article>
+      </section>
+
+      <section class="section-block" id="scanner-section">
+        <article class="panel section-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">MULTI-ASSET INTELLIGENCE</p>
+              <h2>Smart Market Scanner</h2>
+            </div>
+            <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
+          </div>
+          <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
+          <p id="scanner-status" class="muted" role="status"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ASSET</th><th>SETUP</th><th>STRATEGY / DIRECTION</th><th>STRATEGY SCORE</th><th>EVIDENCE ALIGNMENT</th></tr>
+              </thead>
+              <tbody id="scanner">
+                <tr><td colspan="5" class="muted">Scanner has not run yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="section-block" id="live-opportunities">
+        <article class="panel section-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">BINANCE SPOT · COMPLETED CANDLES</p>
+              <h2 id="live-opportunities-title">Live Spot Opportunities</h2>
+            </div>
+            <button id="opportunity-scan" class="secondary-button" type="button">Scan for new signals</button>
+          </div>
+          <p id="opportunity-status" class="muted" role="status">Signals are technical candidates, not guaranteed trades. Open signals are refreshed automatically.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PAIR</th><th>ENTRY</th><th>STOP</th><th>TARGET</th><th>LAST PRICE</th><th>STATUS</th></tr></thead>
+              <tbody id="opportunity-live-list"><tr><td colspan="6" class="muted">No open signals loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <h3 id="opportunity-history-title">Signal history</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PAIR</th><th>CREATED</th><th>ENTRY</th><th>EXIT</th><th>RESULT</th></tr></thead>
+              <tbody id="opportunity-history-list"><tr><td colspan="5" class="muted">History has not been loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted data-caveat">Binance Spot only · No leverage · No orders are sent to an exchange. If one candle touches both stop and target, the tracker records the stop first.</p>
+        </article>
+      </section>
+
+      <section class="section-block future-grid" aria-label="Platform modules">
+
+        <article class="panel section-panel derivatives-panel" id="derivatives">
+          <div class="section-heading">
+            <div><p class="eyebrow">PERPETUAL MARKET POSITIONING</p><h3>Derivatives Intelligence</h3></div>
+            <button id="derivatives-refresh" class="secondary-button" type="button">Refresh</button>
+          </div>
+          <p id="derivatives-status" class="muted" role="status">Select Futures to load public derivatives metrics.</p>
+          <div class="metric-grid derivatives-metrics">
+            <article class="panel metric-card"><p class="eyebrow">FUNDING RATE</p><h3 id="funding-rate">—</h3><span id="funding-next" class="muted">Next funding: —</span></article>
+            <article class="panel metric-card"><p class="eyebrow">OPEN INTEREST</p><h3 id="open-interest">—</h3><span id="open-interest-unit" class="muted">Venue-native contracts</span></article>
+            <article class="panel metric-card"><p class="eyebrow">MARK / INDEX</p><h3 id="mark-price">—</h3><span id="index-price" class="muted">Index: —</span></article>
+          </div>
+          <div class="orderbook-block">
+            <div class="section-heading"><div><p class="eyebrow">MARKET MICROSTRUCTURE</p><h3>Order Book Imbalance</h3></div><span id="book-spread" class="muted">Spread: —</span></div>
+            <div class="orderbook-summary"><span id="bid-depth">Bid depth: —</span><span id="book-imbalance">Imbalance: —</span><span id="ask-depth">Ask depth: —</span></div>
+            <div class="depth-track"><span id="bid-depth-bar"></span><span id="ask-depth-bar"></span></div>
+            <p id="orderbook-status" class="muted" role="status">Order-book snapshot not loaded.</p>
+          </div>
+          <p class="muted data-caveat">Public snapshots only. Liquidation events and account-level positioning are not included in this feed.</p>
+        </article>
+
+        <article class="panel section-panel alert-panel" id="alerts">
+          <p class="eyebrow">SIGNAL MONITORING</p>
+          <h3>Smart Alerts</h3>
+          <p class="muted section-description">Create alerts and monitor market conditions automatically.</p>
+
+          <div class="alert-form">
+            <label class="field">
+              <span>ALERT TYPE</span>
+              <select id="alert-type">
+                <option value="score">Technical score reaches</option>
+                <option value="bullish">Bullish signal</option>
+                <option value="bearish">Bearish signal</option>
+                <option value="price_above">Price rises above</option>
+                <option value="price_below">Price falls below</option>
+              </select>
+            </label>
+
+            <label class="field" id="alert-value-field">
+              <span id="alert-value-label">MINIMUM SCORE</span>
+              <input id="alert-value" type="number" min="0" max="100" value="70" step="1">
+            </label>
+
+            <button id="add-alert" class="primary-button" type="button">Create alert</button>
+          </div>
+
+          <div class="alert-toolbar">
+            <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
+            <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+          </div>
+
+          <div id="alerts-list" class="alerts-list">
+            <p class="muted">Your alerts will appear here.</p>
+          </div>
+        </article>
+
+        <article class="panel section-panel portfolio-panel" id="portfolio">
+          <div class="section-heading portfolio-heading">
+            <div><p class="eyebrow">RISK MANAGEMENT</p><h3>Virtual Portfolio</h3></div>
+            <span class="module-status portfolio-local-badge">SAVED IN THIS BROWSER</span>
+          </div>
+          <p class="section-description portfolio-description">Track a simulated portfolio using public market prices. Nothing is sent to an exchange.</p>
+          <form id="portfolio-form" class="portfolio-form">
+            <label class="field portfolio-symbol-field"><span id="portfolio-symbol-label">TRADING PAIR</span><div class="portfolio-symbol-control"><span class="portfolio-symbol-logo"><img id="portfolio-symbol-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt=""><span id="portfolio-symbol-fallback">B</span></span><input id="portfolio-symbol" type="text" maxlength="20" value="BTCUSDT" list="portfolio-pair-options" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><small id="portfolio-symbol-name">Bitcoin · BTCUSDT</small><select id="portfolio-pair-select" aria-label="Choose a supported portfolio asset"><option value="">Choose an available coin…</option><option value="BTCUSDT">Bitcoin · BTCUSDT</option></select></label>
+            <label class="field"><span id="portfolio-quantity-label">QUANTITY</span><input id="portfolio-quantity" type="number" min="0.00000001" step="any" placeholder="0.25" required></label>
+            <label class="field"><span id="portfolio-entry-label">AVERAGE BUY PRICE (USDT)</span><input id="portfolio-entry" type="number" min="0.00000001" step="any" placeholder="65000" required></label>
+            <button id="portfolio-add" class="primary-button" type="submit">Add to portfolio</button>
+          </form>
+          <p id="portfolio-status" class="muted portfolio-status" role="status" aria-live="polite">Add your first simulated holding to get started.</p>
+          <div class="portfolio-metrics">
+            <div><span id="portfolio-value-label">CURRENT VALUE</span><strong id="portfolio-current-value">—</strong></div>
+            <div><span id="portfolio-cost-label">COST BASIS</span><strong id="portfolio-cost-value">—</strong></div>
+            <div><span id="portfolio-pnl-label">UNREALIZED P&amp;L</span><strong id="portfolio-pnl-value">—</strong></div>
+            <div><span id="portfolio-return-label">TOTAL RETURN</span><strong id="portfolio-return-value">—</strong></div>
+          </div>
+          <div class="portfolio-holdings-wrap">
+            <div class="section-heading"><h4 id="portfolio-holdings-title">Your holdings</h4><button id="portfolio-refresh" class="secondary-button" type="button">Refresh prices</button></div>
+            <div id="portfolio-holdings" class="portfolio-holdings"><p class="muted">No holdings yet.</p></div>
+          </div>
+          <div class="portfolio-risk">
+            <div class="section-heading"><div><p class="eyebrow">PORTFOLIO RISK SNAPSHOT</p><h4 id="portfolio-risk-title">Concentration &amp; market exposure</h4></div><strong id="portfolio-risk-level">—</strong></div>
+            <div class="portfolio-risk-grid">
+              <div><span id="portfolio-assets-label">ASSETS</span><strong id="portfolio-assets">—</strong></div>
+              <div><span id="portfolio-largest-label">LARGEST HOLDING</span><strong id="portfolio-largest">—</strong></div>
+              <div><span id="portfolio-top3-label">TOP 3 CONCENTRATION</span><strong id="portfolio-top3">—</strong></div>
+              <div><span id="portfolio-move-label">WEIGHTED 24H MOVE</span><strong id="portfolio-move">—</strong></div>
+            </div>
+            <p id="portfolio-risk-note" class="muted">Risk indicators are simple portfolio concentration and 24h market-move estimates, not a forecast or a full volatility model.</p>
+          </div>
+          <p class="muted data-caveat portfolio-disclaimer">Simulated holdings only. Data is saved in this browser; clearing browser storage removes it. No exchange account, wallet, or trading orders are connected.</p>
+        </article>
+
+      </section>
+      </div>
+</div>
+<footer class="disclaimer">
+        Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.
+      </footer>
+</main>
+</div>
+</body>
+</html>

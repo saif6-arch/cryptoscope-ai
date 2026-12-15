@@ -9,7 +9,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze
@@ -103,57 +103,59 @@ def candles_to_frame(raw) -> pd.DataFrame:
 
 @app.get("/", include_in_schema=False)
 async def home():
-    return FileResponse(STATIC_DIR / "index.html")
+    return RedirectResponse(url="/dashboard", status_code=307)
 
 @app.get("/dashboard", include_in_schema=False)
-async def dashboard_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_dashboard():
+    return FileResponse(STATIC_DIR / "pages" / "dashboard.html")
 
 @app.get("/analysis", include_in_schema=False)
-async def analysis_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/market-scanner", include_in_schema=False)
-async def market_scanner_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/signals", include_in_schema=False)
-async def signals_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/derivatives", include_in_schema=False)
-async def derivatives_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/alerts", include_in_schema=False)
-async def alerts_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/portfolio", include_in_schema=False)
-async def portfolio_page():
-    return FileResponse(STATIC_DIR / "index.html")
-
-@app.get("/market-breadth", include_in_schema=False)
-async def market_breadth_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_analysis():
+    return FileResponse(STATIC_DIR / "pages" / "analysis.html")
 
 @app.get("/global-market", include_in_schema=False)
-async def global_market_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_global_market():
+    return FileResponse(STATIC_DIR / "pages" / "global-market.html")
+
+@app.get("/scanner", include_in_schema=False)
+async def page_scanner():
+    return FileResponse(STATIC_DIR / "pages" / "scanner.html")
 
 @app.get("/opportunities", include_in_schema=False)
-async def opportunities_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_opportunities():
+    return FileResponse(STATIC_DIR / "pages" / "opportunities.html")
+
+@app.get("/market-breadth", include_in_schema=False)
+async def page_market_breadth():
+    return FileResponse(STATIC_DIR / "pages" / "market-breadth.html")
+
+@app.get("/signals", include_in_schema=False)
+async def page_signals():
+    return FileResponse(STATIC_DIR / "pages" / "signals.html")
+
+@app.get("/derivatives", include_in_schema=False)
+async def page_derivatives():
+    return FileResponse(STATIC_DIR / "pages" / "derivatives.html")
+
+@app.get("/alerts", include_in_schema=False)
+async def page_alerts():
+    return FileResponse(STATIC_DIR / "pages" / "alerts.html")
+
+@app.get("/portfolio", include_in_schema=False)
+async def page_portfolio():
+    return FileResponse(STATIC_DIR / "pages" / "portfolio.html")
 
 @app.get("/strategy-lab", include_in_schema=False)
-async def strategy_lab_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_strategy_lab():
+    return FileResponse(STATIC_DIR / "pages" / "strategy-lab.html")
 
 @app.get("/workspace", include_in_schema=False)
-async def workspace_page():
-    return FileResponse(STATIC_DIR / "index.html")
+async def page_workspace():
+    return FileResponse(STATIC_DIR / "pages" / "workspace.html")
 
-
+@app.get("/market-scanner", include_in_schema=False)
+async def legacy_market_scanner_page():
+    return RedirectResponse(url="/scanner", status_code=308)
 
 
 @app.get("/api/health", tags=["system"])

@@ -6,40 +6,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090C">
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
-  <title>CryptoScope AI — Intelligence Terminal</title>
+  <title>CryptoScope AI — Dashboard</title>
 
   <link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/page-router.js?v=20261216-multipage1"></script>
+  <script defer src="/static/app.js?v=20261216-pages2"></script>
 </head>
 <body>
-  <div class="app-shell">
-
-    <aside class="sidebar" id="primary-sidebar">
-      <a class="brand" href="#" aria-label="CryptoScope AI home">
+<div class="app-shell">
+<aside class="sidebar" id="primary-sidebar">
+      <a class="brand" href="/dashboard" class="nav-link active" aria-current="page" aria-label="CryptoScope AI home">
         <span class="brand-mark">◈</span>
         <span>CryptoScope <strong>AI</strong></span>
       </a>
 
       <div class="sidebar-label">WORKSPACE</div>
       <nav class="main-nav" aria-label="Main navigation">
-        <a class="nav-link active" href="#overview"><span>◫</span> Market Overview</a>
-        <a class="nav-link" href="#analysis"><span>⌁</span> Asset Intelligence</a>
-        <a class="nav-link" href="#global-market"><span>◎</span> Global Crypto Market</a>
-        <a class="nav-link" href="#scanner-section"><span>⌕</span> Smart Scanner</a>
-        <a class="nav-link" href="#live-opportunities"><span>↗</span> Live Opportunities</a>
-        <a class="nav-link" href="#market-intelligence"><span>◉</span> Market Breadth</a>
+        <a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a>
+        <a class="nav-link" href="/analysis"><span>⌁</span> Asset Intelligence</a>
+        <a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a>
+        <a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a>
+        <a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a>
+        <a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a>
       </nav>
 
       <div class="sidebar-label">INTELLIGENCE</div>
+      <nav class="main-nav" aria-label="Signal navigation"><a class="nav-link" href="/signals"><span>✧</span> Signals &amp; Confluence</a></nav>
       <nav class="main-nav" aria-label="Intelligence navigation">
-        <a class="nav-link" href="#derivatives"><span>◈</span> Derivatives</a>
-        <a class="nav-link" href="#alerts"><span>♧</span> Smart Alerts</a>
-        <a class="nav-link" href="#portfolio"><span>▤</span> Portfolio</a>
-        <a class="nav-link" href="#strategy-lab"><span>⌁</span> Strategy Lab</a>
-        <a class="nav-link professional-nav-link" href="#professional-workspace"><span>✦</span> Professional Workspace</a>
+        <a class="nav-link" href="/derivatives"><span>◈</span> Derivatives</a>
+        <a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a>
+        <a class="nav-link" href="/portfolio"><span>▤</span> Portfolio</a>
+        <a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a>
+        <a class="nav-link professional-nav-link" href="/workspace"><span>✦</span> Professional Workspace</a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -47,14 +47,12 @@
         <div class="sidebar-version">CRYPTOSCOPE AI · BETA</div>
       </div>
     </aside>
-
-    <button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
-    <main class="main-content">
-
-      <header class="topbar">
+<button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+<main class="main-content">
+<header class="topbar">
         <div>
           <p class="eyebrow">MARKET INTELLIGENCE PLATFORM</p>
-          <h1>Intelligence Terminal</h1>
+          <h1>Dashboard</h1>
         </div>
         <div class="topbar-right">
           <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">☰</button>
@@ -63,17 +61,7 @@
           <span class="user-mode">PRO WORKSPACE</span>
         </div>
       </header>
-
-      <section class="hero-banner" id="overview">
-        <div class="hero-content">
-          <p class="eyebrow">DATA-DRIVEN MARKET CONTEXT</p>
-          <h2>See the market.<br><span>Understand the signal.</span></h2>
-          <p>Explore market behavior through explainable technical analysis, structured signals and risk context.</p>
-        </div>
-        <div class="hero-decoration" aria-hidden="true">◈</div>
-      </section>
-
-      <section class="market-toolbar panel" aria-label="Analysis settings">
+<section class="market-toolbar panel" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
@@ -139,8 +127,17 @@
         </label>
         <button id="go" class="primary-button" type="button">Analyze market</button>
       </section>
-
-      <section class="section-block six-asset-watchlist" id="six-asset-watchlist">
+<p id="error" class="status-message" role="status" aria-live="polite"></p>
+<div class="page-content" data-page="dashboard">
+<section class="hero-banner" id="overview">
+        <div class="hero-content">
+          <p class="eyebrow">DATA-DRIVEN MARKET CONTEXT</p>
+          <h2>See the market.<br><span>Understand the signal.</span></h2>
+          <p>Explore market behavior through explainable technical analysis, structured signals and risk context.</p>
+        </div>
+        <div class="hero-decoration" aria-hidden="true">◈</div>
+      </section>
+<section class="section-block six-asset-watchlist" id="six-asset-watchlist">
         <article class="panel section-panel">
           <div class="section-heading">
             <div><p class="eyebrow">MULTI-ASSET SPOT WATCHLIST</p><h2>Nine-Asset Watchlist</h2></div>
@@ -152,10 +149,7 @@
           <p class="muted six-assets-note">Market selection only; lower volatility is not guaranteed. Trade levels are technical references, not instructions or guarantees.</p>
         </article>
       </section>
-
-      <p id="error" class="status-message" role="status" aria-live="polite"></p>
-
-      <section class="section-block" aria-label="Market overview">
+<section class="section-block" aria-label="Market overview">
         <div class="section-title">
           <div>
             <p class="eyebrow">MARKET SNAPSHOT</p>
@@ -186,8 +180,7 @@
           </article>
         </div>
       </section>
-
-      <section class="section-block" id="strategy-intelligence">
+<section class="section-block" id="strategy-intelligence">
         <div class="section-title">
           <div>
             <p class="eyebrow">STRATEGY INTELLIGENCE</p>
@@ -202,35 +195,7 @@
           Scores are evidence assessments, not probabilities of profit.
         </p>
       </section>
-
-
-      <section class="section-block" id="strategy-lab">
-        <div class="section-title">
-          <div><p class="eyebrow">HISTORICAL VALIDATION</p><h2 id="backtest-title">Strategy Lab · Spot Backtest</h2></div>
-          <span class="section-caption" id="backtest-caption">Binance public historical candles · No live orders</span>
-        </div>
-        <article class="panel section-panel">
-          <p class="muted section-description" id="backtest-description">Test a transparent EMA crossover against completed Binance Spot candles. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.</p>
-          <div class="market-toolbar backtest-toolbar">
-            <label class="field"><span id="backtest-capital-label">INITIAL CAPITAL (USDT)</span><input id="backtest-capital" type="number" min="1" max="1000000" step="100" value="1000"></label>
-            <label class="field"><span id="backtest-fast-label">FAST EMA</span><input id="backtest-fast" type="number" min="2" max="200" value="20"></label>
-            <label class="field"><span id="backtest-slow-label">SLOW EMA</span><input id="backtest-slow" type="number" min="3" max="500" value="50"></label>
-            <label class="field"><span id="backtest-limit-label">HISTORICAL CANDLES</span><select id="backtest-limit"><option value="500">500</option><option value="1000" selected>1,000</option><option value="2000">2,000</option><option value="3000">3,000</option></select></label>
-            <button id="backtest-run" class="primary-button" type="button">Run historical test</button>
-          </div>
-          <p id="backtest-status" class="muted" role="status" aria-live="polite">No backtest has been run yet.</p>
-          <div id="backtest-metrics" class="metric-grid"></div>
-          <div class="table-wrap" id="backtest-trades-wrap" hidden>
-            <table>
-              <thead><tr><th id="backtest-entry-head">ENTRY TIME</th><th id="backtest-exit-head">EXIT TIME</th><th id="backtest-entry-price-head">ENTRY PRICE</th><th id="backtest-exit-price-head">EXIT PRICE</th><th id="backtest-pnl-head">NET P&amp;L</th><th id="backtest-reason-head">EXIT REASON</th></tr></thead>
-              <tbody id="backtest-trades"></tbody>
-            </table>
-          </div>
-          <p class="muted strategy-disclaimer" id="backtest-disclaimer">Historical results are not forecasts. This simulator is long-only Spot, uses one position at a time, and does not guarantee future performance.</p>
-        </article>
-      </section>
-
-      <section class="section-block" id="trade-plan">
+<section class="section-block" id="trade-plan">
         <div class="section-title"><div><p class="eyebrow">TRADE SETUP</p><h2>Trade Plan</h2></div><span class="section-caption">Entry · Stop · Targets</span></div>
         <article class="panel section-panel trade-plan-panel">
           <div class="trade-plan-status" id="trade-plan-status">Run analysis to calculate a plan.</div>
@@ -244,363 +209,11 @@
           <p class="muted trade-plan-disclaimer" id="trade-plan-disclaimer">Scenario only. No orders are executed.</p>
         </article>
       </section>
-
-      <section class="section-block" id="analysis">
-        <button id="asset-back" class="asset-back-button" type="button">← Back to Global Market</button>
-        <div class="section-title">
-          <div>
-            <p class="eyebrow">ASSET INTELLIGENCE</p>
-            <h2>Technical Analysis</h2>
-          </div>
-          <span class="section-caption">Price structure and market behavior</span>
-        </div>
-
-        <article class="panel section-panel chart-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">PRICE STRUCTURE</p>
-              <h3>Price Action</h3>
-            </div>
-            <span id="chart-state" class="muted">Candlestick chart</span>
-          </div>
-          <div class="chart-toolbar">
-            <div class="chart-indicator-tools">
-              <button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button>
-              <button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button>
-            </div>
-            <button type="button" class="chart-tool" id="chart-fit">Fit chart</button>
-          </div>
-          <div id="chart" role="img" aria-label="Candlestick price chart"></div>
-        </article>
-
-        <div class="detail-grid">
-          <article class="panel section-panel">
-            <p class="eyebrow">MOMENTUM &amp; TREND</p>
-            <h3>Technical Indicators</h3>
-            <dl id="indicators" class="data-list">
-              <div><dt>Waiting for data</dt><dd>—</dd></div>
-            </dl>
-          </article>
-
-          <article class="panel section-panel">
-            <p class="eyebrow">PRICE LEVELS</p>
-            <h3>Key Market Levels</h3>
-            <dl id="levels" class="data-list">
-              <div><dt>Support</dt><dd>—</dd></div>
-              <div><dt>Resistance</dt><dd>—</dd></div>
-            </dl>
-          </article>
-        </div>
-
-        <article class="panel section-panel intelligence-breakdown">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">MULTI-FACTOR MODEL</p>
-              <h3>Signal Confluence</h3>
-            </div>
-            <span class="section-caption" id="model-context">Weighted technical context · Not a probability</span>
-          </div>
-          <div class="confluence-grid" id="confluence-grid">
-            <div class="confluence-item"><span>Trend</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
-            <div class="confluence-item"><span>Momentum</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
-            <div class="confluence-item"><span>Volume</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
-            <div class="confluence-item"><span>Volatility</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
-            <div class="confluence-item"><span>Structure</span><strong>—</strong><div class="confluence-track"><i></i></div></div>
-          </div>
-          <div class="context-strip" id="market-context">
-            <div><span>ATR / Price</span><strong>—</strong></div>
-            <div><span>Range Position</span><strong>—</strong></div>
-            <div><span>Trend Strength</span><strong>—</strong></div>
-          </div>
-        </article>
-
-
-        <article class="panel section-panel">
-          <p class="eyebrow">SIGNAL INTELLIGENCE</p>
-          <h3>Why This Score?</h3>
-          <p class="muted section-description">Understand which technical factors contributed to the current assessment.</p>
-          <ul id="reasons" class="reason-list">
-            <li>Run an analysis to see the contributing signals.</li>
-          </ul>
-        </article>
-      </section>
-
-      <section class="section-block" id="global-market">
-        <article class="panel section-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">ALL TRADING PAIRS</p>
-              <h2>Global Crypto Market</h2>
-            </div>
-            <button id="global-market-refresh" class="secondary-button" type="button">Refresh market</button>
-          </div>
-          <p class="muted section-description">Explore active USDT trading pairs across supported exchanges.</p>
-          <div class="global-market-toolbar">
-            <input id="global-market-search" type="search" placeholder="Search coin or symbol" autocomplete="off">
-            <select id="global-market-sort">
-              <option value="volume">24h Volume</option>
-              <option value="change">24h Change</option>
-              <option value="price">Price</option>
-              <option value="symbol">Symbol</option>
-            </select>
-            <select id="global-market-order">
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
-            </select>
-          </div>
-          <p id="global-market-status" class="muted" role="status">Market data will appear here.</p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>ASSET</th>
-                  <th>PRICE</th>
-                  <th>24H CHANGE</th>
-                  <th>24H VOLUME</th>
-                </tr>
-              </thead>
-              <tbody id="global-market-list">
-                <tr><td colspan="4" class="muted">Loading market is not started yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <button id="global-market-more" class="secondary-button global-market-more" type="button" hidden aria-expanded="false">Show more</button>
-          <div class="global-market-pagination">
-            <button id="global-market-prev" class="secondary-button" type="button" disabled>Previous</button>
-            <span id="global-market-page" class="muted">Page 1</span>
-            <button id="global-market-next" class="secondary-button" type="button" disabled>Next</button>
-          </div>
-        </article>
-      </section>
-
-      <div class="professional-workspace-shell" id="professional-workspace">
-        <div class="professional-workspace-heading">
-          <div>
-            <p class="eyebrow">ADVANCED MARKET OPERATIONS</p>
-            <h2>Professional Workspace</h2>
-            <p>One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.</p>
-          </div>
-          <div class="workspace-heading-actions"><a class="workspace-back-button" href="#overview" aria-label="Back to main dashboard">← <span>Back to dashboard</span></a><span class="workspace-live-indicator"><i></i> DATA CONNECTED</span></div>
-        </div>
-
-        <nav class="workspace-quick-nav" aria-label="Professional workspace modules">
-          <a href="#market-confluence-panel"><span>01</span> Confluence</a>
-          <a href="#market-intelligence"><span>02</span> Market breadth</a>
-          <a href="#scanner-section"><span>03</span> Smart scanner</a>
-          <a href="#derivatives"><span>04</span> Derivatives & order book</a>
-          <a href="#alerts"><span>05</span> Smart alerts</a>
-          <a href="#portfolio"><span>06</span> Portfolio</a>
-        </nav>
-
-        <article class="panel section-panel market-confluence-panel" id="market-confluence-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">CROSS-SIGNAL VALIDATION</p>
-              <h3>Market Confluence</h3>
-            </div>
-            <span class="confluence-status" id="confluence-coverage">Technical only</span>
-          </div>
-          <div class="market-confluence-summary">
-            <div class="confluence-score-ring" id="confluence-score-ring"><strong id="confluence-score">—</strong><span>/100</span></div>
-            <div class="market-confluence-copy">
-              <strong id="confluence-direction">Awaiting analysis</strong>
-              <p id="confluence-description" class="muted">Cross-check technical structure against validated market microstructure data when available.</p>
-            </div>
-          </div>
-          <div class="market-confluence-facts">
-            <div><span>Technical</span><strong id="confluence-technical">—</strong></div>
-            <div><span>Order book</span><strong id="confluence-orderbook">—</strong></div>
-            <div><span>Funding context</span><strong id="confluence-funding">—</strong></div>
-          </div>
-<!-- CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
-          <section class="unified-intelligence" id="unified-intelligence">
-            <div class="unified-intelligence-heading"><div><p class="eyebrow">UNIFIED EVIDENCE ENGINE</p><h4>Signal validation &amp; risk</h4></div><span id="unified-quality" class="unified-quality">Awaiting data</span></div>
-            <div class="unified-metrics">
-              <div><span>Overall assessment</span><strong id="unified-assessment">—</strong></div>
-              <div><span>Directional alignment</span><strong id="unified-alignment">—</strong></div>
-              <div><span>Data quality</span><strong id="unified-data-quality">—</strong></div>
-              <div><span>Risk level</span><strong id="unified-risk-level">—</strong></div>
-            </div>
-            <div class="unified-evidence-grid">
-              <article><h5>Evidence modules</h5><div id="unified-evidence" class="unified-evidence-list"><p class="muted">Run an analysis to load evidence.</p></div></article>
-              <article><h5>Conflicts &amp; risk flags</h5><div id="unified-conflicts" class="unified-evidence-list"><p class="muted">No validation data yet.</p></div></article>
-            </div>
-            <p id="unified-method" class="muted data-caveat">Funding and open-interest snapshots are context only. Unverified order-book depth is excluded from directional scoring.</p>
-          </section>
-          <!-- /CRYPTO_SCOPE_UNIFIED_WORKSPACE_V1 -->
-          <p class="muted data-caveat" id="confluence-caveat">Order-book and funding snapshots are contextual inputs, not predictions or probabilities.</p>
-        </article>
-
-      <section class="section-block" id="market-intelligence">
-        <article class="panel section-panel">
-          <div class="section-heading"><div><p class="eyebrow">CROSS-MARKET BREADTH</p><h2>Market Regime & Breadth</h2></div><button id="breadth-refresh" class="secondary-button" type="button">Refresh breadth</button></div>
-          <p id="breadth-status" class="muted" role="status">Loading market breadth…</p>
-          <div class="breadth-metrics">
-            <article class="panel metric-card"><p class="eyebrow">ADVANCING</p><h3 id="breadth-advancing">—</h3></article>
-            <article class="panel metric-card"><p class="eyebrow">DECLINING</p><h3 id="breadth-declining">—</h3></article>
-            <article class="panel metric-card"><p class="eyebrow">AVG 24H CHANGE</p><h3 id="breadth-average">—</h3></article>
-            <article class="panel metric-card"><p class="eyebrow">24H QUOTE VOLUME</p><h3 id="breadth-volume">—</h3></article>
-          </div>
-          <div class="detail-grid breadth-lists">
-            <article><h3>Top performers</h3><div id="breadth-leaders" class="breadth-list"><p class="muted">—</p></div></article>
-            <article><h3>Weakest performers</h3><div id="breadth-laggards" class="breadth-list"><p class="muted">—</p></div></article>
-          </div>
-          <p id="breadth-method" class="muted data-caveat">Breadth is calculated from active USDT pairs on the selected venue, not the entire crypto market.</p>
-        </article>
-      </section>
-
-      <section class="section-block" id="scanner-section">
-        <article class="panel section-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">MULTI-ASSET INTELLIGENCE</p>
-              <h2>Smart Market Scanner</h2>
-            </div>
-            <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
-          </div>
-          <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
-          <p id="scanner-status" class="muted" role="status"></p>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>ASSET</th><th>SETUP</th><th>STRATEGY / DIRECTION</th><th>STRATEGY SCORE</th><th>EVIDENCE ALIGNMENT</th></tr>
-              </thead>
-              <tbody id="scanner">
-                <tr><td colspan="5" class="muted">Scanner has not run yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </article>
-      </section>
-
-      <section class="section-block" id="live-opportunities">
-        <article class="panel section-panel">
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">BINANCE SPOT · COMPLETED CANDLES</p>
-              <h2 id="live-opportunities-title">Live Spot Opportunities</h2>
-            </div>
-            <button id="opportunity-scan" class="secondary-button" type="button">Scan for new signals</button>
-          </div>
-          <p id="opportunity-status" class="muted" role="status">Signals are technical candidates, not guaranteed trades. Open signals are refreshed automatically.</p>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>PAIR</th><th>ENTRY</th><th>STOP</th><th>TARGET</th><th>LAST PRICE</th><th>STATUS</th></tr></thead>
-              <tbody id="opportunity-live-list"><tr><td colspan="6" class="muted">No open signals loaded.</td></tr></tbody>
-            </table>
-          </div>
-          <h3 id="opportunity-history-title">Signal history</h3>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>PAIR</th><th>CREATED</th><th>ENTRY</th><th>EXIT</th><th>RESULT</th></tr></thead>
-              <tbody id="opportunity-history-list"><tr><td colspan="5" class="muted">History has not been loaded.</td></tr></tbody>
-            </table>
-          </div>
-          <p class="muted data-caveat">Binance Spot only · No leverage · No orders are sent to an exchange. If one candle touches both stop and target, the tracker records the stop first.</p>
-        </article>
-      </section>
-
-      <section class="section-block future-grid" aria-label="Platform modules">
-
-        <article class="panel section-panel derivatives-panel" id="derivatives">
-          <div class="section-heading">
-            <div><p class="eyebrow">PERPETUAL MARKET POSITIONING</p><h3>Derivatives Intelligence</h3></div>
-            <button id="derivatives-refresh" class="secondary-button" type="button">Refresh</button>
-          </div>
-          <p id="derivatives-status" class="muted" role="status">Select Futures to load public derivatives metrics.</p>
-          <div class="metric-grid derivatives-metrics">
-            <article class="panel metric-card"><p class="eyebrow">FUNDING RATE</p><h3 id="funding-rate">—</h3><span id="funding-next" class="muted">Next funding: —</span></article>
-            <article class="panel metric-card"><p class="eyebrow">OPEN INTEREST</p><h3 id="open-interest">—</h3><span id="open-interest-unit" class="muted">Venue-native contracts</span></article>
-            <article class="panel metric-card"><p class="eyebrow">MARK / INDEX</p><h3 id="mark-price">—</h3><span id="index-price" class="muted">Index: —</span></article>
-          </div>
-          <div class="orderbook-block">
-            <div class="section-heading"><div><p class="eyebrow">MARKET MICROSTRUCTURE</p><h3>Order Book Imbalance</h3></div><span id="book-spread" class="muted">Spread: —</span></div>
-            <div class="orderbook-summary"><span id="bid-depth">Bid depth: —</span><span id="book-imbalance">Imbalance: —</span><span id="ask-depth">Ask depth: —</span></div>
-            <div class="depth-track"><span id="bid-depth-bar"></span><span id="ask-depth-bar"></span></div>
-            <p id="orderbook-status" class="muted" role="status">Order-book snapshot not loaded.</p>
-          </div>
-          <p class="muted data-caveat">Public snapshots only. Liquidation events and account-level positioning are not included in this feed.</p>
-        </article>
-
-        <article class="panel section-panel alert-panel" id="alerts">
-          <p class="eyebrow">SIGNAL MONITORING</p>
-          <h3>Smart Alerts</h3>
-          <p class="muted section-description">Create alerts and monitor market conditions automatically.</p>
-
-          <div class="alert-form">
-            <label class="field">
-              <span>ALERT TYPE</span>
-              <select id="alert-type">
-                <option value="score">Technical score reaches</option>
-                <option value="bullish">Bullish signal</option>
-                <option value="bearish">Bearish signal</option>
-                <option value="price_above">Price rises above</option>
-                <option value="price_below">Price falls below</option>
-              </select>
-            </label>
-
-            <label class="field" id="alert-value-field">
-              <span id="alert-value-label">MINIMUM SCORE</span>
-              <input id="alert-value" type="number" min="0" max="100" value="70" step="1">
-            </label>
-
-            <button id="add-alert" class="primary-button" type="button">Create alert</button>
-          </div>
-
-          <div class="alert-toolbar">
-            <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
-            <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
-          </div>
-
-          <div id="alerts-list" class="alerts-list">
-            <p class="muted">Your alerts will appear here.</p>
-          </div>
-        </article>
-
-        <article class="panel section-panel portfolio-panel" id="portfolio">
-          <div class="section-heading portfolio-heading">
-            <div><p class="eyebrow">RISK MANAGEMENT</p><h3>Virtual Portfolio</h3></div>
-            <span class="module-status portfolio-local-badge">SAVED IN THIS BROWSER</span>
-          </div>
-          <p class="section-description portfolio-description">Track a simulated portfolio using public market prices. Nothing is sent to an exchange.</p>
-          <form id="portfolio-form" class="portfolio-form">
-            <label class="field portfolio-symbol-field"><span id="portfolio-symbol-label">TRADING PAIR</span><div class="portfolio-symbol-control"><span class="portfolio-symbol-logo"><img id="portfolio-symbol-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt=""><span id="portfolio-symbol-fallback">B</span></span><input id="portfolio-symbol" type="text" maxlength="20" value="BTCUSDT" list="portfolio-pair-options" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><small id="portfolio-symbol-name">Bitcoin · BTCUSDT</small><select id="portfolio-pair-select" aria-label="Choose a supported portfolio asset"><option value="">Choose an available coin…</option><option value="BTCUSDT">Bitcoin · BTCUSDT</option></select></label>
-            <label class="field"><span id="portfolio-quantity-label">QUANTITY</span><input id="portfolio-quantity" type="number" min="0.00000001" step="any" placeholder="0.25" required></label>
-            <label class="field"><span id="portfolio-entry-label">AVERAGE BUY PRICE (USDT)</span><input id="portfolio-entry" type="number" min="0.00000001" step="any" placeholder="65000" required></label>
-            <button id="portfolio-add" class="primary-button" type="submit">Add to portfolio</button>
-          </form>
-          <p id="portfolio-status" class="muted portfolio-status" role="status" aria-live="polite">Add your first simulated holding to get started.</p>
-          <div class="portfolio-metrics">
-            <div><span id="portfolio-value-label">CURRENT VALUE</span><strong id="portfolio-current-value">—</strong></div>
-            <div><span id="portfolio-cost-label">COST BASIS</span><strong id="portfolio-cost-value">—</strong></div>
-            <div><span id="portfolio-pnl-label">UNREALIZED P&amp;L</span><strong id="portfolio-pnl-value">—</strong></div>
-            <div><span id="portfolio-return-label">TOTAL RETURN</span><strong id="portfolio-return-value">—</strong></div>
-          </div>
-          <div class="portfolio-holdings-wrap">
-            <div class="section-heading"><h4 id="portfolio-holdings-title">Your holdings</h4><button id="portfolio-refresh" class="secondary-button" type="button">Refresh prices</button></div>
-            <div id="portfolio-holdings" class="portfolio-holdings"><p class="muted">No holdings yet.</p></div>
-          </div>
-          <div class="portfolio-risk">
-            <div class="section-heading"><div><p class="eyebrow">PORTFOLIO RISK SNAPSHOT</p><h4 id="portfolio-risk-title">Concentration &amp; market exposure</h4></div><strong id="portfolio-risk-level">—</strong></div>
-            <div class="portfolio-risk-grid">
-              <div><span id="portfolio-assets-label">ASSETS</span><strong id="portfolio-assets">—</strong></div>
-              <div><span id="portfolio-largest-label">LARGEST HOLDING</span><strong id="portfolio-largest">—</strong></div>
-              <div><span id="portfolio-top3-label">TOP 3 CONCENTRATION</span><strong id="portfolio-top3">—</strong></div>
-              <div><span id="portfolio-move-label">WEIGHTED 24H MOVE</span><strong id="portfolio-move">—</strong></div>
-            </div>
-            <p id="portfolio-risk-note" class="muted">Risk indicators are simple portfolio concentration and 24h market-move estimates, not a forecast or a full volatility model.</p>
-          </div>
-          <p class="muted data-caveat portfolio-disclaimer">Simulated holdings only. Data is saved in this browser; clearing browser storage removes it. No exchange account, wallet, or trading orders are connected.</p>
-        </article>
-
-      </section>
-      </div>
-
-      <footer class="disclaimer">
+</div>
+<footer class="disclaimer">
         Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.
       </footer>
-
-    </main>
-  </div>
+</main>
+</div>
 </body>
 </html>
