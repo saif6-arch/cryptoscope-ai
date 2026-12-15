@@ -7,7 +7,6 @@
     "/market-scanner":{key:"market-scanner",title:"Market Scanner",selectors:["#pair-search","#scanner-section"]},
     "/signals":{key:"signals",title:"Signals / Confluence",selectors:["#pair-search","#unified-intelligence","#market-confluence-panel"]},
     "/derivatives":{key:"derivatives",title:"Derivatives",selectors:["#pair-search","#derivatives"]},
-    "/order-book":{key:"order-book",title:"Order Book",selectors:["#pair-search","#derivatives"]},
     "/alerts":{key:"alerts",title:"Smart Alerts",selectors:["#pair-search","#alerts"]},
     "/portfolio":{key:"portfolio",title:"Portfolio",selectors:["#pair-search","#portfolio"]},
     "/market-breadth":{key:"market-breadth",title:"Market Breadth",selectors:["#pair-search","#market-intelligence"]},
@@ -48,6 +47,7 @@
     const links=[["Dashboard","/dashboard"],["Market Overview","/dashboard"],["Asset Intelligence","/analysis"],["Global Crypto Market","/global-market"],["Smart Scanner","/market-scanner"],["Live Opportunities","/opportunities"],["Market Breadth","/market-breadth"],["Derivatives","/derivatives"],["Smart Alerts","/alerts"],["Portfolio","/portfolio"],["Strategy Lab","/strategy-lab"],["Professional Workspace","/workspace"]];
     aside.querySelectorAll("a").forEach(a=>{
       const label=a.textContent.trim();
+      if(label.includes("CryptoScope")){a.href="/dashboard";return;}
       const match=links.find(([name])=>label.toLowerCase().includes(name.toLowerCase()));
       if(match){a.href=match[1];a.classList.toggle("active",match[1]===location.pathname||(match[1]==="/dashboard"&&route.key==="dashboard"));if(a.classList.contains("active"))a.setAttribute("aria-current","page");}
     });
@@ -57,6 +57,6 @@
   toggle?.addEventListener("click",()=>{const open=!document.body.classList.contains("sidebar-open");document.body.classList.toggle("sidebar-open",open);toggle.setAttribute("aria-expanded",String(open));if(backdrop)backdrop.hidden=!open;});
   backdrop?.addEventListener("click",close);document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
   const script=document.createElement("script");script.src="/static/app.js?v=20261216-multipage1";
-  script.onload=()=>document.dispatchEvent(new Event("DOMContentLoaded"));
+  script.onload=()=>window.dispatchEvent(new Event("DOMContentLoaded"));
   document.body.appendChild(script);
 })().catch(error=>{console.error("CryptoScope page routing failed:",error);});
