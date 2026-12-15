@@ -35,8 +35,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Run Python tests
+      - name: Run Python and frontend integration tests
         run: python -m pytest -q
 
       - name: Check frontend JavaScript syntax
         run: node --check static/app.js
+
+      - name: Build complete source ZIP
+        run: git archive --format=zip --output "$RUNNER_TEMP/cryptoscope-ai-source.zip" HEAD
+
+      - name: Upload complete source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptoscope-ai-source-${{ github.sha }}
+          path: ${{ runner.temp }}/cryptoscope-ai-source.zip
+          if-no-files-found: error
+          retention-days: 7

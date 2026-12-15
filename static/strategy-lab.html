@@ -4,62 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CryptoScope AI — Strategy Lab</title>
-<style>
-:root{color-scheme:dark;--bg:#0a0e17;--panel:#121a29;--line:#26344a;--muted:#91a1b8;--text:#edf3ff;--green:#36d69a;--red:#ff7185;--blue:#73a9ff;--yellow:#f5c66b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:1250px;margin:auto;padding:24px}
-header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-h1{font-size:25px;margin:0}h2{font-size:17px;margin:0 0 15px}
-.sub,.muted{color:var(--muted);font-size:13px}
-.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px}
-.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
-label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
-input,select,button{width:100%;border:1px solid var(--line);border-radius:9px;background:#0c1422;color:var(--text);padding:11px;font:inherit}
-button{background:#2458a4;border:0;font-weight:700;cursor:pointer}
-button:disabled{opacity:.5;cursor:wait}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:13px;margin-top:15px}
-.card{min-width:0}.cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.status{font-size:11px;border-radius:30px;padding:5px 9px;background:#26344a;color:var(--yellow)}
-.score{font-size:39px;font-weight:800;margin:14px 0 2px}
-.direction{font-size:13px;color:var(--muted)}
-.metric{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin:10px 0}
-.track{height:7px;background:#26344a;border-radius:9px;overflow:hidden;margin-top:5px}
-.fill{height:100%;background:var(--blue);border-radius:9px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.tag{font-size:11px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;color:#c8d6ec}
-.blocker{font-size:12px;padding:8px;margin-top:7px;border-radius:8px;background:#2b202b;color:#ffc1c9}
-.good{background:#15352e;color:#a6f0d1}
-.section{margin-top:17px}.basis{font-size:12px;color:var(--blue);margin-top:10px}
-#message{padding:12px;margin-top:12px;border-radius:9px;background:#172338;color:var(--muted);font-size:13px}
-footer{margin-top:20px;color:var(--muted);font-size:11px;line-height:1.8}
-a{color:var(--blue)}
+<link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">
 
-/* Premium Strategy Lab theme aligned with the main terminal */
-:root{--bg:#070d16;--panel:#101d2b;--line:rgba(133,165,192,.17);--muted:#91a5ba;--text:#edf5fc;--green:#51e0b2;--red:#ff7188;--blue:#75baff;--yellow:#f2c477}
-body{background:radial-gradient(ellipse at 78% -16%,rgba(49,132,145,.17),transparent 39%),#070d16;color:var(--text)}
-main{max-width:1440px;padding:clamp(16px,3vw,38px)}
-header{padding:12px 0 18px;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(22px,2.4vw,29px);letter-spacing:-.8px}
-.sub,.muted{color:var(--muted);line-height:1.7}
-.panel,.card{background:linear-gradient(145deg,rgba(17,30,46,.98),rgba(11,20,32,.98));border-color:var(--line);border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.16)}
-.controls{gap:12px}
-input,select{min-height:43px;background:#091522;border-color:rgba(119,151,181,.25);border-radius:9px}
-input:focus,select:focus{outline:0;border-color:var(--green);box-shadow:0 0 0 3px rgba(81,224,178,.11)}
-button{min-height:42px;border-radius:9px;background:linear-gradient(135deg,#65edc0,#39cfa0);color:#04150f}
-.grid{gap:15px}
-.card{padding:20px}
-.score{font-variant-numeric:tabular-nums;color:#f1fbff}
-.status{border:1px solid rgba(242,196,119,.18);border-radius:7px;background:rgba(242,196,119,.09)}
-.track{background:rgba(125,153,180,.15)}
-.fill{background:linear-gradient(90deg,#75baff,#51e0b2)}
-.tag{border-color:var(--line);border-radius:8px}
-#message{border:1px solid var(--line);border-radius:10px;background:rgba(17,30,46,.7);line-height:1.7}
-a{color:var(--blue)}
-@media(max-width:600px){main{padding:14px}.card,.panel{padding:14px}}
-</style>
 </head>
-<body>
-<main>
+<body class="strategy-lab-page">
+<main class="strategy-lab-main">
 <header>
  <div>
   <h1>مختبر الاستراتيجيات</h1>
