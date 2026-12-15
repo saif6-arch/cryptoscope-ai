@@ -163,6 +163,27 @@ async def health():
     return {"status": "ok", "version": app.version}
 
 
+@app.get("/api/build/version", tags=["system"])
+async def build_version():
+    """Expose non-secret build identity and static asset readiness for deployment diagnostics."""
+    commit = os.getenv("CRYPTOSCOPE_BUILD_COMMIT", "").strip() or None
+    pages_dir = STATIC_DIR / "pages"
+    required_pages = (
+        "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
+        "opportunities.html", "market-breadth.html", "signals.html", "derivatives.html",
+        "alerts.html", "portfolio.html", "strategy-lab.html", "workspace.html",
+    )
+    available_pages = [name for name in required_pages if (pages_dir / name).is_file()]
+    return {
+        "version": app.version,
+        "commit": commit,
+        "static_root_present": STATIC_DIR.is_dir(),
+        "pages_directory_present": pages_dir.is_dir(),
+        "pages_available": len(available_pages),
+        "pages_expected": len(required_pages),
+    }
+
+
 @app.get("/api/analyze", tags=["analysis"])
 async def api_analyze(
     symbol: str = "BTCUSDT",
