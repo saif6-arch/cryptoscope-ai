@@ -602,6 +602,15 @@ async def scan_live_spot_opportunities(
                     skipped.append({"symbol": symbol, "reason": "no_confirmed_bullish_ema_crossover"})
                     return
                 with database() as connection:
+                    existing = connection.execute(
+                        """SELECT 1 FROM opportunity_signals
+                        WHERE symbol = ? AND exchange = 'binance' AND market = 'spot'
+                          AND interval = ? AND strategy = ? AND status = 'open' LIMIT 1""",
+                        (symbol, interval, candidate["strategy"]),
+                    ).fetchone()
+                    if existing:
+                        skipped.append({"symbol": symbol, "reason": "open_signal_already_exists"})
+                        return
                     cursor = connection.execute(
                         """INSERT INTO opportunity_signals
                         (signal_key, symbol, exchange, market, interval, strategy, created_at,
