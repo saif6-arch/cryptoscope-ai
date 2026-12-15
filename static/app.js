@@ -1221,7 +1221,7 @@ function renderGlobalMarketRows(items) {
     const volumeText = Number.isFinite(Number(item.volume)) ? escapeMarketText(globalVolumeFormat.format(Number(item.volume))) : "—";
     const logo = escapeMarketText(coinLogoUrl(base));
     return '<tr class="global-market-row" data-symbol="' + safeSymbol + '" tabindex="0" role="button">' +
-      '<td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">' + safeBase.slice(0, 2) + '</span><img src="' + logo + '" alt="" loading="lazy" onerror="this.style.display=\\'none\\'"></span>' +
+      '<td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">' + safeBase.slice(0, 2) + '</span><img src="' + logo + '" alt="" loading="lazy" onerror="this.style.display=&quot;none&quot;"></span>' +
       '<span class="asset-details"><strong>' + safeName + '</strong><span class="muted">' + safeBase + ' / ' + safeQuote + '</span></span></div></td>' +
       '<td>' + priceText + '</td><td class="' + changeClass + '">' + changeText + '</td><td>' + volumeText + '</td></tr>';
   }).join("");
