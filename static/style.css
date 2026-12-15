@@ -1903,3 +1903,54 @@ html[dir="rtl"] .workspace-back-button { direction: rtl; }
   .workspace-heading-actions { width: 100%; justify-content: flex-start; }
   .workspace-back-button { min-height: 42px; }
 }
+
+
+/* First-screen refinement and opportunity scanner status. */
+@media (max-width: 900px) {
+  .hero-banner {
+    min-height: 150px;
+    padding-block: 18px;
+  }
+  .hero-banner h2 {
+    font-size: clamp(24px, 4vw, 29px);
+    line-height: 1.18;
+  }
+  .hero-banner p:not(.eyebrow) {
+    max-width: min(82%, 560px);
+    margin-top: 8px;
+  }
+  .market-toolbar {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .hero-banner {
+    min-height: 132px;
+    padding: 16px 14px;
+  }
+  .hero-banner h2 {
+    font-size: 23px;
+  }
+  .hero-banner p:not(.eyebrow) {
+    max-width: 100%;
+    font-size: 10px;
+  }
+  .hero-decoration {
+    opacity: .22;
+    font-size: 105px;
+  }
+  .market-toolbar {
+    gap: 8px;
+  }
+}
+.opportunity-candidate {
+  color: #43e0ae;
+  font-weight: 800;
+}
+.opportunity-watch {
+  color: #f0c477;
+  font-weight: 700;
+}
+#scanner-section table {
+  min-width: 690px;
+}
