@@ -48,6 +48,7 @@ def run_ema_backtest(
             "low": _finite(item["low"], "low"),
             "close": _finite(item["close"], "close"),
             "open_time": int(item["open_time"]),
+            "close_time": int(item["close_time"]) if item.get("close_time") is not None else None,
         }
         if min(row["open"], row["high"], row["low"], row["close"]) <= 0:
             raise ValueError("Candle prices must be positive")
@@ -93,7 +94,7 @@ def run_ema_backtest(
         pnl = proceeds - entry["capital"]
         trades.append({
             "entry_time": entry["time"],
-            "exit_time": rows[index]["open_time"],
+            "exit_time": rows[index]["close_time"] if reason == "end_of_test" and rows[index]["close_time"] is not None else rows[index]["open_time"],
             "entry_price": round(entry["price"], 10),
             "exit_price": round(fill, 10),
             "net_pnl": round(pnl, 8),
