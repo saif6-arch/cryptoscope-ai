@@ -31,6 +31,7 @@ jobs:
       - name: Start FastAPI locally with ephemeral non-production settings
         env:
           CRYPTOSCOPE_SESSION_SECRET: ci-ephemeral-session-secret-not-used-in-production
+          CRYPTOSCOPE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           mkdir -p test-reports
           nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > test-reports/uvicorn.log 2>&1 &
@@ -49,6 +50,7 @@ jobs:
         continue-on-error: true
         run: |
           set +e
+          python scripts/check_deployed_commit.py --base-url http://127.0.0.1:8000 --expected-commit "$GITHUB_SHA"
           python scripts/termux_live_test.py --base-url http://127.0.0.1:8000
           result=$?
           echo "$result" > test-reports/local-test-exit-code.txt
@@ -58,6 +60,9 @@ jobs:
         continue-on-error: true
         run: |
           set +e
+          python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/published-build-identity.json 2>&1
+          identity_result=$?
+          echo "$identity_result" > test-reports/published-build-identity-exit-code.txt
           python scripts/termux_live_test.py --base-url https://cryptoscope-ai.enzonic.dev
           result=$?
           echo "$result" > test-reports/published-test-exit-code.txt
