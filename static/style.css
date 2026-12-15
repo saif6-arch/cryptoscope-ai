@@ -838,6 +838,9 @@ html[dir="rtl"] .data-list dd {
     height: 280px;
   }
 }
+.global-market-more { display:block; width:100%; margin:12px 0 4px; }
+.global-market-more[hidden] { display:none; }
+.global-market-pagination { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:16px; }
 .global-market-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 180px 140px;
