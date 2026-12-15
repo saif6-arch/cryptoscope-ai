@@ -99,8 +99,10 @@ def test_volume_does_not_change_directional_score():
 
     assert low["score"] == high["score"]
     assert low["direction"] == high["direction"]
-    assert low["status"] == "not_ready"
-    assert high["status"] != "not_ready"
+    assert low["status"] == high["status"] == "watchlist_candidate"
+    assert low["blockers"] == high["blockers"] == []
+    assert low["warnings"]
+    assert high["warnings"] == []
 
 
 
