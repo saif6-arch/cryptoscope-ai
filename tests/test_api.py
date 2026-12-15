@@ -90,7 +90,13 @@ def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeyp
             raise market_data.MarketDataError("temporary provider outage")
         return {"lastPrice": "100", "priceChangePercent": "1.5", "quoteVolume": "250000"}
 
-    monkeypatch.setattr(main, "ticker", fake_ticker)
+    async def fake_market_instruments(market, exchange="binance"):
+        return [
+            {"symbol": symbol, "price": 100.0, "change24h": 1.5, "volume": 250000.0}
+            for symbol in ("BTCUSDT", "SOLUSDT")
+        ]
+
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
     response = client.get(
         "/api/markets",
         params={"symbols": "BTCUSDT,ETHUSDT,SOLUSDT", "market": "spot", "exchange": "binance"},
