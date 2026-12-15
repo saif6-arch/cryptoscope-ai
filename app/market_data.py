@@ -597,16 +597,40 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
         )
         if not isinstance(funding, dict) or funding.get("code") != "0" or not isinstance(interest, dict) or interest.get("code") != "0":
             raise MarketDataError("Invalid OKX derivatives response")
+
+        # Mark and index prices are useful context, but should not make the
+        # core funding/open-interest feed unavailable if either optional
+        # endpoint is temporarily down.
+        mark_result, index_result = await asyncio.gather(
+            _get("/api/v5/public/mark-price", {"instType": "SWAP", "instId": inst_id}, "futures", exchange="okx"),
+            _get("/api/v5/market/index-tickers", {"instId": inst_id.replace("-SWAP", "")}, "futures", exchange="okx"),
+            return_exceptions=True,
+        )
         try:
             f = funding["data"][0]
             oi = interest["data"][0]
+            mark_data = mark_result.get("data", []) if isinstance(mark_result, dict) and mark_result.get("code") == "0" else []
+            index_data = index_result.get("data", []) if isinstance(index_result, dict) and index_result.get("code") == "0" else []
+            mark_price = float(mark_data[0]["markPx"]) if mark_data and mark_data[0].get("markPx") else None
+            index_price = float(index_data[0]["idxPx"]) if index_data and index_data[0].get("idxPx") else None
+
+            # Prefer USD notional for comparability. Otherwise report the
+            # native contract count with an accurate unit label; oiCcy is
+            # the coin amount and is not the unit of oi.
+            if oi.get("oiUsd") not in (None, ""):
+                open_interest = float(oi["oiUsd"])
+                open_interest_unit = "USD notional"
+            else:
+                open_interest = float(oi["oi"])
+                open_interest_unit = "contracts"
+
             return {
                 "exchange": exchange, "symbol": symbol,
                 "fundingRate": float(f["fundingRate"]),
                 "nextFundingTime": int(f["nextFundingTime"]),
-                "markPrice": None, "indexPrice": None,
-                "openInterest": float(oi["oi"]),
-                "openInterestUnit": oi.get("oiCcy", "contracts"),
+                "markPrice": mark_price, "indexPrice": index_price,
+                "openInterest": open_interest,
+                "openInterestUnit": open_interest_unit,
                 "available": True,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:

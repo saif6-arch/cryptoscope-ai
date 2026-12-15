@@ -32,7 +32,7 @@ def test_okx_derivatives_normalization(monkeypatch):
     data = asyncio.run(market_data.derivatives_snapshot("ETHUSDT", "okx"))
     assert data["fundingRate"] == 0.0003
     assert data["openInterest"] == 900.0
-    assert data["openInterestUnit"] == "900 ETH"
+    assert data["openInterestUnit"] == "contracts"
 
 
 def test_order_book_normalizes_levels_and_imbalance(monkeypatch):
