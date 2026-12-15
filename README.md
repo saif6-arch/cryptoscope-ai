@@ -19,6 +19,7 @@ cryptoscope-ai/
 │   ├── main.py
 │   └── market_data.py
 ├── static/
+│   ├── pages/             # Independent HTML documents for each workspace route
 │   ├── app.js
 │   ├── config.js
 │   ├── index.html
@@ -54,7 +55,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open <http://127.0.0.1:8000>. Interactive API documentation is available at <http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000/dashboard>. Each major workspace section has its own directly addressable URL; for example `/analysis`, `/scanner`, `/signals`, `/derivatives`, and `/portfolio`. The legacy `/market-scanner` route permanently redirects to `/scanner`. Interactive API documentation is available at <http://127.0.0.1:8000/docs>.
 
 Optional settings can be copied from `.env.example` into a local `.env` file.
 
@@ -65,7 +66,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-The GitHub Actions workflow runs the test suite on pushes and pull requests.
+The GitHub Actions workflow runs the test suite on pushes and pull requests, checks frontend JavaScript syntax, and builds a complete source ZIP artifact.
 
 ## API endpoints
 

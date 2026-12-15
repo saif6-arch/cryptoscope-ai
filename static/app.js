@@ -1433,8 +1433,8 @@ byId("chart-fit")?.addEventListener("click", () => {
 
 byId("go")?.addEventListener("click", analyzeMarket);
 byId("scan")?.addEventListener("click", refreshScanner);
-byId("interval")?.addEventListener("change", () => { analyzeMarket(); refreshScanner(); });
-byId("market")?.addEventListener("change", () => { loadTradingPairs(); analyzeMarket(); refreshScanner(); loadMarketBreadth(); });
+byId("interval")?.addEventListener("change", () => { if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); });
+byId("market")?.addEventListener("change", () => { loadTradingPairs(); if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); if (byId("breadth-status")) loadMarketBreadth(); });
 
 async function loadMarketBreadth() {
   const status = byId("breadth-status");
@@ -2699,11 +2699,12 @@ function applyLanguage(lang) {
   applyIntelligenceLanguage(lang);
   applyPlatformLanguage(lang);
   applyBacktestLanguage(lang);
-  renderCoinPicker(pairPickerOptions, byId("symbol").value);
-  loadDerivativesAndBook();
-  renderStrategyAnalysis(latestStrategyAnalysis);
-  loadGlobalMarket();
-  loadMarketBreadth();
+  const symbolSelect = byId("symbol");
+  if (symbolSelect) renderCoinPicker(pairPickerOptions, symbolSelect.value);
+  if (byId("derivatives")) loadDerivativesAndBook();
+  if (byId("strategy-cards")) renderStrategyAnalysis(latestStrategyAnalysis);
+  if (byId("global-market-list")) loadGlobalMarket();
+  if (byId("breadth-status")) loadMarketBreadth();
 }
 
 applyLanguage(currentLanguage);
@@ -2721,17 +2722,20 @@ byId("clear-alerts")?.addEventListener("click", () => {
   renderAlerts();
 });
 
-renderAlerts();
-updateAlertValueField();
-
-monitorSmartAlerts();
-window.setInterval(monitorSmartAlerts, 60_000);
+if (byId("alerts-list")) {
+  renderAlerts();
+  if (byId("alert-type")) updateAlertValueField();
+  monitorSmartAlerts();
+  window.setInterval(monitorSmartAlerts, 60_000);
+}
 languageButton.addEventListener("click", () => {
   applyLanguage(currentLanguage === "en" ? "ar" : "en");
-  byId("bias").textContent = message("Awaiting analysis");
-  byId("chart-state").textContent = message("Candlestick chart");
-  analyzeMarket();
-  refreshScanner();
+  const bias = byId("bias");
+  const chartState = byId("chart-state");
+  if (bias) bias.textContent = message("Awaiting analysis");
+  if (chartState) chartState.textContent = message("Candlestick chart");
+  if (byId("chart")) analyzeMarket();
+  if (byId("scanner")) refreshScanner();
 });
 
 
@@ -2854,8 +2858,10 @@ async function scanLiveOpportunities() {
 
 const opportunityScanButton = byId("opportunity-scan");
 if (opportunityScanButton) opportunityScanButton.addEventListener("click", scanLiveOpportunities);
-refreshLiveOpportunities();
-window.setInterval(refreshLiveOpportunities, 60000);
+if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
+  refreshLiveOpportunities();
+  window.setInterval(refreshLiveOpportunities, 60000);
+}
 
 /* Accessible mobile navigation drawer; anchor targets and page logic remain intact. */
 (() => {
