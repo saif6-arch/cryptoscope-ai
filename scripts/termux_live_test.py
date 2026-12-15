@@ -90,7 +90,9 @@ def main():
    if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
    r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
   for ex,market in [(e,m) for e in ("binance","bybit","okx") for m in ("spot","futures")]:
-   for path,params in [("/api/ticker",{"symbol":SYMBOL,"market":market,"exchange":ex}),("/api/market-universe",{"market":market,"exchange":ex,"page":1,"page_size":3,"sort":"volume","order":"desc"})]:
+   matrix=[("/api/ticker",{"symbol":SYMBOL,"market":market,"exchange":ex}),("/api/market-universe",{"market":market,"exchange":ex,"page":1,"page_size":3,"sort":"volume","order":"desc"}),("/api/order-book",{"symbol":SYMBOL,"market":market,"exchange":ex,"limit":10})]
+   if market=="futures": matrix.append(("/api/derivatives",{"symbol":SYMBOL,"exchange":ex}))
+   for path,params in matrix:
     r,_=api(base,"GET",path,params);r.update(provider=ex,market=market,test_type="app_adapter");sources.append(r)
  report["sections"]["exchange_sources"]=sources
  pages=[]
