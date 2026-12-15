@@ -5,6 +5,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "static" / "index.html"
+PAGES = sorted((ROOT / "static" / "pages").glob("*.html"))
 APP = ROOT / "static" / "app.js"
 CSS = ROOT / "static" / "style.css"
 STRATEGY = ROOT / "static" / "strategy-lab.html"
@@ -31,17 +32,34 @@ def parse_html(path):
     return parser
 
 
-def test_literal_javascript_dom_references_exist():
-    html = parse_html(INDEX)
+def test_literal_javascript_dom_references_exist_across_page_documents():
+    page_ids = set()
+    for page in PAGES:
+        page_ids |= parse_html(page).ids
+    page_ids |= parse_html(STRATEGY).ids
     js = APP.read_text(encoding="utf-8")
     referenced = set(re.findall(r'byId\(["\']([^"\']+)["\']\)', js))
-    assert not (referenced - html.ids), sorted(referenced - html.ids)
+    assert not (referenced - page_ids), sorted(referenced - page_ids)
 
 
-def test_navigation_hash_targets_exist():
-    html = parse_html(INDEX)
-    assert html.hash_links
-    assert not (set(html.hash_links) - html.ids), sorted(set(html.hash_links) - html.ids)
+def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
+    expected = {
+        "/dashboard", "/analysis", "/global-market", "/scanner",
+        "/opportunities", "/market-breadth", "/signals", "/derivatives",
+        "/alerts", "/portfolio", "/strategy-lab", "/workspace",
+    }
+    for page in PAGES:
+        parser = parse_html(page)
+        links = set()
+        active = 0
+        class_parser = HTMLParser()
+        source = page.read_text(encoding="utf-8")
+        for href in expected:
+            if f'href="{href}"' in source:
+                links.add(href)
+        assert links == expected, (page.name, sorted(expected - links))
+        active = source.count('aria-current="page"')
+        assert active == 1, (page.name, active)
 
 
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
@@ -65,9 +83,10 @@ def test_responsive_rtl_design_primitives_are_present_and_css_is_balanced():
 
 
 def test_mobile_drawer_has_accessible_open_close_paths():
-    html = parse_html(INDEX)
     js = APP.read_text(encoding="utf-8")
-    assert {"primary-sidebar", "mobile-nav-toggle", "sidebar-backdrop"} <= html.ids
+    for page in PAGES:
+        html = parse_html(page)
+        assert {"primary-sidebar", "mobile-nav-toggle", "sidebar-backdrop"} <= html.ids
     for token in (
         "aria-expanded", "Escape", 'backdrop.addEventListener("click",close)',
         'sidebar.querySelectorAll(".nav-link")',
