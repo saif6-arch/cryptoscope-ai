@@ -202,7 +202,7 @@ async def api_backtest(
         if len(frame) <= slow_period + 2:
             raise HTTPException(status_code=502, detail="Not enough completed candles for this backtest")
         result = run_ema_backtest(
-            frame[["open_time", "open", "high", "low", "close"]].to_dict("records"),
+            frame[["open_time", "close_time", "open", "high", "low", "close"]].to_dict("records"),
             initial_capital=initial_capital,
             fast_period=fast_period,
             slow_period=slow_period,
