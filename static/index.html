@@ -29,7 +29,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261215-opportunity-radar3"></script>
+  <script defer src="/static/app.js?v=20261215-live-opportunities1"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -46,6 +46,7 @@
         <a class="nav-link" href="#analysis"><span>⌁</span> Asset Intelligence</a>
         <a class="nav-link" href="#global-market"><span>◎</span> Global Crypto Market</a>
         <a class="nav-link" href="#scanner-section"><span>⌕</span> Smart Scanner</a>
+        <a class="nav-link" href="#live-opportunities"><span>↗</span> Live Opportunities</a>
         <a class="nav-link" href="#market-intelligence"><span>◉</span> Market Breadth</a>
       </nav>
 
@@ -483,6 +484,33 @@
               </tbody>
             </table>
           </div>
+        </article>
+      </section>
+
+      <section class="section-block" id="live-opportunities">
+        <article class="panel section-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">BINANCE SPOT · COMPLETED CANDLES</p>
+              <h2 id="live-opportunities-title">Live Spot Opportunities</h2>
+            </div>
+            <button id="opportunity-scan" class="secondary-button" type="button">Scan for new signals</button>
+          </div>
+          <p id="opportunity-status" class="muted" role="status">Signals are technical candidates, not guaranteed trades. Open signals are refreshed automatically.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PAIR</th><th>ENTRY</th><th>STOP</th><th>TARGET</th><th>LAST PRICE</th><th>STATUS</th></tr></thead>
+              <tbody id="opportunity-live-list"><tr><td colspan="6" class="muted">No open signals loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <h3 id="opportunity-history-title">Signal history</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>PAIR</th><th>CREATED</th><th>ENTRY</th><th>EXIT</th><th>RESULT</th></tr></thead>
+              <tbody id="opportunity-history-list"><tr><td colspan="5" class="muted">History has not been loaded.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="muted data-caveat">Binance Spot only · No leverage · No orders are sent to an exchange. If one candle touches both stop and target, the tracker records the stop first.</p>
         </article>
       </section>
 

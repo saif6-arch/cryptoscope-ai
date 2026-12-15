@@ -12,6 +12,8 @@ _SCHEMA=(
 """CREATE TABLE IF NOT EXISTS auth_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)""",
 "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions(user_id)",
 "CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions(expires_at)",
+"""CREATE TABLE IF NOT EXISTS opportunity_signals (signal_key TEXT PRIMARY KEY, symbol TEXT NOT NULL, exchange TEXT NOT NULL, market TEXT NOT NULL, interval TEXT NOT NULL, strategy TEXT NOT NULL, created_at TEXT NOT NULL, signal_candle_close_time BIGINT NOT NULL, entry_price DOUBLE PRECISION NOT NULL, stop_price DOUBLE PRECISION NOT NULL, target_price DOUBLE PRECISION NOT NULL, risk_reward DOUBLE PRECISION NOT NULL, status TEXT NOT NULL, last_price DOUBLE PRECISION NOT NULL, outcome TEXT, closed_at BIGINT, exit_price DOUBLE PRECISION, exit_reason TEXT)""",
+"CREATE INDEX IF NOT EXISTS idx_opportunity_signals_status_created ON opportunity_signals(status, created_at)",
 )
 try:
     import psycopg

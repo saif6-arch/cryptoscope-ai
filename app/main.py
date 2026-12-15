@@ -20,6 +20,8 @@ from .market_data import MarketDataError, klines, ticker, market_instruments, de
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import router as auth_router
 from .google_auth import router as google_auth_router
+from .database import database, initialize_database
+from .opportunity_engine import build_spot_signal, resolve_signal
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -562,6 +564,141 @@ async def opportunity_radar(
         "items": successful,
         "failures": [item for item in results if item.get("status") == "failed"],
     }
+
+
+@app.post("/api/opportunities/scan", tags=["live opportunities"])
+async def scan_live_spot_opportunities(
+    symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT",
+    interval: str = "1h",
+):
+    """Create immutable candidate records from completed Binance Spot candles only."""
+    if interval not in INTERVALS:
+        raise HTTPException(status_code=400, detail="Unsupported interval")
+    requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
+    if not requested or len(requested) > 10:
+        raise HTTPException(status_code=400, detail="Provide between 1 and 10 symbols")
+    for symbol in requested:
+        validate_request(symbol, interval, "spot", "binance")
+
+    initialize_database()
+    now_ms = int(__import__("time").time() * 1000)
+    created, skipped, failures = [], [], []
+    semaphore = asyncio.Semaphore(3)
+
+    async def scan_symbol(symbol: str):
+        async with semaphore:
+            try:
+                raw = await klines(symbol, interval, 250, "spot")
+                frame = candles_to_frame(raw)
+                frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+                if len(frame) < 60:
+                    skipped.append({"symbol": symbol, "reason": "insufficient_completed_candles"})
+                    return
+                candidate = build_spot_signal(
+                    frame[["open_time", "close_time", "open", "high", "low", "close"]].to_dict("records"),
+                    symbol, interval,
+                )
+                if candidate is None:
+                    skipped.append({"symbol": symbol, "reason": "no_confirmed_bullish_ema_crossover"})
+                    return
+                with database() as connection:
+                    existing = connection.execute(
+                        """SELECT 1 FROM opportunity_signals
+                        WHERE symbol = ? AND exchange = 'binance' AND market = 'spot'
+                          AND interval = ? AND strategy = ? AND status = 'open' LIMIT 1""",
+                        (symbol, interval, candidate["strategy"]),
+                    ).fetchone()
+                    if existing:
+                        skipped.append({"symbol": symbol, "reason": "open_signal_already_exists"})
+                        return
+                    cursor = connection.execute(
+                        """INSERT INTO opportunity_signals
+                        (signal_key, symbol, exchange, market, interval, strategy, created_at,
+                         signal_candle_close_time, entry_price, stop_price, target_price, risk_reward,
+                         status, last_price, outcome, closed_at, exit_price, exit_reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(signal_key) DO NOTHING""",
+                        tuple(candidate[key] for key in (
+                            "signal_key", "symbol", "exchange", "market", "interval", "strategy",
+                            "created_at", "signal_candle_close_time", "entry_price", "stop_price",
+                            "target_price", "risk_reward", "status", "last_price", "outcome",
+                            "closed_at", "exit_price", "exit_reason",
+                        )),
+                    )
+                    if cursor.rowcount:
+                        created.append(candidate)
+                    else:
+                        skipped.append({"symbol": symbol, "reason": "signal_already_recorded"})
+            except (MarketDataError, HTTPException, KeyError, TypeError, ValueError) as exc:
+                failures.append({"symbol": symbol, "error": str(exc)[:200]})
+
+    await asyncio.gather(*(scan_symbol(symbol) for symbol in requested))
+    return {
+        "exchange": "binance", "market": "spot", "interval": interval,
+        "created": created, "created_count": len(created),
+        "skipped": skipped, "failures": failures,
+        "warning": "Signals are technical candidates, not trade instructions or profit guarantees.",
+    }
+
+
+async def _refresh_open_opportunities() -> None:
+    initialize_database()
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT * FROM opportunity_signals WHERE status = 'open' ORDER BY created_at ASC"
+        ).fetchall()
+    grouped = {}
+    for row in rows:
+        item = dict(row)
+        grouped.setdefault((item["symbol"], item["interval"]), []).append(item)
+    for (symbol, interval), signals in grouped.items():
+        try:
+            raw = await klines(symbol, interval, 1000, "spot")
+            frame = candles_to_frame(raw)
+            now_ms = int(__import__("time").time() * 1000)
+            frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+            candles = frame[["open_time", "close_time", "open", "high", "low", "close"]].to_dict("records")
+            with database() as connection:
+                for signal in signals:
+                    updated = resolve_signal(signal, candles)
+                    connection.execute(
+                        """UPDATE opportunity_signals
+                        SET status = ?, last_price = ?, outcome = ?, closed_at = ?,
+                            exit_price = ?, exit_reason = ?
+                        WHERE signal_key = ? AND status = 'open'""",
+                        (updated["status"], updated["last_price"], updated["outcome"],
+                         updated["closed_at"], updated["exit_price"], updated["exit_reason"], signal["signal_key"]),
+                    )
+        except (MarketDataError, HTTPException, KeyError, TypeError, ValueError):
+            # Keep the signal open when fresh verified data is unavailable; never infer an outcome.
+            continue
+
+
+@app.get("/api/opportunities/live", tags=["live opportunities"])
+async def live_opportunities():
+    """Refresh open signal outcomes from completed Binance Spot candles, then return open records."""
+    await _refresh_open_opportunities()
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT * FROM opportunity_signals WHERE status = 'open' ORDER BY created_at DESC"
+        ).fetchall()
+    return {
+        "items": [dict(row) for row in rows],
+        "count": len(rows),
+        "as_of": __import__("time").time(),
+        "note": "Open signals are marked using completed candles; data gaps never count as a win or loss.",
+    }
+
+
+@app.get("/api/opportunities/history", tags=["live opportunities"])
+async def opportunity_history(limit: int = Query(default=100, ge=1, le=500)):
+    """Return the append-only signal ledger, including all winners and losers."""
+    initialize_database()
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT * FROM opportunity_signals ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return {"items": [dict(row) for row in rows], "count": len(rows)}
 
 
 async def scan_one(symbol: str, interval: str, market: str, exchange: str = "binance"):
