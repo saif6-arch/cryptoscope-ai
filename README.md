@@ -20,7 +20,10 @@ cryptoscope-ai/
 │   └── market_data.py
 ├── static/
 │   ├── pages/             # Independent HTML documents for each workspace route
-│   ├── app.js
+│   ├── js/                 # Shared foundations and page-specific classic-script modules
+│   │   ├── shared/
+│   │   └── pages/
+│   ├── app.js              # Page-aware module loader
 │   ├── config.js
 │   ├── index.html
 │   └── style.css
@@ -64,9 +67,11 @@ Optional settings can be copied from `.env.example` into a local `.env` file.
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q
+python -m playwright install chromium
+python tests/browser_smoke.py
 ```
 
-The GitHub Actions workflow runs the test suite on pushes and pull requests, checks frontend JavaScript syntax, and builds a complete source ZIP artifact.
+The GitHub Actions workflow runs the test suite on pushes and pull requests, installs Chromium and runs the responsive browser smoke suite, checks every frontend module for JavaScript syntax errors, and builds a complete source ZIP artifact. The browser suite checks all 12 pages at 360, 390, 430, 768, 1024 and 1366 CSS pixels, navigation, RTL/LTR, key page controls and concurrent-request deduplication. Its isolated run deliberately aborts API requests rather than injecting fabricated market data; live API success and the external chart CDN must be checked in a network-enabled deployment environment. Each standalone page loads shared UI/API foundations and only its own page-feature modules; the Professional Workspace intentionally loads the full feature set.
 
 ## API endpoints
 
@@ -133,6 +138,8 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 python -m pytest -q
+python -m playwright install chromium
+python tests/browser_smoke.py
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 

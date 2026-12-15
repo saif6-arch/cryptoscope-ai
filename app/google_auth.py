@@ -5,7 +5,6 @@ import os
 import secrets
 from urllib.parse import urlencode
 
-from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -22,6 +21,10 @@ def _google_client():
     session_secret = os.getenv("CRYPTOSCOPE_SESSION_SECRET")
     if not client_id or not client_secret or not redirect_uri or not session_secret:
         raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+    try:
+        from authlib.integrations.starlette_client import OAuth
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="Google sign-in provider is unavailable") from exc
     oauth = OAuth()
     oauth.register(
         name="google",

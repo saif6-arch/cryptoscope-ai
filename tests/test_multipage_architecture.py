@@ -51,16 +51,23 @@ def test_order_book_remains_inside_derivatives_page():
 
 
 def test_shared_assets_are_served():
-    for asset in ("/static/style.css", "/static/app.js", "/static/config.js"):
+    for asset in ("/static/style.css", "/static/app.js", "/static/config.js",
+                  "/static/js/shared/core.js", "/static/js/shared/bootstrap.js",
+                  "/static/js/pages/analysis.js", "/static/js/pages/market.js"):
         response = client.get(asset)
         assert response.status_code == 200
         assert response.content
 
 
 def test_page_scoped_initializers_do_not_assume_other_page_elements():
-    source = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    assert 'if (byId("derivatives")) loadDerivativesAndBook();' in source
-    assert 'if (byId("global-market-list")) loadGlobalMarket();' in source
-    assert 'if (byId("breadth-status")) loadMarketBreadth();' in source
-    assert 'if (byId("alerts-list"))' in source
-    assert 'if (byId("opportunity-live-list") && byId("opportunity-history-list"))' in source
+    loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    assert 'derivatives: ["pages/market.js", "pages/market-intelligence.js", "pages/dashboard.js"]' in loader
+    assert '"global-market": ["pages/analysis.js", "pages/market.js", "pages/dashboard.js"]' in loader
+    assert '"market-breadth": ["pages/market.js", "pages/market-intelligence.js", "pages/dashboard.js"]' in loader
+    assert 'alerts: ["pages/market.js", "pages/alerts.js", "pages/dashboard.js"]' in loader
+    assert 'opportunities: ["pages/market.js", "pages/opportunities.js"]' in loader
+    assert 'analysis: ["pages/analysis.js", "pages/market.js", "pages/dashboard.js"]' in loader
+    assert 'scanner: ["pages/analysis.js", "pages/market.js", "pages/dashboard.js"]' in loader
+    init = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert 'if (byId("derivatives-refresh"))' in init
+    assert 'if (byId("breadth-refresh")) loadMarketBreadth();' in init

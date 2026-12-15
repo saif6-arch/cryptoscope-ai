@@ -1,0 +1,93 @@
+// Live Binance Spot opportunity tracker. History is never filtered by outcome.
+async function refreshLiveOpportunities() {
+  const liveRoot = byId("opportunity-live-list");
+  const historyRoot = byId("opportunity-history-list");
+  const status = byId("opportunity-status");
+  if (!liveRoot || !historyRoot || !status) return;
+  const ar = currentLanguage === "ar";
+  try {
+    const [live, history] = await Promise.all([
+      fetchJson(apiUrl("/api/opportunities/live")),
+      fetchJson(apiUrl("/api/opportunities/history?limit=100"))
+    ]);
+    const liveItems = Array.isArray(live.items) ? live.items : [];
+    const historyItems = Array.isArray(history.items) ? history.items : [];
+    liveRoot.replaceChildren();
+    if (!liveItems.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.className = "muted";
+      cell.textContent = ar ? "لا توجد إشارات مفتوحة حاليًا." : "No open signals at the moment.";
+      row.append(cell); liveRoot.append(row);
+    } else {
+      liveItems.forEach(item => {
+        const row = document.createElement("tr");
+        [item.symbol, format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
+          ar ? "مفتوحة" : "OPEN"].forEach(value => {
+          const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
+        });
+        liveRoot.append(row);
+      });
+    }
+    historyRoot.replaceChildren();
+    if (!historyItems.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.className = "muted";
+      cell.textContent = ar ? "لم تُسجل إشارات بعد." : "No signals recorded yet.";
+      row.append(cell); historyRoot.append(row);
+    } else {
+      historyItems.forEach(item => {
+        const row = document.createElement("tr");
+        const created = item.created_at ? new Date(item.created_at).toLocaleString() : "—";
+        const exit = item.exit_price == null ? "—" : format(item.exit_price);
+        const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
+          : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
+          : (ar ? "مفتوحة" : "OPEN");
+        [item.symbol, created, format(item.entry_price), exit, result].forEach(value => {
+          const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
+        });
+        historyRoot.append(row);
+      });
+    }
+    status.textContent = ar
+      ? `مفتوحة: ${liveItems.length} · إجمالي السجل: ${historyItems.length} · يتم تحديث الإشارات المفتوحة كل دقيقة.`
+      : `Open: ${liveItems.length} · Ledger records: ${historyItems.length} · Open signals refresh every minute.`;
+  } catch (error) {
+    status.textContent = ar ? "تعذر تحديث سجل الفرص؛ ستظل النتائج المحفوظة كما هي." : "Could not refresh opportunities. Previously saved records remain unchanged.";
+  }
+}
+
+async function scanLiveOpportunities() {
+  const button = byId("opportunity-scan");
+  const status = byId("opportunity-status");
+  if (!button || !status) return;
+  const ar = currentLanguage === "ar";
+  button.disabled = true;
+  status.textContent = ar ? "جارٍ فحص شموع Binance Spot المكتملة…" : "Scanning completed Binance Spot candles…";
+  try {
+    const response = await fetch(apiUrl("/api/opportunities/scan?interval=1h"), {
+      method: "POST", headers: { Accept: "application/json" }
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.detail || "Scan failed");
+    status.textContent = ar
+      ? `إشارات جديدة: ${payload.created_count} · لم تتكرر الإشارات القديمة. جارٍ تحديث السجل…`
+      : `New signals: ${payload.created_count} · Existing signals were not duplicated. Refreshing ledger…`;
+    await refreshLiveOpportunities();
+  } catch (error) {
+    status.textContent = ar ? "فشل الفحص حاليًا؛ لم يتم تسجيل نتائج غير مؤكدة." : "Scan failed. No unverified outcomes were recorded.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const opportunityScanButton = byId("opportunity-scan");
+if (opportunityScanButton) opportunityScanButton.addEventListener("click", scanLiveOpportunities);
+if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
+  refreshLiveOpportunities();
+  window.setInterval(refreshLiveOpportunities, 60000);
+}
+

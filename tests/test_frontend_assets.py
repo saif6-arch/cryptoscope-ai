@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "static" / "index.html"
 PAGES = sorted((ROOT / "static" / "pages").glob("*.html"))
 APP = ROOT / "static" / "app.js"
+JS_MODULES = sorted((ROOT / "static" / "js").rglob("*.js"))
 CSS = ROOT / "static" / "style.css"
 STRATEGY = ROOT / "static" / "strategy-lab.html"
 
@@ -37,7 +38,7 @@ def test_literal_javascript_dom_references_exist_across_page_documents():
     for page in PAGES:
         page_ids |= parse_html(page).ids
     page_ids |= parse_html(STRATEGY).ids
-    js = APP.read_text(encoding="utf-8")
+    js = "\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
     referenced = set(re.findall(r'byId\(["\']([^"\']+)["\']\)', js))
     assert not (referenced - page_ids), sorted(referenced - page_ids)
 
@@ -84,7 +85,7 @@ def test_responsive_rtl_design_primitives_are_present_and_css_is_balanced():
 
 
 def test_mobile_drawer_has_accessible_open_close_paths():
-    js = APP.read_text(encoding="utf-8")
+    js = (ROOT / "static" / "js" / "shared" / "mobile-nav.js").read_text(encoding="utf-8")
     for page in PAGES:
         html = parse_html(page)
         assert {"primary-sidebar", "mobile-nav-toggle", "sidebar-backdrop"} <= html.ids
@@ -93,3 +94,37 @@ def test_mobile_drawer_has_accessible_open_close_paths():
         'sidebar.querySelectorAll(".nav-link")',
     ):
         assert token in js, token
+
+
+def test_each_page_uses_the_module_loader_and_only_declared_feature_modules():
+    loader = APP.read_text(encoding="utf-8")
+    assert "pageModules" in loader
+    assert "shared/core.js" in loader
+    assert "pages/market-intelligence.js" in loader
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        assert "/static/app.js?v=20261216-modules1" in source
+        assert "/static/js/pages/" not in source
+    for module in JS_MODULES:
+        assert module.read_text(encoding="utf-8").strip(), module
+
+
+def test_language_dispatcher_keeps_live_opportunities_and_breadth_navigation_distinct():
+    language = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
+    assert '.nav-link[href="/market-breadth"]' in language
+    assert '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(5)' not in language
+
+
+def test_analysis_query_symbol_and_global_market_drilldown_are_supported():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    assert 'new URLSearchParams(window.location.search).get("symbol")' in analysis
+    assert "encodeURIComponent(symbol)" in market
+
+
+def test_english_market_toolbar_labels_match_the_actual_control_order():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    for label in ("TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"):
+        assert f'": "{label}"' in language
+    assert '"label.field:has(#interval) > span": "TIMEFRAME"' in language
+    assert '"label.field:has(#strategy) > span": "STRATEGY"' in language
