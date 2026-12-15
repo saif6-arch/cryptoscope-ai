@@ -1435,10 +1435,25 @@ byId("chart-fit")?.addEventListener("click", () => {
   if (chart) chart.timeScale().fitContent();
 });
 
-if (byId("chart")) byId("go")?.addEventListener("click", analyzeMarket);
+if (byId("chart")) byId("go")?.addEventListener("click", () => {
+  if (byId("chart")) analyzeMarket();
+  else if (byId("overview")) loadDashboardSnapshot();
+});
 byId("scan")?.addEventListener("click", refreshScanner);
-byId("interval")?.addEventListener("change", () => { if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); });
-byId("market")?.addEventListener("change", () => { loadTradingPairs(); if (byId("chart")) analyzeMarket(); if (byId("scanner")) refreshScanner(); if (byId("breadth-status")) loadMarketBreadth(); });
+byId("interval")?.addEventListener("change", () => {
+  if (byId("chart")) analyzeMarket();
+  else if (byId("overview")) loadDashboardSnapshot();
+  else if (byId("unified-intelligence")) loadSignalsPage();
+  if (byId("scanner")) refreshScanner();
+});
+byId("market")?.addEventListener("change", () => {
+  loadTradingPairs();
+  if (byId("chart")) analyzeMarket();
+  else if (byId("overview")) loadDashboardSnapshot();
+  else if (byId("unified-intelligence")) loadSignalsPage();
+  if (byId("scanner")) refreshScanner();
+  if (byId("breadth-status")) loadMarketBreadth();
+});
 
 async function loadMarketBreadth() {
   const status = byId("breadth-status");
@@ -2760,7 +2775,10 @@ function applyLanguage(lang) {
 
 applyLanguage(currentLanguage);
 loadTradingPairs();
-if (byId("chart")) byId("strategy")?.addEventListener("change", analyzeMarket);
+byId("strategy")?.addEventListener("change", () => {
+  if (byId("chart")) analyzeMarket();
+  else if (byId("overview")) loadDashboardSnapshot();
+});
 byId("backtest-run")?.addEventListener("click", runHistoricalBacktest);
 
 byId("add-alert")?.addEventListener("click", createSmartAlert);
