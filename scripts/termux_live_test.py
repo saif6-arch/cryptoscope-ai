@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""CryptoScope AI live diagnostics; stdlib only; never reads or emits credentials."""
+import argparse, datetime as dt, html, json, os, socket, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+BASE=os.getenv("CRYPTOSCOPE_BASE_URL","http://127.0.0.1:8000").rstrip("/")
+SYMBOL=os.getenv("CRYPTOSCOPE_TEST_SYMBOL","BTCUSDT")
+TIMEOUT=15
+UA="CryptoScopeAI-LiveDiagnostics/1.0"
+CASES=[
+("GET","/api/health",{}),("GET","/api/ticker",{"symbol":SYMBOL,"market":"spot","exchange":"binance"}),
+("GET","/api/markets",{"symbols":SYMBOL+",ETHUSDT","market":"spot","exchange":"binance"}),
+("GET","/api/market-universe",{"market":"spot","exchange":"binance","page":1,"page_size":5,"sort":"volume","order":"desc"}),
+("GET","/api/market-intelligence",{"market":"spot","exchange":"binance"}),
+("GET","/api/analyze",{"symbol":SYMBOL,"interval":"1h","market":"spot","limit":220,"exchange":"binance","strategy":"all"}),
+("GET","/api/unified-intelligence",{"symbol":SYMBOL,"interval":"1h","market":"spot","exchange":"binance","limit":20}),
+("GET","/api/opportunity-radar",{"interval":"1h","market":"futures","exchange":"binance","limit":2,"min_volume":1000000}),
+("GET","/api/derivatives",{"symbol":SYMBOL,"exchange":"binance"}),("GET","/api/order-book",{"symbol":SYMBOL,"market":"spot","exchange":"binance","limit":10}),
+("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50}),
+("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{})]
+SOURCES={
+"binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/time"),
+"binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/time"),
+"bybit":("BYBIT_BASE_URL","https://api.bybit.com","/v5/market/time"),
+"okx":("OKX_BASE_URL","https://www.okx.com","/api/v5/public/time")}
+PAGES=["/dashboard","/analysis","/global-market","/scanner","/opportunities","/market-breadth","/signals","/derivatives","/alerts","/portfolio","/strategy-lab","/workspace"]
+CHART="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"
+def errtype(e):
+ if isinstance(e,socket.gaierror): return "DNS_ERROR"
+ if isinstance(e,(TimeoutError,socket.timeout)): return "TIMEOUT"
+ if isinstance(e,ssl.SSLError): return "TLS_ERROR"
+ if isinstance(e,urllib.error.URLError):
+  r=e.reason
+  if isinstance(r,socket.gaierror): return "DNS_ERROR"
+  if isinstance(r,(TimeoutError,socket.timeout)): return "TIMEOUT"
+  if isinstance(r,ConnectionRefusedError): return "CONNECTION_REFUSED"
+  return "CONNECTION_ERROR"
+ if isinstance(e,ConnectionRefusedError): return "CONNECTION_REFUSED"
+ return "NETWORK_ERROR" if isinstance(e,OSError) else "ERROR"
+def request(url,method="GET",limit=2000000):
+ t=time.perf_counter()
+ try:
+  q=urllib.request.Request(url,method=method,headers={"User-Agent":UA,"Accept":"application/json, text/html, */*"})
+  with urllib.request.urlopen(q,timeout=TIMEOUT) as r:
+   b=r.read(limit); return {"status":"PASS" if 200<=r.status<300 else "FAIL","http_status":r.status,"latency_ms":round((time.perf_counter()-t)*1000,2),"content_type":r.headers.get("Content-Type",""),"body":b}
+ except urllib.error.HTTPError as e:
+  return {"status":"FAIL","http_status":e.code,"error":"HTTP_"+str(e.code),"latency_ms":round((time.perf_counter()-t)*1000,2),"body":e.read(16000)}
+ except Exception as e:
+  return {"status":"BLOCKED","error_type":errtype(e),"error":str(e)[:250],"latency_ms":round((time.perf_counter()-t)*1000,2)}
+def decode(b):
+ try:return json.loads(b.decode("utf-8"))
+ except Exception:return None
+def api(base,method,path,params):
+ url=base+path+("?"+urllib.parse.urlencode(params) if params else "")
+ r=request(url,method); data=decode(r.pop("body",b""))
+ r.update({"method":method,"path":path,"response_keys":list(data)[:30] if isinstance(data,dict) else None})
+ if r["status"]=="PASS" and data is None:r.update(status="FAIL",error="NON_JSON_RESPONSE")
+ stamp=None
+ if isinstance(data,dict):
+  for k in ("asOf","as_of","timestamp","time"):
+   v=data.get(k)
+   if isinstance(v,(int,float)):stamp=v/1000 if v>1e10 else v;break
+ r["data_timestamp_utc"]=dt.datetime.fromtimestamp(stamp,dt.timezone.utc).isoformat() if stamp else None
+ r["data_age_seconds"]=round(time.time()-stamp,2) if stamp else None
+ r["freshness"]="MEASURED" if stamp else "NOT_EXPOSED_BY_ENDPOINT"
+ return r,data
+def main():
+ global TIMEOUT
+ p=argparse.ArgumentParser()
+ p.add_argument("--base-url",default=BASE);p.add_argument("--timeout",type=float,default=15)
+ p.add_argument("--include-scan",action="store_true");p.add_argument("--skip-exchanges",action="store_true");p.add_argument("--skip-chart",action="store_true")
+ a=p.parse_args();TIMEOUT=a.timeout;base=a.base_url.rstrip("/")
+ report={"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"base_url":base,"symbol":SYMBOL,"policy":"PASS requires a real successful HTTP response; BLOCKED is never PASS; no credentials are collected.","sections":{}}
+ h=request(base+"/api/health");hd=decode(h.pop("body",b""));h["response"]=hd
+ if h["status"]=="PASS" and not(isinstance(hd,dict) and hd.get("status")=="ok"):h.update(status="FAIL",error="HEALTH_NOT_READY")
+ report["sections"]["health"]=h
+ apirows=[];data={}
+ for m,path,params in CASES:
+  r,d=api(base,m,path,params);apirows.append(r);data[path]=d
+ if a.include_scan:
+  r=request(base+"/api/opportunities/scan?interval=1h","POST");d=decode(r.pop("body",b""));r.update(method="POST",path="/api/opportunities/scan",response_keys=list(d) if isinstance(d,dict) else None)
+  if r["status"]=="PASS" and not isinstance(d,dict):r.update(status="FAIL",error="NON_JSON_RESPONSE")
+  apirows.append(r)
+ report["sections"]["api_endpoints"]=apirows
+ sources=[]
+ if not a.skip_exchanges:
+  for name,(env,default,path) in SOURCES.items():
+   origin=os.getenv(env,default).rstrip("/");r=request(origin+path);d=decode(r.pop("body",b""))
+   valid=isinstance(d,dict) and ((("serverTime" in d) or ("time" in d)) if name.startswith("binance") else (d.get("retCode")==0 if name=="bybit" else d.get("code")=="0"))
+   if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
+   r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
+  for ex,market in [(e,m) for e in ("binance","bybit","okx") for m in ("spot","futures")]:
+   for path,params in [("/api/ticker",{"symbol":SYMBOL,"market":market,"exchange":ex}),("/api/market-universe",{"market":market,"exchange":ex,"page":1,"page_size":3,"sort":"volume","order":"desc"})]:
+    r,_=api(base,"GET",path,params);r.update(provider=ex,market=market,test_type="app_adapter");sources.append(r)
+ report["sections"]["exchange_sources"]=sources
+ pages=[]
+ for path in PAGES:
+  r=request(base+path);b=r.pop("body",b"");r.update(path=path,bytes_received=len(b))
+  if r["status"]=="PASS" and b"<html" not in b[:1200].lower():r.update(status="FAIL",error="PAGE_NOT_HTML")
+  pages.append(r)
+ report["sections"]["pages_12"]=pages
+ chart=None
+ if not a.skip_chart:
+  chart=request(CHART);b=chart.pop("body",b"");chart.update(url=CHART,bytes_received=len(b),library_signature=(b"LightweightCharts" in b or b"lightweight-charts" in b.lower()))
+  if chart["status"]=="PASS" and not chart["library_signature"]:chart.update(status="FAIL",error="CHART_SIGNATURE_MISSING")
+ report["sections"]["lightweight_charts_cdn"]=chart
+ specs=[("Technical Analysis","/api/analyze",["symbol","indicators","score","bias"]),("Signals & Confluence","/api/unified-intelligence",["technical_score","overall_assessment","source_status"]),("Derivatives","/api/derivatives",["symbol","exchange","available"]),("Order Book","/api/order-book",["bids","asks","bestBid","bestAsk"]),("Strategy Lab","/api/backtest",["candle_count","data_source"]),("Scanner","/api/market-universe",["items","total","exchange"]),("Opportunity Radar","/api/opportunity-radar",["items","universe_source","as_of"]),("Portfolio live prices","/api/markets",["items","exchange","market"])]
+ features=[]
+ for name,path,fields in specs:
+  d=data.get(path);missing=[k for k in fields if not isinstance(d,dict) or k not in d]
+  features.append({"feature":name,"endpoint":path,"status":"PASS" if d is not None and not missing else "BLOCKED" if d is None else "FAIL","missing_fields":missing})
+ report["sections"]["feature_payload_checks"]=features
+ allrows=apirows+sources+pages+[h]+([chart] if chart else [])+features
+ counts={s:sum(x.get("status")==s for x in allrows) for s in ("PASS","FAIL","BLOCKED")}
+ report["summary"]={"pass":counts["PASS"],"fail":counts["FAIL"],"blocked_or_unavailable":counts["BLOCKED"],"api_pass":sum(x["status"]=="PASS" for x in apirows),"api_total":len(apirows),"feature_pass":sum(x["status"]=="PASS" for x in features),"feature_total":len(features),"overall":"PASS" if counts["FAIL"]==0 and counts["BLOCKED"]==0 and all(x["status"]=="PASS" for x in features) else "INCOMPLETE_OR_FAILED"}
+ out=Path(os.getenv("CRYPTOSCOPE_REPORT_DIR",str(ROOT/"test-reports")));out.mkdir(parents=True,exist_ok=True);stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+ jp=out/("live-test-"+stamp+".json");hp=out/("live-test-"+stamp+".html")
+ jp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+ rows=[]
+ for sec,items in report["sections"].items():
+  for x in (items if isinstance(items,list) else [items]):
+   if isinstance(x,dict):rows.append("<tr>"+"".join("<td>"+html.escape(str(x.get(k,"—")))+"</td>" for k in ("status","method","path","provider","market","http_status","latency_ms","error_type","error"))+"</tr>")
+ hp.write_text("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>CryptoScope Live Test</title><style>body{font:15px system-ui;background:#101319;color:#eee;margin:24px}h1{color:#d6a84b}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #444;text-align:left}.PASS{color:#20b987}.FAIL{color:#e34d59}.BLOCKED{color:#d6a84b}</style><h1>CryptoScope AI Live Test</h1><p>"+html.escape(report["generated_at"])+" · "+html.escape(base)+"</p><pre>"+html.escape(json.dumps(report["summary"],indent=2))+"</pre><table><tr><th>Status</th><th>Method</th><th>Path</th><th>Provider</th><th>Market</th><th>HTTP</th><th>ms</th><th>Error type</th><th>Error</th></tr>"+"".join(rows)+"</table><h2>Feature payload checks</h2><pre>"+html.escape(json.dumps(features,indent=2))+"</pre><p>No API keys, cookies or authorization headers are included.</p>",encoding="utf-8")
+ print(json.dumps({"summary":report["summary"],"json_report":str(jp),"html_report":str(hp)},indent=2))
+ return 0 if report["summary"]["overall"]=="PASS" else 2
+if __name__=="__main__":
+ try:sys.exit(main())
+ except KeyboardInterrupt:sys.exit(130)
