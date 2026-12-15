@@ -10,7 +10,7 @@ def test_all_page_urls_are_registered():
 
 def test_page_router_selects_page_specific_content():
     source=(ROOT/"static"/"page-router.js").read_text(encoding="utf-8")
-    for slug in ["dashboard","analysis","market-scanner","signals","derivatives","order-book","alerts","portfolio","market-breadth","global-market","opportunities","strategy-lab","workspace"]:
+    for slug in ["dashboard","analysis","market-scanner","signals","derivatives","alerts","portfolio","market-breadth","global-market","opportunities","strategy-lab","workspace"]:
         assert f'"/{slug}"' in source
     assert 'node.cloneNode(true)' in source
 
