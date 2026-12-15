@@ -669,7 +669,7 @@ async function analyzeMarket() {
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
     checkSmartAlerts(data);
-    loadDerivativesAndBook();
+    if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
     byId("price").textContent = format(data.indicators.price);
     byId("score").textContent = `${data.score}/100`;
@@ -693,7 +693,7 @@ async function analyzeMarket() {
 
     // Fetch unified evidence after legacy confluence rendering,
     // so the legacy renderer cannot overwrite the unified payload.
-    try {
+    if (byId("market-confluence-panel")) try {
       const unifiedQuery = new URLSearchParams({
       symbol,
       interval: byId("interval").value,
@@ -710,7 +710,7 @@ async function analyzeMarket() {
       data.confluence = { ...(data.confluence || {}), unified: null };
     }
 
-    renderMarketConfluence(data);
+    if (byId("market-confluence-panel")) renderMarketConfluence(data);
 
     const reasons = byId("reasons");
     reasons.replaceChildren();
@@ -1359,6 +1359,8 @@ byId("exchange")?.addEventListener("change", () => {
   if (byId("breadth-status")) loadMarketBreadth();
   if (byId("derivatives")) loadDerivativesAndBook();
   if (byId("chart")) analyzeMarket();
+  else if (byId("overview")) loadDashboardSnapshot();
+  else if (byId("unified-intelligence")) loadSignalsPage();
   if (byId("scanner")) refreshScanner();
 });
 if (byId("global-market-list")) byId("market")?.addEventListener("change", resetGlobalMarketPage);
