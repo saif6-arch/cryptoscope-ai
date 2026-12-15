@@ -964,12 +964,14 @@ async function expandTradingPairList() {
     });
     const firstPage = await fetchJson(apiUrl("/api/market-universe?" + params));
     const pages = Math.max(1, Number(firstPage.pages) || 1);
-    const pageResults = await Promise.all(Array.from({length: Math.max(0, pages - 1)}, (_, index) => {
+    const allItems = [...(firstPage.items || [])];
+    // Fetch pages sequentially to avoid bursting the hosting server or venue APIs.
+    for (let page = 2; page <= pages; page++) {
       const pageParams = new URLSearchParams(params);
-      pageParams.set("page", String(index + 2));
-      return fetchJson(apiUrl("/api/market-universe?" + pageParams));
-    }));
-    const allItems = [...(firstPage.items || []), ...pageResults.flatMap(result => result.items || [])];
+      pageParams.set("page", String(page));
+      const result = await fetchJson(apiUrl("/api/market-universe?" + pageParams));
+      allItems.push(...(result.items || []));
+    }
     const seen = new Set();
     pairPickerOptions = allItems.flatMap(item => {
       const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
