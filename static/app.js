@@ -943,7 +943,7 @@ function renderCoinPicker(options, selectedSymbol) {
       ? (ar ? "جارٍ تحميل بقية العملات…" : "Loading remaining pairs…")
       : pairPickerExpanded
         ? (ar ? "عرض أقل" : "Show less")
-        : (ar ? "عرض المزيد · " + options.length + " زوجًا" : "Show more · " + options.length + " pairs");
+        : (ar ? "عرض المزيد من العملات" : "Show more assets");
     menu.append(more);
   }
 }
