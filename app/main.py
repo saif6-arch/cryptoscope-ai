@@ -112,7 +112,7 @@ async def api_analyze(
     symbol: str = "BTCUSDT",
     interval: str = "1h",
     market: str = "spot",
-    limit: int = Query(default=300, ge=100, le=1000),
+    limit: int = Query(default=2200, ge=100, le=3000),
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
 ):
