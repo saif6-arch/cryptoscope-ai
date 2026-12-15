@@ -1405,6 +1405,7 @@ window.addEventListener("DOMContentLoaded", () => {
   refreshScanner();
   loadMarketBreadth();
   loadDerivativesAndBook();
+  window.setInterval(loadDerivativesAndBook, 30000);
 });
 
 
