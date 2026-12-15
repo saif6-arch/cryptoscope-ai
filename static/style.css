@@ -2800,3 +2800,99 @@ html[dir="rtl"] .hero-decoration { right: auto; left: 5%; }
   .metric-card { min-height: 108px !important; }
   #chart { height: 275px !important; }
 }
+
+
+/* Modern dark dashboard — user-selected dark theme */
+:root {
+ color-scheme: dark;
+ --bg:#080d18; --surface:#101a2b; --surface-soft:#142137;
+ --line:#23314a; --text:#e8eef9; --muted:#91a0b8;
+ --accent:#7c8cff; --accent-strong:#6375f2; --mint:#43d6b0;
+ --danger:#ff7188; --shadow-card:0 12px 32px rgba(0,0,0,.22);
+}
+html,body,.app-shell,.main-content,html[dir="rtl"] .main-content {
+ background:#080d18 !important; color:#e8eef9 !important;
+}
+body {background-image:radial-gradient(ellipse at 78% -10%,rgba(72,91,180,.14),transparent 40%) !important;}
+.sidebar {background:#0b1322 !important;border-right:1px solid #1c2940 !important;box-shadow:8px 0 34px rgba(0,0,0,.2) !important;}
+.brand {color:#f2f5ff !important;border-color:#202c43 !important;}
+.brand strong {color:#65dfc0 !important;}
+.brand-mark {background:linear-gradient(145deg,#8997ff,#5367e9) !important;box-shadow:0 8px 22px rgba(83,103,233,.28);}
+.sidebar-label {color:#667792 !important;}
+.nav-link {color:#a7b4ca !important;}
+.nav-link>span {color:#8798b7 !important;}
+.nav-link:hover {background:#17243a !important;color:#fff !important;}
+.nav-link.active {background:linear-gradient(100deg,rgba(111,128,255,.24),rgba(111,128,255,.07)) !important;color:#fff !important;box-shadow:inset 3px 0 #8995ff !important;}
+.nav-link.active>span {color:#aab4ff !important;}
+.sidebar-bottom {border-color:#202c43 !important;}
+.system-status {color:#a9b8ce !important;}
+.sidebar-version {color:#667792 !important;}
+.main-content,html[dir="rtl"] .main-content {background:transparent !important;}
+.topbar {border-color:#202c43 !important;}
+.topbar h1 {color:#f0f4ff !important;}
+.topbar .eyebrow,.section-title .eyebrow,.section-heading .eyebrow {color:#7e8eaa !important;}
+#language-toggle {background:#121e31 !important;border:1px solid #2a3954 !important;color:#d3def0 !important;}
+.market-status {background:#102b2a !important;border:1px solid #1d554d !important;color:#5ee0bd !important;}
+.market-status .status-dot {background:#43d6b0 !important;}
+.user-mode {background:#20284c !important;color:#aab5ff !important;}
+.hero-banner {
+ background:linear-gradient(112deg,#172747 0%,#263d78 54%,#394b99 100%) !important;
+ border:1px solid rgba(148,163,255,.18) !important;
+ box-shadow:0 16px 40px rgba(0,0,0,.22) !important;
+}
+.hero-banner .eyebrow {color:#aebcff !important;}
+.hero-banner h2 {color:#f7f8ff !important;}
+.hero-banner h2 span {color:#73e5c7 !important;}
+.hero-banner p:not(.eyebrow) {color:#c0cbea !important;}
+.market-toolbar,.panel,.section-panel,.metric-card,
+.strategy-grid>*,.six-assets-grid>* {
+ background:#101a2b !important;color:#e8eef9 !important;
+ border:1px solid #24334d !important;box-shadow:var(--shadow-card) !important;
+}
+.market-toolbar {background:#101a2b !important;}
+.field>span,.field>label {color:#9aa9c0 !important;}
+input,select,textarea,.market-toolbar input,.market-toolbar select {
+ background:#0b1424 !important;color:#e5ecf8 !important;
+ border:1px solid #2a3a56 !important;box-shadow:none !important;
+}
+input::placeholder,textarea::placeholder {color:#6e7e99 !important;}
+input:focus,select:focus,textarea:focus {border-color:#7b8aff !important;box-shadow:0 0 0 3px rgba(124,140,255,.13) !important;}
+.primary-button {background:linear-gradient(135deg,#7889ff,#586be8) !important;color:#fff !important;box-shadow:0 7px 18px rgba(88,107,232,.24);}
+.secondary-button,.chart-tool {background:#17243a !important;color:#c4d0e4 !important;border:1px solid #2b3b57 !important;}
+.chart-tool.active {background:#252e58 !important;color:#bdc5ff !important;border-color:#4d5bb0 !important;}
+.section-title h2,.section-heading h2 {color:#edf2ff !important;}
+.section-caption,.section-description,.muted {color:#91a0b8 !important;}
+.metric-card .eyebrow {color:#91a0b8 !important;}
+.metric-card h3 {color:#edf2ff !important;}
+.price-card h3 {color:#9eabff !important;}
+.metric-card .muted {color:#8999b3 !important;}
+#chart {background:#0b1424 !important;border:1px solid #263651 !important;border-radius:12px !important;}
+.chart-panel {background:#101a2b !important;}
+.data-list div {border-color:#25344d !important;}
+.data-list dt,.trade-plan-grid span {color:#9aa9c0 !important;}
+.data-list dd,.trade-plan-grid strong {color:#e0e8f6 !important;}
+.confluence-item,.context-strip>div,.trade-plan-grid>div,
+.portfolio-metrics>div,.portfolio-risk-grid>div,.orderbook-block {
+ background:#0c1627 !important;border:1px solid #263650 !important;border-radius:10px !important;
+}
+.confluence-heading strong,.context-strip strong,.portfolio-metrics strong,.portfolio-risk-grid strong {color:#e4ebf8 !important;}
+.confluence-heading span,.context-strip span,.portfolio-metrics span,.portfolio-risk-grid span {color:#91a0b8 !important;}
+.confluence-track,.depth-track {background:#26344c !important;}
+.table-wrap {background:#101a2b !important;border:1px solid #263650 !important;}
+table {color:#dce5f4 !important;}
+th {background:#162238 !important;color:#9cacc5 !important;border-bottom:1px solid #2a3a54 !important;}
+td {color:#d2dced !important;border-bottom:1px solid #202e45 !important;}
+tbody tr:hover {background:#17253b !important;}
+.unified-intelligence {background:linear-gradient(135deg,#111d34,#172644) !important;border:1px solid #2c3c62 !important;}
+.unified-metrics>div,.unified-evidence-list>div {background:#0d182a !important;border:1px solid #293957 !important;}
+.disclaimer {color:#8393ad !important;border-color:#273650 !important;}
+#portfolio .portfolio-holding {border-color:#293957 !important;}
+#portfolio .portfolio-remove {color:#ff8295 !important;}
+#global-market .global-market-more,a {color:#9baaff !important;}
+.status-message {color:#a6b5cc !important;}
+html[dir="rtl"] .sidebar {border-right:0 !important;border-left:1px solid #1c2940 !important;}
+html[dir="rtl"] .nav-link.active {box-shadow:inset -3px 0 #8995ff !important;}
+@media(max-width:900px) {
+ .sidebar {background:#0b1322 !important;border:0 !important;border-bottom:1px solid #202c43 !important;}
+ .main-content,html[dir="rtl"] .main-content {background:#080d18 !important;}
+}
