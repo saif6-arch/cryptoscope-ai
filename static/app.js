@@ -2458,7 +2458,7 @@ function applyPlatformLanguage(lang) {
     "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
     "#professional-workspace .workspace-back-button span": "العودة إلى لوحة التحكم",
     "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
-    "#market-toolbar .pair-search-field input": "ابحث باسم العملة أو الرمز",
+    ".pair-search-field input": "ابحث باسم العملة أو الرمز",
     "#asset-back": "العودة إلى سوق العملات",
     "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة."
   } : {
@@ -2481,7 +2481,7 @@ function applyPlatformLanguage(lang) {
     "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed."
   };
   Object.entries(labels).forEach(([selector, value]) => {
-    if (selector === "#market-toolbar .pair-search-field input") {
+    if (selector === ".pair-search-field input") {
       const node = document.querySelector(selector);
       if (node) node.placeholder = value;
     } else if (selector === "#professional-workspace .workspace-live-indicator") {
