@@ -271,6 +271,7 @@ function renderStrategyAnalysis(analysis) {
     no: "غير متوافق",
     components: "مكونات التقييم",
     blockers: "أسباب عدم الجاهزية",
+    warnings: "تنبيهات التأكيد",
     missing: "مدخلات ناقصة",
     risks: "تحذيرات المخاطر",
     disclaimer: "التقييمات تقيس توافق الأدلة وليست احتمالات ربح أو تعليمات تداول.",
@@ -291,6 +292,7 @@ function renderStrategyAnalysis(analysis) {
     no: "Not compatible",
     components: "Score components",
     blockers: "Readiness blockers",
+    warnings: "Confirmation warnings",
     missing: "Missing inputs",
     risks: "Risk warnings",
     disclaimer: "Scores assess evidence alignment, not profit probabilities or trade instructions.",
@@ -429,6 +431,7 @@ function renderStrategyAnalysis(analysis) {
     };
 
     addList(t.blockers, item.blockers);
+    addList(t.warnings, item.warnings);
     addList(t.missing, item.missing_inputs);
 
     if (item.risk?.atr_percent != null) {
@@ -724,7 +727,10 @@ async function analyzeMarket() {
       candleSeries.setData(data.candles);
       updateChartIndicators(data.candles);
       chart.timeScale().fitContent();
-      byId("chart-state").textContent = `${data.symbol} · ${data.interval} · ${(data.exchange || "binance").toUpperCase()}`;
+      const candleCount = data.candles.length;
+      byId("chart-state").textContent = currentLanguage === "ar"
+        ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
+        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
