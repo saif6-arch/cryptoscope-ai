@@ -644,7 +644,7 @@ async def _refresh_open_opportunities() -> None:
         grouped.setdefault((item["symbol"], item["interval"]), []).append(item)
     for (symbol, interval), signals in grouped.items():
         try:
-            raw = await klines(symbol, interval, 100, "spot")
+            raw = await klines(symbol, interval, 1000, "spot")
             frame = candles_to_frame(raw)
             now_ms = int(__import__("time").time() * 1000)
             frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
