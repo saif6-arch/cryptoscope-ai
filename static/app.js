@@ -836,6 +836,7 @@ let globalMarketPages = 1;
 let globalMarketTimer = null;
 let globalMarketExpanded = false;
 let globalMarketCurrentItems = [];
+let globalMarketRequestId = 0;
 
 let pairSearchTimer = null;
 let pairLoadSequence = 0;
@@ -1245,6 +1246,7 @@ async function loadGlobalMarket() {
   const status = byId("global-market-status");
   if (!body || !status) return;
 
+  const requestId = ++globalMarketRequestId;
   const ar = currentLanguage === "ar";
   status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
   body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
@@ -1261,6 +1263,7 @@ async function loadGlobalMarket() {
 
   try {
     const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    if (requestId !== globalMarketRequestId) return;
     globalMarketPages = Math.max(1, Number(data.pages) || 1);
 
     globalMarketCurrentItems = Array.isArray(data.items) ? data.items : [];
@@ -1278,6 +1281,7 @@ async function loadGlobalMarket() {
     byId("global-market-prev").disabled = globalMarketPage <= 1;
     byId("global-market-next").disabled = globalMarketPage >= globalMarketPages;
   } catch (error) {
+    if (requestId !== globalMarketRequestId) return;
     console.error("Global market loading failed:", error);
     status.textContent = ar
       ? "تعذر تحميل السوق. حاول مرة أخرى."
@@ -2669,6 +2673,7 @@ function applyLanguage(lang) {
   applyIntelligenceLanguage(lang);
   applyPlatformLanguage(lang);
   applyBacktestLanguage(lang);
+  renderCoinPicker(pairPickerOptions, byId("symbol").value);
   renderStrategyAnalysis(latestStrategyAnalysis);
   loadGlobalMarket();
   loadMarketBreadth();
