@@ -167,7 +167,7 @@ function applyPlatformLanguage(lang) {
     "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
     "#professional-workspace .workspace-back-button span": "العودة إلى لوحة التحكم",
     "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
-    ".pair-search-field input": "ابحث باسم العملة أو الرمز",
+    ".pair-search-field input": "ابحث باسم العملة أو الرمز (اختياري)",
     "#asset-back": "العودة إلى سوق العملات",
     "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة."
   } : {
