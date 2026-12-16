@@ -192,7 +192,21 @@ async def health():
 @app.get("/api/build/version", tags=["system"])
 async def build_version():
     """Expose non-secret build identity and static asset readiness for deployment diagnostics."""
-    commit = os.getenv("CRYPTOSCOPE_BUILD_COMMIT", "").strip() or None
+    commit = next(
+        (
+            os.getenv(name, "").strip()
+            for name in (
+                "CRYPTOSCOPE_BUILD_COMMIT",
+                "GIT_COMMIT",
+                "SOURCE_COMMIT",
+                "SOURCE_VERSION",
+                "COMMIT_SHA",
+                "GITHUB_SHA",
+            )
+            if os.getenv(name, "").strip()
+        ),
+        None,
+    )
     pages_dir = STATIC_DIR / "pages"
     required_pages = (
         "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
