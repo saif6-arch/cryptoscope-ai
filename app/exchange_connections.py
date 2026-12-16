@@ -256,6 +256,31 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     return response
 
 
+@router.get("/orders/history")
+def order_history(user: Annotated[dict, Depends(_current_user)]):
+    initialize_database()
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT client_order_id, symbol, side, order_type, quantity, price, exchange_order_id, status, created_at "
+            "FROM exchange_order_audit WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet' "
+            "ORDER BY created_at DESC LIMIT 50",
+            (user["id"],),
+        ).fetchall()
+    return {
+        "exchange": "binance",
+        "environment": "spot_testnet",
+        "orders": [
+            {
+                "client_order_id": row["client_order_id"], "symbol": row["symbol"],
+                "side": row["side"], "type": row["order_type"], "quantity": row["quantity"],
+                "price": row["price"], "exchange_order_id": row["exchange_order_id"],
+                "status": row["status"], "created_at": row["created_at"],
+            }
+            for row in rows
+        ],
+    }
+
+
 @router.get("/orders/{client_order_id}")
 def reconcile_testnet_order(
     client_order_id: str,
