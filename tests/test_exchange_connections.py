@@ -48,8 +48,9 @@ def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
     from app.database import database
     with database() as connection:
         row = connection.execute(
-            "SELECT encrypted_secret FROM exchange_connections WHERE exchange = 'binance'"
+            "SELECT encrypted_api_key, encrypted_secret FROM exchange_connections WHERE exchange = 'binance'"
         ).fetchone()
+    assert row["encrypted_api_key"] != "A" * 32
     assert row["encrypted_secret"] != "S" * 48
 
 
