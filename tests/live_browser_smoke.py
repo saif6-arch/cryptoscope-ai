@@ -74,9 +74,9 @@ def main():
             report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
             page.close()
         browser.close()
-    out = Path("test-reports")
-    out.mkdir(exist_ok=True)
-    (out / "live-browser-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
     if report["http_errors"] or report["page_errors"]:
         raise SystemExit(1)
