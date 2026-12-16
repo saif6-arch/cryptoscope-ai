@@ -22,7 +22,7 @@
     symbol:"زوج التداول", side:"الاتجاه", buy:"شراء", sell:"بيع", orderType:"نوع الأمر",
     market:"سوق", limit:"محدد", quantity:"الكمية", price:"السعر", confirmOrder:"أؤكد إرسال هذا الأمر التجريبي",
     sendOrder:"إرسال أمر تجريبي", orderAccepted:"قبلت Binance الأمر التجريبي", orderUncertain:"حالة الأمر غير مؤكدة؛ راجع سجل Testnet قبل أي محاولة أخرى.",
-    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر", disconnectWarning:"فصل الربط لا يلغي الأوامر المفتوحة على Binance Testnet؛ ألغِها من سجل الأوامر أولًا."
+    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر", disconnectWarning:"فصل الربط لا يلغي الأوامر المفتوحة على Binance Testnet؛ ألغِها من سجل الأوامر أولًا.", history:"سجل الأوامر التجريبية", noOrders:"لا توجد أوامر مسجلة حتى الآن."
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
@@ -40,7 +40,7 @@
     symbol:"Trading pair", side:"Side", buy:"Buy", sell:"Sell", orderType:"Order type",
     market:"Market", limit:"Limit", quantity:"Quantity", price:"Price", confirmOrder:"I confirm this test order",
     sendOrder:"Submit test order", orderAccepted:"Binance accepted the Testnet order", orderUncertain:"Order status is uncertain; check Testnet order history before any retry.",
-    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status", disconnectWarning:"Disconnecting does not cancel open Binance Testnet orders; cancel them in Binance order history first."
+    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status", disconnectWarning:"Disconnecting does not cancel open Binance Testnet orders; cancel them in Binance order history first.", history:"Testnet order history", noOrders:"No recorded orders yet."
   };
   const style = document.createElement("style");
   style.id = "cs-account-styles";
@@ -301,13 +301,33 @@
       } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) { pendingOrderKey = null; reconcile.hidden = true; } else { reconcile.hidden = !pendingOrderKey; } }
       send.disabled=false;
     });
+    const historyBox = document.createElement("div");
+    historyBox.className = "cs-account-note";
+    const historyButton = action(t.history, async () => {
+      historyButton.disabled = true;
+      historyBox.textContent = t.loading;
+      try {
+        const data = await request("/api/exchanges/binance/orders/history");
+        historyBox.replaceChildren();
+        const heading = document.createElement("strong"); heading.textContent = t.history;
+        historyBox.append(heading);
+        if (!data.orders || !data.orders.length) historyBox.append(document.createTextNode(t.noOrders));
+        for (const item of data.orders || []) {
+          const line = document.createElement("div");
+          line.style.cssText = "padding:8px 0;border-bottom:1px solid #30343E;overflow-wrap:anywhere";
+          line.textContent = [item.created_at, item.symbol, item.side, item.type, item.quantity, item.price || "", item.status, "#" + item.exchange_order_id].filter(Boolean).join(" · ");
+          historyBox.append(line);
+        }
+      } catch (error) { historyBox.textContent = error.message || t.error; }
+      historyButton.disabled = false;
+    });
     const disconnect = action(t.disconnectExchange, async () => {
       if (!window.confirm(t.disconnectExchange + "?")) return;
       disconnect.disabled=true;
       try { await request("/api/exchanges/binance/disconnect", {method:"DELETE"}); section.replaceWith(await buildExchangePanel(panel,t)); }
       catch (error) { state.textContent=error.message || t.error; state.dataset.error="true"; disconnect.disabled=false; }
     });
-    section.append(state, refresh, balanceBox, orderForm, reconcile, disconnect);
+    section.append(state, refresh, balanceBox, orderForm, reconcile, historyButton, historyBox, disconnect);
     return section;
   }
   async function buildExchangePanel(panel, t) {
