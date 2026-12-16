@@ -168,6 +168,12 @@ def disconnect(
 ):
     initialize_database()
     with database() as connection:
+        unresolved = connection.execute(
+            "SELECT COUNT(*) AS total FROM exchange_order_intents WHERE user_id = ? AND state IN ('pending', 'unknown')",
+            (user["id"],),
+        ).fetchone()
+        if unresolved["total"]:
+            raise HTTPException(status_code=409, detail="Resolve pending or uncertain Testnet orders before disconnecting")
         connection.execute(
             "DELETE FROM exchange_connections WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
             (user["id"],),
