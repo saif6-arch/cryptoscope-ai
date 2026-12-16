@@ -65,6 +65,10 @@ async function scanLiveOpportunities() {
   const status = byId("opportunity-status");
   if (!button || !status) return;
   const ar = currentLanguage === "ar";
+  if (byId("market")?.value !== "spot") {
+    status.textContent = ar ? "متتبع الفرص يعمل على Spot فقط. اختر السوق الفوري." : "The opportunity tracker supports Spot only. Select Spot.";
+    return;
+  }
   button.disabled = true;
   status.textContent = ar ? "جارٍ فحص شموع Spot المكتملة من المنصة المحددة…" : "Scanning completed Spot candles from the selected exchange…";
   try {
