@@ -20,21 +20,22 @@ function drawFallbackChart() {
   fallbackCanvas.width=Math.round(w*dpr); fallbackCanvas.height=Math.round(h*dpr);
   fallbackCanvas.style.width=w+"px"; fallbackCanvas.style.height=h+"px";
   const x=fallbackCanvas.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
-  x.fillStyle="#17191F";x.fillRect(0,0,w,h);
+  x.fillStyle="#101010";x.fillRect(0,0,w,h);
   const data=fallbackCandles.slice(-100);
   if(!data.length){x.fillStyle="#91a0b4";x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
   const vals=[...data.map(v=>+v.low),...data.map(v=>+v.high)],lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,Math.abs(hi)*.001,1e-8);
   const top=18,bottom=h-28,left=12,right=w-76,y=v=>bottom-((+v-(lo-span*.06))/(span*1.12))*(bottom-top);
-  x.strokeStyle="#293548";x.fillStyle="#91a0b4";x.font="10px sans-serif";
+  x.strokeStyle="#34302A";x.fillStyle="#A6A19A";x.font="10px sans-serif";
   for(let i=0;i<=4;i++){const gy=top+(bottom-top)*i/4;x.beginPath();x.moveTo(left,gy);x.lineTo(right,gy);x.stroke();x.fillText(format(hi+span*.06-span*1.12*i/4),right+7,gy+3);}
   const slot=(right-left)/data.length,bw=Math.max(2,Math.min(9,slot*.62));
-  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#48d9a5":"#ff6978";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
+  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#D6A84B":"#F0444F";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
   const line=(points,color,visible)=>{if(!visible||!points.length)return;const map=new Map(points.map(v=>[String(v.time),+v.value]));x.strokeStyle=color;x.lineWidth=1.7;x.beginPath();let started=false;data.forEach((v,i)=>{const val=map.get(String(v.time));if(!Number.isFinite(val))return;const px=left+slot*(i+.5),py=y(val);if(!started){x.moveTo(px,py);started=true;}else x.lineTo(px,py);});if(started)x.stroke();};
-  line(fallbackEMA20,"#f5c451",fallbackEMA20Visible);line(fallbackEMA50,"#54a8ff",fallbackEMA50Visible);
+  line(fallbackEMA20,"#D6A84B",fallbackEMA20Visible);line(fallbackEMA50,"#B7A477",fallbackEMA50Visible);
 }
 
 function setStatus(message, isError = false) {
   const element = byId("error");
+  if (!element) return;
   element.textContent = message;
   element.classList.toggle("is-error", isError);
 }
@@ -71,14 +72,14 @@ function initChart() {
   chart = window.LightweightCharts.createChart(element, {
     width: element.clientWidth,
     height: element.clientHeight,
-    layout: { background: { color: "#111b29" }, textColor: "#91a0b4" },
-    grid: { vertLines: { color: "#1c2a3b" }, horzLines: { color: "#1c2a3b" } },
-    rightPriceScale: { borderColor: "#304057" },
-    timeScale: { borderColor: "#304057", timeVisible: true },
+    layout: { background: { color: "#101010" }, textColor: "#D0CCC4" },
+    grid: { vertLines: { color: "#28231A" }, horzLines: { color: "#28231A" } },
+    rightPriceScale: { borderColor: "#574526" },
+    timeScale: { borderColor: "#574526", timeVisible: true },
   });
   candleSeries = chart.addCandlestickSeries({
-    upColor: "#48d9a5", downColor: "#ff6978",
-    wickUpColor: "#48d9a5", wickDownColor: "#ff6978",
+    upColor: "#D6A84B", downColor: "#F0444F",
+    wickUpColor: "#D6A84B", wickDownColor: "#F0444F",
     borderVisible: false,
   });
   ema20Series = chart.addLineSeries({
@@ -89,7 +90,7 @@ function initChart() {
     priceLineVisible: false,
   });
   ema50Series = chart.addLineSeries({
-    color: "#54a8ff",
+    color: "#B7A477",
     lineWidth: 2,
     crosshairMarkerVisible: false,
     lastValueVisible: true,
