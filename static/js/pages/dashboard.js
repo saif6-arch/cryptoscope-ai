@@ -79,7 +79,8 @@ async function loadDashboardMarketPulse() {
   if (!byId("market-pulse")) return;
   const ar = currentLanguage === "ar";
   try {
-    const data = await fetchJson(apiUrl("/api/market-intelligence?market=spot&exchange=binance"));
+    const exchange = byId("exchange")?.value || "okx";
+    const data = await fetchJson(apiUrl(`/api/market-intelligence?market=spot&exchange=${encodeURIComponent(exchange)}`));
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
