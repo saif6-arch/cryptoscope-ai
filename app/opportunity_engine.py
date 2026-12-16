@@ -1,4 +1,4 @@
-"""Conservative, auditable Binance Spot opportunity signal rules and lifecycle."""
+"""Conservative, auditable Spot opportunity signal rules and lifecycle."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -18,7 +18,7 @@ def _number(value: Any, field: str) -> float:
     return result
 
 
-def build_spot_signal(candles: list[dict], symbol: str, interval: str, created_at: str | None = None) -> dict | None:
+def build_spot_signal(candles: list[dict], symbol: str, interval: str, created_at: str | None = None, exchange: str = "binance") -> dict | None:
     """Create a signal only on a confirmed bullish EMA crossover candle.
 
     Caller must pass completed candles only. Entry is the completed candle close;
@@ -70,9 +70,9 @@ def build_spot_signal(candles: list[dict], symbol: str, interval: str, created_a
     candle_close_ms = int(close_time)
     timestamp = created_at or datetime.now(timezone.utc).isoformat()
     return {
-        "signal_key": f"binance:spot:{symbol}:{interval}:{STRATEGY}:{candle_close_ms}",
+        "signal_key": f"{exchange}:spot:{symbol}:{interval}:{STRATEGY}:{candle_close_ms}",
         "symbol": symbol,
-        "exchange": "binance",
+        "exchange": exchange,
         "market": "spot",
         "interval": interval,
         "strategy": STRATEGY,

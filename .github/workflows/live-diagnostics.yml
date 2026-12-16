@@ -51,21 +51,21 @@ jobs:
         run: |
           set +e
           python scripts/check_deployed_commit.py --base-url http://127.0.0.1:8000 --expected-commit "$GITHUB_SHA"
-          python scripts/termux_live_test.py --base-url http://127.0.0.1:8000
+          python scripts/termux_live_test.py --base-url http://127.0.0.1:8000 --include-scan
           result=$?
           echo "$result" > test-reports/local-test-exit-code.txt
           exit "$result"
 
-      - name: Test the currently published Enzonic service without deploying
+      - name: Test the configured lon-two Enzonic service without deploying
         continue-on-error: true
         run: |
           set +e
-          python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/published-build-identity.json 2>&1
+          python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
           identity_result=$?
-          echo "$identity_result" > test-reports/published-build-identity-exit-code.txt
-          python scripts/termux_live_test.py --base-url https://cryptoscope-ai.enzonic.dev
+          echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
+          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 15 --skip-chart
           result=$?
-          echo "$result" > test-reports/published-test-exit-code.txt
+          echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit 0
 
       - name: Install Chromium for real browser diagnostics
@@ -76,6 +76,14 @@ jobs:
       - name: Run Chromium against the real FastAPI origin
         env:
           CRYPTOSCOPE_BASE_URL: http://127.0.0.1:8000
+        run: |
+          python tests/live_browser_smoke.py
+
+      - name: Run Chromium against the configured lon-two Enzonic service
+        continue-on-error: true
+        env:
+          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
         run: |
           python tests/live_browser_smoke.py
 

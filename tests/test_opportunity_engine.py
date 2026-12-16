@@ -73,3 +73,10 @@ def test_gap_through_stop_uses_worse_open_fill():
     }])
     assert result["status"] == "stopped"
     assert result["exit_price"] == 92.0
+
+def test_signal_key_and_exchange_follow_selected_venue():
+    closes = [120 - i * 0.5 for i in range(55)] + [95 + i * 2.0 for i in range(13)]
+    signal = build_spot_signal(_candles(closes), "TESTUSDT", "1h", exchange="okx")
+    assert signal is not None
+    assert signal["exchange"] == "okx"
+    assert signal["signal_key"].startswith("okx:spot:")

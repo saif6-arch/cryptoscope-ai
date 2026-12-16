@@ -20,6 +20,22 @@ def main():
         context = browser.new_context(viewport={"width": 360, "height": 900})
         for slug in PAGES:
             page = context.new_page()
+            # CI runners can be region-blocked by Binance/Bybit. Select the
+            # independently verified OKX feed before page modules initialize;
+            # this changes only the test browser, never the app's default.
+            page.add_init_script("""const chooseReachableVenue = () => {
+                const exchange = document.getElementById('exchange');
+                if (exchange && [...exchange.options].some(option => option.value === 'okx')) {
+                    exchange.value = 'okx';
+                }
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('readystatechange', () => {
+                    if (document.readyState === 'interactive') chooseReachableVenue();
+                }, { once: true });
+            } else {
+                chooseReachableVenue();
+            }""")
             page.on("response", lambda r: report["http_errors"].append(
                 {"url": r.url, "status": r.status}) if r.status >= 400 else None)
             page.on("requestfailed", lambda r: report["request_failures"].append(
@@ -58,9 +74,9 @@ def main():
             report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
             page.close()
         browser.close()
-    out = Path("test-reports")
-    out.mkdir(exist_ok=True)
-    (out / "live-browser-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
     if report["http_errors"] or report["page_errors"]:
         raise SystemExit(1)

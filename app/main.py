@@ -76,6 +76,32 @@ def validate_request(symbol: str, interval: str, market: str, exchange: str = "b
     return normalized
 
 
+def _with_confirmed_candle_close_times(raw: list, interval: str, exchange: str) -> list:
+    """Add close timestamps for confirmed Bybit/OKX candles that omit them."""
+    if exchange == "binance":
+        return raw
+    fixed_ms = {
+        "1m": 60_000, "3m": 180_000, "5m": 300_000, "15m": 900_000,
+        "30m": 1_800_000, "1h": 3_600_000, "2h": 7_200_000,
+        "4h": 14_400_000, "6h": 21_600_000, "8h": 28_800_000,
+        "12h": 43_200_000, "1d": 86_400_000, "3d": 259_200_000,
+        "1w": 604_800_000,
+    }
+    normalized = []
+    for source in raw:
+        row = list(source)
+        if len(row) >= 7 and row[6] is None:
+            opened = int(row[0])
+            if interval == "1M":
+                start = pd.to_datetime(opened, unit="ms", utc=True)
+                close = start + pd.DateOffset(months=1) - pd.Timedelta(milliseconds=1)
+                row[6] = int(close.timestamp() * 1000)
+            elif interval in fixed_ms:
+                row[6] = opened + fixed_ms[interval] - 1
+        normalized.append(row)
+    return normalized
+
+
 def candles_to_frame(raw) -> pd.DataFrame:
     if not isinstance(raw, list) or len(raw) < 50:
         raise HTTPException(status_code=502, detail="Insufficient candle data from market provider")
@@ -260,15 +286,18 @@ async def api_backtest(
     initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
     fast_period: int = Query(default=20, ge=2, le=200),
     slow_period: int = Query(default=50, ge=3, le=500),
+    exchange: str = "binance",
     fee_rate: float = Query(default=0.001, ge=0, le=0.05),
     slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
 ):
-    """Backtest a transparent long-only spot EMA crossover on completed Binance candles."""
-    normalized = validate_request(symbol, interval, "spot", "binance")
+    """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, interval, "spot", exchange)
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     try:
-        raw = await klines(normalized, interval, limit, "spot")
+        raw = await klines(normalized, interval, limit, "spot", exchange=exchange)
+        raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
         # Exclude the still-forming candle so it cannot create a premature signal.
         now_ms = int(__import__("time").time() * 1000)
@@ -286,13 +315,13 @@ async def api_backtest(
         )
         result.update({
             "symbol": normalized,
-            "exchange": "binance",
+            "exchange": exchange,
             "market": "spot",
             "interval": interval,
             "candle_count": len(frame),
             "period_start": int(frame.iloc[0]["open_time"]),
             "period_end": int(frame.iloc[-1]["close_time"]),
-            "data_source": "Binance public spot klines",
+            "data_source": f"{exchange.title()} public spot klines",
             "as_of": now_ms,
         })
         return result
@@ -643,15 +672,16 @@ async def opportunity_radar(
 async def scan_live_spot_opportunities(
     symbols: str = "BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT",
     interval: str = "1h",
+    exchange: str = "binance",
 ):
-    """Create immutable candidate records from completed Binance Spot candles only."""
-    if interval not in INTERVALS:
-        raise HTTPException(status_code=400, detail="Unsupported interval")
+    """Create immutable candidate records from completed Spot candles on one venue."""
+    exchange = exchange.strip().lower()
+    validate_request("BTCUSDT", interval, "spot", exchange)
     requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if not requested or len(requested) > 10:
         raise HTTPException(status_code=400, detail="Provide between 1 and 10 symbols")
     for symbol in requested:
-        validate_request(symbol, interval, "spot", "binance")
+        validate_request(symbol, interval, "spot", exchange)
 
     initialize_database()
     now_ms = int(__import__("time").time() * 1000)
@@ -661,7 +691,8 @@ async def scan_live_spot_opportunities(
     async def scan_symbol(symbol: str):
         async with semaphore:
             try:
-                raw = await klines(symbol, interval, 250, "spot")
+                raw = await klines(symbol, interval, 250, "spot", exchange=exchange)
+                raw = _with_confirmed_candle_close_times(raw, interval, exchange)
                 frame = candles_to_frame(raw)
                 frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
                 if len(frame) < 60:
@@ -669,7 +700,7 @@ async def scan_live_spot_opportunities(
                     return
                 candidate = build_spot_signal(
                     frame[["open_time", "close_time", "open", "high", "low", "close"]].to_dict("records"),
-                    symbol, interval,
+                    symbol, interval, exchange=exchange,
                 )
                 if candidate is None:
                     skipped.append({"symbol": symbol, "reason": "no_confirmed_bullish_ema_crossover"})
@@ -677,9 +708,9 @@ async def scan_live_spot_opportunities(
                 with database() as connection:
                     existing = connection.execute(
                         """SELECT 1 FROM opportunity_signals
-                        WHERE symbol = ? AND exchange = 'binance' AND market = 'spot'
+                        WHERE symbol = ? AND exchange = ? AND market = 'spot'
                           AND interval = ? AND strategy = ? AND status = 'open' LIMIT 1""",
-                        (symbol, interval, candidate["strategy"]),
+                        (symbol, exchange, interval, candidate["strategy"]),
                     ).fetchone()
                     if existing:
                         skipped.append({"symbol": symbol, "reason": "open_signal_already_exists"})
@@ -707,7 +738,7 @@ async def scan_live_spot_opportunities(
 
     await asyncio.gather(*(scan_symbol(symbol) for symbol in requested))
     return {
-        "exchange": "binance", "market": "spot", "interval": interval,
+        "exchange": exchange, "market": "spot", "interval": interval,
         "created": created, "created_count": len(created),
         "skipped": skipped, "failures": failures,
         "warning": "Signals are technical candidates, not trade instructions or profit guarantees.",
@@ -723,10 +754,11 @@ async def _refresh_open_opportunities() -> None:
     grouped = {}
     for row in rows:
         item = dict(row)
-        grouped.setdefault((item["symbol"], item["interval"]), []).append(item)
-    for (symbol, interval), signals in grouped.items():
+        grouped.setdefault((item["symbol"], item["interval"], item["exchange"]), []).append(item)
+    for (symbol, interval, exchange), signals in grouped.items():
         try:
-            raw = await klines(symbol, interval, 1000, "spot")
+            raw = await klines(symbol, interval, 1000, "spot", exchange=exchange)
+            raw = _with_confirmed_candle_close_times(raw, interval, exchange)
             frame = candles_to_frame(raw)
             now_ms = int(__import__("time").time() * 1000)
             frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)

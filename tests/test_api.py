@@ -474,3 +474,57 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     assert data["items"][0]["strategy"] == "intraday"
     assert data["items"][0]["strategy_score"] == 78
     assert data["items"][0]["strategy_candidates"][0]["status"] == "watchlist_candidate"
+
+def test_backtest_uses_selected_exchange_and_reports_source(monkeypatch):
+    requested = {}
+
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        requested["exchange"] = exchange
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get(
+        "/api/backtest",
+        params={"symbol": "BTCUSDT", "interval": "1h", "limit": 260, "exchange": "okx"},
+    )
+    assert response.status_code == 200
+    assert requested["exchange"] == "okx"
+    assert response.json()["exchange"] == "okx"
+    assert response.json()["data_source"] == "Okx public spot klines"
+
+
+def test_confirmed_non_binance_candles_receive_close_times():
+    rows = [[0, "100", "102", "99", "101", "10", None, "1000", None, None, None, None]]
+    normalized = main._with_confirmed_candle_close_times(rows, "1h", "bybit")
+    assert normalized[0][6] == 3_599_999
+
+
+def test_monthly_non_binance_candle_close_time_uses_calendar_month():
+    rows = [[0, "100", "102", "99", "101", "10", None, "1000", None, None, None, None]]
+    normalized = main._with_confirmed_candle_close_times(rows, "1M", "okx")
+    assert normalized[0][6] == 2_678_399_999
+
+def test_backtest_rejects_unknown_exchange():
+    response = client.get("/api/backtest", params={"exchange": "unknown"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Unsupported exchange"
+
+def test_opportunity_scan_uses_selected_exchange(monkeypatch, tmp_path):
+    requested = {}
+
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        requested["exchange"] = exchange
+        return raw_klines()
+
+    monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "opportunities.sqlite3"))
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.post(
+        "/api/opportunities/scan",
+        params={"symbols": "BTCUSDT", "interval": "1h", "exchange": "okx"},
+    )
+    assert response.status_code == 200
+    assert requested["exchange"] == "okx"
+    assert response.json()["exchange"] == "okx"
+    assert response.json()["market"] == "spot"
+    assert isinstance(response.json()["failures"], list)
+
