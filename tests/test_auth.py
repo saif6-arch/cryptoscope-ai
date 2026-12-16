@@ -2,6 +2,7 @@ from cryptography.fernet import Fernet
 import hashlib
 import sqlite3
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from app import main
 
@@ -128,5 +129,10 @@ def test_totp_mfa_setup_enable_and_step_up_lockout(auth_client):
     from app.auth import require_mfa_for_user
     user_id = auth_client.get("/api/auth/me").json()["id"]
     require_mfa_for_user(user_id, _totp_code(secret))
-    with pytest.raises(Exception):
-        require_mfa_for_user(user_id, "000000")
+    for _ in range(5):
+        with pytest.raises(HTTPException) as invalid:
+            require_mfa_for_user(user_id, "000000")
+        assert invalid.value.status_code == 401
+    with pytest.raises(HTTPException) as locked:
+        require_mfa_for_user(user_id, _totp_code(secret))
+    assert locked.value.status_code == 429
