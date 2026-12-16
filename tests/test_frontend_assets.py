@@ -38,8 +38,8 @@ def test_literal_javascript_dom_references_exist_across_page_documents():
     for page in PAGES:
         page_ids |= parse_html(page).ids
     page_ids |= parse_html(STRATEGY).ids
-    js = "\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
-    referenced = set(re.findall(r'byId\(["\']([^"\']+)["\']\)', js))
+    js = "\\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
+    referenced = set(re.findall(r'byId\\(["\\']([^"\\']+)["\\']\\)', js))
     assert not (referenced - page_ids), sorted(referenced - page_ids)
 
 
@@ -52,8 +52,6 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
     for page in PAGES:
         parser = parse_html(page)
         links = set()
-        active = 0
-        class_parser = HTMLParser()
         source = page.read_text(encoding="utf-8")
         for href in expected:
             if f'href="{href}"' in source:
@@ -67,7 +65,7 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
     index = INDEX.read_text(encoding="utf-8")
     strategy = STRATEGY.read_text(encoding="utf-8")
-    version = "/static/style.css?v=20261215-ui-rebuild1"
+    version = "/static/style.css?v=20261216-black-gold-nav1"
     assert version in index
     assert version in strategy
     assert "<style" not in strategy.lower()
@@ -79,7 +77,7 @@ def test_responsive_rtl_design_primitives_are_present_and_css_is_balanced():
     for token in (
         ".sidebar", ".mobile-nav-toggle", ".sidebar-backdrop", ".main-content",
         ".metric-grid", ".future-grid", ".portfolio-form", "html[dir=rtl]",
-        "@media(max-width:900px)", "@media(max-width:680px)",
+        "@media(max-width:1100px)", "@media(max-width:680px)",
     ):
         assert token in css, token
 
@@ -90,8 +88,12 @@ def test_mobile_drawer_has_accessible_open_close_paths():
         html = parse_html(page)
         assert {"primary-sidebar", "mobile-nav-toggle", "sidebar-backdrop"} <= html.ids
     for token in (
-        "aria-expanded", "Escape", 'backdrop.addEventListener("click",close)',
+        "aria-expanded", "Escape",
+        'backdrop.addEventListener("click", () => close(true))',
         'sidebar.querySelectorAll(".nav-link")',
+        'sidebar.classList.add("mobile-open")',
+        'sidebar.classList.remove("mobile-open")',
+        'window.innerWidth > 1100',
     ):
         assert token in js, token
 
@@ -103,7 +105,7 @@ def test_each_page_uses_the_module_loader_and_only_declared_feature_modules():
     assert "pages/market-intelligence.js" in loader
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert "/static/app.js?v=20261216-modules1" in source
+        assert "/static/app.js?v=20261216-modules2" in source
         assert "/static/js/pages/" not in source
     for module in JS_MODULES:
         assert module.read_text(encoding="utf-8").strip(), module
