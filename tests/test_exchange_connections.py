@@ -201,7 +201,7 @@ def test_order_rate_limit_is_per_user(client, monkeypatch):
         )
         statuses.append(response.status_code)
     assert statuses == [200, 200, 200, 200, 200, 429]
-    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    disconnected = client.request("DELETE", "/api/exchanges/binance/disconnect", json={"code": auth._totp_code(client.mfa_secret)}, headers=headers())
     assert disconnected.status_code == 204
 
 
@@ -260,7 +260,7 @@ def test_disconnect_blocked_until_uncertain_order_is_reconciled(client, monkeypa
         headers={**headers(), "Idempotency-Key": "uncertain-order-001"},
     )
     assert submitted.status_code == 502
-    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    disconnected = client.request("DELETE", "/api/exchanges/binance/disconnect", json={"code": auth._totp_code(client.mfa_secret)}, headers=headers())
     assert disconnected.status_code == 409
     assert client.get("/api/exchanges/binance/status").json()["connected"] is True
 
