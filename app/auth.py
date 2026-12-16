@@ -163,12 +163,29 @@ def mfa_setup(user: Annotated[dict, Depends(_current_user)], _origin: Annotated[
 @router.post("/mfa/enable")
 def mfa_enable(body: MfaCode, user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)]):
     _initialize_database()
-    with _database() as connection: row = connection.execute("SELECT encrypted_secret FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
-    if row is None: raise HTTPException(status_code=409, detail="Start MFA setup first")
-    try: secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
-    except (InvalidToken, UnicodeDecodeError) as exc: raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
-    if not _verify_totp(secret, body.code): raise HTTPException(status_code=400, detail="Authenticator code is invalid")
-    with _database() as connection: connection.execute("UPDATE user_mfa SET enabled = 1, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?", (_utc_now().isoformat(), user["id"]))
+    invalid_code = False
+    with _database() as connection:
+        row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=409, detail="Start MFA setup first")
+        if row["enabled"]:
+            raise HTTPException(status_code=409, detail="MFA is already enabled")
+        now = _utc_now()
+        if row["locked_until"] and row["locked_until"] > now.isoformat():
+            raise HTTPException(status_code=429, detail="MFA enrollment is temporarily locked; try again later")
+        try:
+            secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
+        except (InvalidToken, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
+        if not _verify_totp(secret, body.code):
+            attempts = int(row["failed_attempts"]) + 1
+            locked_until = (now + timedelta(minutes=15)).isoformat() if attempts >= 5 else row["locked_until"]
+            connection.execute("UPDATE user_mfa SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?", (attempts, locked_until, now.isoformat(), user["id"]))
+            invalid_code = True
+        else:
+            connection.execute("UPDATE user_mfa SET enabled = 1, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?", (now.isoformat(), user["id"]))
+    if invalid_code:
+        raise HTTPException(status_code=400, detail="Authenticator code is invalid")
     return {"enabled": True, "method": "totp"}
 
 @router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
