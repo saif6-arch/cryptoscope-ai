@@ -111,7 +111,7 @@ def connection_status(user: Annotated[dict, Depends(_current_user)]):
     initialize_database()
     with database() as connection:
         row = connection.execute(
-            "SELECT encrypted_api_key, encrypted_secret, created_at FROM exchange_connections "
+            "SELECT api_key_hint, created_at FROM exchange_connections "
             "WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
             (user["id"],),
         ).fetchone()
@@ -119,7 +119,7 @@ def connection_status(user: Annotated[dict, Depends(_current_user)]):
         "exchange": "binance",
         "environment": "spot_testnet",
         "connected": row is not None,
-        "api_key_hint": (f"••••{_cipher().decrypt(row['encrypted_api_key'].encode()).decode()[-4:]}") if row else None,
+        "api_key_hint": row["api_key_hint"] if row else None,
         "created_at": row["created_at"] if row else None,
         "live_trading_enabled": False,
         "withdrawals_enabled": False,
@@ -145,11 +145,11 @@ def connect(
     initialize_database()
     with database() as connection:
         connection.execute(
-            "INSERT INTO exchange_connections(user_id, exchange, environment, encrypted_api_key, encrypted_secret, created_at, updated_at) "
-            "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?) "
+            "INSERT INTO exchange_connections(user_id, exchange, environment, encrypted_api_key, encrypted_secret, api_key_hint, created_at, updated_at) "
+            "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?, ?) "
             "ON CONFLICT(user_id, exchange, environment) DO UPDATE SET "
-            "encrypted_api_key = excluded.encrypted_api_key, encrypted_secret = excluded.encrypted_secret, updated_at = excluded.updated_at",
-            (user["id"], encrypted_api_key, encrypted, now, now),
+            "encrypted_api_key = excluded.encrypted_api_key, encrypted_secret = excluded.encrypted_secret, api_key_hint = excluded.api_key_hint, updated_at = excluded.updated_at",
+            (user["id"], encrypted_api_key, encrypted, f"••••{body.api_key[-4:]}", now, now),
         )
     return {"connected": True, "exchange": "binance", "environment": "spot_testnet", "withdrawals_enabled": False}
 
