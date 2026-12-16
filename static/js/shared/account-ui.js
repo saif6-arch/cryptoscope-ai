@@ -16,6 +16,7 @@
     googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
     exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
     apiKey:"مفتاح API التجريبي", apiSecret:"المفتاح السري", connectExchange:"تحقق واربط",
+    mfaTitle:"المصادقة الثنائية", mfaOff:"فعّل تطبيق المصادقة قبل ربط منصة التداول أو إرسال الأوامر.", mfaSetup:"إعداد المصادقة الثنائية", mfaCode:"رمز المصادقة المكوّن من 6 أرقام", mfaEnable:"تأكيد وتفعيل", mfaOn:"المصادقة الثنائية مفعّلة. أدخل رمزًا جديدًا لكل عملية حساسة.", mfaSecret:"احفظ هذا المفتاح في تطبيق Authenticator، ولن نعرضه مرة أخرى.",
     disconnectExchange:"فصل الحساب", refreshBalance:"تحديث الرصيد", noExchange:"لا يوجد حساب Binance تجريبي مربوط.",
     testnetCreate:"أنشئ مفاتيح Spot Testnet من موقع Binance الرسمي. لا تستخدم مفاتيح حسابك الحقيقي هنا.",
     connected:"تم الاتصال بحساب Binance التجريبي", balances:"الأرصدة التجريبية",
@@ -34,6 +35,7 @@
     googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
     exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
     apiKey:"Testnet API key", apiSecret:"API secret", connectExchange:"Verify and connect",
+    mfaTitle:"Two-factor authentication", mfaOff:"Enable an authenticator app before linking an exchange or submitting orders.", mfaSetup:"Set up authenticator", mfaCode:"6-digit authenticator code", mfaEnable:"Verify and enable", mfaOn:"Authenticator MFA is enabled. Enter a fresh code for each sensitive action.", mfaSecret:"Save this secret in your authenticator app. It will not be shown again.",
     disconnectExchange:"Disconnect", refreshBalance:"Refresh balances", noExchange:"No Binance Testnet account connected.",
     testnetCreate:"Create Spot Testnet keys on Binance's official Testnet site. Never use your real account keys here.",
     connected:"Connected to Binance Testnet", balances:"Testnet balances",
@@ -199,6 +201,40 @@
       return node;
     };
     section.append(heading, note);
+    const mfaBox = document.createElement("div");
+    mfaBox.className = "cs-account-note";
+    const mfaHeading = document.createElement("strong"); mfaHeading.textContent = t.mfaTitle;
+    const mfaState = document.createElement("p");
+    const mfaCode = field(t.mfaCode, "text", "mfa_code");
+    mfaCode.input.inputMode = "numeric"; mfaCode.input.maxLength = 6; mfaCode.input.pattern = "[0-9]{6}";
+    mfaBox.append(mfaHeading, mfaState);
+    let mfaEnabled = false;
+    try { mfaEnabled = (await request("/api/auth/mfa/status")).enabled === true; } catch (_) {}
+    if (!mfaEnabled) {
+      mfaState.textContent = t.mfaOff;
+      const setupButton = action(t.mfaSetup, async () => {
+        setupButton.disabled = true;
+        try {
+          const setup = await request("/api/auth/mfa/setup", {method:"POST"});
+          const secretNode = document.createElement("code"); secretNode.textContent = setup.secret;
+          const secretNote = document.createElement("p"); secretNote.textContent = t.mfaSecret;
+          const enableButton = action(t.mfaEnable, async () => {
+            enableButton.disabled = true;
+            try {
+              await request("/api/auth/mfa/enable", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:mfaCode.input.value})});
+              section.replaceWith(await buildExchangePanel(panel, t));
+            } catch (error) { mfaState.textContent = error.message || t.error; enableButton.disabled = false; }
+          });
+          mfaBox.append(secretNote, secretNode, mfaCode.label, enableButton);
+          setupButton.remove();
+        } catch (error) { mfaState.textContent = error.message || t.error; setupButton.disabled = false; }
+      });
+      mfaBox.append(setupButton);
+    } else {
+      mfaState.textContent = t.mfaOn;
+      mfaBox.append(mfaCode.label);
+    }
+    section.append(mfaBox);
     let connection;
     try { connection = await request("/api/exchanges/binance/status"); }
     catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; section.append(state); panel.append(section); return; }
@@ -210,13 +246,15 @@
       const secret = field(t.apiSecret, "password", "api_secret"); secret.input.maxLength = 256;
       const submit = document.createElement("button");
       submit.type = "submit"; submit.className = "cs-account-submit"; submit.textContent = t.connectExchange;
-      form.append(key.label, secret.label, submit);
+      form.append(key.label, secret.label);
+      if (mfaEnabled) form.append(mfaCode.label);
+      form.append(submit);
       form.addEventListener("submit", async (event) => {
         event.preventDefault(); submit.disabled = true; state.textContent = t.loading;
         try {
           await request("/api/exchanges/binance/connect", {
             method:"POST", headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({api_key:key.input.value,api_secret:secret.input.value})
+            body:JSON.stringify({api_key:key.input.value,api_secret:secret.input.value,mfa_code:mfaCode.input.value})
           });
           key.input.value = ""; secret.input.value = "";
           state.textContent = t.connected; state.dataset.error = "false";
@@ -266,7 +304,9 @@
     const confirm = document.createElement("input"); confirm.type="checkbox"; confirm.required=true;
     confirmLabel.append(confirm, document.createTextNode(t.confirmOrder));
     const send = document.createElement("button"); send.type="submit"; send.className="cs-account-submit"; send.textContent=t.sendOrder;
-    orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label, confirmLabel, send);
+    orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label);
+    if (mfaEnabled) orderForm.append(mfaCode.label);
+    orderForm.append(confirmLabel, send);
     let pendingOrderKey = null;
     const reconcile = action(t.checkOrder, async () => {
       if (!pendingOrderKey) return;
@@ -288,7 +328,7 @@
       event.preventDefault(); send.disabled=true; state.textContent=t.loading;
       try {
         if (!pendingOrderKey) pendingOrderKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,"0")).join("");
-        const payload = {symbol:symbol.input.value,side:side.value,order_type:type.value,quantity:quantity.input.value,confirm:confirm.checked};
+        const payload = {symbol:symbol.input.value,side:side.value,order_type:type.value,quantity:quantity.input.value,confirm:confirm.checked,mfa_code:mfaCode.input.value};
         if (type.value === "LIMIT") payload.price = price.input.value;
         const result = await request("/api/exchanges/binance/orders", {
           method:"POST", headers:{"Content-Type":"application/json","Idempotency-Key":pendingOrderKey},
