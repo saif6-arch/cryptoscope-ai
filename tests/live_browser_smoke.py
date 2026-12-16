@@ -59,8 +59,9 @@ def main():
             if nav_links.count() < 11:
                 raise AssertionError(f"Expected all workspace links on {slug}; found {nav_links.count()}")
             if slug == "analysis":
-                page.locator("#sidebar-backdrop").click(force=True)
-                page.wait_for_function("() => document.querySelector('#primary-sidebar')?.classList.contains('mobile-open') === false", timeout=10000)
+                page.locator("#mobile-nav-toggle").click(force=True)
+                if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
+                    raise AssertionError("Mobile navigation did not close after toggle")
                 page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
                 page.locator("#go").click()
                 page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
