@@ -207,7 +207,7 @@
       const form = document.createElement("form");
       form.className = "cs-account-form";
       const key = field(t.apiKey, "password", "api_key");
-      const secret = field(t.apiSecret, "password", "api_secret");
+      const secret = field(t.apiSecret, "password", "api_secret"); secret.input.maxLength = 256;
       const submit = document.createElement("button");
       submit.type = "submit"; submit.className = "cs-account-submit"; submit.textContent = t.connectExchange;
       form.append(key.label, secret.label, submit);
@@ -267,17 +267,19 @@
     confirmLabel.append(confirm, document.createTextNode(t.confirmOrder));
     const send = document.createElement("button"); send.type="submit"; send.className="cs-account-submit"; send.textContent=t.sendOrder;
     orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label, confirmLabel, send);
+    let pendingOrderKey = null;
     orderForm.addEventListener("submit", async (event) => {
       event.preventDefault(); send.disabled=true; state.textContent=t.loading;
       try {
-        const idempotencyKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,"0")).join("");
+        if (!pendingOrderKey) pendingOrderKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,"0")).join("");
         const payload = {symbol:symbol.input.value,side:side.value,order_type:type.value,quantity:quantity.input.value,confirm:confirm.checked};
         if (type.value === "LIMIT") payload.price = price.input.value;
         const result = await request("/api/exchanges/binance/orders", {
-          method:"POST", headers:{"Content-Type":"application/json","Idempotency-Key":idempotencyKey},
+          method:"POST", headers:{"Content-Type":"application/json","Idempotency-Key":pendingOrderKey},
           body:JSON.stringify(payload)
         });
         state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
+        pendingOrderKey = null;
         state.dataset.error = "false";
       } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; }
       send.disabled=false;
