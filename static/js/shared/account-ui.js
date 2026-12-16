@@ -12,7 +12,7 @@
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"كل أدوات السوق والتحليل الحالية متاحة مجانًا، ولا يلزم تسجيل الدخول لمشاهدتها.",
-    welcome:"أنت مسجّل الدخول", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
+    welcome:"أنت مسجّل الدخول", profile:"الملف الشخصي", exchangeTab:"منصات التداول", settings:"الإعدادات", language:"لغة الواجهة", arabic:"العربية", english:"English", saved:"تم حفظ الإعدادات", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
     googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
     exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
     apiKey:"مفتاح API التجريبي", apiSecret:"المفتاح السري", connectExchange:"تحقق واربط",
@@ -31,7 +31,7 @@
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
     publicNote:"All current market and analysis tools remain free and public. Sign-in is optional.",
-    welcome:"You are signed in", error:"The request could not be completed. Please try again.",
+    welcome:"You are signed in", profile:"Profile", exchangeTab:"Exchanges", settings:"Settings", language:"Interface language", arabic:"العربية", english:"English", saved:"Settings saved", error:"The request could not be completed. Please try again.",
     googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
     exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
     apiKey:"Testnet API key", apiSecret:"API secret", connectExchange:"Verify and connect",
@@ -114,6 +114,7 @@
     return data;
   }
   const ACCOUNT_DATA_KEYS = {
+    preferences: "cryptoscope-account-preferences",
     alerts: "cryptoscope-smart-alerts",
     portfolio: "cryptoscope-virtual-portfolio-v1"
   };
@@ -392,10 +393,61 @@
         try { await request("/api/auth/logout", {method:"POST"}); currentUser = null; lastSavedAccountData.clear(); render(); setStatus(""); }
         catch (error) { setStatus(error.message, true); logout.disabled = false; }
       });
-      panel.append(greeting, plan, note);
-      body.append(panel);
-      renderExchange(panel, t).catch(error => setStatus(error.message || t.error, true));
-      panel.append(logout);
+      const tabs = document.createElement("div");
+      tabs.style.cssText = "display:flex;gap:7px;flex-wrap:wrap;margin:12px 0";
+      const views = {};
+      const makeTab = (key, label) => {
+        const tab = button(label, "cs-account-switch", () => {
+          for (const [name, view] of Object.entries(views)) view.hidden = name !== key;
+          for (const item of tabs.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === tab));
+        });
+        tab.style.cssText = "margin:0;padding:8px 11px;border:1px solid #6A5125;border-radius:8px;background:#211A0D;color:#F0D18C";
+        tab.setAttribute("aria-pressed", String(key === "profile"));
+        tabs.append(tab);
+      };
+      const profileView = document.createElement("section");
+      profileView.className = "cs-account-user";
+      profileView.append(greeting, plan, note);
+      const profileHint = document.createElement("p");
+      profileHint.className = "cs-account-note";
+      profileHint.textContent = t.publicNote;
+      profileView.append(profileHint);
+      const exchangeView = document.createElement("section");
+      const settingsView = document.createElement("section");
+      settingsView.className = "cs-account-form";
+      const languageLabel = document.createElement("label");
+      languageLabel.textContent = t.language;
+      const languageSelect = document.createElement("select");
+      languageSelect.style.cssText = "min-height:42px;padding:0 10px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#fff";
+      for (const [value, label] of [["ar", t.arabic], ["en", t.english]]) {
+        const option = document.createElement("option"); option.value = value; option.textContent = label; languageSelect.append(option);
+      }
+      languageSelect.value = ar() ? "ar" : "en";
+      languageLabel.append(languageSelect);
+      const settingsStatus = document.createElement("p"); settingsStatus.className = "cs-account-note";
+      languageSelect.addEventListener("change", async () => {
+        const lang = languageSelect.value;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        const prefs = {language: lang};
+        try {
+          localStorage.setItem(ACCOUNT_DATA_KEYS.preferences, JSON.stringify(prefs));
+          await saveAccountData("preferences", prefs);
+          settingsStatus.textContent = t.saved;
+        } catch (error) { settingsStatus.textContent = error.message || t.error; }
+      });
+      settingsView.append(languageLabel, settingsStatus);
+      views.profile = profileView; views.exchange = exchangeView; views.settings = settingsView;
+      makeTab("profile", t.profile); makeTab("exchange", t.exchangeTab); makeTab("settings", t.settings);
+      body.append(tabs, profileView, exchangeView, settingsView);
+      renderExchange(exchangeView, t).catch(error => setStatus(error.message || t.error, true));
+      const prefs = (() => { try { return JSON.parse(localStorage.getItem(ACCOUNT_DATA_KEYS.preferences) || "{}"); } catch (_) { return {}; } })();
+      if (prefs.language === "ar" || prefs.language === "en") {
+        languageSelect.value = prefs.language;
+        document.documentElement.lang = prefs.language;
+        document.documentElement.dir = prefs.language === "ar" ? "rtl" : "ltr";
+      }
+      profileView.append(logout);
       return;
     }
     title.textContent = mode === "login" ? t.signIn : t.create;
