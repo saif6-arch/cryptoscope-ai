@@ -45,8 +45,8 @@ function renderBacktestResult(data) {
   });
   byId("backtest-trades-wrap").hidden = !data.trades?.length;
   const status = ar
-    ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة من Binance Spot · ${data.symbol} · ${data.interval}. جميع النتائج تاريخية وليست توقعًا.`
-    : `Completed on ${data.candle_count} completed Binance Spot candles · ${data.symbol} · ${data.interval}. Historical results only; not a forecast.`;
+    ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة من ${data.exchange || "المصدر المحدد"} Spot · ${data.symbol} · ${data.interval}. جميع النتائج تاريخية وليست توقعًا.`
+    : `Completed on ${data.candle_count} completed ${data.exchange || "selected"} Spot candles · ${data.symbol} · ${data.interval}. Historical results only; not a forecast.`;
   byId("backtest-status").textContent = status;
 }
 
@@ -54,8 +54,8 @@ async function runHistoricalBacktest() {
   const button = byId("backtest-run");
   const status = byId("backtest-status");
   const ar = currentLanguage === "ar";
-  if (byId("market").value !== "spot" || byId("exchange").value !== "binance") {
-    status.textContent = ar ? "اختبار المرحلة الحالية يعمل على Binance Spot فقط. اختر السوق الفوري وBinance." : "This version supports Binance Spot only. Select Spot and Binance.";
+  if (byId("market").value !== "spot") {
+    status.textContent = ar ? "اختبار الاستراتيجية الحالي يدعم سوق Spot فقط. اختر السوق الفوري." : "The current strategy backtest supports Spot only. Select Spot.";
     return;
   }
   const capital = Number(byId("backtest-capital").value);
@@ -71,7 +71,8 @@ async function runHistoricalBacktest() {
     limit: byId("backtest-limit").value,
     initial_capital: String(capital),
     fast_period: String(fast),
-    slow_period: String(slow)
+    slow_period: String(slow),
+    exchange: byId("exchange").value
   });
   button.disabled = true;
   button.textContent = ar ? "جارٍ الاختبار…" : "Running test…";
@@ -91,8 +92,8 @@ function applyBacktestLanguage(lang) {
   const ar = lang === "ar";
   const set = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
   set("backtest-title", ar ? "مختبر الاستراتيجيات · اختبار السوق الفوري" : "Strategy Lab · Spot Backtest");
-  set("backtest-caption", ar ? "شموع تاريخية عامة من Binance · لا توجد أوامر حقيقية" : "Binance public historical candles · No live orders");
-  set("backtest-description", ar ? "اختبر تقاطع EMA على شموع Binance Spot المكتملة. تُحسب الإشارة عند إغلاق الشمعة ويكون التنفيذ عند افتتاح الشمعة التالية، مع احتساب الرسوم والانزلاق السعري." : "Test a transparent EMA crossover against completed Binance Spot candles. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.");
+  set("backtest-caption", ar ? "شموع تاريخية عامة من المنصة المحددة · لا توجد أوامر حقيقية" : "Selected exchange public historical candles · No live orders");
+  set("backtest-description", ar ? "اختبر تقاطع EMA على شموع Spot المكتملة من المنصة المحددة. تُحسب الإشارة عند إغلاق الشمعة ويكون التنفيذ عند افتتاح الشمعة التالية، مع احتساب الرسوم والانزلاق السعري." : "Test a transparent EMA crossover against completed Spot candles from the selected exchange. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.");
   set("backtest-capital-label", ar ? "رأس المال الأولي (USDT)" : "INITIAL CAPITAL (USDT)");
   set("backtest-fast-label", ar ? "متوسط EMA السريع" : "FAST EMA");
   set("backtest-slow-label", ar ? "متوسط EMA البطيء" : "SLOW EMA");
