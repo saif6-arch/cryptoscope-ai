@@ -129,9 +129,13 @@ def test_totp_mfa_setup_enable_and_step_up_lockout(auth_client):
     from app.auth import require_mfa_for_user
     user_id = auth_client.get("/api/auth/me").json()["id"]
     require_mfa_for_user(user_id, _totp_code(secret))
+    import time
+    current = int(time.time())
+    valid_codes = {_totp_code(secret, current + shift * 30) for shift in (-1, 0, 1)}
+    invalid_code = next(f"{number:06d}" for number in range(1000000) if f"{number:06d}" not in valid_codes)
     for _ in range(5):
         with pytest.raises(HTTPException) as invalid:
-            require_mfa_for_user(user_id, "000000")
+            require_mfa_for_user(user_id, invalid_code)
         assert invalid.value.status_code == 401
     with pytest.raises(HTTPException) as locked:
         require_mfa_for_user(user_id, _totp_code(secret))
