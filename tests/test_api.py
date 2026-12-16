@@ -503,3 +503,8 @@ def test_monthly_non_binance_candle_close_time_uses_calendar_month():
     rows = [[0, "100", "102", "99", "101", "10", None, "1000", None, None, None, None]]
     normalized = main._with_confirmed_candle_close_times(rows, "1M", "okx")
     assert normalized[0][6] == 2_678_399_999
+
+def test_backtest_rejects_unknown_exchange():
+    response = client.get("/api/backtest", params={"exchange": "unknown"})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Unsupported exchange"
