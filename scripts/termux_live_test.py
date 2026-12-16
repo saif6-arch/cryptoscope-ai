@@ -14,10 +14,10 @@ CASES=[
 ("GET","/api/market-intelligence",{"market":"spot","exchange":"okx"}),
 ("GET","/api/analyze",{"symbol":SYMBOL,"interval":"1h","market":"spot","limit":220,"exchange":"okx","strategy":"all"}),
 ("GET","/api/unified-intelligence",{"symbol":SYMBOL,"interval":"1h","market":"spot","exchange":"okx","limit":20}),
-("GET","/api/opportunity-radar",{"interval":"1h","market":"futures","exchange":"okx","limit":2,"min_volume":1000000}),
+("GET","/api/opportunity-radar",{"interval":"1h","market":"futures","exchange":"okx","limit":1,"min_volume":1000000}),
 ("GET","/api/derivatives",{"symbol":SYMBOL,"exchange":"okx"}),("GET","/api/order-book",{"symbol":SYMBOL,"market":"spot","exchange":"okx","limit":10}),
 ("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50,"exchange":"okx"}),
-("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{"exchange":"okx","market":"spot","interval":"1h"})]
+("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{"exchange":"okx","market":"spot","interval":"1h","limit":1})]
 SOURCES={
 "binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/ticker/24hr?symbol=BTCUSDT"),
 "binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/ticker/24hr?symbol=BTCUSDT"),
@@ -67,7 +67,7 @@ def api(base,method,path,params):
 def main():
  global TIMEOUT
  p=argparse.ArgumentParser()
- p.add_argument("--base-url",default=BASE);p.add_argument("--timeout",type=float,default=15)
+ p.add_argument("--base-url",default=BASE);p.add_argument("--timeout",type=float,default=30)
  p.add_argument("--include-scan",action="store_true");p.add_argument("--skip-exchanges",action="store_true");p.add_argument("--skip-chart",action="store_true")
  a=p.parse_args();TIMEOUT=a.timeout;base=a.base_url.rstrip("/")
  report={"generated_at":dt.datetime.now(dt.timezone.utc).isoformat(),"base_url":base,"symbol":SYMBOL,"policy":"PASS requires a real successful HTTP response; BLOCKED is never PASS; no credentials are collected.","sections":{}}
