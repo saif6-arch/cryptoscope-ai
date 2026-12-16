@@ -108,7 +108,7 @@
     const response = await fetch(url(path), Object.assign({credentials:"include",headers:{"Accept":"application/json"}}, options || {}));
     let data = null;
     try { data = response.status === 204 ? null : await response.json(); } catch (_) {}
-    if (!response.ok) throw new Error(data && data.detail ? data.detail : copy().error);
+    if (!response.ok) { const error = new Error(data && data.detail ? data.detail : copy().error); error.status = response.status; throw error; }
     return data;
   }
   const ACCOUNT_DATA_KEYS = {
@@ -298,7 +298,7 @@
         pendingOrderKey = null;
         reconcile.hidden = true;
         state.dataset.error = "false";
-      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; reconcile.hidden = !pendingOrderKey; }
+      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) { pendingOrderKey = null; reconcile.hidden = true; } else { reconcile.hidden = !pendingOrderKey; } }
       send.disabled=false;
     });
     const disconnect = action(t.disconnectExchange, async () => {
