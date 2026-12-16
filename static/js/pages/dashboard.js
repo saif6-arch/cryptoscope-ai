@@ -43,6 +43,7 @@ async function loadSignalsPage() {
 }
 
 function initializePageData() {
+  if (byId("pair-picker-status")) loadTradingPairs();
   if (byId("chart")) { initChart(); analyzeMarket(); startLiveMarketRefresh(); }
   if (byId("overview")) loadDashboardSnapshot();
   if (byId("unified-intelligence")) loadSignalsPage();
