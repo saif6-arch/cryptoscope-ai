@@ -22,7 +22,7 @@
     symbol:"زوج التداول", side:"الاتجاه", buy:"شراء", sell:"بيع", orderType:"نوع الأمر",
     market:"سوق", limit:"محدد", quantity:"الكمية", price:"السعر", confirmOrder:"أؤكد إرسال هذا الأمر التجريبي",
     sendOrder:"إرسال أمر تجريبي", orderAccepted:"قبلت Binance الأمر التجريبي", orderUncertain:"حالة الأمر غير مؤكدة؛ راجع سجل Testnet قبل أي محاولة أخرى.",
-    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر"
+    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر", disconnectWarning:"فصل الربط لا يلغي الأوامر المفتوحة على Binance Testnet؛ ألغِها من سجل الأوامر أولًا."
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
@@ -40,7 +40,7 @@
     symbol:"Trading pair", side:"Side", buy:"Buy", sell:"Sell", orderType:"Order type",
     market:"Market", limit:"Limit", quantity:"Quantity", price:"Price", confirmOrder:"I confirm this test order",
     sendOrder:"Submit test order", orderAccepted:"Binance accepted the Testnet order", orderUncertain:"Order status is uncertain; check Testnet order history before any retry.",
-    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status"
+    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status", disconnectWarning:"Disconnecting does not cancel open Binance Testnet orders; cancel them in Binance order history first."
   };
   const style = document.createElement("style");
   style.id = "cs-account-styles";
@@ -178,7 +178,7 @@
     heading.textContent = t.exchange;
     const note = document.createElement("p");
     note.className = "cs-account-note";
-    note.textContent = t.testnetOnly + " " + t.testnetCreate + " " + t.noWithdraw;
+    note.textContent = t.testnetOnly + " " + t.testnetCreate + " " + t.noWithdraw + " " + t.disconnectWarning;
     const state = document.createElement("p");
     state.className = "cs-account-status";
     state.setAttribute("role", "status");
