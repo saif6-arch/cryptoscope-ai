@@ -254,6 +254,7 @@ async def api_analyze(
     limit: int = Query(default=2200, ge=100, le=3000),
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
+    include_context: bool = Query(default=False),
 ):
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
@@ -283,7 +284,7 @@ async def api_analyze(
             }
 
         # Optional futures context must never break the technical analysis response.
-        if market in {"spot", "futures"}:
+        if include_context:
             async def optional_context_call(coro):
                 try:
                     return await coro, None

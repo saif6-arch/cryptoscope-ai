@@ -281,7 +281,7 @@ def test_futures_analysis_adds_confluence_without_breaking_on_context_failure(mo
     monkeypatch.setattr(main, "klines", fake_klines)
     monkeypatch.setattr(main, "derivatives_snapshot", failed_derivatives)
     monkeypatch.setattr(main, "order_book", fake_book)
-    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h", "market": "futures"})
+    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h", "market": "futures", "include_context": "true"})
     assert response.status_code == 200
     data = response.json()
     assert data["confluence"]["coverage"] == "multi_factor"

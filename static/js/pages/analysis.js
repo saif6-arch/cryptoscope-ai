@@ -570,26 +570,7 @@ async function analyzeMarket() {
 
     renderConfluence(data);
 
-    // Fetch unified evidence after legacy confluence rendering,
-    // so the legacy renderer cannot overwrite the unified payload.
-    if (byId("market-confluence-panel")) try {
-      const unifiedQuery = new URLSearchParams({
-      symbol,
-      interval: byId("interval").value,
-      market: byId("market").value,
-      exchange: byId("exchange").value
-    });
-      const unifiedData = await fetchJson(apiUrl(`/api/unified-intelligence?${unifiedQuery}`));
-      data.confluence = {
-        ...(data.confluence || {}),
-        unified: unifiedData
-      };
-    } catch (unifiedError) {
-      console.warn("Unified intelligence unavailable:", unifiedError);
-      data.confluence = { ...(data.confluence || {}), unified: null };
-    }
-
-    if (byId("market-confluence-panel")) renderMarketConfluence(data);
+    // Unified order-book/derivatives evidence is loaded after core results render.
 
     const reasons = byId("reasons");
     reasons.replaceChildren();
@@ -616,6 +597,15 @@ async function analyzeMarket() {
       byId("chart-state").textContent = currentLanguage === "ar"
         ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
         : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
+    }
+    if (byId("market-confluence-panel")) {
+      const unifiedQuery = new URLSearchParams({symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value});
+      fetchJson(apiUrl(`/api/unified-intelligence?${unifiedQuery}`))
+        .then((unifiedData) => {
+          data.confluence = {...(data.confluence || {}), unified: unifiedData};
+          renderMarketConfluence(data);
+        })
+        .catch((unifiedError) => console.warn("Unified intelligence unavailable:", unifiedError));
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
