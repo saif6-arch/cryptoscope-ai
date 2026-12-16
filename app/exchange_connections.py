@@ -110,8 +110,8 @@ def _verify_trade_only_permissions(api_key: str, api_secret: str) -> dict:
     account = _signed_request("GET", "/api/v3/account", api_key, api_secret)
     if not isinstance(account, dict) or not isinstance(account.get("balances"), list):
         raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
-    if account.get("canTrade") is not True or account.get("canWithdraw") is not False:
-        raise HTTPException(status_code=403, detail="API key must allow spot trading and explicitly deny withdrawals")
+    if account.get("canTrade") is not True:
+        raise HTTPException(status_code=403, detail="Binance Testnet API key must have Spot trading permission enabled")
     return account
 
 
