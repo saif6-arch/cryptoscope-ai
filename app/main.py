@@ -905,7 +905,7 @@ _NEWS_FEEDS = (
 
 def _news_text(value: str, limit: int = 320) -> str:
     clean = re.sub(r"<[^>]*>", " ", html.unescape(value or ""))
-    return re.sub(r"\\s+", " ", clean).strip()[:limit]
+    return re.sub(r"\s+", " ", clean).strip()[:limit]
 
 
 def _read_news_feed(source: str, feed_url: str) -> list[dict]:
