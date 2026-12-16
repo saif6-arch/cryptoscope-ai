@@ -183,13 +183,11 @@ def account(user: Annotated[dict, Depends(_current_user)]):
 
 
 @router.post("/orders")
-def place_testnet_order(
-    body: OrderRequest,
-    user: Annotated[dict, Depends(_current_user)],
-    _origin: Annotated[None, Depends(_require_allowed_origin)],
-):
+def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)], idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
     if body.confirm is not True:
         raise HTTPException(status_code=400, detail="Explicit order confirmation is required")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", idempotency_key):
+        raise HTTPException(status_code=422, detail="A valid unique Idempotency-Key header is required")
     symbol = body.symbol.strip().upper()
     if not SYMBOL_RE.fullmatch(symbol):
         raise HTTPException(status_code=422, detail="Invalid trading symbol")
@@ -205,42 +203,38 @@ def place_testnet_order(
             raise HTTPException(status_code=422, detail="A valid positive limit price is required")
     elif body.price is not None:
         raise HTTPException(status_code=422, detail="Market orders must not include a price")
-
-    api_key, api_secret = _connection(user["id"])
-    client_order_id = "cs" + secrets.token_hex(12)
-    params = {
-        "symbol": symbol,
-        "side": body.side,
-        "type": body.order_type,
-        "quantity": format(quantity, "f"),
-        "newClientOrderId": client_order_id,
-    }
-    if body.order_type == "LIMIT":
-        params.update({"timeInForce": "GTC", "price": format(price, "f")})
-    # Never automatically retry a timed-out order: the matching engine may have accepted it.
-    result = _signed_request("POST", "/api/v3/order", api_key, api_secret, params)
-    if not isinstance(result, dict) or "orderId" not in result:
-        raise HTTPException(status_code=502, detail="Exchange did not confirm order acceptance; check Testnet order history")
+    normalized = {"symbol": symbol, "side": body.side, "order_type": body.order_type, "quantity": format(quantity, "f"), "price": format(price, "f") if price is not None else None}
+    request_hash = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    client_order_id = "cs" + hashlib.sha256("{}:{}".format(user["id"], idempotency_key).encode()).hexdigest()[:24]
     now = _now()
     initialize_database()
     with database() as connection:
-        connection.execute(
-            "INSERT INTO exchange_order_audit(user_id, exchange, environment, client_order_id, symbol, side, order_type, quantity, price, exchange_order_id, status, response_json, created_at) "
-            "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (user["id"], client_order_id, symbol, body.side, body.order_type, format(quantity, "f"),
-             format(price, "f") if price is not None else None, str(result["orderId"]),
-             str(result.get("status", "UNKNOWN")), json.dumps(result, separators=(",", ":")), now),
-        )
-    return {
-        "accepted": True,
-        "exchange": "binance",
-        "environment": "spot_testnet",
-        "client_order_id": client_order_id,
-        "exchange_order_id": str(result["orderId"]),
-        "status": result.get("status", "UNKNOWN"),
-        "symbol": result.get("symbol", symbol),
-        "side": result.get("side", body.side),
-        "type": result.get("type", body.order_type),
-        "executed_quantity": result.get("executedQty", "0"),
-        "message": "Testnet order accepted by Binance; this is not a live-money trade.",
-    }
+        connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
+        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json, created_at FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
+    if intent["request_hash"] != request_hash:
+        raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
+    if intent["state"] == "accepted" and intent["response_json"]:
+        return json.loads(intent["response_json"])
+    if intent["state"] != "pending" or intent["created_at"] != now:
+        raise HTTPException(status_code=409, detail="This order is already processing or uncertain; verify exchange order history before retrying")
+    api_key, api_secret = _connection(user["id"])
+    params = {"symbol": symbol, "side": body.side, "type": body.order_type, "quantity": format(quantity, "f"), "newClientOrderId": client_order_id}
+    if body.order_type == "LIMIT":
+        params.update({"timeInForce": "GTC", "price": format(price, "f")})
+    try:
+        result = _signed_request("POST", "/api/v3/order", api_key, api_secret, params)
+    except HTTPException as exc:
+        state = "rejected" if exc.status_code < 500 else "unknown"
+        with database() as connection:
+            connection.execute("UPDATE exchange_order_intents SET state = ?, updated_at = ? WHERE user_id = ? AND idempotency_key = ?", (state, _now(), user["id"], idempotency_key))
+        raise
+    if not isinstance(result, dict) or "orderId" not in result:
+        with database() as connection:
+            connection.execute("UPDATE exchange_order_intents SET state = 'unknown', updated_at = ? WHERE user_id = ? AND idempotency_key = ?", (_now(), user["id"], idempotency_key))
+        raise HTTPException(status_code=502, detail="Exchange did not confirm order acceptance; verify Testnet order history before retrying")
+    response = {"accepted": True, "exchange": "binance", "environment": "spot_testnet", "client_order_id": client_order_id, "exchange_order_id": str(result["orderId"]), "status": result.get("status", "UNKNOWN"), "symbol": result.get("symbol", symbol), "side": result.get("side", body.side), "type": result.get("type", body.order_type), "executed_quantity": result.get("executedQty", "0"), "message": "Testnet order accepted by Binance; this is not a live-money trade."}
+    now = _now()
+    with database() as connection:
+        connection.execute("INSERT INTO exchange_order_audit(user_id, exchange, environment, client_order_id, symbol, side, order_type, quantity, price, exchange_order_id, status, response_json, created_at) VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (user["id"], client_order_id, symbol, body.side, body.order_type, format(quantity, "f"), format(price, "f") if price is not None else None, str(result["orderId"]), str(result.get("status", "UNKNOWN")), json.dumps(result, separators=(",", ":")), now))
+        connection.execute("UPDATE exchange_order_intents SET state = 'accepted', response_json = ?, updated_at = ? WHERE user_id = ? AND idempotency_key = ?", (json.dumps(response, separators=(",", ":")), now, user["id"], idempotency_key))
+    return response
