@@ -16,14 +16,14 @@ async function refreshLiveOpportunities() {
     if (!liveItems.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 6;
+      cell.colSpan = 7;
       cell.className = "muted";
       cell.textContent = ar ? "لا توجد إشارات مفتوحة حاليًا." : "No open signals at the moment.";
       row.append(cell); liveRoot.append(row);
     } else {
       liveItems.forEach(item => {
         const row = document.createElement("tr");
-        [item.symbol, format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
+        [item.symbol, String(item.exchange || "—").toUpperCase(), format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
           ar ? "مفتوحة" : "OPEN"].forEach(value => {
           const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
         });
@@ -34,7 +34,7 @@ async function refreshLiveOpportunities() {
     if (!historyItems.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 6;
       cell.className = "muted";
       cell.textContent = ar ? "لم تُسجل إشارات بعد." : "No signals recorded yet.";
       row.append(cell); historyRoot.append(row);
@@ -46,7 +46,7 @@ async function refreshLiveOpportunities() {
         const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
           : (ar ? "مفتوحة" : "OPEN");
-        [item.symbol, created, format(item.entry_price), exit, result].forEach(value => {
+        [item.symbol, String(item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach(value => {
           const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
         });
         historyRoot.append(row);
