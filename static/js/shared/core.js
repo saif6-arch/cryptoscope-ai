@@ -22,7 +22,7 @@ function drawFallbackChart() {
   const x=fallbackCanvas.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
   x.fillStyle="#101010";x.fillRect(0,0,w,h);
   const data=fallbackCandles.slice(-100);
-  if(!data.length){x.fillStyle="#91a0b4";x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
+  if(!data.length){x.fillStyle="#A6A19A";x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
   const vals=[...data.map(v=>+v.low),...data.map(v=>+v.high)],lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,Math.abs(hi)*.001,1e-8);
   const top=18,bottom=h-28,left=12,right=w-76,y=v=>bottom-((+v-(lo-span*.06))/(span*1.12))*(bottom-top);
   x.strokeStyle="#34302A";x.fillStyle="#A6A19A";x.font="10px sans-serif";
