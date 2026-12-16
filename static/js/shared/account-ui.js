@@ -366,7 +366,7 @@
     const disconnect = action(t.disconnectExchange, async () => {
       if (!window.confirm(t.disconnectExchange + "?")) return;
       disconnect.disabled=true;
-      try { await request("/api/exchanges/binance/disconnect", {method:"DELETE"}); section.replaceWith(await buildExchangePanel(panel,t)); }
+      try { await request("/api/exchanges/binance/disconnect", {method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:mfaCode.input.value})}); section.replaceWith(await buildExchangePanel(panel,t)); }
       catch (error) { state.textContent=error.message || t.error; state.dataset.error="true"; disconnect.disabled=false; }
     });
     section.append(state, refresh, balanceBox, orderForm, reconcile, historyButton, historyBox, disconnect);
