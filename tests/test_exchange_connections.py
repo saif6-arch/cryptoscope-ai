@@ -141,3 +141,20 @@ def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monke
     disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
     assert disconnected.status_code == 204
     assert client.get("/api/exchanges/binance/status").json()["connected"] is False
+
+
+
+def test_connection_rejects_api_key_with_withdrawal_permission(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(
+        exchange_connections,
+        "_signed_request",
+        lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": True},
+    )
+    response = client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    assert response.status_code == 403
+    assert client.get("/api/exchanges/binance/status").json()["connected"] is False
