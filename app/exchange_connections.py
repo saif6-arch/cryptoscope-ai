@@ -91,17 +91,19 @@ def _connection(user_id: str):
     initialize_database()
     with database() as connection:
         row = connection.execute(
-            "SELECT api_key, encrypted_secret FROM exchange_connections "
+            "SELECT encrypted_api_key, encrypted_secret FROM exchange_connections "
             "WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
             (user_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Binance Testnet is not connected")
     try:
-        secret = _cipher().decrypt(row["encrypted_secret"].encode()).decode()
+        cipher = _cipher()
+        api_key = cipher.decrypt(row["encrypted_api_key"].encode()).decode()
+        secret = cipher.decrypt(row["encrypted_secret"].encode()).decode()
     except (InvalidToken, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=503, detail="Stored exchange credential cannot be decrypted") from exc
-    return row["api_key"], secret
+    return api_key, secret
 
 
 @router.get("/status")
@@ -109,7 +111,7 @@ def connection_status(user: Annotated[dict, Depends(_current_user)]):
     initialize_database()
     with database() as connection:
         row = connection.execute(
-            "SELECT api_key, created_at FROM exchange_connections "
+            "SELECT encrypted_api_key, encrypted_secret, created_at FROM exchange_connections "
             "WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
             (user["id"],),
         ).fetchone()
@@ -117,7 +119,7 @@ def connection_status(user: Annotated[dict, Depends(_current_user)]):
         "exchange": "binance",
         "environment": "spot_testnet",
         "connected": row is not None,
-        "api_key_hint": (f"••••{row['api_key'][-4:]}") if row else None,
+        "api_key_hint": (f"••••{_cipher().decrypt(row['encrypted_api_key'].encode()).decode()[-4:]}") if row else None,
         "created_at": row["created_at"] if row else None,
         "live_trading_enabled": False,
         "withdrawals_enabled": False,
@@ -138,15 +140,16 @@ def connect(
     if not isinstance(account, dict) or not isinstance(account.get("balances"), list):
         raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
     now = _now()
+    encrypted_api_key = cipher.encrypt(body.api_key.encode()).decode()
     encrypted = cipher.encrypt(body.api_secret.encode()).decode()
     initialize_database()
     with database() as connection:
         connection.execute(
-            "INSERT INTO exchange_connections(user_id, exchange, environment, api_key, encrypted_secret, created_at, updated_at) "
+            "INSERT INTO exchange_connections(user_id, exchange, environment, encrypted_api_key, encrypted_secret, created_at, updated_at) "
             "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?) "
             "ON CONFLICT(user_id, exchange, environment) DO UPDATE SET "
-            "api_key = excluded.api_key, encrypted_secret = excluded.encrypted_secret, updated_at = excluded.updated_at",
-            (user["id"], body.api_key, encrypted, now, now),
+            "encrypted_api_key = excluded.encrypted_api_key, encrypted_secret = excluded.encrypted_secret, updated_at = excluded.updated_at",
+            (user["id"], encrypted_api_key, encrypted, now, now),
         )
     return {"connected": True, "exchange": "binance", "environment": "spot_testnet", "withdrawals_enabled": False}
 
