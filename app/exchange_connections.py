@@ -24,7 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .auth import _current_user, _require_allowed_origin, require_mfa_for_user
+from .auth import MfaCode, _current_user, _require_allowed_origin, require_mfa_for_user
 from .database import database, initialize_database
 
 router = APIRouter(prefix="/api/exchanges/binance", tags=["exchange connections"])
@@ -166,9 +166,11 @@ def connect(
 
 @router.delete("/disconnect", status_code=204)
 def disconnect(
+    body: MfaCode,
     user: Annotated[dict, Depends(_current_user)],
     _origin: Annotated[None, Depends(_require_allowed_origin)],
-):
+ ):
+    require_mfa_for_user(user["id"], body.code)
     initialize_database()
     with database() as connection:
         unresolved = connection.execute(
