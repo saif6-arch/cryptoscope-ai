@@ -3,7 +3,7 @@ async function loadDashboardSnapshot() {
   if (!symbol || !byId("overview")) return;
   const query = new URLSearchParams({
     symbol, interval: byId("interval").value, market: byId("market").value,
-    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500"
+    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200"
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
