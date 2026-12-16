@@ -40,6 +40,13 @@ def _frontend_url() -> str:
     return os.getenv("CRYPTOSCOPE_FRONTEND_URL", "https://saif6-arch.github.io").rstrip("/")
 
 
+@router.get("/status")
+def google_status():
+    """Expose provider readiness without returning OAuth secrets."""
+    configured = all(os.getenv(name) for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "CRYPTOSCOPE_SESSION_SECRET"))
+    return {"configured": bool(configured)}
+
+
 @router.get("/start")
 async def google_start(request: Request):
     google, redirect_uri = _google_client()

@@ -21,7 +21,10 @@ PAGES = (
     "market-breadth", "signals", "derivatives", "alerts", "portfolio",
     "strategy-lab", "workspace",
 )
-SHARED = ("shared/core.js", "shared/language-state.js", "shared/language-ui.js")
+SHARED = (
+    "shared/core.js", "shared/language-state.js", "shared/language-ui.js",
+    "shared/account-ui.js",
+)
 PAGE_MODULES = {
     "dashboard": ("pages/analysis.js", "pages/market.js", "pages/dashboard.js"),
     "analysis": ("pages/analysis.js", "pages/market.js", "pages/dashboard.js"),

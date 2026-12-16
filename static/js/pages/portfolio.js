@@ -12,8 +12,21 @@ let portfolioHoldings = (() => {
 })();
 let portfolioPrices = {};
 
+window.addEventListener("cryptoscope:account-data-loaded", (event) => {
+  if (event.detail?.namespace !== "portfolio" || !Array.isArray(event.detail.payload)) return;
+  portfolioHoldings = event.detail.payload.filter(item =>
+    item && /^[A-Z0-9]{1,16}USDT$/.test(item.symbol) &&
+    Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
+    Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
+  ).slice(0, 20);
+  savePortfolio();
+  renderPortfolio();
+  refreshPortfolioPrices();
+});
+
 function savePortfolio() {
   localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioHoldings));
+  window.CryptoScopeAccountData?.save?.("portfolio", portfolioHoldings);
 }
 
 function portfolioMoney(value) {
