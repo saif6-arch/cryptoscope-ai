@@ -173,7 +173,7 @@ def mfa_enable(body: MfaCode, user: Annotated[dict, Depends(_current_user)], _or
     _initialize_database()
     invalid_code = False
     with _database() as connection:
-        row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+        row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until, last_counter FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
         if row is None:
             raise HTTPException(status_code=409, detail="Start MFA setup first")
         if row["enabled"]:
