@@ -19,8 +19,11 @@ jobs:
             label="$1"
             url="$2"
             echo "===== $label ====="
-            curl -k --connect-timeout 10 --max-time 20 -sS -D - "$url" -o /tmp/endpoint-body 2>&1 | sed -n '1,18p'
-            rc=${PIPESTATUS[0]}
+            rc=0
+            curl -k --connect-timeout 10 --max-time 20 -sS -D /tmp/endpoint-headers -o /tmp/endpoint-body "$url" || rc=$?
+            if [ -f /tmp/endpoint-headers ]; then
+              sed -n '1,18p' /tmp/endpoint-headers
+            fi
             if [ "$rc" -eq 0 ]; then
               echo "BODY:"
               cat /tmp/endpoint-body
@@ -30,5 +33,6 @@ jobs:
             fi
           }
           check "PUBLIC HTTPS DOMAIN" "https://cryptoscope-ai.enzonic.dev/api/build/version"
-          check "DIRECT SERVER HTTPS PORT" "https://lon-two.enzonic.com:25649/api/build/version"
+          check "DIRECT SERVER HTTPS PORT (diagnostic)" "https://lon-two.enzonic.com:25649/api/build/version"
           check "DIRECT SERVER HTTP PORT" "http://lon-two.enzonic.com:25649/api/build/version"
+          echo "===== COMPARISON COMPLETE ====="
