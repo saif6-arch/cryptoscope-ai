@@ -1,4 +1,4 @@
-// Live Binance Spot opportunity tracker. History is never filtered by outcome.
+// Live Spot opportunity tracker. History is never filtered by outcome.
 async function refreshLiveOpportunities() {
   const liveRoot = byId("opportunity-live-list");
   const historyRoot = byId("opportunity-history-list");
@@ -66,9 +66,9 @@ async function scanLiveOpportunities() {
   if (!button || !status) return;
   const ar = currentLanguage === "ar";
   button.disabled = true;
-  status.textContent = ar ? "جارٍ فحص شموع Binance Spot المكتملة…" : "Scanning completed Binance Spot candles…";
+  status.textContent = ar ? "جارٍ فحص شموع Spot المكتملة من المنصة المحددة…" : "Scanning completed Spot candles from the selected exchange…";
   try {
-    const response = await fetch(apiUrl("/api/opportunities/scan?interval=1h"), {
+    const response = await fetch(apiUrl(`/api/opportunities/scan?interval=${encodeURIComponent(byId("interval")?.value || "1h")}&exchange=${encodeURIComponent(byId("exchange")?.value || "binance")}`), {
       method: "POST", headers: { Accept: "application/json" }
     });
     const payload = await response.json();
