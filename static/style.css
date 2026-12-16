@@ -214,3 +214,24 @@ tbody tr:hover{background:#211B10}
 
 /* Market data colors stay independent from the black-and-gold interface. */
 .price-card h3,.six-asset-price{color:#FFFFFF!important}
+
+
+/* Dashboard workstation: market breadth, publisher headlines and chart. */
+.price-card h3,.six-asset-price{color:#FFFFFF!important}
+.market-pulse-grid .metric-card h3{color:#FFFFFF}
+.market-positive{color:#26A69A!important}
+.market-negative{color:#EF5350!important}
+.news-panel{padding:20px}
+.market-news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.market-news-item{display:flex;flex-direction:column;gap:9px;min-width:0;padding:15px;border:1px solid #30343E;border-radius:11px;background:linear-gradient(145deg,#17191F,#111319);transition:border-color .18s,transform .18s}
+.market-news-item:hover{border-color:#8F6B2A;transform:translateY(-1px)}
+.market-news-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#9299A5;font-size:10px}
+.news-source{color:#D6A84B;font-weight:800;letter-spacing:.3px}
+.market-news-title{color:#FFFFFF;font-size:13px;font-weight:760;line-height:1.55}
+.market-news-title:hover{color:#F0D18C}
+.market-news-summary{display:-webkit-box;margin:0;overflow:hidden;color:#AEB4BE;font-size:11px;line-height:1.7;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.news-disclaimer{margin-top:14px;color:#858B95;font-size:10px;line-height:1.7}
+#dashboard-chart #chart{height:390px}
+#dashboard-chart .section-panel{min-width:0}
+@media(max-width:760px){.market-news-list{grid-template-columns:1fr}.market-pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.market-pulse-grid .metric-card{min-height:112px;padding:12px}.market-pulse-grid .metric-card h3{font-size:20px}.market-pulse-grid .metric-card .eyebrow{font-size:8px}.news-panel{padding:14px}#dashboard-chart #chart{height:300px}}
+@media(max-width:420px){.market-pulse-grid{grid-template-columns:1fr}.market-pulse-grid .metric-card{min-height:92px}}
