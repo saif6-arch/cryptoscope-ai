@@ -4,9 +4,10 @@ SQLite is a development foundation; production requires durable database storage
 and operational controls before real customer accounts are enabled.
 """
 from __future__ import annotations
-import hashlib, hmac, os, re, secrets
+import base64, hashlib, hmac, os, re, secrets, struct
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from .database import database as _database, initialize_database as _initialize_database, INTEGRITY_ERRORS
@@ -90,6 +91,121 @@ def _current_user(cs_session: Annotated[str | None, Cookie()] = None) -> dict:
     if expired:
         raise HTTPException(status_code=401, detail="Session expired")
     return dict(row)
+
+def _mfa_cipher() -> Fernet:
+    key = os.getenv("CRYPTOSCOPE_MFA_ENCRYPTION_KEY", "").strip()
+    if not key: raise HTTPException(status_code=503, detail="MFA encryption key is not configured")
+    try: return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError) as exc: raise HTTPException(status_code=503, detail="MFA encryption key is invalid") from exc
+
+def _totp_counter_now() -> int:
+    return int(datetime.now(timezone.utc).timestamp()) // 30
+
+
+def _totp_code(secret: str, at: int | None = None) -> str:
+    counter = int(at // 30) if at is not None else _totp_counter_now()
+    key = base64.b32decode(secret.upper() + "=" * ((8 - len(secret) % 8) % 8))
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    number = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1000000
+    return f"{number:06d}"
+
+def _matching_totp_counter(secret: str, code: str | None) -> int | None:
+    if not code or not re.fullmatch(r"\d{6}", code): return None
+    current = _totp_counter_now()
+    for counter in (current - 1, current, current + 1):
+        expected = _totp_code(secret, counter * 30)
+        if hmac.compare_digest(expected, code):
+            return counter
+    return None
+
+def _verify_totp(secret: str, code: str | None) -> bool:
+    return _matching_totp_counter(secret, code) is not None
+
+def require_mfa_for_user(user_id: str, code: str | None) -> None:
+    _initialize_database()
+    invalid_code = False
+    with _database() as connection:
+        row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until, last_counter FROM user_mfa WHERE user_id = ?", (user_id,)).fetchone()
+        if row is None or not row["enabled"]:
+            raise HTTPException(status_code=403, detail="Enable authenticator MFA before connecting or placing Testnet orders")
+        now = _utc_now()
+        if row["locked_until"] and row["locked_until"] > now.isoformat():
+            raise HTTPException(status_code=429, detail="MFA is temporarily locked; try again later")
+        try:
+            secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
+        except (InvalidToken, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
+        matched_counter = _matching_totp_counter(secret, code)
+        if matched_counter is None or (row["last_counter"] is not None and matched_counter <= int(row["last_counter"])):
+            attempts = int(row["failed_attempts"]) + 1
+            locked_until = (now + timedelta(minutes=15)).isoformat() if attempts >= 5 else row["locked_until"]
+            connection.execute("UPDATE user_mfa SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?", (attempts, locked_until, now.isoformat(), user_id))
+            invalid_code = True
+        else:
+            connection.execute("UPDATE user_mfa SET failed_attempts = 0, locked_until = NULL, last_counter = ?, updated_at = ? WHERE user_id = ?", (matched_counter, now.isoformat(), user_id))
+    if invalid_code:
+        raise HTTPException(status_code=401, detail="Authenticator code is invalid")
+
+class MfaCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^\d{6}$")
+
+@router.get("/mfa/status")
+def mfa_status(user: Annotated[dict, Depends(_current_user)]):
+    _initialize_database()
+    with _database() as connection: row = connection.execute("SELECT enabled FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+    return {"enabled": bool(row and row["enabled"]), "method": "totp"}
+
+@router.post("/mfa/setup")
+def mfa_setup(user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)]):
+    secret = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    now = _utc_now().isoformat()
+    encrypted = _mfa_cipher().encrypt(secret.encode()).decode()
+    _initialize_database()
+    with _database() as connection:
+        existing = connection.execute("SELECT enabled FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+        if existing is not None and existing["enabled"]:
+            raise HTTPException(status_code=409, detail="MFA is already enabled. Disable it with the current authenticator code before enrolling a new device.")
+        connection.execute("INSERT INTO user_mfa(user_id, encrypted_secret, enabled, failed_attempts, locked_until, last_counter, updated_at) VALUES (?, ?, 0, 0, NULL, NULL, ?) ON CONFLICT(user_id) DO UPDATE SET encrypted_secret = excluded.encrypted_secret, enabled = 0, failed_attempts = 0, locked_until = NULL, last_counter = NULL, updated_at = excluded.updated_at", (user["id"], encrypted, now))
+    label = "CryptoScope AI:" + user["email"]
+    uri = "otpauth://totp/" + label + "?secret=" + secret + "&issuer=CryptoScope%20AI&algorithm=SHA1&digits=6&period=30"
+    return {"secret": secret, "otpauth_uri": uri, "message": "Add this secret to an authenticator app, then confirm with its six-digit code. The secret is shown only during setup."}
+
+@router.post("/mfa/enable")
+def mfa_enable(body: MfaCode, user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)]):
+    _initialize_database()
+    invalid_code = False
+    with _database() as connection:
+        row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until, last_counter FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=409, detail="Start MFA setup first")
+        if row["enabled"]:
+            raise HTTPException(status_code=409, detail="MFA is already enabled")
+        now = _utc_now()
+        if row["locked_until"] and row["locked_until"] > now.isoformat():
+            raise HTTPException(status_code=429, detail="MFA enrollment is temporarily locked; try again later")
+        try:
+            secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
+        except (InvalidToken, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
+        matched_counter = _matching_totp_counter(secret, body.code)
+        if matched_counter is None or (row["last_counter"] is not None and matched_counter <= int(row["last_counter"])):
+            attempts = int(row["failed_attempts"]) + 1
+            locked_until = (now + timedelta(minutes=15)).isoformat() if attempts >= 5 else row["locked_until"]
+            connection.execute("UPDATE user_mfa SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?", (attempts, locked_until, now.isoformat(), user["id"]))
+            invalid_code = True
+        else:
+            connection.execute("UPDATE user_mfa SET enabled = 1, failed_attempts = 0, locked_until = NULL, last_counter = ?, updated_at = ? WHERE user_id = ?", (matched_counter, now.isoformat(), user["id"]))
+    if invalid_code:
+        raise HTTPException(status_code=400, detail="Authenticator code is invalid")
+    return {"enabled": True, "method": "totp"}
+
+@router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
+def mfa_disable(body: MfaCode, user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)]):
+    require_mfa_for_user(user["id"], body.code)
+    with _database() as connection: connection.execute("DELETE FROM user_mfa WHERE user_id = ?", (user["id"],))
+    return None
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(credentials: Credentials, response: Response,
