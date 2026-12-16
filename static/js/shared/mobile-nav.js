@@ -14,7 +14,7 @@
   };
   const close = (restoreFocus = false) => {
     sidebar.classList.remove("mobile-open");
-    document.body.classList.remove("nav-drawer-open");
+    document.body.classList.remove("nav-drawer-open", "sidebar-open");
     backdrop.hidden = true;
     setToggleState(false);
     if (restoreFocus) toggle.focus();
@@ -28,7 +28,10 @@
   };
 
   toggle.addEventListener("click", () => {
-    sidebar.classList.contains("mobile-open") ? close() : open();
+    const currentlyOpen = toggle.getAttribute("aria-expanded") === "true"
+      || sidebar.classList.contains("mobile-open");
+    if (currentlyOpen) close();
+    else open();
   });
   backdrop.addEventListener("click", () => close(true));
   sidebar.querySelectorAll(".nav-link").forEach((link) => {
