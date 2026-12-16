@@ -4,7 +4,7 @@
 
 CryptoScope AI is an intelligent cryptocurrency market-analysis platform designed for beginners and experienced traders. It combines technical indicators, explainable market signals, interactive charts, and public Binance market data across Spot and Futures markets.
 
-The platform does not execute trades, require exchange API keys, or guarantee trading outcomes.
+The platform uses public exchange market data for analysis. Signed-in users can link a Binance Spot Testnet API key and submit manually confirmed simulated orders. **Live-money trading is not implemented.** No analysis or signal guarantees trading outcomes.
 
 
 ## Project structure
@@ -87,22 +87,27 @@ Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h
 ## Platform status
 
 ### Available
-- Technical market analysis and indicators.
-- Interactive price charts.
-- Multi-symbol market scanner.
-- Spot and Futures market data.
+- Technical market analysis, indicators, interactive charts, scanner, market breadth and public Spot/Futures market data.
+- Free email/password accounts and user-scoped saved preferences, alerts and portfolio workspace.
+- Binance Spot Testnet connection, test balances, manually confirmed simulated orders, user-scoped order history and order-status reconciliation.
 
-### Planned
-- Advanced derivatives analytics.
-- Custom price and signal alerts.
-- Portfolio tracking and analytics.
+### Not available
+- Live-money order execution.
+- Withdrawals, transfers, margin or futures order execution.
+- A production security certification or a guarantee that customer API credentials are safe under every hosting configuration.
 
 ## Notes and limitations
 
 - Scores are rule-based technical confluence, **not probabilities of profit** and not machine-learning predictions.
 - Futures leverage, funding, margin and liquidation are not modeled. Futures analysis should be treated as especially risky.
 - The market-data cache is in-memory and local to one application process.
-- Before a public or paid launch, add deployment-appropriate HTTPS, rate limiting, monitoring, authentication and operational controls. Review Binance availability, terms and data redistribution requirements in every target market.
+- Public exchange prices, candles and news are fetched from their respective providers; technical indicators are calculated from the returned market candles. Cached market data may be briefly stale and provider failures should be treated as unavailable data, not a trading signal.
+- Account and exchange endpoints require an authenticated session. Mutating requests enforce an allowed Origin and sensitive responses are marked no-store.
+- Binance Testnet supports only `/api/*`; its `/sapi/*` API-key restriction endpoint is unavailable. The Testnet integration therefore checks the Spot trading permission exposed by the Testnet account endpoint but does not claim to verify production withdrawal permissions. Testnet balances are virtual and cannot be transferred in or out.
+- To enable Testnet credential storage, set a stable `CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY` in the hosting secret manager. Generate a Fernet key locally with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Never commit it, paste it into chat, or reuse a development key in production. Losing the key makes stored credentials undecryptable; key rotation/migration is not yet automated.
+- Production accounts require a stable `CRYPTOSCOPE_SESSION_SECRET` and durable PostgreSQL `DATABASE_URL`. The current app still has a development fallback session secret; do not expose customer accounts in production until this is removed or guarded by a production startup check.
+- Before any live-money trading feature, independently verify production API-key restrictions (withdrawals/transfers/margin/futures disabled), require IP allowlisting, MFA/step-up confirmation, managed key rotation, robust rate limits/monitoring, reconciliation, incident response and an independent security review. Do not enable live trading before these gates pass.
+- Review exchange availability, terms and market-data redistribution requirements in every target market.
 - This project is an educational analysis tool. No result is guaranteed and nothing here is financial advice.
 
 
