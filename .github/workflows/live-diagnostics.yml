@@ -79,6 +79,17 @@ jobs:
           echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit "$result"
 
+      - name: Probe the public HTTPS entrypoint without changing the service
+        if: github.ref == 'refs/heads/feat/multipage-architecture' || github.ref == 'refs/heads/fix/enzonic-unknown-build-identity'
+        continue-on-error: true
+        run: |
+          set +e
+          for scheme in https http; do
+            echo "Probing ${scheme}://cryptoscope-ai.enzonic.dev/"
+            curl --silent --show-error --location --connect-timeout 8 --max-time 20 --output /dev/null --write-out "scheme=${scheme} status=%{http_code} remote_ip=%{remote_ip} final_url=%{url_effective}\n" "${scheme}://cryptoscope-ai.enzonic.dev/"
+            echo "curl_exit=$?"
+          done
+
       - name: Install Chromium for real browser diagnostics
         run: |
           pip install playwright
