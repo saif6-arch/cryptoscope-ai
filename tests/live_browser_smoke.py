@@ -23,12 +23,19 @@ def main():
             # CI runners can be region-blocked by Binance/Bybit. Select the
             # independently verified OKX feed before page modules initialize;
             # this changes only the test browser, never the app's default.
-            page.add_init_script("""document.addEventListener('cryptoscope:modules-ready', () => {
+            page.add_init_script("""const chooseReachableVenue = () => {
                 const exchange = document.getElementById('exchange');
                 if (exchange && [...exchange.options].some(option => option.value === 'okx')) {
                     exchange.value = 'okx';
                 }
-            }, { once: true });""")
+            };
+            if (document.readyState === 'loading') {
+                document.addEventListener('readystatechange', () => {
+                    if (document.readyState === 'interactive') chooseReachableVenue();
+                }, { once: true });
+            } else {
+                chooseReachableVenue();
+            }""")
             page.on("response", lambda r: report["http_errors"].append(
                 {"url": r.url, "status": r.status}) if r.status >= 400 else None)
             page.on("requestfailed", lambda r: report["request_failures"].append(
