@@ -16,7 +16,7 @@ CASES=[
 ("GET","/api/unified-intelligence",{"symbol":SYMBOL,"interval":"1h","market":"spot","exchange":"okx","limit":20}),
 ("GET","/api/opportunity-radar",{"interval":"1h","market":"futures","exchange":"okx","limit":2,"min_volume":1000000}),
 ("GET","/api/derivatives",{"symbol":SYMBOL,"exchange":"okx"}),("GET","/api/order-book",{"symbol":SYMBOL,"market":"spot","exchange":"okx","limit":10}),
-("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50}),
+("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50,"exchange":"okx"}),
 ("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{})]
 SOURCES={
 "binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/ticker/24hr?symbol=BTCUSDT"),
