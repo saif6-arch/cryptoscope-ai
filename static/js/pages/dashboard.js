@@ -46,6 +46,7 @@ function initializePageData() {
   if (byId("pair-picker-status")) loadTradingPairs();
   if (byId("chart")) { initChart(); analyzeMarket(); startLiveMarketRefresh(); }
   if (byId("overview")) loadDashboardSnapshot();
+  if (byId("market-news-list")) { loadDashboardNews(); loadDashboardMarketPulse(); if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews); window.setInterval(loadDashboardNews, 300000); window.setInterval(loadDashboardMarketPulse, 60000); }
   if (byId("unified-intelligence")) loadSignalsPage();
   if (byId("global-market-list")) loadGlobalMarket();
   if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000); }
@@ -55,3 +56,92 @@ function initializePageData() {
   if (byId("alerts-list")) { renderAlerts(); if (byId("alert-type")) updateAlertValueField(); monitorSmartAlerts(); window.setInterval(monitorSmartAlerts, 60000); }
 }
 document.addEventListener("cryptoscope:modules-ready", initializePageData, { once: true });
+
+
+async function loadDashboardMarketPulse() {
+  if (!byId("market-pulse")) return;
+  const ar = currentLanguage === "ar";
+  try {
+    const data = await fetchJson(apiUrl("/api/market-intelligence?market=spot&exchange=binance"));
+    const advancing = Number(data.advancing || 0);
+    const declining = Number(data.declining || 0);
+    const average = Number(data.averageChange24h || 0);
+    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
+    byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
+    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    const total = advancing + declining + Number(data.unchanged || 0);
+    byId("market-pulse-summary").textContent = ar
+      ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
+      : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
+    const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
+    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString(ar ? "ar-EG" : "en-US", {hour:"2-digit",minute:"2-digit"})}`;
+  } catch (error) {
+    byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
+    console.warn("Market pulse unavailable:", error);
+  }
+}
+
+function renderDashboardNews(items) {
+  const list = byId("market-news-list");
+  if (!list) return;
+  list.replaceChildren();
+  const ar = currentLanguage === "ar";
+  items.forEach((item) => {
+    if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
+    const card = document.createElement("article");
+    card.className = "market-news-item";
+    const meta = document.createElement("div");
+    meta.className = "market-news-meta";
+    const source = document.createElement("span");
+    source.className = "news-source";
+    source.textContent = item.source || "Market news";
+    const date = document.createElement("time");
+    if (Number(item.publishedAt) > 0) {
+      date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
+      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+    } else {
+      date.textContent = "";
+    }
+    meta.append(source, date);
+    const link = document.createElement("a");
+    link.className = "market-news-title";
+    link.href = item.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
+    card.append(meta, link);
+    if (item.summary) {
+      const summary = document.createElement("p");
+      summary.className = "market-news-summary";
+      summary.textContent = item.summary;
+      card.append(summary);
+    }
+    list.append(card);
+  });
+}
+
+async function loadDashboardNews() {
+  if (!byId("market-news-list")) return;
+  const status = byId("news-status");
+  const button = byId("news-refresh");
+  const ar = currentLanguage === "ar";
+  if (button) button.disabled = true;
+  if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
+  try {
+    const data = await fetchJson(apiUrl("/api/news?limit=12"));
+    renderDashboardNews(data.items || []);
+    const count = byId("market-news-list").children.length;
+    if (status) {
+      status.textContent = count
+        ? (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`)
+        : (ar ? "لا توجد أخبار متاحة حاليًا. حاول التحديث بعد قليل." : "No headlines are available right now. Please try again shortly.");
+    }
+  } catch (error) {
+    if (status) status.textContent = ar ? "تعذر تحميل الأخبار حاليًا. حاول التحديث مرة أخرى." : "Market news could not be loaded. Please try again.";
+    console.warn("Market news unavailable:", error);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
