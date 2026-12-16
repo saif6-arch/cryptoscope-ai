@@ -63,7 +63,7 @@ jobs:
           python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
           identity_result=$?
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
-          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30 --skip-chart
+          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30
           result=$?
           echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit 0
@@ -80,7 +80,6 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Run Chromium against the configured lon-two Enzonic service
-        continue-on-error: true
         env:
           CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
@@ -88,7 +87,6 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Run isolated frontend interaction regression suite
-        continue-on-error: true
         run: |
           python tests/browser_smoke.py
 

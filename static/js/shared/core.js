@@ -11,6 +11,27 @@ let candleSeries;
 let ema20Series;
 let ema50Series;
 let resizeObserver;
+let fallbackCanvas, fallbackCandles = [], fallbackEMA20 = [], fallbackEMA50 = [];
+let fallbackEMA20Visible = true, fallbackEMA50Visible = true;
+function drawFallbackChart() {
+  if (!fallbackCanvas) return;
+  const el=byId("chart"), w=Math.max(320,el.clientWidth||320), h=Math.max(240,el.clientHeight||370);
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  fallbackCanvas.width=Math.round(w*dpr); fallbackCanvas.height=Math.round(h*dpr);
+  fallbackCanvas.style.width=w+"px"; fallbackCanvas.style.height=h+"px";
+  const x=fallbackCanvas.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
+  x.fillStyle="#17191F";x.fillRect(0,0,w,h);
+  const data=fallbackCandles.slice(-100);
+  if(!data.length){x.fillStyle="#91a0b4";x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
+  const vals=[...data.map(v=>+v.low),...data.map(v=>+v.high)],lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,Math.abs(hi)*.001,1e-8);
+  const top=18,bottom=h-28,left=12,right=w-76,y=v=>bottom-((+v-(lo-span*.06))/(span*1.12))*(bottom-top);
+  x.strokeStyle="#293548";x.fillStyle="#91a0b4";x.font="10px sans-serif";
+  for(let i=0;i<=4;i++){const gy=top+(bottom-top)*i/4;x.beginPath();x.moveTo(left,gy);x.lineTo(right,gy);x.stroke();x.fillText(format(hi+span*.06-span*1.12*i/4),right+7,gy+3);}
+  const slot=(right-left)/data.length,bw=Math.max(2,Math.min(9,slot*.62));
+  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#48d9a5":"#ff6978";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
+  const line=(points,color,visible)=>{if(!visible||!points.length)return;const map=new Map(points.map(v=>[String(v.time),+v.value]));x.strokeStyle=color;x.lineWidth=1.7;x.beginPath();let started=false;data.forEach((v,i)=>{const val=map.get(String(v.time));if(!Number.isFinite(val))return;const px=left+slot*(i+.5),py=y(val);if(!started){x.moveTo(px,py);started=true;}else x.lineTo(px,py);});if(started)x.stroke();};
+  line(fallbackEMA20,"#f5c451",fallbackEMA20Visible);line(fallbackEMA50,"#54a8ff",fallbackEMA50Visible);
+}
 
 function setStatus(message, isError = false) {
   const element = byId("error");
@@ -36,8 +57,16 @@ function addDefinitionRow(list, label, value) {
 function initChart() {
   const element = byId("chart");
   if (!window.LightweightCharts) {
-    byId("chart-state").textContent = message("Chart library unavailable");
-    return;
+    element.replaceChildren(); fallbackCanvas=document.createElement("canvas");
+    fallbackCanvas.className="chart-fallback-canvas";fallbackCanvas.setAttribute("role","img");
+    fallbackCanvas.setAttribute("aria-label","Candlestick price chart");fallbackCanvas.style.display="block";element.append(fallbackCanvas);
+    candleSeries={setData(data){fallbackCandles=Array.isArray(data)?data:[];drawFallbackChart();}};
+    ema20Series={setData(data){fallbackEMA20=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA20Visible=o.visible;drawFallbackChart();}};
+    ema50Series={setData(data){fallbackEMA50=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA50Visible=o.visible;drawFallbackChart();}};
+    chart={timeScale(){return{setVisibleLogicalRange(){drawFallbackChart();},fitContent(){drawFallbackChart();}};},applyOptions(){drawFallbackChart();}};
+    byId("chart-state").textContent=message("Built-in chart mode");
+    if("ResizeObserver" in window){resizeObserver=new ResizeObserver(drawFallbackChart);resizeObserver.observe(element);}else window.addEventListener("resize",drawFallbackChart);
+    drawFallbackChart();return;
   }
   chart = window.LightweightCharts.createChart(element, {
     width: element.clientWidth,
