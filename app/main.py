@@ -930,7 +930,7 @@ def _read_news_feed(source: str, feed_url: str) -> list[dict]:
         link = (link or "").strip()
         if not title or not link.startswith("https://"):
             continue
-        summary_node = fields.get("description") or fields.get("summary") or fields.get("content")
+        summary_node = next((fields.get(key) for key in ("description", "summary", "content") if fields.get(key) is not None), None)
         summary = _news_text("".join(summary_node.itertext()) if summary_node is not None else "", 320)
         date_node = fields.get("pubdate") or fields.get("published") or fields.get("updated")
         published = date_node.text.strip() if date_node is not None and date_node.text else ""
