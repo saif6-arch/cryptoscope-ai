@@ -190,3 +190,38 @@ def test_order_rate_limit_is_per_user(client, monkeypatch):
         )
         statuses.append(response.status_code)
     assert statuses == [200, 200, 200, 200, 200, 429]
+
+
+def test_order_intent_reconciliation_queries_exchange_and_is_user_scoped(client, monkeypatch):
+    register(client)
+    calls = []
+
+    def fake_signed_request(method, path, api_key, api_secret, params=None):
+        calls.append((method, path, params))
+        if path == "/api/v3/account":
+            return {"balances": [], "canTrade": True, "canWithdraw": False}
+        if path == "/api/v3/order":
+            return {
+                "orderId": 67890, "status": "FILLED", "symbol": params["symbol"],
+                "side": "BUY", "type": "MARKET", "origQty": "0.001",
+                "executedQty": "0.001", "price": "0",
+            }
+        raise AssertionError("Unexpected exchange request")
+
+    monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
+    client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    submitted = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers={**headers(), "Idempotency-Key": "reconcile-order-0001"},
+    )
+    assert submitted.status_code == 200
+    checked = client.get("/api/exchanges/binance/order-intents/reconcile-order-0001")
+    assert checked.status_code == 200
+    assert checked.json()["status"] == "FILLED"
+    assert calls[-1][0:2] == ("GET", "/api/v3/order")
+    assert calls[-1][2]["origClientOrderId"] == submitted.json()["client_order_id"]
