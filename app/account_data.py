@@ -60,7 +60,14 @@ def put_account_data(
     _origin: Annotated[None, Depends(_require_allowed_origin)],
 ):
     namespace = _namespace(namespace)
-    serialized = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    if namespace in {"alerts", "portfolio"} and not isinstance(body.payload, list):
+        raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
+    if namespace == "preferences" and not isinstance(body.payload, dict):
+        raise HTTPException(status_code=422, detail="Preferences must be a JSON object")
+    try:
+        serialized = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Saved data must contain valid JSON values") from exc
     if len(serialized.encode("utf-8")) > MAX_PAYLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Saved data exceeds the 64 KB limit")
     now = datetime.now(timezone.utc).isoformat()
