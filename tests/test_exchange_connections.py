@@ -32,7 +32,7 @@ def register(client):
 
 def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
     register(client)
-    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": []})
+    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": False})
     response = client.post(
         "/api/exchanges/binance/connect",
         json={"api_key": "A" * 32, "api_secret": "S" * 48},
@@ -72,7 +72,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     def fake_signed_request(method, path, api_key, api_secret, params=None):
         calls.append((method, path, params))
         if path == "/api/v3/account":
-            return {"balances": []}
+            return {"balances": [], "canTrade": True, "canWithdraw": False}
         return {
             "orderId": 12345,
             "status": "NEW",
