@@ -256,3 +256,21 @@ tbody tr:hover{background:#211B10}
   #six-assets-grid .six-asset-card{padding:7px!important}
   #six-assets-grid .six-asset-price{font-size:12px!important}
 }
+
+
+/* Tighter mobile watchlist cards and coin marks for narrow phone screens. */
+@media(max-width:680px){
+  #six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  #six-assets-grid .six-asset-card{min-height:0!important;padding:8px!important;gap:5px!important}
+  #six-assets-grid .six-asset-symbol{width:25px!important;height:25px!important;min-width:25px!important;max-width:25px!important;min-height:25px!important;max-height:25px!important;flex-basis:25px!important}
+  #six-assets-grid .six-asset-symbol img{width:21px!important;height:21px!important;max-width:21px!important;max-height:21px!important}
+  #six-assets-grid .six-asset-name{font-size:9px!important}
+  #six-assets-grid .six-asset-pair{font-size:8px!important}
+  #six-assets-grid .six-asset-price{font-size:clamp(11px,3vw,13px)!important;line-height:1.2!important}
+  #six-assets-grid .six-asset-change{font-size:9px!important}
+  #six-assets-grid .six-asset-period{font-size:7px!important}
+}
+@media(max-width:380px){
+  #six-assets-grid .six-asset-card{padding:7px!important}
+  #six-assets-grid .six-asset-price{font-size:11px!important}
+}
