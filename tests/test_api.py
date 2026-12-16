@@ -508,3 +508,23 @@ def test_backtest_rejects_unknown_exchange():
     response = client.get("/api/backtest", params={"exchange": "unknown"})
     assert response.status_code == 400
     assert response.json()["detail"] == "Unsupported exchange"
+
+def test_opportunity_scan_uses_selected_exchange(monkeypatch, tmp_path):
+    requested = {}
+
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        requested["exchange"] = exchange
+        return raw_klines()
+
+    monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "opportunities.sqlite3"))
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.post(
+        "/api/opportunities/scan",
+        params={"symbols": "BTCUSDT", "interval": "1h", "exchange": "okx"},
+    )
+    assert response.status_code == 200
+    assert requested["exchange"] == "okx"
+    assert response.json()["exchange"] == "okx"
+    assert response.json()["market"] == "spot"
+    assert isinstance(response.json()["failures"], list)
+
