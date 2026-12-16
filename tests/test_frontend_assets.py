@@ -61,8 +61,8 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
     index = INDEX.read_text(encoding="utf-8")
     strategy = STRATEGY.read_text(encoding="utf-8")
-    index_version = re.search(r"/static/style\\.css\\?v=[^\"']+", index)
-    strategy_version = re.search(r"/static/style\\.css\\?v=[^\"']+", strategy)
+    index_version = re.search(r"/static/style\.css\?v=[^\"']+", index)
+    strategy_version = re.search(r"/static/style\.css\?v=[^\"']+", strategy)
     assert index_version and strategy_version
     assert index_version.group(0) == strategy_version.group(0)
     assert "<style" not in strategy.lower()
@@ -102,7 +102,7 @@ def test_each_page_uses_the_module_loader_and_only_declared_feature_modules():
     assert "pages/market-intelligence.js" in loader
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert re.search(r"/static/app\\.js\\?v=[^\"']+", source)
+        assert re.search(r"/static/app\.js\?v=[^\"']+", source)
         assert "/static/js/pages/" not in source
     for module in JS_MODULES:
         assert module.read_text(encoding="utf-8").strip(), module
