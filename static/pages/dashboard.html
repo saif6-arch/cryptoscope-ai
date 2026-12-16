@@ -3,16 +3,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>
+    (function () {
+      try {
+        var lang = localStorage.getItem("cryptoscope-language") === "ar" ? "ar" : "en";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      } catch (_) {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+      }
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090C">
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Dashboard</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261216-coin-layout2">
+  <link rel="stylesheet" href="/static/style.css?v=20261216-rtl-stable1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261216-modules3"></script>
+  <script defer src="/static/app.js?v=20261216-modules9"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -179,6 +191,38 @@
             <span class="muted">Volatility-based context</span>
           </article>
         </div>
+      </section>
+<section class="section-block" id="market-pulse">
+        <div class="section-title"><div><p class="eyebrow">LIVE MARKET BREADTH</p><h2>Market Pulse</h2></div><span id="market-pulse-asof" class="section-caption">Loading market context…</span></div>
+        <div class="metric-grid market-pulse-grid">
+          <article class="panel metric-card"><p class="eyebrow">ADVANCING MARKETS</p><h3 id="pulse-advancing">—</h3><span class="muted">USDT pairs up over 24h</span></article>
+          <article class="panel metric-card"><p class="eyebrow">DECLINING MARKETS</p><h3 id="pulse-declining">—</h3><span class="muted">USDT pairs down over 24h</span></article>
+          <article class="panel metric-card"><p class="eyebrow">AVERAGE 24H CHANGE</p><h3 id="pulse-average">—</h3><span id="pulse-volume" class="muted">Across listed USDT pairs</span></article>
+        </div>
+        <p id="market-pulse-summary" class="muted section-description" aria-live="polite">Calculating live market breadth…</p>
+      </section>
+      <section class="section-block" id="market-news">
+        <article class="panel section-panel news-panel">
+          <div class="section-heading"><div><p class="eyebrow">CRYPTO MARKET HEADLINES</p><h2>Market News</h2></div><button id="news-refresh" class="secondary-button" type="button">Refresh news</button></div>
+          <p class="muted section-description">Recent headlines from public publisher RSS feeds. Open the original source to read the full story.</p>
+          <p id="news-status" class="muted" role="status" aria-live="polite">Loading market news…</p>
+          <div id="market-news-list" class="market-news-list" aria-live="polite"></div>
+          <p class="muted news-disclaimer">Headlines are provided by their publishers. CryptoScope does not verify every claim or provide investment recommendations based on news.</p>
+        </article>
+      </section>
+      <section class="section-block" id="dashboard-chart">
+        <div class="section-title"><div><p class="eyebrow">PRICE STRUCTURE</p><h2>Market Chart</h2></div><span class="section-caption">Selected pair · Current timeframe</span></div>
+        <article class="panel section-panel chart-panel">
+          <div class="section-heading"><div><p class="eyebrow">CANDLESTICK ANALYSIS</p><h3>Price Action</h3></div><span id="chart-state" class="muted">Candlestick chart</span></div>
+          <div class="chart-toolbar"><div class="chart-indicator-tools"><button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button><button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button></div><button type="button" class="chart-tool" id="chart-fit">Fit chart</button></div>
+          <div id="chart" role="img" aria-label="Candlestick price chart"></div>
+        </article>
+        <div class="detail-grid">
+          <article class="panel section-panel"><p class="eyebrow">MOMENTUM &amp; TREND</p><h3>Technical Indicators</h3><dl id="indicators" class="data-list"><div><dt>Waiting for data</dt><dd>—</dd></div></dl></article>
+          <article class="panel section-panel"><p class="eyebrow">PRICE LEVELS</p><h3>Key Market Levels</h3><dl id="levels" class="data-list"><div><dt>Support</dt><dd>—</dd></div><div><dt>Resistance</dt><dd>—</dd></div></dl></article>
+        </div>
+        <article class="panel section-panel" style="margin-top:14px"><p class="eyebrow">SIGNAL EXPLANATION</p><h3>Why the model sees this setup</h3><ul id="reasons" class="reason-list"><li>Waiting for market analysis…</li></ul></article>
+        <article class="panel section-panel" style="margin-top:14px"><div class="section-heading"><div><p class="eyebrow">CONFLUENCE MODEL</p><h3>Technical Evidence</h3></div><span id="model-context" class="muted">Weighted technical context</span></div><div id="confluence-grid" class="confluence-grid"></div><div id="market-context" class="context-strip"></div></article>
       </section>
 <section class="section-block" id="strategy-intelligence">
         <div class="section-title">

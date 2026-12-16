@@ -220,6 +220,7 @@ function applyLanguage(lang) {
   localStorage.setItem("cryptoscope-language", lang);
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  if (typeof applySidebarLanguage === "function") applySidebarLanguage(lang);
   Object.entries(uiTranslations[lang]).forEach(([selector, value]) => {
     const element = document.querySelector(selector);
     if (element) element.innerHTML = value;
@@ -235,3 +236,40 @@ function applyLanguage(lang) {
   if (byId("strategy-cards") && typeof renderStrategyAnalysis === "function") renderStrategyAnalysis(latestStrategyAnalysis);
 }
 
+
+
+/* Translate every shared sidebar item consistently on every page. */
+function applySidebarLanguage(lang) {
+  const ar = lang === "ar";
+  const labels = {
+    "/dashboard": ["نظرة عامة على السوق", "Market Overview"],
+    "/analysis": ["تحليل الأصول", "Asset Intelligence"],
+    "/global-market": ["سوق العملات العالمي", "Global Crypto Market"],
+    "/scanner": ["ماسح الأسواق الذكي", "Smart Scanner"],
+    "/opportunities": ["فرص التداول المباشرة", "Live Opportunities"],
+    "/market-breadth": ["اتساع السوق", "Market Breadth"],
+    "/signals": ["الإشارات وتوافق الأدلة", "Signals & Confluence"],
+    "/derivatives": ["المشتقات", "Derivatives"],
+    "/alerts": ["التنبيهات الذكية", "Smart Alerts"],
+    "/portfolio": ["المحفظة", "Portfolio"],
+    "/strategy-lab": ["مختبر الاستراتيجيات", "Strategy Lab"],
+    "/workspace": ["مساحة العمل الاحترافية", "Professional Workspace"]
+  };
+  document.querySelectorAll("#primary-sidebar .nav-link").forEach((link) => {
+    const pair = labels[new URL(link.href, location.href).pathname];
+    if (!pair) return;
+    const icon = link.querySelector("span");
+    const label = document.createTextNode(" " + pair[ar ? 0 : 1]);
+    link.replaceChildren(...(icon ? [icon, label] : [label]));
+  });
+  const sectionLabels = document.querySelectorAll("#primary-sidebar .sidebar-label");
+  if (sectionLabels[0]) sectionLabels[0].textContent = ar ? "مساحة العمل" : "WORKSPACE";
+  if (sectionLabels[1]) sectionLabels[1].textContent = ar ? "الذكاء المتقدم" : "INTELLIGENCE";
+  const status = document.querySelector("#primary-sidebar .system-status");
+  if (status) {
+    const dot = status.querySelector(".status-dot");
+    status.replaceChildren(...(dot ? [dot, document.createTextNode(ar ? " محرك التحليل جاهز" : " Analysis engine ready")] : [document.createTextNode(ar ? "محرك التحليل جاهز" : "Analysis engine ready")]));
+  }
+  const nav = document.querySelector("#primary-sidebar nav[aria-label]");
+  if (nav) nav.setAttribute("aria-label", ar ? "القائمة الرئيسية" : "Main navigation");
+}
