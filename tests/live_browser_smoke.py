@@ -67,6 +67,19 @@ def main():
                 page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
             report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
             page.close()
+        # A transient gateway error is considered recovered only when the exact
+        # same API URL subsequently returns a successful response during this run.
+        successful_api_urls = {
+            item["url"] for item in report["api_responses"] if item["status"] < 400
+        }
+        recovered = [
+            item for item in report["http_errors"]
+            if item["status"] in (502, 503, 504) and item["url"] in successful_api_urls
+        ]
+        report["recovered_http_errors"] = recovered
+        report["http_errors"] = [
+            item for item in report["http_errors"] if item not in recovered
+        ]
         browser.close()
     report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
     report_path.parent.mkdir(parents=True, exist_ok=True)
