@@ -57,15 +57,21 @@ jobs:
           exit "$result"
 
       - name: Test the configured lon-two Enzonic service without deploying
-        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        if: github.ref == 'refs/heads/feat/multipage-architecture' || github.ref == 'refs/heads/fix/enzonic-unknown-build-identity'
         run: |
           set +e
           python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" --allow-unknown > test-reports/lon-two-build-identity.json 2>&1
           identity_result=$?
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
-          cat test-reports/lon-two-build-identity.json
-          if [ "$identity_result" -ne 0 ]; then
-            echo "Enzonic reports a different commit or its build endpoint is unavailable; refusing to continue."
+          if [ "$identity_result" -eq 1 ]; then
+            cat test-reports/lon-two-build-identity.json
+            echo "Enzonic reports a different commit or the build identity endpoint could not be read; refusing to report live diagnostics as successful."
+            exit 1
+          elif [ "$identity_result" -eq 2 ]; then
+            cat test-reports/lon-two-build-identity.json
+            echo "Enzonic build SHA is unavailable; continuing with direct read-only runtime checks, but commit identity remains UNVERIFIED."
+          elif [ "$identity_result" -ne 0 ]; then
+            echo "Unexpected build identity checker exit code: $identity_result"
             exit "$identity_result"
           fi
           python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30
@@ -85,7 +91,7 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Run Chromium against the configured lon-two Enzonic service
-        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        if: github.ref == 'refs/heads/feat/multipage-architecture' || github.ref == 'refs/heads/fix/enzonic-unknown-build-identity'
         env:
           CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
