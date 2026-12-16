@@ -98,8 +98,12 @@ def _mfa_cipher() -> Fernet:
     try: return Fernet(key.encode("ascii"))
     except (ValueError, UnicodeEncodeError) as exc: raise HTTPException(status_code=503, detail="MFA encryption key is invalid") from exc
 
+def _totp_counter_now() -> int:
+    return int(datetime.now(timezone.utc).timestamp()) // 30
+
+
 def _totp_code(secret: str, at: int | None = None) -> str:
-    counter = int((at if at is not None else int(datetime.now(timezone.utc).timestamp())) // 30)
+    counter = int(at // 30) if at is not None else _totp_counter_now()
     key = base64.b32decode(secret.upper() + "=" * ((8 - len(secret) % 8) % 8))
     digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
     offset = digest[-1] & 0x0F
@@ -108,7 +112,7 @@ def _totp_code(secret: str, at: int | None = None) -> str:
 
 def _matching_totp_counter(secret: str, code: str | None) -> int | None:
     if not code or not re.fullmatch(r"\d{6}", code): return None
-    current = int(datetime.now(timezone.utc).timestamp()) // 30
+    current = _totp_counter_now()
     for counter in (current - 1, current, current + 1):
         expected = _totp_code(secret, counter * 30)
         if hmac.compare_digest(expected, code):
