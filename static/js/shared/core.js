@@ -28,7 +28,7 @@ function drawFallbackChart() {
   x.strokeStyle="#34302A";x.fillStyle="#A6A19A";x.font="10px sans-serif";
   for(let i=0;i<=4;i++){const gy=top+(bottom-top)*i/4;x.beginPath();x.moveTo(left,gy);x.lineTo(right,gy);x.stroke();x.fillText(format(hi+span*.06-span*1.12*i/4),right+7,gy+3);}
   const slot=(right-left)/data.length,bw=Math.max(2,Math.min(9,slot*.62));
-  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#D6A84B":"#F0444F";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
+  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#26A69A":"#EF5350";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
   const line=(points,color,visible)=>{if(!visible||!points.length)return;const map=new Map(points.map(v=>[String(v.time),+v.value]));x.strokeStyle=color;x.lineWidth=1.7;x.beginPath();let started=false;data.forEach((v,i)=>{const val=map.get(String(v.time));if(!Number.isFinite(val))return;const px=left+slot*(i+.5),py=y(val);if(!started){x.moveTo(px,py);started=true;}else x.lineTo(px,py);});if(started)x.stroke();};
   line(fallbackEMA20,"#2962FF",fallbackEMA20Visible);line(fallbackEMA50,"#FF6D00",fallbackEMA50Visible);
 }
