@@ -93,6 +93,50 @@
     if (!response.ok) throw new Error(data && data.detail ? data.detail : copy().error);
     return data;
   }
+  const ACCOUNT_DATA_KEYS = {
+    alerts: "cryptoscope-smart-alerts",
+    portfolio: "cryptoscope-virtual-portfolio-v1"
+  };
+  const lastSavedAccountData = new Map();
+  async function saveAccountData(namespace, payload) {
+    if (!currentUser || !Object.prototype.hasOwnProperty.call(ACCOUNT_DATA_KEYS, namespace)) return;
+    const serialized = JSON.stringify(payload);
+    if (lastSavedAccountData.get(namespace) === serialized) return;
+    lastSavedAccountData.set(namespace, serialized);
+    try {
+      await request("/api/account/data/" + namespace, {
+        method: "PUT",
+        headers: {"Accept":"application/json","Content-Type":"application/json"},
+        body: JSON.stringify({payload})
+      });
+    } catch (error) {
+      lastSavedAccountData.delete(namespace);
+      console.warn("Could not sync saved account data:", namespace, error);
+    }
+  }
+  async function syncAccountData() {
+    if (!currentUser) return;
+    for (const [namespace, storageKey] of Object.entries(ACCOUNT_DATA_KEYS)) {
+      const remote = await request("/api/account/data/" + namespace);
+      if (remote.payload === null) {
+        let local = null;
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw !== null) local = JSON.parse(raw);
+        } catch (_) {}
+        if (local !== null) await saveAccountData(namespace, local);
+        continue;
+      }
+      const serialized = JSON.stringify(remote.payload);
+      lastSavedAccountData.set(namespace, serialized);
+      localStorage.setItem(storageKey, serialized);
+      window.dispatchEvent(new CustomEvent("cryptoscope:account-data-loaded", {
+        detail: {namespace, payload: remote.payload}
+      }));
+    }
+  }
+  window.CryptoScopeAccountData = {save: saveAccountData};
+
   async function loadGoogleStatus() {
     try { const result = await request("/api/auth/google/status"); googleReady = !!result.configured; }
     catch (_) { googleReady = false; }
@@ -103,6 +147,10 @@
     catch (_) { currentUser = null; }
     await loadGoogleStatus();
     render();
+    if (currentUser) {
+      try { await syncAccountData(); }
+      catch (error) { setStatus(error.message || copy().error, true); }
+    }
   }
   function render() {
     const t = copy();
@@ -116,7 +164,7 @@
       const note = document.createElement("p"); note.className = "cs-account-note"; note.textContent = t.welcome;
       const logout = button(t.logout, "cs-account-submit", async () => {
         logout.disabled = true;
-        try { await request("/api/auth/logout", {method:"POST"}); currentUser = null; render(); setStatus(""); }
+        try { await request("/api/auth/logout", {method:"POST"}); currentUser = null; lastSavedAccountData.clear(); render(); setStatus(""); }
         catch (error) { setStatus(error.message, true); logout.disabled = false; }
       });
       panel.append(greeting, plan, note, logout); body.append(panel); return;
