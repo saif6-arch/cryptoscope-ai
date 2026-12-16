@@ -24,7 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .auth import _current_user, _require_allowed_origin
+from .auth import _current_user, _require_allowed_origin, require_mfa_for_user
 from .database import database, initialize_database
 
 router = APIRouter(prefix="/api/exchanges/binance", tags=["exchange connections"])
@@ -39,6 +39,7 @@ class ConnectRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     api_key: str = Field(min_length=16, max_length=128)
     api_secret: str = Field(min_length=16, max_length=256)
+    mfa_code: str = Field(pattern=r"^\d{6}$")
 
 
 class OrderRequest(BaseModel):
@@ -49,6 +50,7 @@ class OrderRequest(BaseModel):
     quantity: str = Field(min_length=1, max_length=32)
     price: str | None = Field(default=None, max_length=32)
     confirm: bool
+    mfa_code: str = Field(pattern=r"^\d{6}$")
 
 
 def _now() -> str:
@@ -141,6 +143,7 @@ def connect(
     user: Annotated[dict, Depends(_current_user)],
     _origin: Annotated[None, Depends(_require_allowed_origin)],
 ):
+    require_mfa_for_user(user["id"], body.mfa_code)
     if not API_KEY_RE.fullmatch(body.api_key) or len(body.api_secret) < 16:
         raise HTTPException(status_code=422, detail="Invalid Binance API credential format")
     cipher = _cipher()
@@ -195,6 +198,7 @@ def account(user: Annotated[dict, Depends(_current_user)]):
 
 @router.post("/orders")
 def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_current_user)], _origin: Annotated[None, Depends(_require_allowed_origin)], idempotency_key: Annotated[str, Header(alias="Idempotency-Key")]):
+    require_mfa_for_user(user["id"], body.mfa_code)
     if body.confirm is not True:
         raise HTTPException(status_code=400, detail="Explicit order confirmation is required")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", idempotency_key):
