@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, "deploy-prep", "feat/**"]
+    branches: [main, "deploy-prep", "feat/**", "fix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feat/**"]
 
 permissions:
   contents: read

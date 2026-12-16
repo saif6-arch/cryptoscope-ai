@@ -18,7 +18,15 @@ def test_build_version_reports_commit_and_static_page_readiness(monkeypatch):
 
 
 def test_build_version_does_not_expose_environment_values(monkeypatch):
-    monkeypatch.delenv("CRYPTOSCOPE_BUILD_COMMIT", raising=False)
+    for name in (
+        "CRYPTOSCOPE_BUILD_COMMIT",
+        "GIT_COMMIT",
+        "SOURCE_COMMIT",
+        "SOURCE_VERSION",
+        "COMMIT_SHA",
+        "GITHUB_SHA",
+    ):
+        monkeypatch.delenv(name, raising=False)
     response = client.get("/api/build/version")
     assert response.status_code == 200
     payload = response.json()
