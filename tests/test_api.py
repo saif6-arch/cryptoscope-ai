@@ -24,6 +24,28 @@ def test_health_endpoint():
     assert response.json()["status"] == "ok"
 
 
+def test_build_version_reports_commit_from_standard_environment(monkeypatch):
+    names = (
+        "CRYPTOSCOPE_BUILD_COMMIT",
+        "GIT_COMMIT",
+        "SOURCE_COMMIT",
+        "SOURCE_VERSION",
+        "COMMIT_SHA",
+        "GITHUB_SHA",
+    )
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setenv("SOURCE_COMMIT", "source-commit-sha")
+    response = client.get("/api/build/version")
+    assert response.status_code == 200
+    assert response.json()["commit"] == "source-commit-sha"
+
+    monkeypatch.setenv("CRYPTOSCOPE_BUILD_COMMIT", "explicit-build-sha")
+    response = client.get("/api/build/version")
+    assert response.json()["commit"] == "explicit-build-sha"
+
+
 def test_home_works_independent_of_current_directory():
     response = client.get("/")
     assert response.status_code == 200
