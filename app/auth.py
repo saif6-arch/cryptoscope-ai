@@ -43,7 +43,7 @@ def _verify_password(password: str, encoded: str) -> bool:
 DUMMY_PASSWORD_HASH = _hash_password("constant-time-placeholder-password")
 
 def _allowed_origins() -> set[str]:
-    configured = os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io")
+    configured = os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io,https://cryptoscope-ai.enzonic.dev")
     return {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
 
 def _require_allowed_origin(origin: str | None = Header(default=None, alias="Origin")) -> None:
