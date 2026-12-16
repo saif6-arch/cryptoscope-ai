@@ -133,12 +133,12 @@ function renderDashboardNews(items) {
     link.href = item.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
+    link.textContent = (ar ? item.titleAr : item.title) || item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
     card.append(meta, link);
     if (item.summary) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
-      summary.textContent = item.summary;
+      summary.textContent = ar ? item.summaryAr : item.summary;
       card.append(summary);
       const expand = document.createElement("button");
       expand.type = "button";
@@ -161,7 +161,7 @@ async function loadDashboardNews() {
   if (button) button.disabled = true;
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
   try {
-    const data = await fetchJson(apiUrl("/api/news?limit=12"));
+    const data = await fetchJson(apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`));
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
