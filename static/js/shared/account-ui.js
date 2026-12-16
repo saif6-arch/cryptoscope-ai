@@ -22,7 +22,7 @@
     symbol:"زوج التداول", side:"الاتجاه", buy:"شراء", sell:"بيع", orderType:"نوع الأمر",
     market:"سوق", limit:"محدد", quantity:"الكمية", price:"السعر", confirmOrder:"أؤكد إرسال هذا الأمر التجريبي",
     sendOrder:"إرسال أمر تجريبي", orderAccepted:"قبلت Binance الأمر التجريبي", orderUncertain:"حالة الأمر غير مؤكدة؛ راجع سجل Testnet قبل أي محاولة أخرى.",
-    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم."
+    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر"
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
@@ -40,7 +40,7 @@
     symbol:"Trading pair", side:"Side", buy:"Buy", sell:"Sell", orderType:"Order type",
     market:"Market", limit:"Limit", quantity:"Quantity", price:"Price", confirmOrder:"I confirm this test order",
     sendOrder:"Submit test order", orderAccepted:"Binance accepted the Testnet order", orderUncertain:"Order status is uncertain; check Testnet order history before any retry.",
-    noWithdraw:"Withdrawal permission is neither requested nor used."
+    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status"
   };
   const style = document.createElement("style");
   style.id = "cs-account-styles";
@@ -268,6 +268,22 @@
     const send = document.createElement("button"); send.type="submit"; send.className="cs-account-submit"; send.textContent=t.sendOrder;
     orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label, confirmLabel, send);
     let pendingOrderKey = null;
+    const reconcile = action(t.checkOrder, async () => {
+      if (!pendingOrderKey) return;
+      reconcile.disabled = true;
+      try {
+        const result = await request("/api/exchanges/binance/order-intents/" + encodeURIComponent(pendingOrderKey));
+        state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
+        state.dataset.error = "false";
+        pendingOrderKey = null;
+        reconcile.hidden = true;
+      } catch (error) {
+        state.textContent = error.message || t.orderUncertain;
+        state.dataset.error = "true";
+      }
+      reconcile.disabled = false;
+    });
+    reconcile.hidden = true;
     orderForm.addEventListener("submit", async (event) => {
       event.preventDefault(); send.disabled=true; state.textContent=t.loading;
       try {
@@ -280,8 +296,9 @@
         });
         state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
         pendingOrderKey = null;
+        reconcile.hidden = true;
         state.dataset.error = "false";
-      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; }
+      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; reconcile.hidden = !pendingOrderKey; }
       send.disabled=false;
     });
     const disconnect = action(t.disconnectExchange, async () => {
@@ -290,7 +307,7 @@
       try { await request("/api/exchanges/binance/disconnect", {method:"DELETE"}); section.replaceWith(await buildExchangePanel(panel,t)); }
       catch (error) { state.textContent=error.message || t.error; state.dataset.error="true"; disconnect.disabled=false; }
     });
-    section.append(state, refresh, balanceBox, orderForm, disconnect);
+    section.append(state, refresh, balanceBox, orderForm, reconcile, disconnect);
     return section;
   }
   async function buildExchangePanel(panel, t) {
