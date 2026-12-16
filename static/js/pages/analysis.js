@@ -543,7 +543,7 @@ async function analyzeMarket() {
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500" });
+    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200" });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
