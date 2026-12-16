@@ -92,7 +92,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
     client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     denied = client.post(
@@ -119,7 +119,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
 
     duplicate = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert duplicate.status_code == 200
@@ -128,7 +128,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
 
     reused = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "ETHUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "ETHUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert reused.status_code == 409
@@ -140,12 +140,12 @@ def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monke
     monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": False})
     client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     invalid = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "-1", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "-1", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "order-key-00000002"},
     )
     assert invalid.status_code == 422
@@ -164,7 +164,7 @@ def test_connection_rejects_account_without_spot_trading_permission(client, monk
     )
     response = client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     assert response.status_code == 403
@@ -189,14 +189,14 @@ def test_order_rate_limit_is_per_user(client, monkeypatch):
     monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
     client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     statuses = []
     for index in range(6):
         response = client.post(
             "/api/exchanges/binance/orders",
-            json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+            json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
             headers={**headers(), "Idempotency-Key": "rate-limit-key-{:08d}".format(index)},
         )
         statuses.append(response.status_code)
@@ -224,12 +224,12 @@ def test_order_intent_reconciliation_queries_exchange_and_is_user_scoped(client,
     monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
     client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     submitted = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "reconcile-order-0001"},
     )
     assert submitted.status_code == 200
@@ -251,12 +251,12 @@ def test_disconnect_blocked_until_uncertain_order_is_reconciled(client, monkeypa
     monkeypatch.setattr(exchange_connections, "_signed_request", uncertain_exchange)
     client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     submitted = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "uncertain-order-001"},
     )
     assert submitted.status_code == 502
@@ -297,7 +297,7 @@ def test_exchange_credentials_and_orders_are_isolated_between_users(client, monk
     monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
     connected = client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     assert connected.status_code == 200
