@@ -1,0 +1,92 @@
+name: Deploy CryptoScope to Enzonic server
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/multipage-architecture
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cryptoscope-enzonic-sftp-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout pushed project version
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Install SFTP client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-client sshpass
+
+      - name: Validate required secrets
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SFTP_HOST SFTP_PORT SFTP_USERNAME SSHPASS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required repository secret: ${name/SSHPASS/SFTP_PASSWORD}"
+              exit 1
+            fi
+          done
+
+      - name: Upload application and static assets to the new server
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -f app/main.py
+          test -d static/pages
+          sshpass -e sftp \
+            -oBatchMode=no \
+            -oStrictHostKeyChecking=accept-new \
+            -oConnectTimeout=15 \
+            -P "$SFTP_PORT" \
+            -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
+          pwd
+          put -r app
+          put -r static
+          put requirements.txt
+          bye
+          SFTP_COMMANDS
+
+      - name: Verify uploaded application entry point
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/enzonic-verify
+          sshpass -e sftp \
+            -oBatchMode=no \
+            -oStrictHostKeyChecking=accept-new \
+            -oConnectTimeout=15 \
+            -P "$SFTP_PORT" \
+            -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
+          get app/main.py /tmp/enzonic-verify/main.py
+          bye
+          SFTP_COMMANDS
+          echo "Repository entry point:"
+          sha256sum app/main.py
+          echo "Remote entry point:"
+          sha256sum /tmp/enzonic-verify/main.py
+          cmp -s app/main.py /tmp/enzonic-verify/main.py
+          echo "Verified: remote app/main.py exactly matches this GitHub commit."
