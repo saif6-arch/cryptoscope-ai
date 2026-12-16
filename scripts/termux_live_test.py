@@ -86,6 +86,8 @@ def main():
  if not a.skip_exchanges:
   for name,(env,default,path) in SOURCES.items():
    origin=os.getenv(env,default).rstrip("/");r=request(origin+path);d=decode(r.pop("body",b""))
+   if r.get("http_status") in (403, 451):
+    r.update(status="BLOCKED",error="PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER")
    valid=isinstance(d,dict) and (("symbol" in d and "lastPrice" in d) if name.startswith("binance") else (d.get("retCode")==0 and bool((d.get("result") or {}).get("list")) if name=="bybit" else d.get("code")=="0" and bool(d.get("data"))))
    if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
    r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
@@ -114,7 +116,11 @@ def main():
  report["sections"]["feature_payload_checks"]=features
  allrows=apirows+sources+pages+[h]+([chart] if chart else [])+features
  counts={s:sum(x.get("status")==s for x in allrows) for s in ("PASS","FAIL","BLOCKED")}
- report["summary"]={"pass":counts["PASS"],"fail":counts["FAIL"],"blocked_or_unavailable":counts["BLOCKED"],"api_pass":sum(x["status"]=="PASS" for x in apirows),"api_total":len(apirows),"feature_pass":sum(x["status"]=="PASS" for x in features),"feature_total":len(features),"overall":"PASS" if counts["FAIL"]==0 and counts["BLOCKED"]==0 and all(x["status"]=="PASS" for x in features) else "INCOMPLETE_OR_FAILED"}
+ required_sources=[x for x in sources if x.get("test_type")=="app_adapter" or x.get("status")!="BLOCKED"]
+ required_checks=apirows+pages+[h]+features+required_sources+([chart] if chart else [])
+ application_pass=all(x.get("status")=="PASS" for x in required_checks)
+ overall="PASS" if application_pass else "INCOMPLETE_OR_FAILED"
+ report["summary"]={"pass":counts["PASS"],"fail":counts["FAIL"],"blocked_or_unavailable":counts["BLOCKED"],"api_pass":sum(x["status"]=="PASS" for x in apirows),"api_total":len(apirows),"feature_pass":sum(x["status"]=="PASS" for x in features),"feature_total":len(features),"overall":overall}
  out=Path(os.getenv("CRYPTOSCOPE_REPORT_DIR",str(ROOT/"test-reports")));out.mkdir(parents=True,exist_ok=True);stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S")
  jp=out/("live-test-"+stamp+".json");hp=out/("live-test-"+stamp+".html")
  jp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
