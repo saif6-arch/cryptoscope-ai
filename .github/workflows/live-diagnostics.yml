@@ -2,7 +2,7 @@ name: Live market and deployment diagnostics
 
 on:
   push:
-    branches: ["feat/**"]
+    branches: ["feat/**", "fix/**"]
   workflow_dispatch:
 
 permissions:
