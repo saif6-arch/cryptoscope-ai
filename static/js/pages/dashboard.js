@@ -186,7 +186,7 @@ async function loadDashboardNews() {
   try {
     const data = await fetchJson(apiUrl("/api/news?limit=12"));
     renderDashboardNews(data.items || []);
-    const count = byId("market-news-list").children.length;
+    const count = dashboardNewsItems.length;
     if (status) {
       status.textContent = count
         ? (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`)
