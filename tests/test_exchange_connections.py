@@ -194,6 +194,8 @@ def test_order_rate_limit_is_per_user(client, monkeypatch):
         )
         statuses.append(response.status_code)
     assert statuses == [200, 200, 200, 200, 200, 429]
+    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    assert disconnected.status_code == 204
 
 
 def test_order_intent_reconciliation_queries_exchange_and_is_user_scoped(client, monkeypatch):
@@ -254,3 +256,11 @@ def test_disconnect_blocked_until_uncertain_order_is_reconciled(client, monkeypa
     disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
     assert disconnected.status_code == 409
     assert client.get("/api/exchanges/binance/status").json()["connected"] is True
+
+
+
+def test_sensitive_exchange_responses_are_not_cacheable(client):
+    response = client.get("/api/exchanges/binance/status")
+    assert response.status_code == 401
+    assert response.headers["cache-control"] == "no-store, no-cache, must-revalidate, private"
+    assert response.headers["pragma"] == "no-cache"
