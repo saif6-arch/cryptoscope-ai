@@ -161,7 +161,8 @@ def test_totp_step_up_rejects_replay_of_same_time_step(auth_client):
     enabled = auth_client.post("/api/auth/mfa/enable", json={"code": code}, headers=_headers())
     assert enabled.status_code == 200
     user_id = auth_client.get("/api/auth/me").json()["id"]
-    require_mfa_for_user(user_id, code)
+    step_up_code = _next_totp_code(auth_client, secret)
+    require_mfa_for_user(user_id, step_up_code)
     with pytest.raises(HTTPException) as replay:
-        require_mfa_for_user(user_id, code)
+        require_mfa_for_user(user_id, step_up_code)
     assert replay.value.status_code == 401
