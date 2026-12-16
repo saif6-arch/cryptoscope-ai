@@ -119,7 +119,7 @@ function renderDashboardNews(items) {
   dashboardNewsItems = Array.isArray(items) ? items : [];
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems.slice(0, 4);
+  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems;
   visibleItems.forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
@@ -157,24 +157,10 @@ function renderDashboardNews(items) {
       });
       card.append(expand);
     }
-    if (ar) {
-      const translate = document.createElement("a");
-      translate.className = "news-translate-link";
-      translate.href = "https://translate.google.com/translate?sl=auto&tl=ar&u=" + encodeURIComponent(item.url);
-      translate.target = "_blank";
-      translate.rel = "noopener noreferrer";
-      translate.textContent = "ترجمة الخبر";
-      card.append(translate);
-    }
     list.append(card);
   });
   const more = byId("news-more");
-  if (more) {
-    more.hidden = dashboardNewsItems.length <= 4;
-    more.textContent = dashboardNewsExpanded
-      ? (ar ? "عرض أخبار أقل" : "Show fewer headlines")
-      : (ar ? "عرض المزيد من الأخبار" : "Show more headlines");
-  }
+  if (more) more.hidden = true;
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;
