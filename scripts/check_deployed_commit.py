@@ -14,7 +14,7 @@ def main():
     parser.add_argument(
         "--allow-unknown",
         action="store_true",
-        help="Continue diagnostics when the host does not expose a commit SHA; this does not verify deployment identity.",
+        help="Report a missing build SHA as UNVERIFIED (exit 2), not as a mismatch.",
     )
     args = parser.parse_args()
     url = args.base_url.rstrip("/") + "/api/build/version"
@@ -25,27 +25,31 @@ def main():
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         print(json.dumps({"status": "FAIL", "url": url, "error": str(exc)}))
         return 1
+
     actual = payload.get("commit")
     if actual is None and args.allow_unknown:
-        status = "UNKNOWN"
-        exit_code = 0
-        message = "Host does not expose a build commit; live checks may continue, but deployment identity is unverified."
-    else:
-        status = "PASS" if actual == args.expected_commit else "FAIL"
-        exit_code = 0 if status == "PASS" else 1
-        message = None
+        result = {
+            "status": "UNVERIFIED",
+            "reason": "The deployment exposes no build SHA; runtime checks must establish service health separately.",
+            "expected_commit": args.expected_commit,
+            "actual_commit": None,
+            "version": payload.get("version"),
+            "pages_available": payload.get("pages_available"),
+            "pages_expected": payload.get("pages_expected"),
+        }
+        print(json.dumps(result, indent=2))
+        return 2
+
     result = {
-        "status": status,
+        "status": "PASS" if actual == args.expected_commit else "FAIL",
         "expected_commit": args.expected_commit,
         "actual_commit": actual,
         "version": payload.get("version"),
         "pages_available": payload.get("pages_available"),
         "pages_expected": payload.get("pages_expected"),
     }
-    if message:
-        result["message"] = message
     print(json.dumps(result, indent=2))
-    return exit_code
+    return 0 if result["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
