@@ -18,6 +18,8 @@ _SCHEMA=(
 
 """CREATE TABLE IF NOT EXISTS exchange_order_intents (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, idempotency_key TEXT NOT NULL, request_hash TEXT NOT NULL, client_order_id TEXT NOT NULL UNIQUE, symbol TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','accepted','rejected','unknown')), response_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, idempotency_key))""",
 "CREATE INDEX IF NOT EXISTS idx_exchange_order_intents_user_created ON exchange_order_intents(user_id, created_at)",
+
+"""CREATE TABLE IF NOT EXISTS exchange_order_rate_limits (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, window_started_at BIGINT NOT NULL, request_count INTEGER NOT NULL)""",
 """CREATE TABLE IF NOT EXISTS account_data (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, namespace TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, namespace))""",
 """CREATE TABLE IF NOT EXISTS opportunity_signals (signal_key TEXT PRIMARY KEY, symbol TEXT NOT NULL, exchange TEXT NOT NULL, market TEXT NOT NULL, interval TEXT NOT NULL, strategy TEXT NOT NULL, created_at TEXT NOT NULL, signal_candle_close_time BIGINT NOT NULL, entry_price DOUBLE PRECISION NOT NULL, stop_price DOUBLE PRECISION NOT NULL, target_price DOUBLE PRECISION NOT NULL, risk_reward DOUBLE PRECISION NOT NULL, status TEXT NOT NULL, last_price DOUBLE PRECISION NOT NULL, outcome TEXT, closed_at BIGINT, exit_price DOUBLE PRECISION, exit_reason TEXT)""",
 "CREATE INDEX IF NOT EXISTS idx_opportunity_signals_status_created ON opportunity_signals(status, created_at)",
