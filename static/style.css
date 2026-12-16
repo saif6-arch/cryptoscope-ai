@@ -235,3 +235,24 @@ tbody tr:hover{background:#211B10}
 #dashboard-chart .section-panel{min-width:0}
 @media(max-width:760px){.market-news-list{grid-template-columns:1fr}.market-pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.market-pulse-grid .metric-card{min-height:112px;padding:12px}.market-pulse-grid .metric-card h3{font-size:20px}.market-pulse-grid .metric-card .eyebrow{font-size:8px}.news-panel{padding:14px}#dashboard-chart #chart{height:300px}}
 @media(max-width:420px){.market-pulse-grid{grid-template-columns:1fr}.market-pulse-grid .metric-card{min-height:92px}}
+
+
+/* Compact asset cards on narrow phone screens. */
+@media(max-width:680px){
+  #six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  #six-assets-grid .six-asset-card{min-height:0!important;padding:9px!important;gap:6px!important}
+  #six-assets-grid .six-asset-heading{gap:5px!important}
+  #six-assets-grid .six-asset-identity{gap:6px!important}
+  #six-assets-grid .six-asset-symbol{width:27px!important;height:27px!important;min-width:27px!important;max-width:27px!important;min-height:27px!important;max-height:27px!important;flex-basis:27px!important}
+  #six-assets-grid .six-asset-symbol img{width:23px!important;height:23px!important;max-width:23px!important;max-height:23px!important}
+  #six-assets-grid .six-asset-name{font-size:10px!important}
+  #six-assets-grid .six-asset-pair{font-size:8px!important}
+  #six-assets-grid .six-asset-price{font-size:clamp(12px,3.4vw,14px)!important;line-height:1.25!important}
+  #six-assets-grid .six-asset-change{font-size:10px!important}
+  #six-assets-grid .six-asset-period{font-size:8px!important}
+}
+@media(max-width:380px){
+  #six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #six-assets-grid .six-asset-card{padding:7px!important}
+  #six-assets-grid .six-asset-price{font-size:12px!important}
+}
