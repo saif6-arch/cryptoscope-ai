@@ -4,7 +4,7 @@ import sqlite3
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from app import main
+from app import main, auth
 
 @pytest.fixture
 def auth_client(tmp_path, monkeypatch):
@@ -14,7 +14,16 @@ def auth_client(tmp_path, monkeypatch):
     monkeypatch.setenv("CRYPTOSCOPE_MFA_ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SECURE", "true")
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none")
-    return TestClient(main.app, base_url="https://testserver")
+    client = TestClient(main.app, base_url="https://testserver")
+    clock = [1_000_000]
+    client._test_totp_clock = clock
+    monkeypatch.setattr(auth, "_totp_counter_now", lambda: clock[0])
+    return client
+
+def _next_totp_code(client, secret):
+    client._test_totp_clock[0] += 1
+    return auth._totp_code(secret)
+
 
 def _headers():
     return {"Origin": "https://testserver"}
@@ -120,25 +129,24 @@ def test_totp_mfa_setup_enable_and_step_up_lockout(auth_client):
     assert setup.status_code == 200
     secret = setup.json()["secret"]
     assert setup.json()["otpauth_uri"].startswith("otpauth://totp/")
-    from app.auth import _totp_code
-    code = _totp_code(secret)
+    code = _next_totp_code(auth_client, secret)
     enabled = auth_client.post("/api/auth/mfa/enable", json={"code": code}, headers=_headers())
     assert enabled.status_code == 200
     assert auth_client.get("/api/auth/mfa/status").json()["enabled"] is True
 
     from app.auth import require_mfa_for_user
     user_id = auth_client.get("/api/auth/me").json()["id"]
-    require_mfa_for_user(user_id, _totp_code(secret))
+    require_mfa_for_user(user_id, _next_totp_code(auth_client, secret))
     import time
-    current = int(time.time())
-    valid_codes = {_totp_code(secret, current + shift * 30) for shift in (-1, 0, 1)}
+    current = auth_client._test_totp_clock[0]
+    valid_codes = {auth._totp_code(secret, (current + shift) * 30) for shift in (-1, 0, 1)}
     invalid_code = next(f"{number:06d}" for number in range(1000000) if f"{number:06d}" not in valid_codes)
     for _ in range(5):
         with pytest.raises(HTTPException) as invalid:
             require_mfa_for_user(user_id, invalid_code)
         assert invalid.value.status_code == 401
     with pytest.raises(HTTPException) as locked:
-        require_mfa_for_user(user_id, _totp_code(secret))
+        require_mfa_for_user(user_id, _next_totp_code(auth_client, secret))
     assert locked.value.status_code == 429
 
 
@@ -146,10 +154,10 @@ def test_totp_step_up_rejects_replay_of_same_time_step(auth_client):
     created = auth_client.post("/api/auth/register",
         json={"email": "replay@example.com", "password": "correct-horse-battery"}, headers=_headers())
     assert created.status_code == 201
-    from app.auth import _totp_code, require_mfa_for_user
+    from app.auth import require_mfa_for_user
     setup = auth_client.post("/api/auth/mfa/setup", headers=_headers())
     secret = setup.json()["secret"]
-    code = _totp_code(secret)
+    code = _next_totp_code(auth_client, secret)
     enabled = auth_client.post("/api/auth/mfa/enable", json={"code": code}, headers=_headers())
     assert enabled.status_code == 200
     user_id = auth_client.get("/api/auth/me").json()["id"]
