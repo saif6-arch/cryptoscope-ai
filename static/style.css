@@ -211,3 +211,6 @@ tbody tr:hover{background:#211B10}
   #global-market tbody tr.global-market-row td:first-child .asset-mark img{width:28px!important;height:28px!important;max-width:28px!important;max-height:28px!important}
 }
 @media(max-width:360px){#six-assets-grid{grid-template-columns:1fr!important}}
+
+/* Market data colors stay independent from the black-and-gold interface. */
+.price-card h3,.six-asset-price{color:#FFFFFF!important}
