@@ -71,6 +71,14 @@ def main():
             page.locator("#mobile-nav-toggle").click()
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":
                 raise AssertionError(f"Mobile navigation failed: {slug}")
+            nav_links = page.locator("#primary-sidebar .nav-link")
+            if nav_links.count() < 11:
+                raise AssertionError(f"Expected all workspace links on {slug}; found {nav_links.count()}")
+            if slug == "analysis":
+                page.locator("#mobile-nav-toggle").click()
+                page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
+                page.locator("#go").click()
+                page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
             report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
             page.close()
         browser.close()
