@@ -235,6 +235,7 @@
       mfaBox.append(mfaCode.label);
     }
     section.append(mfaBox);
+    if (!mfaEnabled) { panel.append(section); return; }
     let connection;
     try { connection = await request("/api/exchanges/binance/status"); }
     catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; section.append(state); panel.append(section); return; }
