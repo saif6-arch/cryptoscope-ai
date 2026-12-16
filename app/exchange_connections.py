@@ -217,17 +217,17 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     initialize_database()
     window_now = int(time.time())
     with database() as connection:
+        reservation = connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
+        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
+        if intent["request_hash"] != request_hash:
+            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
+        if intent["state"] == "accepted" and intent["response_json"]:
+            return json.loads(intent["response_json"])
+        if reservation.rowcount != 1 or intent["state"] != "pending":
+            raise HTTPException(status_code=409, detail="This order is already processing or uncertain; verify exchange order history before retrying")
         rate = connection.execute("INSERT INTO exchange_order_rate_limits(user_id, window_started_at, request_count) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET request_count = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN 1 ELSE exchange_order_rate_limits.request_count + 1 END, window_started_at = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE exchange_order_rate_limits.window_started_at END RETURNING request_count", (user["id"], window_now, window_now - 60, window_now - 60)).fetchone()
         if rate["request_count"] > 5:
             raise HTTPException(status_code=429, detail="Order rate limit exceeded; wait one minute before submitting another order")
-        reservation = connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
-        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
-    if intent["request_hash"] != request_hash:
-        raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
-    if intent["state"] == "accepted" and intent["response_json"]:
-        return json.loads(intent["response_json"])
-    if reservation.rowcount != 1 or intent["state"] != "pending":
-        raise HTTPException(status_code=409, detail="This order is already processing or uncertain; verify exchange order history before retrying")
     params = {"symbol": symbol, "side": body.side, "type": body.order_type, "quantity": format(quantity, "f"), "newClientOrderId": client_order_id}
     if body.order_type == "LIMIT":
         params.update({"timeInForce": "GTC", "price": format(price, "f")})
@@ -247,4 +247,57 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     with database() as connection:
         connection.execute("INSERT INTO exchange_order_audit(user_id, exchange, environment, client_order_id, symbol, side, order_type, quantity, price, exchange_order_id, status, response_json, created_at) VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (user["id"], client_order_id, symbol, body.side, body.order_type, format(quantity, "f"), format(price, "f") if price is not None else None, str(result["orderId"]), str(result.get("status", "UNKNOWN")), json.dumps(result, separators=(",", ":")), now))
         connection.execute("UPDATE exchange_order_intents SET state = 'accepted', response_json = ?, updated_at = ? WHERE user_id = ? AND idempotency_key = ?", (json.dumps(response, separators=(",", ":")), now, user["id"], idempotency_key))
+    return response
+
+
+@router.get("/orders/{client_order_id}")
+def reconcile_testnet_order(
+    client_order_id: str,
+    user: Annotated[dict, Depends(_current_user)],
+):
+    if not re.fullmatch(r"cs[a-f0-9]{24}", client_order_id):
+        raise HTTPException(status_code=422, detail="Invalid client order ID")
+    initialize_database()
+    with database() as connection:
+        intent = connection.execute(
+            "SELECT symbol, state, response_json FROM exchange_order_intents WHERE user_id = ? AND client_order_id = ?",
+            (user["id"], client_order_id),
+        ).fetchone()
+    if intent is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if intent["state"] == "accepted" and intent["response_json"]:
+        cached = json.loads(intent["response_json"])
+    else:
+        cached = None
+    api_key, api_secret = _connection(user["id"])
+    result = _signed_request(
+        "GET", "/api/v3/order", api_key, api_secret,
+        {"symbol": intent["symbol"], "origClientOrderId": client_order_id},
+    )
+    if not isinstance(result, dict) or "orderId" not in result:
+        raise HTTPException(status_code=502, detail="Binance Testnet did not return a verifiable order; do not resubmit it")
+    response = {
+        "accepted": True, "exchange": "binance", "environment": "spot_testnet",
+        "client_order_id": client_order_id, "exchange_order_id": str(result["orderId"]),
+        "status": result.get("status", "UNKNOWN"), "symbol": result.get("symbol", intent["symbol"]),
+        "side": result.get("side", ""), "type": result.get("type", ""),
+        "executed_quantity": result.get("executedQty", "0"),
+        "message": "Order status reconciled from Binance Spot Testnet.",
+    }
+    now = _now()
+    with database() as connection:
+        connection.execute(
+            "UPDATE exchange_order_intents SET state = 'accepted', response_json = ?, updated_at = ? WHERE user_id = ? AND client_order_id = ?",
+            (json.dumps(response, separators=(",", ":")), now, user["id"], client_order_id),
+        )
+        connection.execute(
+            "INSERT INTO exchange_order_audit(client_order_id, user_id, exchange, environment, symbol, side, order_type, quantity, price, exchange_order_id, status, response_json, created_at) "
+            "SELECT client_order_id, user_id, 'binance', 'spot_testnet', ?, ?, ?, ?, ?, ?, ?, ?, ? FROM exchange_order_intents "
+            "WHERE user_id = ? AND client_order_id = ? "
+            "ON CONFLICT(client_order_id) DO UPDATE SET status = excluded.status, response_json = excluded.response_json",
+            (result.get("symbol", intent["symbol"]), result.get("side", ""), result.get("type", ""),
+             str(result.get("origQty", "0")), result.get("price"), str(result["orderId"]),
+             str(result.get("status", "UNKNOWN")), json.dumps(result, separators=(",", ":")), now,
+             user["id"], client_order_id),
+        )
     return response
