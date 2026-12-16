@@ -1,0 +1,125 @@
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+import pytest
+
+from app import main
+from app import exchange_connections
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("CRYPTOSCOPE_DB_PATH", str(tmp_path / "exchange.sqlite3"))
+    monkeypatch.setenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://testserver")
+    monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SECURE", "true")
+    monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none")
+    monkeypatch.setenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    return TestClient(main.app, base_url="https://testserver")
+
+
+def headers():
+    return {"Origin": "https://testserver"}
+
+
+def register(client):
+    response = client.post(
+        "/api/auth/register",
+        json={"email": "trader@example.com", "password": "correct-horse-battery"},
+        headers=headers(),
+    )
+    assert response.status_code == 201
+
+
+def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": []})
+    response = client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    assert response.status_code == 200
+    status = client.get("/api/exchanges/binance/status").json()
+    assert status["connected"] is True
+    assert status["environment"] == "spot_testnet"
+    assert status["live_trading_enabled"] is False
+    assert "S" * 48 not in str(status)
+
+    from app.database import database
+    with database() as connection:
+        row = connection.execute(
+            "SELECT encrypted_secret FROM exchange_connections WHERE exchange = 'binance'"
+        ).fetchone()
+    assert row["encrypted_secret"] != "S" * 48
+
+
+def test_connection_fails_closed_without_encryption_key(client, monkeypatch):
+    register(client)
+    monkeypatch.delenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", raising=False)
+    response = client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    assert response.status_code == 503
+
+
+def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypatch):
+    register(client)
+    calls = []
+
+    def fake_signed_request(method, path, api_key, api_secret, params=None):
+        calls.append((method, path, params))
+        if path == "/api/v3/account":
+            return {"balances": []}
+        return {
+            "orderId": 12345,
+            "status": "NEW",
+            "symbol": params["symbol"],
+            "side": params["side"],
+            "type": params["type"],
+            "executedQty": "0",
+        }
+
+    monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
+    client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    denied = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": False},
+        headers=headers(),
+    )
+    assert denied.status_code == 400
+    assert len(calls) == 1
+
+    accepted = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers=headers(),
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["environment"] == "spot_testnet"
+    assert accepted.json()["exchange_order_id"] == "12345"
+    assert calls[-1][0:2] == ("POST", "/api/v3/order")
+
+
+def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monkeypatch):
+    register(client)
+    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": []})
+    client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    invalid = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "-1", "confirm": True},
+        headers=headers(),
+    )
+    assert invalid.status_code == 422
+    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    assert disconnected.status_code == 204
+    assert client.get("/api/exchanges/binance/status").json()["connected"] is False
