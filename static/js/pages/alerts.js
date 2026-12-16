@@ -13,8 +13,16 @@ function loadAlerts() {
 
 let smartAlerts = loadAlerts();
 
+window.addEventListener("cryptoscope:account-data-loaded", (event) => {
+  if (event.detail?.namespace !== "alerts" || !Array.isArray(event.detail.payload)) return;
+  smartAlerts = event.detail.payload;
+  renderAlerts();
+  monitorSmartAlerts();
+});
+
 function saveAlerts() {
   localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(smartAlerts));
+  window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
 }
 
 function alertText(type) {
