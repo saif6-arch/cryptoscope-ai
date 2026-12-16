@@ -77,10 +77,18 @@ async function scanLiveOpportunities() {
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload?.detail || "Scan failed");
-    status.textContent = ar
-      ? `إشارات جديدة: ${payload.created_count} · لم تتكرر الإشارات القديمة. جارٍ تحديث السجل…`
-      : `New signals: ${payload.created_count} · Existing signals were not duplicated. Refreshing ledger…`;
+    const failures = Array.isArray(payload.failures) ? payload.failures : [];
     await refreshLiveOpportunities();
+    if (failures.length) {
+      const failedSymbols = failures.map(item => item.symbol).filter(Boolean).join(", ");
+      status.textContent = ar
+        ? `إشارات جديدة: ${payload.created_count} · تعذّر فحص ${failures.length} زوج: ${failedSymbols || "راجع سجل الأخطاء"}.`
+        : `New signals: ${payload.created_count} · Failed to scan ${failures.length} pair(s): ${failedSymbols || "check diagnostics"}.`;
+    } else {
+      status.textContent = ar
+        ? `اكتمل الفحص · إشارات جديدة: ${payload.created_count} · لم تتكرر الإشارات القديمة.`
+        : `Scan complete · New signals: ${payload.created_count} · Existing signals were not duplicated.`;
+    }
   } catch (error) {
     status.textContent = ar ? "فشل الفحص حاليًا؛ لم يتم تسجيل نتائج غير مؤكدة." : "Scan failed. No unverified outcomes were recorded.";
   } finally {
