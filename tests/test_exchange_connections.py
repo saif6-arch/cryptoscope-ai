@@ -105,6 +105,10 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     assert accepted.json()["environment"] == "spot_testnet"
     assert accepted.json()["exchange_order_id"] == "12345"
     assert calls[-1][0:2] == ("POST", "/api/v3/order")
+    history = client.get("/api/exchanges/binance/orders/history")
+    assert history.status_code == 200
+    assert len(history.json()["orders"]) == 1
+    assert history.json()["orders"][0]["exchange_order_id"] == "12345"
 
     duplicate = client.post(
         "/api/exchanges/binance/orders",
