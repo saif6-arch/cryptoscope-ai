@@ -140,3 +140,20 @@ def test_totp_mfa_setup_enable_and_step_up_lockout(auth_client):
     with pytest.raises(HTTPException) as locked:
         require_mfa_for_user(user_id, _totp_code(secret))
     assert locked.value.status_code == 429
+
+
+def test_totp_step_up_rejects_replay_of_same_time_step(auth_client):
+    created = auth_client.post("/api/auth/register",
+        json={"email": "replay@example.com", "password": "correct-horse-battery"}, headers=_headers())
+    assert created.status_code == 201
+    from app.auth import _totp_code, require_mfa_for_user
+    setup = auth_client.post("/api/auth/mfa/setup", headers=_headers())
+    secret = setup.json()["secret"]
+    code = _totp_code(secret)
+    enabled = auth_client.post("/api/auth/mfa/enable", json={"code": code}, headers=_headers())
+    assert enabled.status_code == 200
+    user_id = auth_client.get("/api/auth/me").json()["id"]
+    require_mfa_for_user(user_id, code)
+    with pytest.raises(HTTPException) as replay:
+        require_mfa_for_user(user_id, code)
+    assert replay.value.status_code == 401
