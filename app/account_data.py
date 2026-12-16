@@ -1,0 +1,95 @@
+"""Per-user saved data for optional Free accounts.
+
+Each namespace is keyed by the authenticated user ID. Payloads are JSON values,
+not executable code, and are size-limited to keep storage bounded.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict
+
+from .auth import _current_user, _require_allowed_origin
+from .database import database, initialize_database
+
+router = APIRouter(prefix="/api/account/data", tags=["account data"])
+ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio"}
+MAX_PAYLOAD_BYTES = 64 * 1024
+_NAMESPACE_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+
+
+class AccountDataPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payload: dict[str, Any] | list[Any]
+
+
+def _namespace(value: str) -> str:
+    normalized = value.strip().lower()
+    if not _NAMESPACE_PATTERN.fullmatch(normalized) or normalized not in ALLOWED_NAMESPACES:
+        raise HTTPException(status_code=404, detail="Saved data namespace not found")
+    return normalized
+
+
+@router.get("/{namespace}")
+def get_account_data(namespace: str, user: Annotated[dict, Depends(_current_user)]):
+    namespace = _namespace(namespace)
+    initialize_database()
+    with database() as connection:
+        row = connection.execute(
+            "SELECT payload, updated_at FROM account_data WHERE user_id = ? AND namespace = ?",
+            (user["id"], namespace),
+        ).fetchone()
+    if row is None:
+        return {"namespace": namespace, "payload": None, "updated_at": None}
+    try:
+        payload = json.loads(row["payload"])
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail="Saved account data is unreadable") from exc
+    return {"namespace": namespace, "payload": payload, "updated_at": row["updated_at"]}
+
+
+@router.put("/{namespace}")
+def put_account_data(
+    namespace: str,
+    body: AccountDataPayload,
+    user: Annotated[dict, Depends(_current_user)],
+    _origin: Annotated[None, Depends(_require_allowed_origin)],
+):
+    namespace = _namespace(namespace)
+    serialized = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    if len(serialized.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Saved data exceeds the 64 KB limit")
+    now = datetime.now(timezone.utc).isoformat()
+    initialize_database()
+    with database() as connection:
+        connection.execute(
+            """
+            INSERT INTO account_data(user_id, namespace, payload, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, namespace) DO UPDATE SET
+                payload = excluded.payload,
+                updated_at = excluded.updated_at
+            """,
+            (user["id"], namespace, serialized, now),
+        )
+    return {"namespace": namespace, "saved": True, "updated_at": now}
+
+
+@router.delete("/{namespace}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account_data(
+    namespace: str,
+    user: Annotated[dict, Depends(_current_user)],
+    _origin: Annotated[None, Depends(_require_allowed_origin)],
+):
+    namespace = _namespace(namespace)
+    initialize_database()
+    with database() as connection:
+        connection.execute(
+            "DELETE FROM account_data WHERE user_id = ? AND namespace = ?",
+            (user["id"], namespace),
+        )
+    return None
