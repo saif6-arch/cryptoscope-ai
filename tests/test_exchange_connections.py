@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from app import main
-from app import exchange_connections
+from app import exchange_connections, auth
 
 
 @pytest.fixture
@@ -14,6 +14,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SECURE", "true")
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none")
     monkeypatch.setenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("CRYPTOSCOPE_MFA_ENCRYPTION_KEY", Fernet.generate_key().decode())
     return TestClient(main.app, base_url="https://testserver")
 
 
@@ -28,6 +29,12 @@ def register(client):
         headers=headers(),
     )
     assert response.status_code == 201
+    setup = client.post("/api/auth/mfa/setup", headers=headers())
+    secret = setup.json()["secret"]
+    code = auth._totp_code(secret)
+    enabled = client.post("/api/auth/mfa/enable", json={"code": code}, headers=headers())
+    assert enabled.status_code == 200
+    client.mfa_code = code
 
 
 def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
@@ -35,7 +42,7 @@ def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
     monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": False})
     response = client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     assert response.status_code == 200
@@ -59,7 +66,7 @@ def test_connection_fails_closed_without_encryption_key(client, monkeypatch):
     monkeypatch.delenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", raising=False)
     response = client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": client.mfa_code},
         headers=headers(),
     )
     assert response.status_code == 503
@@ -90,7 +97,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     )
     denied = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": False},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": False, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert denied.status_code == 400
@@ -98,7 +105,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
 
     accepted = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert accepted.status_code == 200
@@ -275,6 +282,9 @@ def test_exchange_credentials_and_orders_are_isolated_between_users(client, monk
         headers=headers(),
     )
     assert second.status_code == 201
+    second_setup = other.post("/api/auth/mfa/setup", headers=headers())
+    second_code = auth._totp_code(second_setup.json()["secret"])
+    assert other.post("/api/auth/mfa/enable", json={"code": second_code}, headers=headers()).status_code == 200
 
     def fake_signed_request(method, path, api_key, api_secret, params=None):
         if path == "/api/v3/account":
@@ -293,7 +303,7 @@ def test_exchange_credentials_and_orders_are_isolated_between_users(client, monk
     assert connected.status_code == 200
     order = client.post(
         "/api/exchanges/binance/orders",
-        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True, "mfa_code": client.mfa_code},
         headers={**headers(), "Idempotency-Key": "isolation-order-0001"},
     )
     assert order.status_code == 200
