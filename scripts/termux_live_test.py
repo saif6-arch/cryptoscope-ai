@@ -17,7 +17,7 @@ CASES=[
 ("GET","/api/opportunity-radar",{"interval":"1h","market":"futures","exchange":"okx","limit":2,"min_volume":1000000}),
 ("GET","/api/derivatives",{"symbol":SYMBOL,"exchange":"okx"}),("GET","/api/order-book",{"symbol":SYMBOL,"market":"spot","exchange":"okx","limit":10}),
 ("GET","/api/backtest",{"symbol":SYMBOL,"interval":"1h","limit":220,"initial_capital":1000,"fast_period":20,"slow_period":50,"exchange":"okx"}),
-("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{})]
+("GET","/api/opportunities/live",{}),("GET","/api/opportunities/history",{"limit":20}),("GET","/api/scan",{"exchange":"okx","market":"spot","interval":"1h"})]
 SOURCES={
 "binance_spot":("BINANCE_SPOT_BASE_URL","https://api.binance.com","/api/v3/ticker/24hr?symbol=BTCUSDT"),
 "binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/ticker/24hr?symbol=BTCUSDT"),
@@ -78,7 +78,7 @@ def main():
  for m,path,params in CASES:
   r,d=api(base,m,path,params);apirows.append(r);data[path]=d
  if a.include_scan:
-  r=request(base+"/api/opportunities/scan?interval=1h","POST");d=decode(r.pop("body",b""));r.update(method="POST",path="/api/opportunities/scan",response_keys=list(d) if isinstance(d,dict) else None)
+  r=request(base+"/api/opportunities/scan?interval=1h&exchange=okx","POST");d=decode(r.pop("body",b""));r.update(method="POST",path="/api/opportunities/scan",response_keys=list(d) if isinstance(d,dict) else None)
   if r["status"]=="PASS" and not isinstance(d,dict):r.update(status="FAIL",error="NON_JSON_RESPONSE")
   apirows.append(r)
  report["sections"]["api_endpoints"]=apirows
