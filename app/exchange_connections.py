@@ -106,6 +106,15 @@ def _connection(user_id: str):
     return api_key, secret
 
 
+def _verify_trade_only_permissions(api_key: str, api_secret: str) -> dict:
+    account = _signed_request("GET", "/api/v3/account", api_key, api_secret)
+    if not isinstance(account, dict) or not isinstance(account.get("balances"), list):
+        raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
+    if account.get("canTrade") is not True or account.get("canWithdraw") is not False:
+        raise HTTPException(status_code=403, detail="API key must allow spot trading and explicitly deny withdrawals")
+    return account
+
+
 @router.get("/status")
 def connection_status(user: Annotated[dict, Depends(_current_user)]):
     initialize_database()
@@ -136,9 +145,7 @@ def connect(
         raise HTTPException(status_code=422, detail="Invalid Binance API credential format")
     cipher = _cipher()
     # Validate credentials against the official Spot Testnet before storing anything.
-    account = _signed_request("GET", "/api/v3/account", body.api_key, body.api_secret)
-    if not isinstance(account, dict) or not isinstance(account.get("balances"), list):
-        raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
+    _verify_trade_only_permissions(body.api_key, body.api_secret)
     now = _now()
     encrypted_api_key = cipher.encrypt(body.api_key.encode()).decode()
     encrypted = cipher.encrypt(body.api_secret.encode()).decode()
@@ -171,9 +178,7 @@ def disconnect(
 @router.get("/account")
 def account(user: Annotated[dict, Depends(_current_user)]):
     api_key, api_secret = _connection(user["id"])
-    result = _signed_request("GET", "/api/v3/account", api_key, api_secret)
-    if not isinstance(result, dict) or not isinstance(result.get("balances"), list):
-        raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
+    result = _verify_trade_only_permissions(api_key, api_secret)
     balances = [
         {"asset": item.get("asset"), "free": item.get("free"), "locked": item.get("locked")}
         for item in result["balances"]
@@ -207,9 +212,14 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     request_hash = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     client_order_id = "cs" + hashlib.sha256("{}:{}".format(user["id"], idempotency_key).encode()).hexdigest()[:24]
     api_key, api_secret = _connection(user["id"])
+    _verify_trade_only_permissions(api_key, api_secret)
     now = _now()
     initialize_database()
+    window_now = int(time.time())
     with database() as connection:
+        rate = connection.execute("INSERT INTO exchange_order_rate_limits(user_id, window_started_at, request_count) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET request_count = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN 1 ELSE exchange_order_rate_limits.request_count + 1 END, window_started_at = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE exchange_order_rate_limits.window_started_at END RETURNING request_count", (user["id"], window_now, window_now - 60, window_now - 60)).fetchone()
+        if rate["request_count"] > 5:
+            raise HTTPException(status_code=429, detail="Order rate limit exceeded; wait one minute before submitting another order")
         reservation = connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
         intent = connection.execute("SELECT request_hash, client_order_id, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
     if intent["request_hash"] != request_hash:
