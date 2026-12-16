@@ -149,7 +149,7 @@ def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monke
         headers={**headers(), "Idempotency-Key": "order-key-00000002"},
     )
     assert invalid.status_code == 422
-    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    disconnected = client.request("DELETE", "/api/exchanges/binance/disconnect", json={"code": auth._totp_code(client.mfa_secret)}, headers=headers())
     assert disconnected.status_code == 204
     assert client.get("/api/exchanges/binance/status").json()["connected"] is False
 
