@@ -68,6 +68,18 @@ jobs:
           echo "$result" > test-reports/published-test-exit-code.txt
           exit 0
 
+      - name: Test the configured lon-two Enzonic service without deploying
+        continue-on-error: true
+        run: |
+          set +e
+          python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
+          identity_result=$?
+          echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
+          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649
+          result=$?
+          echo "$result" > test-reports/lon-two-test-exit-code.txt
+          exit 0
+
       - name: Install Chromium for real browser diagnostics
         run: |
           pip install playwright
