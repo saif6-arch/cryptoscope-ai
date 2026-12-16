@@ -254,6 +254,7 @@ async def build_version():
     available_pages = [name for name in required_pages if (pages_dir / name).is_file()]
     return {
         "version": app.version,
+        "build_id": "cryptoscope-gold-toolbar-20261216-r1",
         "commit": commit,
         "static_root_present": STATIC_DIR.is_dir(),
         "pages_directory_present": pages_dir.is_dir(),
