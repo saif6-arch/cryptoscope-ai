@@ -76,3 +76,19 @@ def test_account_data_can_be_deleted(client):
     deleted = client.delete("/api/account/data/portfolio", headers=_headers())
     assert deleted.status_code == 204
     assert client.get("/api/account/data/portfolio").json()["payload"] is None
+
+
+def test_account_data_enforces_namespace_payload_shapes(client):
+    _register(client, "shape@example.com")
+    wrong_alert_shape = client.put(
+        "/api/account/data/alerts",
+        json={"payload": {"not": "a list"}},
+        headers=_headers(),
+    )
+    wrong_preferences_shape = client.put(
+        "/api/account/data/preferences",
+        json={"payload": []},
+        headers=_headers(),
+    )
+    assert wrong_alert_shape.status_code == 422
+    assert wrong_preferences_shape.status_code == 422
