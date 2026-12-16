@@ -1,12 +1,44 @@
-/* Accessible mobile navigation drawer; anchor targets and page logic remain intact. */
+/* Accessible responsive navigation drawer; one state class controls every viewport. */
 (() => {
- const sidebar=byId("primary-sidebar"),toggle=byId("mobile-nav-toggle"),backdrop=byId("sidebar-backdrop");
- if(!sidebar||!toggle||!backdrop)return;
- const close=()=>{sidebar.classList.remove("mobile-open");document.body.classList.remove("nav-drawer-open");toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-label",currentLanguage==="ar"?"فتح القائمة":"Open navigation");backdrop.hidden=true;};
- const open=()=>{sidebar.classList.add("mobile-open");document.body.classList.add("nav-drawer-open");toggle.setAttribute("aria-expanded","true");toggle.setAttribute("aria-label",currentLanguage==="ar"?"إغلاق القائمة":"Close navigation");backdrop.hidden=false;};
- toggle.addEventListener("click",()=>sidebar.classList.contains("mobile-open")?close():open());
- backdrop.addEventListener("click",close);
- sidebar.querySelectorAll(".nav-link").forEach(link=>link.addEventListener("click",close));
- document.addEventListener("keydown",event=>{if(event.key==="Escape")close();});
- window.addEventListener("resize",()=>{if(window.innerWidth>900)close();});
+  const sidebar = byId("primary-sidebar");
+  const toggle = byId("mobile-nav-toggle");
+  const backdrop = byId("sidebar-backdrop");
+  if (!sidebar || !toggle || !backdrop) return;
+
+  const isArabic = () => document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
+  const setToggleState = (open) => {
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", isArabic()
+      ? (open ? "إغلاق القائمة" : "فتح القائمة")
+      : (open ? "Close navigation" : "Open navigation"));
+  };
+  const close = (restoreFocus = false) => {
+    sidebar.classList.remove("mobile-open");
+    document.body.classList.remove("nav-drawer-open");
+    backdrop.hidden = true;
+    setToggleState(false);
+    if (restoreFocus) toggle.focus();
+  };
+  const open = () => {
+    sidebar.classList.add("mobile-open");
+    document.body.classList.add("nav-drawer-open");
+    backdrop.hidden = false;
+    setToggleState(true);
+    sidebar.querySelector(".nav-link")?.focus({ preventScroll: true });
+  };
+
+  toggle.addEventListener("click", () => {
+    sidebar.classList.contains("mobile-open") ? close() : open();
+  });
+  backdrop.addEventListener("click", () => close(true));
+  sidebar.querySelectorAll(".nav-link").forEach((link) => {
+    link.addEventListener("click", () => close());
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sidebar.classList.contains("mobile-open")) close(true);
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 1100) close();
+  });
+  setToggleState(false);
 })();
