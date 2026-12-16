@@ -12,8 +12,18 @@
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"كل أدوات السوق والتحليل الحالية متاحة مجانًا، ولا يلزم تسجيل الدخول لمشاهدتها.",
-    welcome:"أنت مسجّل الدخول", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
-    googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة."
+    welcome:"أنت مسجّل الدخول", profile:"الملف الشخصي", exchangeTab:"منصات التداول", settings:"الإعدادات", language:"لغة الواجهة", arabic:"العربية", english:"English", saved:"تم حفظ الإعدادات", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
+    googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
+    exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
+    apiKey:"مفتاح API التجريبي", apiSecret:"المفتاح السري", connectExchange:"تحقق واربط",
+    mfaTitle:"المصادقة الثنائية", mfaOff:"فعّل تطبيق المصادقة قبل ربط منصة التداول أو إرسال الأوامر.", mfaSetup:"إعداد المصادقة الثنائية", mfaCode:"رمز المصادقة المكوّن من 6 أرقام", mfaEnable:"تأكيد وتفعيل", mfaOn:"المصادقة الثنائية مفعّلة. أدخل رمزًا جديدًا لكل عملية حساسة.", mfaSecret:"احفظ هذا المفتاح في تطبيق Authenticator، ولن نعرضه مرة أخرى.",
+    disconnectExchange:"فصل الحساب", refreshBalance:"تحديث الرصيد", noExchange:"لا يوجد حساب Binance تجريبي مربوط.",
+    testnetCreate:"أنشئ مفاتيح Spot Testnet من موقع Binance الرسمي. لا تستخدم مفاتيح حسابك الحقيقي هنا.",
+    connected:"تم الاتصال بحساب Binance التجريبي", balances:"الأرصدة التجريبية",
+    symbol:"زوج التداول", side:"الاتجاه", buy:"شراء", sell:"بيع", orderType:"نوع الأمر",
+    market:"سوق", limit:"محدد", quantity:"الكمية", price:"السعر", confirmOrder:"أؤكد إرسال هذا الأمر التجريبي",
+    sendOrder:"إرسال أمر تجريبي", orderAccepted:"قبلت Binance الأمر التجريبي", orderUncertain:"حالة الأمر غير مؤكدة؛ راجع سجل Testnet قبل أي محاولة أخرى.",
+    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم.", checkOrder:"تحقق من حالة الأمر", disconnectWarning:"فصل الربط لا يلغي الأوامر المفتوحة على Binance Testnet؛ ألغِها من سجل الأوامر أولًا.", history:"سجل الأوامر التجريبية", noOrders:"لا توجد أوامر مسجلة حتى الآن."
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
@@ -21,8 +31,18 @@
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
     publicNote:"All current market and analysis tools remain free and public. Sign-in is optional.",
-    welcome:"You are signed in", error:"The request could not be completed. Please try again.",
-    googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting."
+    welcome:"You are signed in", profile:"Profile", exchangeTab:"Exchanges", settings:"Settings", language:"Interface language", arabic:"العربية", english:"English", saved:"Settings saved", error:"The request could not be completed. Please try again.",
+    googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
+    exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
+    apiKey:"Testnet API key", apiSecret:"API secret", connectExchange:"Verify and connect",
+    mfaTitle:"Two-factor authentication", mfaOff:"Enable an authenticator app before linking an exchange or submitting orders.", mfaSetup:"Set up authenticator", mfaCode:"6-digit authenticator code", mfaEnable:"Verify and enable", mfaOn:"Authenticator MFA is enabled. Enter a fresh code for each sensitive action.", mfaSecret:"Save this secret in your authenticator app. It will not be shown again.",
+    disconnectExchange:"Disconnect", refreshBalance:"Refresh balances", noExchange:"No Binance Testnet account connected.",
+    testnetCreate:"Create Spot Testnet keys on Binance's official Testnet site. Never use your real account keys here.",
+    connected:"Connected to Binance Testnet", balances:"Testnet balances",
+    symbol:"Trading pair", side:"Side", buy:"Buy", sell:"Sell", orderType:"Order type",
+    market:"Market", limit:"Limit", quantity:"Quantity", price:"Price", confirmOrder:"I confirm this test order",
+    sendOrder:"Submit test order", orderAccepted:"Binance accepted the Testnet order", orderUncertain:"Order status is uncertain; check Testnet order history before any retry.",
+    noWithdraw:"Withdrawal permission is neither requested nor used.", checkOrder:"Check order status", disconnectWarning:"Disconnecting does not cancel open Binance Testnet orders; cancel them in Binance order history first.", history:"Testnet order history", noOrders:"No recorded orders yet."
   };
   const style = document.createElement("style");
   style.id = "cs-account-styles";
@@ -90,10 +110,11 @@
     const response = await fetch(url(path), Object.assign({credentials:"include",headers:{"Accept":"application/json"}}, options || {}));
     let data = null;
     try { data = response.status === 204 ? null : await response.json(); } catch (_) {}
-    if (!response.ok) throw new Error(data && data.detail ? data.detail : copy().error);
+    if (!response.ok) { const error = new Error(data && data.detail ? data.detail : copy().error); error.status = response.status; throw error; }
     return data;
   }
   const ACCOUNT_DATA_KEYS = {
+    preferences: "cryptoscope-account-preferences",
     alerts: "cryptoscope-smart-alerts",
     portfolio: "cryptoscope-virtual-portfolio-v1"
   };
@@ -152,6 +173,211 @@
       catch (error) { setStatus(error.message || copy().error, true); }
     }
   }
+  async function renderExchange(panel, t) {
+    const section = document.createElement("section");
+    section.className = "cs-exchange-panel";
+    section.style.cssText = "display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #39332A";
+    const heading = document.createElement("strong");
+    heading.textContent = t.exchange;
+    const note = document.createElement("p");
+    note.className = "cs-account-note";
+    note.textContent = t.testnetOnly + " " + t.testnetCreate + " " + t.noWithdraw + " " + t.disconnectWarning;
+    const state = document.createElement("p");
+    state.className = "cs-account-status";
+    state.setAttribute("role", "status");
+    const field = (labelText, type, name, required = true) => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:grid;gap:6px;color:#B7B7B7;font-size:11px";
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = type; input.name = name; input.required = required;
+      input.autocomplete = "off"; input.maxLength = 128;
+      input.style.cssText = "min-height:40px;padding:0 10px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#fff";
+      label.append(input);
+      return {label, input};
+    };
+    const action = (label, callback, cls = "cs-account-submit") => {
+      const node = button(label, cls, callback);
+      node.style.cssText = "min-height:39px;padding:8px 12px;border:1px solid #6A5125;border-radius:8px;background:#211A0D;color:#F0D18C;font-weight:800";
+      return node;
+    };
+    section.append(heading, note);
+    const mfaBox = document.createElement("div");
+    mfaBox.className = "cs-account-note";
+    const mfaHeading = document.createElement("strong"); mfaHeading.textContent = t.mfaTitle;
+    const mfaState = document.createElement("p");
+    const mfaCode = field(t.mfaCode, "text", "mfa_code");
+    mfaCode.input.inputMode = "numeric"; mfaCode.input.maxLength = 6; mfaCode.input.pattern = "[0-9]{6}";
+    mfaBox.append(mfaHeading, mfaState);
+    let mfaEnabled = false;
+    try { mfaEnabled = (await request("/api/auth/mfa/status")).enabled === true; } catch (_) {}
+    if (!mfaEnabled) {
+      mfaState.textContent = t.mfaOff;
+      const setupButton = action(t.mfaSetup, async () => {
+        setupButton.disabled = true;
+        try {
+          const setup = await request("/api/auth/mfa/setup", {method:"POST"});
+          const secretNode = document.createElement("code"); secretNode.textContent = setup.secret;
+          const secretNote = document.createElement("p"); secretNote.textContent = t.mfaSecret;
+          const enableButton = action(t.mfaEnable, async () => {
+            enableButton.disabled = true;
+            try {
+              await request("/api/auth/mfa/enable", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:mfaCode.input.value})});
+              section.replaceWith(await buildExchangePanel(panel, t));
+            } catch (error) { mfaState.textContent = error.message || t.error; enableButton.disabled = false; }
+          });
+          mfaBox.append(secretNote, secretNode, mfaCode.label, enableButton);
+          setupButton.remove();
+        } catch (error) { mfaState.textContent = error.message || t.error; setupButton.disabled = false; }
+      });
+      mfaBox.append(setupButton);
+    } else {
+      mfaState.textContent = t.mfaOn;
+      mfaBox.append(mfaCode.label);
+    }
+    section.append(mfaBox);
+    if (!mfaEnabled) { panel.append(section); return; }
+    let connection;
+    try { connection = await request("/api/exchanges/binance/status"); }
+    catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; section.append(state); panel.append(section); return; }
+    if (!connection.connected) {
+      state.textContent = t.noExchange;
+      const form = document.createElement("form");
+      form.className = "cs-account-form";
+      const key = field(t.apiKey, "password", "api_key");
+      const secret = field(t.apiSecret, "password", "api_secret"); secret.input.maxLength = 256;
+      const submit = document.createElement("button");
+      submit.type = "submit"; submit.className = "cs-account-submit"; submit.textContent = t.connectExchange;
+      form.append(key.label, secret.label);
+      if (mfaEnabled) form.append(mfaCode.label);
+      form.append(submit);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault(); submit.disabled = true; state.textContent = t.loading;
+        try {
+          await request("/api/exchanges/binance/connect", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({api_key:key.input.value,api_secret:secret.input.value,mfa_code:mfaCode.input.value})
+          });
+          key.input.value = ""; secret.input.value = "";
+          state.textContent = t.connected; state.dataset.error = "false";
+          section.replaceWith(await buildExchangePanel(panel, t));
+        } catch (error) { key.input.value = ""; secret.input.value = ""; state.textContent = error.message || t.error; state.dataset.error = "true"; submit.disabled = false; }
+      });
+      section.append(state, form);
+      panel.append(section);
+      return;
+    }
+    state.textContent = t.connected + " (" + (connection.api_key_hint || "••••") + ")";
+    const balanceBox = document.createElement("div");
+    balanceBox.className = "cs-account-note";
+    const refresh = action(t.refreshBalance, async () => {
+      refresh.disabled = true; balanceBox.textContent = t.loading;
+      try {
+        const data = await request("/api/exchanges/binance/account");
+        balanceBox.replaceChildren();
+        const titleNode = document.createElement("strong"); titleNode.textContent = t.balances;
+        balanceBox.append(titleNode);
+        for (const item of data.balances || []) {
+          const line = document.createElement("div");
+          line.textContent = item.asset + ": " + item.free + " (locked: " + item.locked + ")";
+          balanceBox.append(line);
+        }
+        if (!data.balances || !data.balances.length) balanceBox.append(document.createTextNode("—"));
+      } catch (error) { balanceBox.textContent = error.message || t.error; }
+      refresh.disabled = false;
+    });
+    const orderForm = document.createElement("form");
+    orderForm.className = "cs-account-form";
+    const symbol = field(t.symbol, "text", "symbol"); symbol.input.value = "BTCUSDT"; symbol.input.maxLength = 20;
+    const side = document.createElement("select");
+    side.style.cssText = "min-height:40px;background:#17191F;color:#fff;border:1px solid #30343E;border-radius:8px";
+    for (const [value,label] of [["BUY",t.buy],["SELL",t.sell]]) { const option=document.createElement("option"); option.value=value; option.textContent=label; side.append(option); }
+    const sideLabel = document.createElement("label"); sideLabel.textContent=t.side; sideLabel.append(side);
+    const type = document.createElement("select");
+    type.style.cssText = side.style.cssText;
+    for (const [value,label] of [["MARKET",t.market],["LIMIT",t.limit]]) { const option=document.createElement("option"); option.value=value; option.textContent=label; type.append(option); }
+    const typeLabel = document.createElement("label"); typeLabel.textContent=t.orderType; typeLabel.append(type);
+    const quantity = field(t.quantity, "text", "quantity"); quantity.input.inputMode="decimal"; quantity.input.placeholder="0.001";
+    const price = field(t.price, "text", "price", false); price.input.inputMode="decimal"; price.input.placeholder="optional";
+    type.addEventListener("change", () => { price.label.hidden = type.value !== "LIMIT"; price.input.required = type.value === "LIMIT"; });
+    price.label.hidden = true;
+    const confirmLabel = document.createElement("label");
+    confirmLabel.style.cssText = "display:flex;align-items:center;gap:8px;color:#F0D18C;font-size:11px";
+    const confirm = document.createElement("input"); confirm.type="checkbox"; confirm.required=true;
+    confirmLabel.append(confirm, document.createTextNode(t.confirmOrder));
+    const send = document.createElement("button"); send.type="submit"; send.className="cs-account-submit"; send.textContent=t.sendOrder;
+    orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label);
+    if (mfaEnabled) orderForm.append(mfaCode.label);
+    orderForm.append(confirmLabel, send);
+    let pendingOrderKey = null;
+    const reconcile = action(t.checkOrder, async () => {
+      if (!pendingOrderKey) return;
+      reconcile.disabled = true;
+      try {
+        const result = await request("/api/exchanges/binance/order-intents/" + encodeURIComponent(pendingOrderKey));
+        state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
+        state.dataset.error = "false";
+        pendingOrderKey = null;
+        reconcile.hidden = true;
+      } catch (error) {
+        state.textContent = error.message || t.orderUncertain;
+        state.dataset.error = "true";
+      }
+      reconcile.disabled = false;
+    });
+    reconcile.hidden = true;
+    orderForm.addEventListener("submit", async (event) => {
+      event.preventDefault(); send.disabled=true; state.textContent=t.loading;
+      try {
+        if (!pendingOrderKey) pendingOrderKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,"0")).join("");
+        const payload = {symbol:symbol.input.value,side:side.value,order_type:type.value,quantity:quantity.input.value,confirm:confirm.checked,mfa_code:mfaCode.input.value};
+        if (type.value === "LIMIT") payload.price = price.input.value;
+        const result = await request("/api/exchanges/binance/orders", {
+          method:"POST", headers:{"Content-Type":"application/json","Idempotency-Key":pendingOrderKey},
+          body:JSON.stringify(payload)
+        });
+        state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
+        pendingOrderKey = null;
+        reconcile.hidden = true;
+        state.dataset.error = "false";
+      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409) { pendingOrderKey = null; reconcile.hidden = true; } else { reconcile.hidden = !pendingOrderKey; } }
+      confirm.checked = false;
+      send.disabled=false;
+    });
+    const historyBox = document.createElement("div");
+    historyBox.className = "cs-account-note";
+    const historyButton = action(t.history, async () => {
+      historyButton.disabled = true;
+      historyBox.textContent = t.loading;
+      try {
+        const data = await request("/api/exchanges/binance/orders/history");
+        historyBox.replaceChildren();
+        const heading = document.createElement("strong"); heading.textContent = t.history;
+        historyBox.append(heading);
+        if (!data.orders || !data.orders.length) historyBox.append(document.createTextNode(t.noOrders));
+        for (const item of data.orders || []) {
+          const line = document.createElement("div");
+          line.style.cssText = "padding:8px 0;border-bottom:1px solid #30343E;overflow-wrap:anywhere";
+          line.textContent = [item.created_at, item.symbol, item.side, item.type, item.quantity, item.price || "", item.status, "#" + item.exchange_order_id].filter(Boolean).join(" · ");
+          historyBox.append(line);
+        }
+      } catch (error) { historyBox.textContent = error.message || t.error; }
+      historyButton.disabled = false;
+    });
+    const disconnect = action(t.disconnectExchange, async () => {
+      if (!window.confirm(t.disconnectExchange + "?")) return;
+      disconnect.disabled=true;
+      try { await request("/api/exchanges/binance/disconnect", {method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:mfaCode.input.value})}); section.replaceWith(await buildExchangePanel(panel,t)); }
+      catch (error) { state.textContent=error.message || t.error; state.dataset.error="true"; disconnect.disabled=false; }
+    });
+    section.append(state, refresh, balanceBox, orderForm, reconcile, historyButton, historyBox, disconnect);
+    return section;
+  }
+  async function buildExchangePanel(panel, t) {
+    const holder = document.createElement("div");
+    await renderExchange(holder, t);
+    return holder.firstElementChild;
+  }
   function render() {
     const t = copy();
     trigger.textContent = currentUser ? t.account + " · " + (currentUser.email || "") : t.account;
@@ -167,7 +393,62 @@
         try { await request("/api/auth/logout", {method:"POST"}); currentUser = null; lastSavedAccountData.clear(); render(); setStatus(""); }
         catch (error) { setStatus(error.message, true); logout.disabled = false; }
       });
-      panel.append(greeting, plan, note, logout); body.append(panel); return;
+      const tabs = document.createElement("div");
+      tabs.style.cssText = "display:flex;gap:7px;flex-wrap:wrap;margin:12px 0";
+      const views = {};
+      const makeTab = (key, label) => {
+        const tab = button(label, "cs-account-switch", () => {
+          for (const [name, view] of Object.entries(views)) view.hidden = name !== key;
+          for (const item of tabs.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === tab));
+        });
+        tab.style.cssText = "margin:0;padding:8px 11px;border:1px solid #6A5125;border-radius:8px;background:#211A0D;color:#F0D18C";
+        tab.setAttribute("aria-pressed", String(key === "profile"));
+        tabs.append(tab);
+      };
+      const profileView = document.createElement("section");
+      profileView.className = "cs-account-user";
+      profileView.append(greeting, plan, note);
+      const profileHint = document.createElement("p");
+      profileHint.className = "cs-account-note";
+      profileHint.textContent = t.publicNote;
+      profileView.append(profileHint);
+      const exchangeView = document.createElement("section");
+      const settingsView = document.createElement("section");
+      settingsView.className = "cs-account-form";
+      const languageLabel = document.createElement("label");
+      languageLabel.textContent = t.language;
+      const languageSelect = document.createElement("select");
+      languageSelect.style.cssText = "min-height:42px;padding:0 10px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#fff";
+      for (const [value, label] of [["ar", t.arabic], ["en", t.english]]) {
+        const option = document.createElement("option"); option.value = value; option.textContent = label; languageSelect.append(option);
+      }
+      languageSelect.value = ar() ? "ar" : "en";
+      languageLabel.append(languageSelect);
+      const settingsStatus = document.createElement("p"); settingsStatus.className = "cs-account-note";
+      languageSelect.addEventListener("change", async () => {
+        const lang = languageSelect.value;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        const prefs = {language: lang};
+        try {
+          localStorage.setItem(ACCOUNT_DATA_KEYS.preferences, JSON.stringify(prefs));
+          await saveAccountData("preferences", prefs);
+          settingsStatus.textContent = t.saved;
+        } catch (error) { settingsStatus.textContent = error.message || t.error; }
+      });
+      settingsView.append(languageLabel, settingsStatus);
+      views.profile = profileView; views.exchange = exchangeView; views.settings = settingsView;
+      makeTab("profile", t.profile); makeTab("exchange", t.exchangeTab); makeTab("settings", t.settings);
+      body.append(tabs, profileView, exchangeView, settingsView);
+      renderExchange(exchangeView, t).catch(error => setStatus(error.message || t.error, true));
+      const prefs = (() => { try { return JSON.parse(localStorage.getItem(ACCOUNT_DATA_KEYS.preferences) || "{}"); } catch (_) { return {}; } })();
+      if (prefs.language === "ar" || prefs.language === "en") {
+        languageSelect.value = prefs.language;
+        document.documentElement.lang = prefs.language;
+        document.documentElement.dir = prefs.language === "ar" ? "rtl" : "ltr";
+      }
+      profileView.append(logout);
+      return;
     }
     title.textContent = mode === "login" ? t.signIn : t.create;
     const form = document.createElement("form"); form.className = "cs-account-form";
