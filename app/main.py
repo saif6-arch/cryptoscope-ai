@@ -215,6 +215,7 @@ async def health():
 @app.get("/api/build/version", tags=["system"])
 async def build_version():
     """Expose non-secret build identity and static asset readiness for deployment diagnostics."""
+    from fastapi.responses import JSONResponse
     commit = next(
         (
             os.getenv(name, "").strip()
@@ -252,15 +253,18 @@ async def build_version():
         "alerts.html", "portfolio.html", "strategy-lab.html", "workspace.html",
     )
     available_pages = [name for name in required_pages if (pages_dir / name).is_file()]
-    return {
+    response = JSONResponse({
         "version": app.version,
-        "build_id": "cryptoscope-gold-toolbar-20261216-r1",
+        "build_id": "cryptoscope-gold-toolbar-20261216-r2",
         "commit": commit,
         "static_root_present": STATIC_DIR.is_dir(),
         "pages_directory_present": pages_dir.is_dir(),
         "pages_available": len(available_pages),
         "pages_expected": len(required_pages),
-    }
+    })
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.get("/api/analyze", tags=["analysis"])
