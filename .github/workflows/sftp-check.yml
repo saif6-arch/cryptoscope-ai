@@ -1,0 +1,46 @@
+name: SFTP connection check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sftp-read-only-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Install SFTP client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-client sshpass
+
+      - name: Verify SFTP login and list server directory
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SFTP_HOST SFTP_PORT SFTP_USERNAME SSHPASS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required repository secret: ${name/SSHPASS/SFTP_PASSWORD}"
+              exit 1
+            fi
+          done
+
+          echo "Connecting to SFTP endpoint (credentials are hidden)..."
+          sshpass -e sftp \
+            -oBatchMode=no \
+            -oStrictHostKeyChecking=accept-new \
+            -oConnectTimeout=15 \
+            -P "$SFTP_PORT" \
+            -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
+          pwd
+          ls -la
+          bye
+          SFTP_COMMANDS
+
+          echo "SFTP login and read-only directory listing succeeded."
