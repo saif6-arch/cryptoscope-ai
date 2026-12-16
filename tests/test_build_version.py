@@ -17,7 +17,7 @@ def test_build_version_reports_commit_and_static_page_readiness(monkeypatch):
     assert payload["pages_available"] == payload["pages_expected"] == 12
 
 
-def test_build_version_does_not_expose_environment_values(monkeypatch):
+def test_build_version_falls_back_safely_when_git_metadata_is_unavailable(monkeypatch):
     for name in (
         "CRYPTOSCOPE_BUILD_COMMIT",
         "GIT_COMMIT",
@@ -27,6 +27,11 @@ def test_build_version_does_not_expose_environment_values(monkeypatch):
         "GITHUB_SHA",
     ):
         monkeypatch.delenv(name, raising=False)
+
+    def unavailable_git(*args, **kwargs):
+        raise FileNotFoundError("git metadata is unavailable")
+
+    monkeypatch.setattr(main.subprocess, "run", unavailable_git)
     response = client.get("/api/build/version")
     assert response.status_code == 200
     payload = response.json()
