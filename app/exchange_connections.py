@@ -265,10 +265,6 @@ def reconcile_testnet_order(
         ).fetchone()
     if intent is None:
         raise HTTPException(status_code=404, detail="Order not found")
-    if intent["state"] == "accepted" and intent["response_json"]:
-        cached = json.loads(intent["response_json"])
-    else:
-        cached = None
     api_key, api_secret = _connection(user["id"])
     result = _signed_request(
         "GET", "/api/v3/order", api_key, api_secret,
@@ -301,3 +297,21 @@ def reconcile_testnet_order(
              user["id"], client_order_id),
         )
     return response
+
+
+@router.get("/order-intents/{idempotency_key}")
+def reconcile_order_intent(
+    idempotency_key: str,
+    user: Annotated[dict, Depends(_current_user)],
+):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", idempotency_key):
+        raise HTTPException(status_code=422, detail="Invalid idempotency key")
+    initialize_database()
+    with database() as connection:
+        intent = connection.execute(
+            "SELECT client_order_id FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?",
+            (user["id"], idempotency_key),
+        ).fetchone()
+    if intent is None:
+        raise HTTPException(status_code=404, detail="No order request was recorded for this key")
+    return reconcile_testnet_order(intent["client_order_id"], user)
