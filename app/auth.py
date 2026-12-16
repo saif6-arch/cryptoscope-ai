@@ -113,19 +113,27 @@ def _verify_totp(secret: str, code: str | None) -> bool:
 
 def require_mfa_for_user(user_id: str, code: str | None) -> None:
     _initialize_database()
+    invalid_code = False
     with _database() as connection:
         row = connection.execute("SELECT encrypted_secret, enabled, failed_attempts, locked_until FROM user_mfa WHERE user_id = ?", (user_id,)).fetchone()
-        if row is None or not row["enabled"]: raise HTTPException(status_code=403, detail="Enable authenticator MFA before connecting or placing Testnet orders")
+        if row is None or not row["enabled"]:
+            raise HTTPException(status_code=403, detail="Enable authenticator MFA before connecting or placing Testnet orders")
         now = _utc_now()
-        if row["locked_until"] and row["locked_until"] > now.isoformat(): raise HTTPException(status_code=429, detail="MFA is temporarily locked; try again later")
-        try: secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
-        except (InvalidToken, UnicodeDecodeError) as exc: raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
+        if row["locked_until"] and row["locked_until"] > now.isoformat():
+            raise HTTPException(status_code=429, detail="MFA is temporarily locked; try again later")
+        try:
+            secret = _mfa_cipher().decrypt(row["encrypted_secret"].encode()).decode()
+        except (InvalidToken, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=503, detail="MFA secret cannot be decrypted") from exc
         if not _verify_totp(secret, code):
             attempts = int(row["failed_attempts"]) + 1
             locked_until = (now + timedelta(minutes=15)).isoformat() if attempts >= 5 else row["locked_until"]
             connection.execute("UPDATE user_mfa SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?", (attempts, locked_until, now.isoformat(), user_id))
-            raise HTTPException(status_code=401, detail="Authenticator code is invalid")
-        connection.execute("UPDATE user_mfa SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?", (now.isoformat(), user_id))
+            invalid_code = True
+        else:
+            connection.execute("UPDATE user_mfa SET failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?", (now.isoformat(), user_id))
+    if invalid_code:
+        raise HTTPException(status_code=401, detail="Authenticator code is invalid")
 
 class MfaCode(BaseModel):
     model_config = ConfigDict(extra="forbid")
