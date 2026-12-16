@@ -152,6 +152,9 @@ def mfa_setup(user: Annotated[dict, Depends(_current_user)], _origin: Annotated[
     encrypted = _mfa_cipher().encrypt(secret.encode()).decode()
     _initialize_database()
     with _database() as connection:
+        existing = connection.execute("SELECT enabled FROM user_mfa WHERE user_id = ?", (user["id"],)).fetchone()
+        if existing is not None and existing["enabled"]:
+            raise HTTPException(status_code=409, detail="MFA is already enabled. Disable it with the current authenticator code before enrolling a new device.")
         connection.execute("INSERT INTO user_mfa(user_id, encrypted_secret, enabled, failed_attempts, locked_until, updated_at) VALUES (?, ?, 0, 0, NULL, ?) ON CONFLICT(user_id) DO UPDATE SET encrypted_secret = excluded.encrypted_secret, enabled = 0, failed_attempts = 0, locked_until = NULL, updated_at = excluded.updated_at", (user["id"], encrypted, now))
     label = "CryptoScope AI:" + user["email"]
     uri = "otpauth://totp/" + label + "?secret=" + secret + "&issuer=CryptoScope%20AI&algorithm=SHA1&digits=6&period=30"
