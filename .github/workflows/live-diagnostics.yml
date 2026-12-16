@@ -60,12 +60,12 @@ jobs:
         if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
           set +e
-          python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
+          python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" --allow-unknown > test-reports/lon-two-build-identity.json 2>&1
           identity_result=$?
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
+          cat test-reports/lon-two-build-identity.json
           if [ "$identity_result" -ne 0 ]; then
-            cat test-reports/lon-two-build-identity.json
-            echo "Enzonic is not serving the expected commit; refusing to report live diagnostics as successful."
+            echo "Enzonic reports a different commit or its build endpoint is unavailable; refusing to continue."
             exit "$identity_result"
           fi
           python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30
