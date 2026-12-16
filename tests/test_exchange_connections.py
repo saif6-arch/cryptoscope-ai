@@ -158,3 +158,35 @@ def test_connection_rejects_api_key_with_withdrawal_permission(client, monkeypat
     )
     assert response.status_code == 403
     assert client.get("/api/exchanges/binance/status").json()["connected"] is False
+
+
+def test_order_rate_limit_is_per_user(client, monkeypatch):
+    register(client)
+
+    def fake_signed_request(method, path, api_key, api_secret, params=None):
+        if path == "/api/v3/account":
+            return {"balances": [], "canTrade": True, "canWithdraw": False}
+        return {
+            "orderId": 12345,
+            "status": "NEW",
+            "symbol": params["symbol"],
+            "side": params["side"],
+            "type": params["type"],
+            "executedQty": "0",
+        }
+
+    monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
+    client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    statuses = []
+    for index in range(6):
+        response = client.post(
+            "/api/exchanges/binance/orders",
+            json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+            headers={**headers(), "Idempotency-Key": "rate-limit-key-{:08d}".format(index)},
+        )
+        statuses.append(response.status_code)
+    assert statuses == [200, 200, 200, 200, 200, 429]
