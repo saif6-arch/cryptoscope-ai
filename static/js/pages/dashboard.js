@@ -3,7 +3,7 @@ async function loadDashboardSnapshot() {
   if (!symbol || !byId("overview")) return;
   const query = new URLSearchParams({
     symbol, interval: byId("interval").value, market: byId("market").value,
-    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200"
+    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500"
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
@@ -62,8 +62,17 @@ function initializePageData() {
     analyzeMarket();
     startLiveMarketRefresh();
   }
-  if (byId("overview")) loadDashboardSnapshot();
-  if (byId("market-news-list")) { loadDashboardNews(); loadDashboardMarketPulse(); if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews); window.setInterval(loadDashboardNews, 300000); window.setInterval(loadDashboardMarketPulse, 60000); }
+  // Main analysis also updates the overview; avoid a duplicate large-candle request.
+  if (byId("market-news-list")) {
+    loadDashboardNews(); loadDashboardMarketPulse();
+    if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews);
+    if (byId("news-more")) byId("news-more").addEventListener("click", () => {
+      dashboardNewsExpanded = !dashboardNewsExpanded;
+      renderDashboardNews(dashboardNewsItems);
+    });
+    window.setInterval(loadDashboardNews, 300000);
+    window.setInterval(loadDashboardMarketPulse, 60000);
+  }
   if (byId("unified-intelligence")) loadSignalsPage();
   if (byId("global-market-list")) loadGlobalMarket();
   if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000); }
@@ -101,12 +110,17 @@ async function loadDashboardMarketPulse() {
   }
 }
 
+let dashboardNewsItems = [];
+let dashboardNewsExpanded = false;
+
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
+  dashboardNewsItems = Array.isArray(items) ? items : [];
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  items.forEach((item) => {
+  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems.slice(0, 4);
+  visibleItems.forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -114,13 +128,11 @@ function renderDashboardNews(items) {
     meta.className = "market-news-meta";
     const source = document.createElement("span");
     source.className = "news-source";
-    source.textContent = item.source || "Market news";
+    source.textContent = item.source || (ar ? "مصدر إخباري" : "Market news");
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
       date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
-    } else {
-      date.textContent = "";
     }
     meta.append(source, date);
     const link = document.createElement("a");
@@ -132,14 +144,38 @@ function renderDashboardNews(items) {
     card.append(meta, link);
     if (item.summary) {
       const summary = document.createElement("p");
-      summary.className = "market-news-summary";
+      summary.className = "market-news-summary is-collapsed";
       summary.textContent = item.summary;
       card.append(summary);
+      const expand = document.createElement("button");
+      expand.type = "button";
+      expand.className = "news-summary-toggle";
+      expand.textContent = ar ? "اقرأ المزيد" : "Read more";
+      expand.addEventListener("click", () => {
+        const collapsed = summary.classList.toggle("is-collapsed");
+        expand.textContent = collapsed ? (ar ? "اقرأ المزيد" : "Read more") : (ar ? "عرض أقل" : "Show less");
+      });
+      card.append(expand);
+    }
+    if (ar) {
+      const translate = document.createElement("a");
+      translate.className = "news-translate-link";
+      translate.href = "https://translate.google.com/translate?sl=auto&tl=ar&u=" + encodeURIComponent(item.url);
+      translate.target = "_blank";
+      translate.rel = "noopener noreferrer";
+      translate.textContent = "ترجمة الخبر";
+      card.append(translate);
     }
     list.append(card);
   });
+  const more = byId("news-more");
+  if (more) {
+    more.hidden = dashboardNewsItems.length <= 4;
+    more.textContent = dashboardNewsExpanded
+      ? (ar ? "عرض أخبار أقل" : "Show fewer headlines")
+      : (ar ? "عرض المزيد من الأخبار" : "Show more headlines");
+  }
 }
-
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;
   const status = byId("news-status");
