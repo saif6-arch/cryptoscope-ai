@@ -3,8 +3,10 @@
 import asyncio
 import email.utils
 import html
+import json
 import re
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import os
@@ -923,6 +925,32 @@ def _news_text(value: str, limit: int = 320) -> str:
     return re.sub(r"\s+", " ", clean).strip()[:limit]
 
 
+def _translate_news_field(value: str) -> str:
+    """Best-effort Arabic translation for public publisher text; source links stay unchanged."""
+    if not value:
+        return ""
+    query = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": "ar", "dt": "t", "q": value[:1200]})
+    request = urllib.request.Request(
+        "https://translate.googleapis.com/translate_a/single?" + query,
+        headers={"User-Agent": "Mozilla/5.0 CryptoScopeAI/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        payload = json.loads(response.read(500_000).decode("utf-8"))
+    translated = "".join(part[0] for part in payload[0] if part and isinstance(part[0], str))
+    return translated.strip()
+
+
+def _translate_news_item(item: dict) -> dict:
+    translated = dict(item)
+    try:
+        translated["titleAr"] = _translate_news_field(item.get("title", ""))
+        translated["summaryAr"] = _translate_news_field(item.get("summary", ""))
+    except (OSError, ValueError, TypeError, IndexError, KeyError):
+        translated["titleAr"] = ""
+        translated["summaryAr"] = ""
+    return translated
+
+
 def _read_news_feed(source: str, feed_url: str) -> list[dict]:
     request = urllib.request.Request(
         feed_url,
@@ -962,11 +990,18 @@ def _read_news_feed(source: str, feed_url: str) -> list[dict]:
 
 
 @app.get("/api/news", tags=["market news"])
-async def market_news(limit: int = Query(default=12, ge=1, le=30)):
+async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Query(default="en", pattern="^(en|ar)$")):
     """Return recent public crypto headlines from publisher RSS feeds; no generated headlines."""
     now = time.time()
     if _NEWS_CACHE["expires"] > now:
-        return {"items": _NEWS_CACHE["items"][:limit], "asOf": now, "cached": True, "sources": [name for name, _ in _NEWS_FEEDS]}
+        cached_items = _NEWS_CACHE["items"][:limit]
+        if lang == "ar":
+            semaphore = asyncio.Semaphore(4)
+            async def translate_cached(item):
+                async with semaphore:
+                    return await asyncio.to_thread(_translate_news_item, item)
+            cached_items = await asyncio.gather(*(translate_cached(item) for item in cached_items))
+        return {"items": cached_items, "asOf": now, "cached": True, "sources": [name for name, _ in _NEWS_FEEDS]}
     tasks = [
         asyncio.to_thread(_read_news_feed, source, url)
         for source, url in _NEWS_FEEDS
@@ -989,8 +1024,15 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30)):
             unique.append(item)
     if unique:
         _NEWS_CACHE.update({"items": unique[:30], "expires": now + 300})
+    response_items = unique[:limit]
+    if lang == "ar":
+        semaphore = asyncio.Semaphore(4)
+        async def translate_item(item):
+            async with semaphore:
+                return await asyncio.to_thread(_translate_news_item, item)
+        response_items = await asyncio.gather(*(translate_item(item) for item in response_items))
     return {
-        "items": unique[:limit],
+        "items": response_items,
         "asOf": now,
         "cached": False,
         "sources": [name for name, _ in _NEWS_FEEDS],
