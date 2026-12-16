@@ -57,6 +57,7 @@ jobs:
           exit "$result"
 
       - name: Test the configured lon-two Enzonic service without deploying
+        if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
           set +e
           python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
@@ -84,6 +85,7 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Run Chromium against the configured lon-two Enzonic service
+        if: github.ref == 'refs/heads/feat/multipage-architecture'
         env:
           CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
