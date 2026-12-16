@@ -606,22 +606,23 @@ byId("chart-fit")?.addEventListener("click", () => {
   if (chart) chart.timeScale().fitContent();
 });
 
-if (byId("chart")) byId("go")?.addEventListener("click", () => {
+byId("go")?.addEventListener("click", () => {
   if (byId("chart")) analyzeMarket();
+  else if (byId("unified-intelligence")) loadSignalsPage();
   else if (byId("overview")) loadDashboardSnapshot();
 });
 byId("scan")?.addEventListener("click", refreshScanner);
 byId("interval")?.addEventListener("change", () => {
   if (byId("chart")) analyzeMarket();
-  else if (byId("overview")) loadDashboardSnapshot();
   else if (byId("unified-intelligence")) loadSignalsPage();
+  else if (byId("overview")) loadDashboardSnapshot();
   if (byId("scanner")) refreshScanner();
 });
 byId("market")?.addEventListener("change", () => {
   loadTradingPairs();
   if (byId("chart")) analyzeMarket();
-  else if (byId("overview")) loadDashboardSnapshot();
   else if (byId("unified-intelligence")) loadSignalsPage();
+  else if (byId("overview")) loadDashboardSnapshot();
   if (byId("scanner")) refreshScanner();
   if (byId("breadth-status")) loadMarketBreadth();
 });
