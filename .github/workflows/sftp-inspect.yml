@@ -1,0 +1,80 @@
+name: Read-only Enzonic file inspection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-server-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install SFTP client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-client sshpass
+
+      - name: Read app/main.py and inspect static directory
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SFTP_HOST SFTP_PORT SFTP_USERNAME SSHPASS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required repository secret: ${name/SSHPASS/SFTP_PASSWORD}"
+              exit 1
+            fi
+          done
+
+          mkdir -p /tmp/enzonic-inspect
+          sshpass -e sftp \
+            -oBatchMode=no \
+            -oStrictHostKeyChecking=accept-new \
+            -oConnectTimeout=15 \
+            -P "$SFTP_PORT" \
+            -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
+          pwd
+          ls -la
+          ls -la app
+          ls -la static
+          get app/main.py /tmp/enzonic-inspect/main.py
+          bye
+          SFTP_COMMANDS
+
+          echo "===== REMOTE app/main.py (sensitive assignment lines redacted) ====="
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path("/tmp/enzonic-inspect/main.py")
+          if not p.exists():
+              raise SystemExit("app/main.py was not downloaded")
+          patterns = re.compile(r"(password|passwd|secret|token|api[_-]?key|private[_-]?key)", re.I)
+          for number, line in enumerate(p.read_text(errors="replace").splitlines(), 1):
+              if patterns.search(line) and re.search(r"(=|:)", line):
+                  line = re.sub(r"([=:]\s*)(['\"]).*?\2", r"\1'[REDACTED]'", line)
+                  if patterns.search(line):
+                      line = f"[REDACTED SENSITIVE LINE; original line {number}]"
+              print(f"{number:04d}: {line}")
+          PY
+
+          echo "===== LOCAL SHA256 OF DOWNLOADED main.py ====="
+          sha256sum /tmp/enzonic-inspect/main.py
+
+          echo "===== STATIC DIRECTORY FILE INVENTORY (names, sizes, SHA256) ====="
+          sshpass -e sftp \
+            -oBatchMode=no \
+            -oStrictHostKeyChecking=accept-new \
+            -oConnectTimeout=15 \
+            -P "$SFTP_PORT" \
+            -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
+          ls -la static
+          ls -la static/pages
+          bye
+          SFTP_COMMANDS
+
+          echo "Read-only inspection finished; no remote files were changed."
