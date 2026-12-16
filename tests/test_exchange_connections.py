@@ -91,7 +91,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     denied = client.post(
         "/api/exchanges/binance/orders",
         json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": False},
-        headers=headers(),
+        headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert denied.status_code == 400
     assert len(calls) == 1
@@ -99,12 +99,29 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
     accepted = client.post(
         "/api/exchanges/binance/orders",
         json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
-        headers=headers(),
+        headers={**headers(), "Idempotency-Key": "order-key-00000001"},
     )
     assert accepted.status_code == 200
     assert accepted.json()["environment"] == "spot_testnet"
     assert accepted.json()["exchange_order_id"] == "12345"
     assert calls[-1][0:2] == ("POST", "/api/v3/order")
+
+    duplicate = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers={**headers(), "Idempotency-Key": "order-key-00000001"},
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["exchange_order_id"] == accepted.json()["exchange_order_id"]
+    assert len([call for call in calls if call[1] == "/api/v3/order"]) == 1
+
+    reused = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "ETHUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers={**headers(), "Idempotency-Key": "order-key-00000001"},
+    )
+    assert reused.status_code == 409
+
 
 
 def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monkeypatch):
@@ -118,7 +135,7 @@ def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monke
     invalid = client.post(
         "/api/exchanges/binance/orders",
         json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "-1", "confirm": True},
-        headers=headers(),
+        headers={**headers(), "Idempotency-Key": "order-key-00000002"},
     )
     assert invalid.status_code == 422
     disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
