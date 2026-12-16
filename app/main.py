@@ -1,6 +1,12 @@
 """FastAPI application and HTTP endpoints for CryptoScope AI."""
 
 import asyncio
+import email.utils
+import html
+import re
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
 import os
 import secrets
 import subprocess
@@ -887,4 +893,91 @@ async def scan(
         "failed": len(symbols) - len(items),
         "universeSource": "live_24h_quote_volume",
         "items": items,
+    }
+
+
+_NEWS_CACHE = {"expires": 0.0, "items": []}
+_NEWS_FEEDS = (
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
+    ("Cointelegraph", "https://cointelegraph.com/rss"),
+)
+
+
+def _news_text(value: str, limit: int = 320) -> str:
+    clean = re.sub(r"<[^>]*>", " ", html.unescape(value or ""))
+    return re.sub(r"\\s+", " ", clean).strip()[:limit]
+
+
+def _read_news_feed(source: str, feed_url: str) -> list[dict]:
+    request = urllib.request.Request(
+        feed_url,
+        headers={"User-Agent": "CryptoScopeAI/1.0 (public market headlines)", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"},
+    )
+    with urllib.request.urlopen(request, timeout=8) as response:
+        payload = response.read(1_500_000)
+    root = ET.fromstring(payload)
+    entries = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1].lower() in {"item", "entry"}]
+    results = []
+    for entry in entries[:20]:
+        fields = {}
+        for node in list(entry):
+            key = node.tag.rsplit("}", 1)[-1].lower()
+            if key not in fields:
+                fields[key] = node
+        title = _news_text(fields.get("title").text if fields.get("title") is not None else "", 180)
+        link_node = fields.get("link")
+        link = (link_node.attrib.get("href") if link_node is not None else None) or (link_node.text if link_node is not None else "")
+        link = (link or "").strip()
+        if not title or not link.startswith("https://"):
+            continue
+        summary_node = fields.get("description") or fields.get("summary") or fields.get("content")
+        summary = _news_text("".join(summary_node.itertext()) if summary_node is not None else "", 320)
+        date_node = fields.get("pubdate") or fields.get("published") or fields.get("updated")
+        published = date_node.text.strip() if date_node is not None and date_node.text else ""
+        try:
+            parsed = email.utils.parsedate_to_datetime(published)
+            published_at = parsed.timestamp()
+        except (TypeError, ValueError, OverflowError):
+            published_at = 0
+        results.append({
+            "title": title, "summary": summary, "url": link,
+            "source": source, "published": published, "publishedAt": published_at,
+        })
+    return results
+
+
+@app.get("/api/news", tags=["market news"])
+async def market_news(limit: int = Query(default=12, ge=1, le=30)):
+    """Return recent public crypto headlines from publisher RSS feeds; no generated headlines."""
+    now = time.time()
+    if _NEWS_CACHE["expires"] > now:
+        return {"items": _NEWS_CACHE["items"][:limit], "asOf": now, "cached": True, "sources": [name for name, _ in _NEWS_FEEDS]}
+    tasks = [
+        asyncio.to_thread(_read_news_feed, source, url)
+        for source, url in _NEWS_FEEDS
+    ]
+    responses = await asyncio.gather(*tasks, return_exceptions=True)
+    items = []
+    errors = []
+    for (source, _), response in zip(_NEWS_FEEDS, responses):
+        if isinstance(response, Exception):
+            errors.append(source)
+        else:
+            items.extend(response)
+    items.sort(key=lambda item: item.get("publishedAt", 0), reverse=True)
+    unique = []
+    seen = set()
+    for item in items:
+        key = item["url"]
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    if unique:
+        _NEWS_CACHE.update({"items": unique[:30], "expires": now + 300})
+    return {
+        "items": unique[:limit],
+        "asOf": now,
+        "cached": False,
+        "sources": [name for name, _ in _NEWS_FEEDS],
+        "unavailableSources": errors,
     }
