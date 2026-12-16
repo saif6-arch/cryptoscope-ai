@@ -221,7 +221,7 @@
           key.input.value = ""; secret.input.value = "";
           state.textContent = t.connected; state.dataset.error = "false";
           section.replaceWith(await buildExchangePanel(panel, t));
-        } catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; submit.disabled = false; }
+        } catch (error) { key.input.value = ""; secret.input.value = ""; state.textContent = error.message || t.error; state.dataset.error = "true"; submit.disabled = false; }
       });
       section.append(state, form);
       panel.append(section);
@@ -298,7 +298,8 @@
         pendingOrderKey = null;
         reconcile.hidden = true;
         state.dataset.error = "false";
-      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409 && error.status !== 429) { pendingOrderKey = null; reconcile.hidden = true; } else { reconcile.hidden = !pendingOrderKey; } }
+      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409) { pendingOrderKey = null; reconcile.hidden = true; } else { reconcile.hidden = !pendingOrderKey; } }
+      confirm.checked = false;
       send.disabled=false;
     });
     const historyBox = document.createElement("div");
