@@ -1,0 +1,34 @@
+name: Compare Enzonic live endpoints
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare-endpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Compare public domain and direct server port
+        shell: bash
+        run: |
+          set -u
+          check() {
+            label="$1"
+            url="$2"
+            echo "===== $label ====="
+            curl -k --connect-timeout 10 --max-time 20 -sS -D - "$url" -o /tmp/endpoint-body 2>&1 | sed -n '1,18p'
+            rc=${PIPESTATUS[0]}
+            if [ "$rc" -eq 0 ]; then
+              echo "BODY:"
+              cat /tmp/endpoint-body
+              echo
+            else
+              echo "REQUEST_FAILED exit=$rc"
+            fi
+          }
+          check "PUBLIC HTTPS DOMAIN" "https://cryptoscope-ai.enzonic.dev/api/build/version"
+          check "DIRECT SERVER HTTPS PORT" "https://lon-two.enzonic.com:25649/api/build/version"
+          check "DIRECT SERVER HTTP PORT" "http://lon-two.enzonic.com:25649/api/build/version"
