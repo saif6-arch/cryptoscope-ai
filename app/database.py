@@ -74,4 +74,11 @@ def initialize_database():
         if target in _initialized: return
         with database() as connection:
             for statement in _SCHEMA: connection.execute(statement)
+            # Upgrade databases created before TOTP replay protection was added.
+            if is_postgres_url(target):
+                connection.execute("ALTER TABLE user_mfa ADD COLUMN IF NOT EXISTS last_counter BIGINT")
+            else:
+                columns = {row["name"] for row in connection.execute("PRAGMA table_info(user_mfa)").fetchall()}
+                if "last_counter" not in columns:
+                    connection.execute("ALTER TABLE user_mfa ADD COLUMN last_counter BIGINT")
         _initialized.add(target)
