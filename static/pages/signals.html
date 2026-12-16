@@ -3,16 +3,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>
+    (function () {
+      try {
+        var lang = localStorage.getItem("cryptoscope-language") === "ar" ? "ar" : "en";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      } catch (_) {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+      }
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090C">
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Signals & Confluence</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261216-mobile-compact3">
+  <link rel="stylesheet" href="/static/style.css?v=20261216-rtl-stable1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261216-modules8"></script>
+  <script defer src="/static/app.js?v=20261216-modules9"></script>
 </head>
 <body>
 <div class="app-shell">
