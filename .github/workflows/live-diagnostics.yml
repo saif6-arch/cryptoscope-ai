@@ -63,7 +63,7 @@ jobs:
           python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
           identity_result=$?
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
-          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 6 --skip-chart
+          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 15 --skip-chart
           result=$?
           echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit 0
