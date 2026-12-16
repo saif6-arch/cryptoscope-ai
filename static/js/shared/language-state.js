@@ -58,7 +58,7 @@ const uiTranslations = {
     "#analysis .context-strip > div:nth-child(1) span": "ATR إلى السعر",
     "#analysis .context-strip > div:nth-child(2) span": "موضع النطاق",
     "#analysis .context-strip > div:nth-child(3) span": "قوة الاتجاه",
-    ".pair-search-field > span": "ابحث عن زوج",
+    ".pair-search-field > span": "ابحث عن زوج (اختياري)",
     ".symbol-field > span": "اختار زوج التداول",
     "label.field:has(#interval) > span": "الإطار الزمني",
     "label.field:has(#market) > span": "نوع السوق",
