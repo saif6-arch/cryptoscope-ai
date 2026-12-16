@@ -126,7 +126,7 @@ def test_order_requires_explicit_confirmation_and_uses_testnet(client, monkeypat
 
 def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monkeypatch):
     register(client)
-    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": []})
+    monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": False})
     client.post(
         "/api/exchanges/binance/connect",
         json={"api_key": "A" * 32, "api_secret": "S" * 48},
