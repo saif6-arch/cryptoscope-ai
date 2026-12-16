@@ -27,6 +27,7 @@ from .market_data import MarketDataError, klines, ticker, market_instruments, de
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import router as auth_router
 from .account_data import router as account_data_router
+from .exchange_connections import router as exchange_connections_router
 from .google_auth import router as google_auth_router
 from .database import database, initialize_database
 from .opportunity_engine import build_spot_signal, resolve_signal
@@ -65,6 +66,7 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(account_data_router)
+app.include_router(exchange_connections_router)
 app.include_router(google_auth_router)
 
 
