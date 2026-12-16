@@ -3,6 +3,7 @@
 import asyncio
 import os
 import secrets
+import subprocess
 from pathlib import Path
 
 import pandas as pd
@@ -207,6 +208,21 @@ async def build_version():
         ),
         None,
     )
+    if not commit:
+        try:
+            git_result = subprocess.run(
+                ["git", "-C", str(ROOT_DIR), "rev-parse", "HEAD"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            candidate = git_result.stdout.strip()
+            if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
+                commit = candidate.lower()
+        except (OSError, subprocess.SubprocessError):
+            # Some hosts deploy source archives without the .git directory.
+            commit = None
     pages_dir = STATIC_DIR / "pages"
     required_pages = (
         "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
