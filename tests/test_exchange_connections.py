@@ -264,3 +264,41 @@ def test_sensitive_exchange_responses_are_not_cacheable(client):
     assert response.status_code == 401
     assert response.headers["cache-control"] == "no-store, no-cache, must-revalidate, private"
     assert response.headers["pragma"] == "no-cache"
+
+
+def test_exchange_credentials_and_orders_are_isolated_between_users(client, monkeypatch):
+    register(client)
+    other = TestClient(main.app, base_url="https://testserver")
+    second = other.post(
+        "/api/auth/register",
+        json={"email": "second-trader@example.com", "password": "correct-horse-battery"},
+        headers=headers(),
+    )
+    assert second.status_code == 201
+
+    def fake_signed_request(method, path, api_key, api_secret, params=None):
+        if path == "/api/v3/account":
+            return {"balances": [], "canTrade": True}
+        return {
+            "orderId": 98765, "status": "NEW", "symbol": params["symbol"],
+            "side": params["side"], "type": params["type"], "executedQty": "0",
+        }
+
+    monkeypatch.setattr(exchange_connections, "_signed_request", fake_signed_request)
+    connected = client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    assert connected.status_code == 200
+    order = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers={**headers(), "Idempotency-Key": "isolation-order-0001"},
+    )
+    assert order.status_code == 200
+
+    assert other.get("/api/exchanges/binance/status").json()["connected"] is False
+    assert other.get("/api/exchanges/binance/orders/history").json()["orders"] == []
+    hidden = other.get("/api/exchanges/binance/orders/" + order.json()["client_order_id"])
+    assert hidden.status_code == 404
