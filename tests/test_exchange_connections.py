@@ -148,12 +148,12 @@ def test_order_rejects_invalid_quantity_and_disconnect_removes_key(client, monke
 
 
 
-def test_connection_rejects_api_key_with_withdrawal_permission(client, monkeypatch):
+def test_connection_rejects_account_without_spot_trading_permission(client, monkeypatch):
     register(client)
     monkeypatch.setattr(
         exchange_connections,
         "_signed_request",
-        lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": True},
+        lambda *args, **kwargs: {"balances": [], "canTrade": False, "canWithdraw": False},
     )
     response = client.post(
         "/api/exchanges/binance/connect",
