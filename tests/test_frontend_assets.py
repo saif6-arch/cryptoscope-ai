@@ -38,8 +38,8 @@ def test_literal_javascript_dom_references_exist_across_page_documents():
     for page in PAGES:
         page_ids |= parse_html(page).ids
     page_ids |= parse_html(STRATEGY).ids
-    js = "\\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
-    referenced = set(re.findall(r'byId\\(["\\']([^"\\']+)["\\']\\)', js))
+    js = "\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
+    referenced = set(re.findall(r'byId\(["\']([^"\']+)["\']\)', js))
     assert not (referenced - page_ids), sorted(referenced - page_ids)
 
 
@@ -50,12 +50,8 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
         "/alerts", "/portfolio", "/strategy-lab", "/workspace",
     }
     for page in PAGES:
-        parser = parse_html(page)
-        links = set()
         source = page.read_text(encoding="utf-8")
-        for href in expected:
-            if f'href="{href}"' in source:
-                links.add(href)
+        links = {href for href in expected if f'href="{href}"' in source}
         assert links == expected, (page.name, sorted(expected - links))
         active = source.count('aria-current="page"')
         assert active == 1, (page.name, active)
