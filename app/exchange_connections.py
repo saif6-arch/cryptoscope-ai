@@ -206,18 +206,18 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     normalized = {"symbol": symbol, "side": body.side, "order_type": body.order_type, "quantity": format(quantity, "f"), "price": format(price, "f") if price is not None else None}
     request_hash = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     client_order_id = "cs" + hashlib.sha256("{}:{}".format(user["id"], idempotency_key).encode()).hexdigest()[:24]
+    api_key, api_secret = _connection(user["id"])
     now = _now()
     initialize_database()
     with database() as connection:
-        connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
-        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json, created_at FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
+        reservation = connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
+        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
     if intent["request_hash"] != request_hash:
         raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
     if intent["state"] == "accepted" and intent["response_json"]:
         return json.loads(intent["response_json"])
-    if intent["state"] != "pending" or intent["created_at"] != now:
+    if reservation.rowcount != 1 or intent["state"] != "pending":
         raise HTTPException(status_code=409, detail="This order is already processing or uncertain; verify exchange order history before retrying")
-    api_key, api_secret = _connection(user["id"])
     params = {"symbol": symbol, "side": body.side, "type": body.order_type, "quantity": format(quantity, "f"), "newClientOrderId": client_order_id}
     if body.order_type == "LIMIT":
         params.update({"timeInForce": "GTC", "price": format(price, "f")})
