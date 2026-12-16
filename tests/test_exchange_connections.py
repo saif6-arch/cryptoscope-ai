@@ -225,3 +225,28 @@ def test_order_intent_reconciliation_queries_exchange_and_is_user_scoped(client,
     assert checked.json()["status"] == "FILLED"
     assert calls[-1][0:2] == ("GET", "/api/v3/order")
     assert calls[-1][2]["origClientOrderId"] == submitted.json()["client_order_id"]
+
+
+def test_disconnect_blocked_until_uncertain_order_is_reconciled(client, monkeypatch):
+    register(client)
+
+    def uncertain_exchange(method, path, api_key, api_secret, params=None):
+        if path == "/api/v3/account":
+            return {"balances": [], "canTrade": True, "canWithdraw": False}
+        raise exchange_connections.HTTPException(status_code=502, detail="temporary exchange outage")
+
+    monkeypatch.setattr(exchange_connections, "_signed_request", uncertain_exchange)
+    client.post(
+        "/api/exchanges/binance/connect",
+        json={"api_key": "A" * 32, "api_secret": "S" * 48},
+        headers=headers(),
+    )
+    submitted = client.post(
+        "/api/exchanges/binance/orders",
+        json={"symbol": "BTCUSDT", "side": "BUY", "order_type": "MARKET", "quantity": "0.001", "confirm": True},
+        headers={**headers(), "Idempotency-Key": "uncertain-order-001"},
+    )
+    assert submitted.status_code == 502
+    disconnected = client.delete("/api/exchanges/binance/disconnect", headers=headers())
+    assert disconnected.status_code == 409
+    assert client.get("/api/exchanges/binance/status").json()["connected"] is True
