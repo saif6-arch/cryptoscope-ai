@@ -44,7 +44,24 @@ async function loadSignalsPage() {
 
 function initializePageData() {
   if (byId("pair-picker-status")) loadTradingPairs();
-  if (byId("chart")) { initChart(); analyzeMarket(); startLiveMarketRefresh(); }
+  if (byId("chart")) {
+    initChart();
+    byId("ema20-toggle")?.addEventListener("click", () => {
+      const button = byId("ema20-toggle");
+      const visible = !button.classList.contains("active");
+      button.classList.toggle("active", visible);
+      ema20Series?.applyOptions({ visible });
+    });
+    byId("ema50-toggle")?.addEventListener("click", () => {
+      const button = byId("ema50-toggle");
+      const visible = !button.classList.contains("active");
+      button.classList.toggle("active", visible);
+      ema50Series?.applyOptions({ visible });
+    });
+    byId("chart-fit")?.addEventListener("click", () => chart?.timeScale().fitContent());
+    analyzeMarket();
+    startLiveMarketRefresh();
+  }
   if (byId("overview")) loadDashboardSnapshot();
   if (byId("market-news-list")) { loadDashboardNews(); loadDashboardMarketPulse(); if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews); window.setInterval(loadDashboardNews, 300000); window.setInterval(loadDashboardMarketPulse, 60000); }
   if (byId("unified-intelligence")) loadSignalsPage();
