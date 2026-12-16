@@ -308,3 +308,38 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .news-more-button{display:block;margin:14px auto 0}
 .market-news-item{gap:7px;padding:12px}
 .market-news-title{font-size:12px;line-height:1.45}
+
+
+/* Focused responsive cleanup: tablet/desktop-mode browsers and compact news. */
+@media (max-width: 900px) {
+  .main-content, html[dir="rtl"] .main-content { padding: 14px 16px 30px; }
+  .topbar { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; min-height:0; margin-bottom:12px; padding-bottom:12px; }
+  .topbar > div:first-child { min-width:0; }
+  .topbar-right { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); justify-content:stretch; gap:7px; width:100%; }
+  .topbar-right > * { min-width:0; justify-content:center; text-align:center; }
+  .topbar-right .market-status, .topbar-right .user-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .market-toolbar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:9px; padding:12px; }
+  .market-toolbar .symbol-field, .market-toolbar .pair-search-field { min-width:0; }
+  .market-toolbar .primary-button { min-height:42px; }
+  .section-block { margin-block:16px; }
+  .hero-banner { min-height:138px; margin-bottom:12px; padding:20px; }
+  .hero-banner h2 { font-size:clamp(23px,3vw,30px); }
+  .news-panel { padding:14px; }
+  .market-news-list { gap:8px; margin-top:9px; }
+  .market-news-item { gap:6px; padding:10px; }
+  .market-news-title { font-size:12px; line-height:1.45; }
+  .market-news-summary { font-size:10px; line-height:1.5; -webkit-line-clamp:2; }
+}
+@media (max-width: 680px) {
+  .topbar-right { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .market-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .market-toolbar .symbol-field, .market-toolbar .pair-search-field { grid-column:1/-1; }
+  .market-toolbar > .primary-button { grid-column:1/-1; }
+  .section-block { margin-block:13px; }
+  .hero-banner { min-height:120px; padding:16px; }
+  .market-news-list { grid-template-columns:1fr; }
+}
+.news-summary-toggle { align-self:flex-start; min-height:27px; padding:0 8px; border:1px solid #6A5125; border-radius:7px; background:#211A0D; color:#F0D18C; font-size:10px; }
+.market-news-summary.is-collapsed { -webkit-line-clamp:2; }
+.news-original-title { margin:0; color:#858B95; font-size:9px; line-height:1.4; }
+.news-translation-note { color:#A89A7A; font-size:9px; }
