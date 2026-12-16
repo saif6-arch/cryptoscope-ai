@@ -66,10 +66,6 @@ function initializePageData() {
   if (byId("market-news-list")) {
     loadDashboardNews(); loadDashboardMarketPulse();
     if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews);
-    if (byId("news-more")) byId("news-more").addEventListener("click", () => {
-      dashboardNewsExpanded = !dashboardNewsExpanded;
-      renderDashboardNews(dashboardNewsItems);
-    });
     window.setInterval(loadDashboardNews, 300000);
     window.setInterval(loadDashboardMarketPulse, 60000);
   }
@@ -111,16 +107,13 @@ async function loadDashboardMarketPulse() {
 }
 
 let dashboardNewsItems = [];
-let dashboardNewsExpanded = false;
-
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
   dashboardNewsItems = Array.isArray(items) ? items : [];
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems;
-  visibleItems.forEach((item) => {
+  dashboardNewsItems.forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -159,8 +152,6 @@ function renderDashboardNews(items) {
     }
     list.append(card);
   });
-  const more = byId("news-more");
-  if (more) more.hidden = true;
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;
