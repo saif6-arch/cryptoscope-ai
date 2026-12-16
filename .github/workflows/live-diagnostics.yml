@@ -91,6 +91,14 @@ jobs:
         run: |
           python tests/live_browser_smoke.py
 
+      - name: Run Chromium against the configured lon-two Enzonic service
+        continue-on-error: true
+        env:
+          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
+        run: |
+          python tests/live_browser_smoke.py
+
       - name: Run isolated frontend interaction regression suite
         continue-on-error: true
         run: |
