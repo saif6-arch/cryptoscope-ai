@@ -1,0 +1,243 @@
+"""Fail-closed Binance Spot Testnet connection and manually confirmed order API.
+
+This adapter is deliberately TESTNET-ONLY. It never implements withdrawals, margin,
+futures, or production exchange hosts. Credentials are encrypted at rest and never
+returned by the API. A missing encryption key disables credential storage.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from typing import Annotated, Literal
+
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from .auth import _current_user, _require_allowed_origin
+from .database import database, initialize_database
+
+router = APIRouter(prefix="/api/exchanges/binance", tags=["exchange connections"])
+TESTNET_BASE = "https://testnet.binance.vision"
+SYMBOL_RE = re.compile(r"^[A-Z0-9]{5,20}$")
+API_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+MAX_ORDER_QUANTITY = Decimal("1000000")
+MAX_ORDER_PRICE = Decimal("1000000000")
+
+
+class ConnectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    api_key: str = Field(min_length=16, max_length=128)
+    api_secret: str = Field(min_length=16, max_length=256)
+
+
+class OrderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    symbol: str = Field(min_length=5, max_length=20)
+    side: Literal["BUY", "SELL"]
+    order_type: Literal["MARKET", "LIMIT"]
+    quantity: str = Field(min_length=1, max_length=32)
+    price: str | None = Field(default=None, max_length=32)
+    confirm: bool
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _cipher() -> Fernet:
+    key = os.getenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=503, detail="Exchange connections are disabled: encryption key is not configured")
+    try:
+        return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError) as exc:
+        raise HTTPException(status_code=503, detail="Exchange encryption key is invalid") from exc
+
+
+def _signed_request(method: str, path: str, api_key: str, api_secret: str, params: dict | None = None) -> dict:
+    values = dict(params or {})
+    values["recvWindow"] = 5000
+    values["timestamp"] = int(time.time() * 1000)
+    query = urllib.parse.urlencode(values)
+    signature = hmac.new(api_secret.encode(), query.encode(), hashlib.sha256).hexdigest()
+    url = f"{TESTNET_BASE}{path}?{query}&signature={signature}"
+    request = urllib.request.Request(url, method=method, headers={"X-MBX-APIKEY": api_key, "Accept": "application/json"})
+    if method == "POST":
+        request.data = b""
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            raw = response.read(256 * 1024)
+            return json.loads(raw.decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Do not forward provider payloads: they can contain sensitive request details.
+        code = 400 if 400 <= exc.code < 500 else 502
+        raise HTTPException(status_code=code, detail="Binance Testnet rejected the request") from exc
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="Exchange response unavailable; verify order status before retrying") from exc
+
+
+def _connection(user_id: str):
+    initialize_database()
+    with database() as connection:
+        row = connection.execute(
+            "SELECT api_key, encrypted_secret FROM exchange_connections "
+            "WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
+            (user_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Binance Testnet is not connected")
+    try:
+        secret = _cipher().decrypt(row["encrypted_secret"].encode()).decode()
+    except (InvalidToken, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=503, detail="Stored exchange credential cannot be decrypted") from exc
+    return row["api_key"], secret
+
+
+@router.get("/status")
+def connection_status(user: Annotated[dict, Depends(_current_user)]):
+    initialize_database()
+    with database() as connection:
+        row = connection.execute(
+            "SELECT api_key, created_at FROM exchange_connections "
+            "WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
+            (user["id"],),
+        ).fetchone()
+    return {
+        "exchange": "binance",
+        "environment": "spot_testnet",
+        "connected": row is not None,
+        "api_key_hint": (f"••••{row['api_key'][-4:]}") if row else None,
+        "created_at": row["created_at"] if row else None,
+        "live_trading_enabled": False,
+        "withdrawals_enabled": False,
+    }
+
+
+@router.post("/connect")
+def connect(
+    body: ConnectRequest,
+    user: Annotated[dict, Depends(_current_user)],
+    _origin: Annotated[None, Depends(_require_allowed_origin)],
+):
+    if not API_KEY_RE.fullmatch(body.api_key) or len(body.api_secret) < 16:
+        raise HTTPException(status_code=422, detail="Invalid Binance API credential format")
+    cipher = _cipher()
+    # Validate credentials against the official Spot Testnet before storing anything.
+    account = _signed_request("GET", "/api/v3/account", body.api_key, body.api_secret)
+    if not isinstance(account, dict) or not isinstance(account.get("balances"), list):
+        raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
+    now = _now()
+    encrypted = cipher.encrypt(body.api_secret.encode()).decode()
+    initialize_database()
+    with database() as connection:
+        connection.execute(
+            "INSERT INTO exchange_connections(user_id, exchange, environment, api_key, encrypted_secret, created_at, updated_at) "
+            "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?) "
+            "ON CONFLICT(user_id, exchange, environment) DO UPDATE SET "
+            "api_key = excluded.api_key, encrypted_secret = excluded.encrypted_secret, updated_at = excluded.updated_at",
+            (user["id"], body.api_key, encrypted, now, now),
+        )
+    return {"connected": True, "exchange": "binance", "environment": "spot_testnet", "withdrawals_enabled": False}
+
+
+@router.delete("/disconnect", status_code=204)
+def disconnect(
+    user: Annotated[dict, Depends(_current_user)],
+    _origin: Annotated[None, Depends(_require_allowed_origin)],
+):
+    initialize_database()
+    with database() as connection:
+        connection.execute(
+            "DELETE FROM exchange_connections WHERE user_id = ? AND exchange = 'binance' AND environment = 'spot_testnet'",
+            (user["id"],),
+        )
+    return None
+
+
+@router.get("/account")
+def account(user: Annotated[dict, Depends(_current_user)]):
+    api_key, api_secret = _connection(user["id"])
+    result = _signed_request("GET", "/api/v3/account", api_key, api_secret)
+    if not isinstance(result, dict) or not isinstance(result.get("balances"), list):
+        raise HTTPException(status_code=502, detail="Binance Testnet returned an invalid account response")
+    balances = [
+        {"asset": item.get("asset"), "free": item.get("free"), "locked": item.get("locked")}
+        for item in result["balances"]
+        if isinstance(item, dict) and (Decimal(str(item.get("free", "0"))) != 0 or Decimal(str(item.get("locked", "0"))) != 0)
+    ]
+    return {"exchange": "binance", "environment": "spot_testnet", "balances": balances}
+
+
+@router.post("/orders")
+def place_testnet_order(
+    body: OrderRequest,
+    user: Annotated[dict, Depends(_current_user)],
+    _origin: Annotated[None, Depends(_require_allowed_origin)],
+):
+    if body.confirm is not True:
+        raise HTTPException(status_code=400, detail="Explicit order confirmation is required")
+    symbol = body.symbol.strip().upper()
+    if not SYMBOL_RE.fullmatch(symbol):
+        raise HTTPException(status_code=422, detail="Invalid trading symbol")
+    try:
+        quantity = Decimal(body.quantity)
+        price = Decimal(body.price) if body.price is not None else None
+    except InvalidOperation as exc:
+        raise HTTPException(status_code=422, detail="Invalid order quantity or price") from exc
+    if not quantity.is_finite() or quantity <= 0 or quantity > MAX_ORDER_QUANTITY:
+        raise HTTPException(status_code=422, detail="Order quantity is outside the allowed range")
+    if body.order_type == "LIMIT":
+        if price is None or not price.is_finite() or price <= 0 or price > MAX_ORDER_PRICE:
+            raise HTTPException(status_code=422, detail="A valid positive limit price is required")
+    elif body.price is not None:
+        raise HTTPException(status_code=422, detail="Market orders must not include a price")
+
+    api_key, api_secret = _connection(user["id"])
+    client_order_id = "cs" + secrets.token_hex(12)
+    params = {
+        "symbol": symbol,
+        "side": body.side,
+        "type": body.order_type,
+        "quantity": format(quantity, "f"),
+        "newClientOrderId": client_order_id,
+    }
+    if body.order_type == "LIMIT":
+        params.update({"timeInForce": "GTC", "price": format(price, "f")})
+    # Never automatically retry a timed-out order: the matching engine may have accepted it.
+    result = _signed_request("POST", "/api/v3/order", api_key, api_secret, params)
+    if not isinstance(result, dict) or "orderId" not in result:
+        raise HTTPException(status_code=502, detail="Exchange did not confirm order acceptance; check Testnet order history")
+    now = _now()
+    initialize_database()
+    with database() as connection:
+        connection.execute(
+            "INSERT INTO exchange_order_audit(user_id, exchange, environment, client_order_id, symbol, side, order_type, quantity, price, exchange_order_id, status, response_json, created_at) "
+            "VALUES (?, 'binance', 'spot_testnet', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user["id"], client_order_id, symbol, body.side, body.order_type, format(quantity, "f"),
+             format(price, "f") if price is not None else None, str(result["orderId"]),
+             str(result.get("status", "UNKNOWN")), json.dumps(result, separators=(",", ":")), now),
+        )
+    return {
+        "accepted": True,
+        "exchange": "binance",
+        "environment": "spot_testnet",
+        "client_order_id": client_order_id,
+        "exchange_order_id": str(result["orderId"]),
+        "status": result.get("status", "UNKNOWN"),
+        "symbol": result.get("symbol", symbol),
+        "side": result.get("side", body.side),
+        "type": result.get("type", body.order_type),
+        "executed_quantity": result.get("executedQty", "0"),
+        "message": "Testnet order accepted by Binance; this is not a live-money trade.",
+    }
