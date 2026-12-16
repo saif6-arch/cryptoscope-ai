@@ -27,6 +27,7 @@ from .market_data import MarketDataError, klines, ticker, market_instruments, de
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import router as auth_router
 from .account_data import router as account_data_router
+from .exchange_connections import router as exchange_connections_router
 from .google_auth import router as google_auth_router
 from .database import database, initialize_database
 from .opportunity_engine import build_spot_signal, resolve_signal
@@ -62,9 +63,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def protect_sensitive_api_responses(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/auth/", "/api/account/", "/api/exchanges/")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth_router)
 app.include_router(account_data_router)
+app.include_router(exchange_connections_router)
 app.include_router(google_auth_router)
 
 
