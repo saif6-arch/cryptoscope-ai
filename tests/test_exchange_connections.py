@@ -15,7 +15,16 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CRYPTOSCOPE_COOKIE_SAMESITE", "none")
     monkeypatch.setenv("CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("CRYPTOSCOPE_MFA_ENCRYPTION_KEY", Fernet.generate_key().decode())
-    return TestClient(main.app, base_url="https://testserver")
+    client = TestClient(main.app, base_url="https://testserver")
+    clock = [1_000_000]
+    client._test_totp_clock = clock
+    monkeypatch.setattr(auth, "_totp_counter_now", lambda: clock[0])
+    return client
+
+
+def next_mfa_code(client, secret):
+    client._test_totp_clock[0] += 1
+    return auth._totp_code(secret)
 
 
 def headers():
@@ -42,7 +51,7 @@ def test_connection_encrypts_secret_and_never_returns_it(client, monkeypatch):
     monkeypatch.setattr(exchange_connections, "_signed_request", lambda *args, **kwargs: {"balances": [], "canTrade": True, "canWithdraw": False})
     response = client.post(
         "/api/exchanges/binance/connect",
-        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": auth._totp_code(client.mfa_secret)},
+        json={"api_key": "A" * 32, "api_secret": "S" * 48, "mfa_code": next_mfa_code(client, client.mfa_secret)},
         headers=headers(),
     )
     assert response.status_code == 200
@@ -276,6 +285,7 @@ def test_sensitive_exchange_responses_are_not_cacheable(client):
 def test_exchange_credentials_and_orders_are_isolated_between_users(client, monkeypatch):
     register(client)
     other = TestClient(main.app, base_url="https://testserver")
+    other._test_totp_clock = client._test_totp_clock
     second = other.post(
         "/api/auth/register",
         json={"email": "second-trader@example.com", "password": "correct-horse-battery"},
@@ -283,7 +293,7 @@ def test_exchange_credentials_and_orders_are_isolated_between_users(client, monk
     )
     assert second.status_code == 201
     second_setup = other.post("/api/auth/mfa/setup", headers=headers())
-    second_code = auth._totp_code(second_setup.json()["secret"])
+    second_code = next_mfa_code(other, second_setup.json()["secret"])
     assert other.post("/api/auth/mfa/enable", json={"code": second_code}, headers=headers()).status_code == 200
 
     def fake_signed_request(method, path, api_key, api_secret, params=None):
