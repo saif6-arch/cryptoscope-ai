@@ -223,17 +223,39 @@ def place_testnet_order(body: OrderRequest, user: Annotated[dict, Depends(_curre
     initialize_database()
     window_now = int(time.time())
     with database() as connection:
-        rate = connection.execute("INSERT INTO exchange_order_rate_limits(user_id, window_started_at, request_count) VALUES (?, ?, 1) ON CONFLICT(user_id) DO UPDATE SET request_count = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN 1 ELSE exchange_order_rate_limits.request_count + 1 END, window_started_at = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE exchange_order_rate_limits.window_started_at END RETURNING request_count", (user["id"], window_now, window_now - 60, window_now - 60)).fetchone()
+        existing = connection.execute(
+            "SELECT request_hash, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?",
+            (user["id"], idempotency_key),
+        ).fetchone()
+        if existing is not None:
+            if existing["request_hash"] != request_hash:
+                raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
+            if existing["state"] == "accepted" and existing["response_json"]:
+                return json.loads(existing["response_json"])
+            raise HTTPException(status_code=409, detail="This order is already processing or uncertain; reconcile it before retrying")
+        rate = connection.execute(
+            "INSERT INTO exchange_order_rate_limits(user_id, window_started_at, request_count) VALUES (?, ?, 1) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "request_count = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN 1 ELSE exchange_order_rate_limits.request_count + 1 END, "
+            "window_started_at = CASE WHEN exchange_order_rate_limits.window_started_at <= ? THEN excluded.window_started_at ELSE exchange_order_rate_limits.window_started_at END "
+            "RETURNING request_count",
+            (user["id"], window_now, window_now - 60, window_now - 60),
+        ).fetchone()
         if rate["request_count"] > 5:
             raise HTTPException(status_code=429, detail="Order rate limit exceeded; wait one minute before submitting another order")
-        reservation = connection.execute("INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING", (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now))
-        intent = connection.execute("SELECT request_hash, client_order_id, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?", (user["id"], idempotency_key)).fetchone()
-        if intent["request_hash"] != request_hash:
-            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different order")
-        if intent["state"] == "accepted" and intent["response_json"]:
-            return json.loads(intent["response_json"])
-        if reservation.rowcount != 1 or intent["state"] != "pending":
-            raise HTTPException(status_code=409, detail="This order is already processing or uncertain; verify exchange order history before retrying")
+        reservation = connection.execute(
+            "INSERT INTO exchange_order_intents(user_id, idempotency_key, request_hash, client_order_id, symbol, state, response_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?, ?) ON CONFLICT(user_id, idempotency_key) DO NOTHING",
+            (user["id"], idempotency_key, request_hash, client_order_id, symbol, now, now),
+        )
+        if reservation.rowcount != 1:
+            intent = connection.execute(
+                "SELECT request_hash, state, response_json FROM exchange_order_intents WHERE user_id = ? AND idempotency_key = ?",
+                (user["id"], idempotency_key),
+            ).fetchone()
+            if intent and intent["request_hash"] == request_hash and intent["state"] == "accepted" and intent["response_json"]:
+                return json.loads(intent["response_json"])
+            raise HTTPException(status_code=409, detail="This order is already processing or uncertain; reconcile it before retrying")
     params = {"symbol": symbol, "side": body.side, "type": body.order_type, "quantity": format(quantity, "f"), "newClientOrderId": client_order_id}
     if body.order_type == "LIMIT":
         params.update({"timeInForce": "GTC", "price": format(price, "f")})
