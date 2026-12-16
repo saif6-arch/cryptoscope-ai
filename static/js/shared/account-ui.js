@@ -13,7 +13,16 @@
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"كل أدوات السوق والتحليل الحالية متاحة مجانًا، ولا يلزم تسجيل الدخول لمشاهدتها.",
     welcome:"أنت مسجّل الدخول", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
-    googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة."
+    googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
+    exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
+    apiKey:"مفتاح API التجريبي", apiSecret:"المفتاح السري", connectExchange:"تحقق واربط",
+    disconnectExchange:"فصل الحساب", refreshBalance:"تحديث الرصيد", noExchange:"لا يوجد حساب Binance تجريبي مربوط.",
+    testnetCreate:"أنشئ مفاتيح Spot Testnet من موقع Binance الرسمي. لا تستخدم مفاتيح حسابك الحقيقي هنا.",
+    connected:"تم الاتصال بحساب Binance التجريبي", balances:"الأرصدة التجريبية",
+    symbol:"زوج التداول", side:"الاتجاه", buy:"شراء", sell:"بيع", orderType:"نوع الأمر",
+    market:"سوق", limit:"محدد", quantity:"الكمية", price:"السعر", confirmOrder:"أؤكد إرسال هذا الأمر التجريبي",
+    sendOrder:"إرسال أمر تجريبي", orderAccepted:"قبلت Binance الأمر التجريبي", orderUncertain:"حالة الأمر غير مؤكدة؛ راجع سجل Testnet قبل أي محاولة أخرى.",
+    noWithdraw:"صلاحية السحب غير مطلوبة ولا تُستخدم."
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
@@ -22,7 +31,16 @@
     minPass:"Password must be at least 12 characters.", loading:"Working…",
     publicNote:"All current market and analysis tools remain free and public. Sign-in is optional.",
     welcome:"You are signed in", error:"The request could not be completed. Please try again.",
-    googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting."
+    googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
+    exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
+    apiKey:"Testnet API key", apiSecret:"API secret", connectExchange:"Verify and connect",
+    disconnectExchange:"Disconnect", refreshBalance:"Refresh balances", noExchange:"No Binance Testnet account connected.",
+    testnetCreate:"Create Spot Testnet keys on Binance's official Testnet site. Never use your real account keys here.",
+    connected:"Connected to Binance Testnet", balances:"Testnet balances",
+    symbol:"Trading pair", side:"Side", buy:"Buy", sell:"Sell", orderType:"Order type",
+    market:"Market", limit:"Limit", quantity:"Quantity", price:"Price", confirmOrder:"I confirm this test order",
+    sendOrder:"Submit test order", orderAccepted:"Binance accepted the Testnet order", orderUncertain:"Order status is uncertain; check Testnet order history before any retry.",
+    noWithdraw:"Withdrawal permission is neither requested nor used."
   };
   const style = document.createElement("style");
   style.id = "cs-account-styles";
@@ -152,6 +170,132 @@
       catch (error) { setStatus(error.message || copy().error, true); }
     }
   }
+  async function renderExchange(panel, t) {
+    const section = document.createElement("section");
+    section.className = "cs-exchange-panel";
+    section.style.cssText = "display:grid;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid #39332A";
+    const heading = document.createElement("strong");
+    heading.textContent = t.exchange;
+    const note = document.createElement("p");
+    note.className = "cs-account-note";
+    note.textContent = t.testnetOnly + " " + t.testnetCreate + " " + t.noWithdraw;
+    const state = document.createElement("p");
+    state.className = "cs-account-status";
+    state.setAttribute("role", "status");
+    const field = (labelText, type, name, required = true) => {
+      const label = document.createElement("label");
+      label.style.cssText = "display:grid;gap:6px;color:#B7B7B7;font-size:11px";
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = type; input.name = name; input.required = required;
+      input.autocomplete = "off"; input.maxLength = 128;
+      input.style.cssText = "min-height:40px;padding:0 10px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#fff";
+      label.append(input);
+      return {label, input};
+    };
+    const action = (label, callback, cls = "cs-account-submit") => {
+      const node = button(label, cls, callback);
+      node.style.cssText = "min-height:39px;padding:8px 12px;border:1px solid #6A5125;border-radius:8px;background:#211A0D;color:#F0D18C;font-weight:800";
+      return node;
+    };
+    section.append(heading, note);
+    let connection;
+    try { connection = await request("/api/exchanges/binance/status"); }
+    catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; section.append(state); panel.append(section); return; }
+    if (!connection.connected) {
+      state.textContent = t.noExchange;
+      const form = document.createElement("form");
+      form.className = "cs-account-form";
+      const key = field(t.apiKey, "password", "api_key");
+      const secret = field(t.apiSecret, "password", "api_secret");
+      const submit = document.createElement("button");
+      submit.type = "submit"; submit.className = "cs-account-submit"; submit.textContent = t.connectExchange;
+      form.append(key.label, secret.label, submit);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault(); submit.disabled = true; state.textContent = t.loading;
+        try {
+          await request("/api/exchanges/binance/connect", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({api_key:key.input.value,api_secret:secret.input.value})
+          });
+          key.input.value = ""; secret.input.value = "";
+          state.textContent = t.connected; state.dataset.error = "false";
+          section.replaceWith(await buildExchangePanel(panel, t));
+        } catch (error) { state.textContent = error.message || t.error; state.dataset.error = "true"; submit.disabled = false; }
+      });
+      section.append(state, form);
+      panel.append(section);
+      return;
+    }
+    state.textContent = t.connected + " (" + (connection.api_key_hint || "••••") + ")";
+    const balanceBox = document.createElement("div");
+    balanceBox.className = "cs-account-note";
+    const refresh = action(t.refreshBalance, async () => {
+      refresh.disabled = true; balanceBox.textContent = t.loading;
+      try {
+        const data = await request("/api/exchanges/binance/account");
+        balanceBox.replaceChildren();
+        const titleNode = document.createElement("strong"); titleNode.textContent = t.balances;
+        balanceBox.append(titleNode);
+        for (const item of data.balances || []) {
+          const line = document.createElement("div");
+          line.textContent = item.asset + ": " + item.free + " (locked: " + item.locked + ")";
+          balanceBox.append(line);
+        }
+        if (!data.balances || !data.balances.length) balanceBox.append(document.createTextNode("—"));
+      } catch (error) { balanceBox.textContent = error.message || t.error; }
+      refresh.disabled = false;
+    });
+    const orderForm = document.createElement("form");
+    orderForm.className = "cs-account-form";
+    const symbol = field(t.symbol, "text", "symbol"); symbol.input.value = "BTCUSDT"; symbol.input.maxLength = 20;
+    const side = document.createElement("select");
+    side.style.cssText = "min-height:40px;background:#17191F;color:#fff;border:1px solid #30343E;border-radius:8px";
+    for (const [value,label] of [["BUY",t.buy],["SELL",t.sell]]) { const option=document.createElement("option"); option.value=value; option.textContent=label; side.append(option); }
+    const sideLabel = document.createElement("label"); sideLabel.textContent=t.side; sideLabel.append(side);
+    const type = document.createElement("select");
+    type.style.cssText = side.style.cssText;
+    for (const [value,label] of [["MARKET",t.market],["LIMIT",t.limit]]) { const option=document.createElement("option"); option.value=value; option.textContent=label; type.append(option); }
+    const typeLabel = document.createElement("label"); typeLabel.textContent=t.orderType; typeLabel.append(type);
+    const quantity = field(t.quantity, "text", "quantity"); quantity.input.inputMode="decimal"; quantity.input.placeholder="0.001";
+    const price = field(t.price, "text", "price", false); price.input.inputMode="decimal"; price.input.placeholder="optional";
+    type.addEventListener("change", () => { price.label.hidden = type.value !== "LIMIT"; price.input.required = type.value === "LIMIT"; });
+    price.label.hidden = true;
+    const confirmLabel = document.createElement("label");
+    confirmLabel.style.cssText = "display:flex;align-items:center;gap:8px;color:#F0D18C;font-size:11px";
+    const confirm = document.createElement("input"); confirm.type="checkbox"; confirm.required=true;
+    confirmLabel.append(confirm, document.createTextNode(t.confirmOrder));
+    const send = document.createElement("button"); send.type="submit"; send.className="cs-account-submit"; send.textContent=t.sendOrder;
+    orderForm.append(symbol.label, sideLabel, typeLabel, quantity.label, price.label, confirmLabel, send);
+    orderForm.addEventListener("submit", async (event) => {
+      event.preventDefault(); send.disabled=true; state.textContent=t.loading;
+      try {
+        const idempotencyKey = Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,"0")).join("");
+        const payload = {symbol:symbol.input.value,side:side.value,order_type:type.value,quantity:quantity.input.value,confirm:confirm.checked};
+        if (type.value === "LIMIT") payload.price = price.input.value;
+        const result = await request("/api/exchanges/binance/orders", {
+          method:"POST", headers:{"Content-Type":"application/json","Idempotency-Key":idempotencyKey},
+          body:JSON.stringify(payload)
+        });
+        state.textContent = t.orderAccepted + ": " + result.exchange_order_id + " — " + result.status;
+        state.dataset.error = "false";
+      } catch (error) { state.textContent = error.message || t.orderUncertain; state.dataset.error = "true"; }
+      send.disabled=false;
+    });
+    const disconnect = action(t.disconnectExchange, async () => {
+      if (!window.confirm(t.disconnectExchange + "?")) return;
+      disconnect.disabled=true;
+      try { await request("/api/exchanges/binance/disconnect", {method:"DELETE"}); section.replaceWith(await buildExchangePanel(panel,t)); }
+      catch (error) { state.textContent=error.message || t.error; state.dataset.error="true"; disconnect.disabled=false; }
+    });
+    section.append(state, refresh, balanceBox, orderForm, disconnect);
+    return section;
+  }
+  async function buildExchangePanel(panel, t) {
+    const holder = document.createElement("div");
+    await renderExchange(holder, t);
+    return holder.firstElementChild;
+  }
   function render() {
     const t = copy();
     trigger.textContent = currentUser ? t.account + " · " + (currentUser.email || "") : t.account;
@@ -167,7 +311,11 @@
         try { await request("/api/auth/logout", {method:"POST"}); currentUser = null; lastSavedAccountData.clear(); render(); setStatus(""); }
         catch (error) { setStatus(error.message, true); logout.disabled = false; }
       });
-      panel.append(greeting, plan, note, logout); body.append(panel); return;
+      panel.append(greeting, plan, note);
+      body.append(panel);
+      renderExchange(panel, t).catch(error => setStatus(error.message || t.error, true));
+      panel.append(logout);
+      return;
     }
     title.textContent = mode === "login" ? t.signIn : t.create;
     const form = document.createElement("form"); form.className = "cs-account-form";
