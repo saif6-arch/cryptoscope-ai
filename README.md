@@ -89,7 +89,8 @@ Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h
 ### Available
 - Technical market analysis, indicators, interactive charts, scanner, market breadth and public Spot/Futures market data.
 - Free email/password accounts and user-scoped saved preferences, alerts and portfolio workspace.
-- Binance Spot Testnet connection, test balances, manually confirmed simulated orders, user-scoped order history and order-status reconciliation.
+- Authenticator-app TOTP MFA enrollment with encrypted per-user secrets, six-digit step-up verification and temporary lockout after repeated invalid codes.
+- Binance Spot Testnet connection, test balances, manually confirmed simulated orders, user-scoped order history and order-status reconciliation. Exchange linking and orders require MFA.
 
 ### Not available
 - Live-money order execution.
@@ -104,6 +105,7 @@ Supported intervals: `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h
 - Public exchange prices, candles and news are fetched from their respective providers; technical indicators are calculated from the returned market candles. Cached market data may be briefly stale and provider failures should be treated as unavailable data, not a trading signal.
 - Account and exchange endpoints require an authenticated session. Mutating requests enforce an allowed Origin and sensitive responses are marked no-store.
 - Binance Testnet supports only `/api/*`; its `/sapi/*` API-key restriction endpoint is unavailable. The Testnet integration therefore checks the Spot trading permission exposed by the Testnet account endpoint but does not claim to verify production withdrawal permissions. Testnet balances are virtual and cannot be transferred in or out.
+- To enable MFA, set a separate stable `CRYPTOSCOPE_MFA_ENCRYPTION_KEY` (Fernet key) in the hosting secret manager. Users must enroll an authenticator app before linking an exchange. The six-digit TOTP code is required again for exchange linking and each order. Five invalid step-up codes lock MFA for 15 minutes.
 - To enable Testnet credential storage, set a stable `CRYPTOSCOPE_EXCHANGE_ENCRYPTION_KEY` in the hosting secret manager. Generate a Fernet key locally with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Never commit it, paste it into chat, or reuse a development key in production. Losing the key makes stored credentials undecryptable; key rotation/migration is not yet automated.
 - Production accounts require a stable `CRYPTOSCOPE_SESSION_SECRET` and durable PostgreSQL `DATABASE_URL`. The current app still has a development fallback session secret; do not expose customer accounts in production until this is removed or guarded by a production startup check.
 - Before any live-money trading feature, independently verify production API-key restrictions (withdrawals/transfers/margin/futures disabled), require IP allowlisting, MFA/step-up confirmation, managed key rotation, robust rate limits/monitoring, reconciliation, incident response and an independent security review. Do not enable live trading before these gates pass.
