@@ -212,6 +212,20 @@ async def health():
     return {"status": "ok", "version": app.version}
 
 
+@app.get("/api/health/database", tags=["system"])
+async def database_health():
+    """Check the configured database with a read-only query; never expose connection details."""
+    try:
+        with database() as connection:
+            row = connection.execute("SELECT 1").fetchone()
+            if row is None:
+                raise RuntimeError("Database health query returned no row")
+    except Exception as exc:
+        # Keep credentials, hostnames, and driver details out of the public response.
+        raise HTTPException(status_code=503, detail="Database connection unavailable") from exc
+    return {"status": "ok", "database": "connected"}
+
+
 @app.get("/api/build/version", tags=["system"])
 async def build_version():
     """Expose non-secret build identity and static asset readiness for deployment diagnostics."""
