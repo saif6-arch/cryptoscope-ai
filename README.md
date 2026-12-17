@@ -162,3 +162,7 @@ bash apply.sh --rollback /path/to/existing/cryptoscope
 ```
 
 The script backs up the folders it replaces (`app`, `static`, `tests`) and `README.md` under `.cryptoscope-backups/` before applying. Keep an independent copy of the project as well.
+
+## Enzonic deployment
+
+The production candidate is connected to the `feat/multipage-architecture` branch in Enzonic. Enzonic's Git deployment is configured to deploy automatically on pushes and restart the application after deployment. The GitHub Actions SFTP workflow separately uploads and verifies the application files; it does not restart the server itself. Keep the existing production deployment available until the candidate has passed its health, database, authentication, and domain checks.
