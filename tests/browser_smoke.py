@@ -288,6 +288,24 @@ def main() -> None:
                 if failure_result["triggered"] or failure_result["notifications"] != 2:
                     raise AssertionError(f"Provider failure incorrectly triggered an alert: {failure_result}")
 
+                malformed_result = page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "malformed-price-alert", symbol: "ETHUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_below",
+                        value: 100, active: true, triggered: false
+                    }];
+                    checkSmartAlerts({
+                        symbol: "ETHUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: null }, score: 20, bias: "Bearish"
+                    });
+                    return {
+                        triggered: smartAlerts[0]?.triggered,
+                        notifications: window.__notifications.length
+                    };
+                }""")
+                if malformed_result["triggered"] or malformed_result["notifications"] != 2:
+                    raise AssertionError(f"Missing market price incorrectly triggered an alert: {malformed_result}")
+
                 reactivation = page.evaluate("""() => {
                     smartAlerts = [{
                         id: "reactivation-alert", symbol: "BTCUSDT", interval: "1h",
