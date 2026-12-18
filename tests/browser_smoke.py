@@ -288,6 +288,27 @@ def main() -> None:
                 if failure_result["triggered"] or failure_result["notifications"] != 2:
                     raise AssertionError(f"Provider failure incorrectly triggered an alert: {failure_result}")
 
+                reactivation = page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "reactivation-alert", symbol: "BTCUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: false, triggered: true
+                    }];
+                    handleAlertAction({
+                        target: {
+                            closest: () => ({
+                                dataset: { alertAction: "toggle", alertId: "reactivation-alert" }
+                            })
+                        }
+                    });
+                    return {
+                        active: smartAlerts[0]?.active,
+                        triggered: smartAlerts[0]?.triggered
+                    };
+                }""")
+                if not reactivation["active"] or reactivation["triggered"]:
+                    raise AssertionError(f"Reactivated alert was not reset for a fresh trigger: {reactivation}")
+
             if slug == "portfolio":
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
