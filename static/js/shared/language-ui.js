@@ -137,8 +137,72 @@ function applyIntelligenceLanguage(lang) {
     derivatives.querySelector(".orderbook-block h3").textContent = ar ? "اختلال دفتر الأوامر" : "Order Book Imbalance";
     derivatives.querySelector(".data-caveat").textContent = ar ? "لقطات عامة فقط. لا تتضمن هذه البيانات أحداث التصفية أو مراكز حسابات المتداولين." : "Public snapshots only. Liquidation events and account-level positioning are not included in this feed.";
   }
+  applyGlobalMarketPageLanguage(lang);
 }
 
+function applyGlobalMarketPageLanguage(lang) {
+  const ar = lang === "ar";
+  const set = (selector, value) => {
+    const node = document.querySelector(selector);
+    if (node) node.textContent = value;
+  };
+  const setHTML = (selector, value) => {
+    const node = document.querySelector(selector);
+    if (node) node.innerHTML = value;
+  };
+  const labels = ar ? {
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(1)": '<span>◫</span> نظرة عامة على السوق',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(2)": '<span>⌁</span> تحليل الأصول',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(3)": '<span>◎</span> سوق العملات العالمي',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(4)": '<span>⌕</span> الماسح الذكي',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(5)": '<span>↗</span> فرص مباشرة',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(6)": '<span>◉</span> اتساع السوق',
+    ".main-nav[aria-label='Signal navigation'] .nav-link": '<span>✧</span> الإشارات والتوافق',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(1)": '<span>◈</span> المشتقات',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(2)": '<span>♧</span> التنبيهات الذكية',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(3)": '<span>▤</span> المحفظة',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": '<span>⌁</span> مختبر الاستراتيجيات',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": '<span>✦</span> مساحة المحترفين'
+  } : {
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(1)": '<span>◫</span> Market Overview',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(2)": '<span>⌁</span> Asset Intelligence',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(3)": '<span>◎</span> Global Crypto Market',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(4)": '<span>⌕</span> Smart Scanner',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(5)": '<span>↗</span> Live Opportunities',
+    ".main-nav[aria-label='Main navigation'] .nav-link:nth-child(6)": '<span>◉</span> Market Breadth',
+    ".main-nav[aria-label='Signal navigation'] .nav-link": '<span>✧</span> Signals &amp; Confluence',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(1)": '<span>◈</span> Derivatives',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(2)": '<span>♧</span> Smart Alerts',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(3)": '<span>▤</span> Portfolio',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": '<span>⌁</span> Strategy Lab',
+    ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": '<span>✦</span> Professional Workspace'
+  };
+  Object.entries(labels).forEach(([selector, value]) => setHTML(selector, value));
+  set(".system-status", ar ? "محرك التحليل جاهز" : "Analysis engine ready");
+  set(".topbar h1", ar ? "سوق العملات الرقمية العالمي" : "Global Crypto Market");
+  set(".market-status", ar ? "بيانات السوق المباشرة" : "Live market data");
+  set(".user-mode", ar ? "مساحة المحترفين" : "PRO WORKSPACE");
+  set(".section-heading .eyebrow", ar ? "جميع أزواج التداول" : "ALL TRADING PAIRS");
+  set("#global-market h2", ar ? "سوق العملات الرقمية العالمي" : "Global Crypto Market");
+  set("#global-market-refresh", ar ? "تحديث السوق" : "Refresh market");
+  set("#global-market .section-description", ar ? "استكشف أزواج تداول USDT النشطة عبر منصات التداول المدعومة." : "Explore active USDT trading pairs across supported exchanges.");
+  const search = document.getElementById("global-market-search");
+  if (search) search.placeholder = ar ? "ابحث عن العملة أو الرمز" : "Search coin or symbol";
+  const sort = document.getElementById("global-market-sort");
+  if (sort) Array.from(sort.options).forEach(option => option.textContent = ar ? ({volume:"حجم التداول خلال 24 ساعة",change:"التغير خلال 24 ساعة",price:"السعر",symbol:"الرمز"}[option.value] || option.value) : ({volume:"24h Volume",change:"24h Change",price:"Price",symbol:"Symbol"}[option.value] || option.value));
+  const order = document.getElementById("global-market-order");
+  if (order) Array.from(order.options).forEach(option => option.textContent = ar ? ({desc:"تنازلي",asc:"تصاعدي"}[option.value] || option.value) : ({desc:"Descending",asc:"Ascending"}[option.value] || option.value));
+  const headers = document.querySelectorAll("#global-market thead th");
+  ["ASSET","PRICE","24H CHANGE","24H VOLUME"].forEach((value, i) => { if (headers[i]) headers[i].textContent = ar ? ["الأصل","السعر","التغير 24 ساعة","حجم التداول 24 ساعة"][i] : value; });
+  set("#global-market-status", ar ? "ستظهر بيانات السوق هنا." : "Market data will appear here.");
+  set("#global-market-list .muted", ar ? "لم يبدأ تحميل بيانات السوق بعد." : "Loading market is not started yet.");
+  set("#global-market-more", ar ? "عرض المزيد" : "Show more");
+  set("#global-market-prev", ar ? "السابق" : "Previous");
+  set("#global-market-next", ar ? "التالي" : "Next");
+  const page = document.getElementById("global-market-page");
+  if (page) page.textContent = ar ? "الصفحة 1" : "Page 1";
+  set("footer.disclaimer", ar ? "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة. لا يتم احتساب تأثير الرافعة المالية أو التصفية في العقود الآجلة." : "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.");
+}
 
 function applyPlatformLanguage(lang) {
   const ar = lang === "ar";
