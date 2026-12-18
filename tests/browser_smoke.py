@@ -204,6 +204,9 @@ def main() -> None:
                         configurable: true,
                         value: class {
                             static permission = "default";
+                            constructor(title, options) {
+                                window.__notifications.push({ title, options });
+                            }
                             static async requestPermission() {
                                 window.__notificationPermissionRequested = true;
                                 this.permission = "granted";
@@ -211,12 +214,32 @@ def main() -> None:
                             }
                         }
                     });
+                    window.__notifications = [];
                 }""")
                 page.locator("#enable-alert-notifications").click()
                 if not page.evaluate("window.__notificationPermissionRequested"):
                     raise AssertionError("Browser notification permission was not requested by explicit user action")
                 if page.locator("#enable-alert-notifications").inner_text() != "Notifications enabled":
                     raise AssertionError("Browser notification permission state was not reflected in the UI")
+                page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "browser-smoke-alert", symbol: "BTCUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: true, triggered: false
+                    }];
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 101 }, score: 80, bias: "Bullish"
+                    });
+                }""")
+                notification_check = page.evaluate("""() => ({
+                    count: window.__notifications.length,
+                    title: window.__notifications[0]?.title,
+                    triggered: smartAlerts[0]?.triggered
+                })""")
+                if notification_check["count"] != 1 or not notification_check["triggered"]:
+                    raise AssertionError(f"Matching live alert did not trigger one browser notification: {notification_check}")
+
             if slug == "portfolio":
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
