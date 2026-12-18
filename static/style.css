@@ -1,5 +1,5 @@
 /* CryptoScope AI — unified dark design system. One source of truth. */
-:root{color-scheme:dark;--bg:#08090C;--surface:#17191F;--surface2:#20232B;--line:#30343E;--text:#E6E8ED;--strong:#FFFFFF;--muted:#9AA1AD;--accent:#D6A84B;--mint:#D6A84B;--red:#E34D59;--yellow:#D6A84B;--r8:8px;--r12:12px;--r16:16px;--shadow:0 12px 32px rgba(0,0,0,.28);--sidebar:264px;}
+:root{color-scheme:dark;--bg:#08090C;--surface:#17191F;--surface2:#20232B;--line:#30343E;--text:#E6E8ED;--strong:#FFFFFF;--muted:#9AA1AD;--accent:#D6A84B;--mint:#26A69A;--red:#E34D59;--yellow:#D6A84B;--r8:8px;--r12:12px;--r16:16px;--shadow:0 12px 32px rgba(0,0,0,.28);--sidebar:264px;}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:22px}body{margin:0;min-width:320px;background:radial-gradient(ellipse at 76% -12%,rgba(214,168,75,.07),transparent 38%),var(--bg);color:var(--text);font:14px/1.55 var(--font);font-synthesis:none;text-rendering:optimizeLegibility}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}a{color:inherit;text-decoration:none}img{max-width:100%}[hidden]{display:none!important}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;z-index:30;display:flex;flex-direction:column;width:var(--sidebar);height:100dvh;padding:24px 16px 18px;overflow-y:auto;background:#111319;border-right:1px solid var(--line);box-shadow:8px 0 34px #0003}
 .brand{display:flex;align-items:center;gap:11px;min-height:52px;margin:0 4px 24px;padding:0 8px 18px;border-bottom:1px solid var(--line);color:var(--strong);font-size:18px;font-weight:800;letter-spacing:-.5px}.brand strong{color:var(--mint)}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#D6A84B,#8F6B2A);color:white;font-size:23px;box-shadow:0 8px 22px #8F6B2A40}
@@ -373,4 +373,98 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .market-toolbar .symbol-field,
   .market-toolbar .pair-search-field { grid-column: span 1; }
   .market-toolbar > .primary-button { grid-column: 1 / -1; }
+}
+
+
+/* Mobile desktop workspace: keep the main navigation in a compact horizontal rail. */
+@media (max-width: 1100px) {
+  .sidebar {
+    position: sticky !important;
+    inset: auto !important;
+    top: 0;
+    z-index: 40;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 10px;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 76px;
+    padding: 8px 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    transform: none !important;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 8px 22px #0005;
+    scrollbar-width: thin;
+  }
+  .sidebar .brand,
+  .sidebar .sidebar-bottom,
+  .sidebar .sidebar-label,
+  .sidebar-backdrop,
+  .mobile-nav-toggle { display: none !important; }
+  .sidebar .main-nav {
+    display: flex !important;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    margin: 0 !important;
+    white-space: nowrap;
+  }
+  .sidebar .nav-link {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    font-size: 10px;
+  }
+  .sidebar .nav-link.active { box-shadow: none; }
+  .main-content,
+  html[dir="rtl"] .main-content {
+    width: 100% !important;
+    max-width: 100%;
+    margin: 0 !important;
+    padding: 12px clamp(12px, 2.5vw, 24px) 30px !important;
+  }
+  .topbar {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    min-height: 52px !important;
+    margin-bottom: 12px !important;
+    padding-bottom: 9px !important;
+  }
+  .topbar-right {
+    display: flex !important;
+    flex: 0 0 auto;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    width: auto !important;
+  }
+  .topbar-right > * { min-width: 0; }
+  .topbar h1 { font-size: clamp(15px, 2.4vw, 22px); }
+  .topbar .eyebrow { display: none; }
+}
+@media (max-width: 680px) {
+  .sidebar { max-height: 62px; padding: 6px 8px !important; }
+  .sidebar .nav-link { min-height: 36px; padding: 0 9px; font-size: 9px; }
+  .topbar { gap: 7px !important; }
+  .topbar-right { gap: 5px !important; }
+  .topbar-right .market-status { display: none; }
+  .topbar-right .user-mode { font-size: 8px; padding: 5px 6px; }
+  #language-toggle { min-height: 32px; padding: 0 8px; font-size: 9px; }
+  .global-market-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .global-market-toolbar input { grid-column: span 1 !important; }
+}
+@media (max-width: 390px) {
+  .sidebar .nav-link { padding-inline: 7px; font-size: 8px; }
+  .global-market-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .global-market-toolbar input { grid-column: 1 / -1 !important; }
 }
