@@ -168,8 +168,12 @@
 
           <div class="alert-toolbar">
             <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
-            <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+            <div class="alert-actions">
+              <button id="enable-alert-notifications" class="secondary-button" type="button">Enable browser notifications</button>
+              <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+            </div>
           </div>
+          <p class="muted" id="alerts-monitoring-note">Alerts are checked every minute while this page is open. Background push alerts are not enabled.</p>
 
           <div id="alerts-list" class="alerts-list">
             <p class="muted">Your alerts will appear here.</p>
