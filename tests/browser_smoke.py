@@ -238,7 +238,55 @@ def main() -> None:
                     triggered: smartAlerts[0]?.triggered
                 })""")
                 if notification_check["count"] != 1 or not notification_check["triggered"]:
-                    raise AssertionError(f"Matching live alert did not trigger one browser notification: {notification_check}")
+                    raise AssertionError(f"Matching alert did not trigger one browser notification: {notification_check}")
+
+                page.evaluate("""() => {
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 102 }, score: 85, bias: "Bullish"
+                    });
+                }""")
+                repeated_count = page.evaluate("window.__notifications.length")
+                if repeated_count != 1:
+                    raise AssertionError(f"Repeated matching poll sent a duplicate notification: {repeated_count}")
+
+                page.evaluate("""() => {
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 99 }, score: 60, bias: "Bearish"
+                    });
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 103 }, score: 90, bias: "Bullish"
+                    });
+                }""")
+                rearmed = page.evaluate("""() => ({
+                    count: window.__notifications.length,
+                    triggered: smartAlerts[0]?.triggered
+                })""")
+                if rearmed["count"] != 2 or not rearmed["triggered"]:
+                    raise AssertionError(f"Alert did not re-arm after its condition cleared: {rearmed}")
+
+                failure_result = page.evaluate("""async () => {
+                    smartAlerts = [{
+                        id: "provider-failure-alert", symbol: "ETHUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: true, triggered: false
+                    }];
+                    const originalFetchJson = window.fetchJson;
+                    window.fetchJson = async () => { throw new Error("simulated provider outage"); };
+                    try {
+                        await monitorSmartAlerts();
+                    } finally {
+                        window.fetchJson = originalFetchJson;
+                    }
+                    return {
+                        triggered: smartAlerts[0]?.triggered,
+                        notifications: window.__notifications.length
+                    };
+                }""")
+                if failure_result["triggered"] or failure_result["notifications"] != 2:
+                    raise AssertionError(f"Provider failure incorrectly triggered an alert: {failure_result}")
 
             if slug == "portfolio":
                 page.locator("#portfolio-form").evaluate(
