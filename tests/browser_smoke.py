@@ -198,6 +198,25 @@ def main() -> None:
                 page.locator("#chart-fit").click()
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
+                page.evaluate("""() => {
+                    window.__notificationPermissionRequested = false;
+                    Object.defineProperty(window, "Notification", {
+                        configurable: true,
+                        value: class {
+                            static permission = "default";
+                            static async requestPermission() {
+                                window.__notificationPermissionRequested = true;
+                                this.permission = "granted";
+                                return "granted";
+                            }
+                        }
+                    });
+                }""")
+                page.locator("#enable-alert-notifications").click()
+                if not page.evaluate("window.__notificationPermissionRequested"):
+                    raise AssertionError("Browser notification permission was not requested by explicit user action")
+                if page.locator("#enable-alert-notifications").inner_text() != "Notifications enabled":
+                    raise AssertionError("Browser notification permission state was not reflected in the UI")
             if slug == "portfolio":
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
