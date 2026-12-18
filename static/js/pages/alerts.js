@@ -156,6 +156,7 @@ function handleAlertAction(event) {
 
   if (button.dataset.alertAction === "toggle") {
     alert.active = !alert.active;
+    if (alert.active) alert.triggered = false;
   } else if (button.dataset.alertAction === "remove") {
     smartAlerts = smartAlerts.filter((item) => item.id !== alert.id);
   }
