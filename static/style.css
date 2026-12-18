@@ -374,3 +374,41 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .market-toolbar .pair-search-field { grid-column: span 1; }
   .market-toolbar > .primary-button { grid-column: 1 / -1; }
 }
+
+
+/* UI polish: keep the mobile/desktop-mode header in one horizontal row. */
+:root{--mint:#20B987}
+.confluence-track i,.strategy-lab-page .fill{background:linear-gradient(90deg,#168B67,#48D9A5)}
+.status-dot{background:var(--mint);box-shadow:0 0 12px #20B9876b}
+.score-bias.bullish{color:var(--mint)}
+@media(max-width:900px){
+  .topbar{
+    display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+    align-items:center!important;justify-content:space-between!important;
+    gap:8px!important;min-height:46px!important;margin-bottom:10px!important;
+    padding-bottom:8px!important;
+  }
+  .topbar>div:first-child{flex:1 1 auto;min-width:0}
+  .topbar .eyebrow{display:none}
+  .topbar h1{
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:clamp(14px,2.2vw,19px);letter-spacing:0;margin:0;
+  }
+  .topbar-right{
+    display:flex!important;flex:0 0 auto!important;flex-direction:row!important;
+    flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;
+    gap:5px!important;width:auto!important;max-width:none!important;
+  }
+  .topbar-right>*{flex:0 0 auto;min-width:0}
+  .topbar-right .market-status,.topbar-right .user-mode{white-space:nowrap}
+}
+@media(max-width:680px){
+  .topbar{gap:6px!important}
+  .topbar h1{font-size:clamp(13px,3.8vw,17px)}
+  .topbar-right{max-width:none!important}
+  .topbar-right .market-status{font-size:0;padding:7px;gap:0}
+  .topbar-right .market-status .status-dot{width:7px;height:7px}
+  .topbar-right .user-mode{font-size:7px;letter-spacing:0;padding:5px 6px}
+  #language-toggle{min-height:34px;padding:0 8px}
+  .mobile-nav-toggle{min-width:34px;min-height:34px}
+}
