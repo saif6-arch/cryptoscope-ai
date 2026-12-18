@@ -318,6 +318,40 @@ function applyGlobalMarketLanguage(lang) {
     if (element) element.textContent = value;
   };
 
+  const pairSearchLabel = document.querySelector(".pair-search-field > span");
+  if (pairSearchLabel) pairSearchLabel.textContent = ar ? "ابحث عن زوج (اختياري)" : "SEARCH PAIRS";
+  const pairSearchInput = byId("pair-search");
+  if (pairSearchInput) {
+    pairSearchInput.placeholder = ar ? "ابحث عن الرمز أو العملة" : "Search symbol or coin";
+    pairSearchInput.setAttribute("aria-label", ar ? "ابحث عن أزواج التداول" : "Search trading pairs");
+  }
+  const toolbarLabels = [
+    ["#interval", ar ? "الإطار الزمني" : "TIMEFRAME"],
+    ["#market", ar ? "نوع السوق" : "MARKET TYPE"],
+    ["#exchange", ar ? "منصة التداول" : "EXCHANGE"],
+    ["#strategy", ar ? "الاستراتيجية" : "STRATEGY"]
+  ];
+  toolbarLabels.forEach(([selector, label]) => {
+    const field = document.querySelector(`label.field:has(${selector}) > span`);
+    if (field) field.textContent = label;
+  });
+  const marketSelect = byId("market");
+  if (marketSelect) Array.from(marketSelect.options).forEach(option => {
+    option.textContent = ar
+      ? ({spot:"السوق الفوري",futures:"العقود الآجلة"}[option.value] || option.value)
+      : ({spot:"Spot",futures:"Futures"}[option.value] || option.value);
+  });
+  const strategySelect = byId("strategy");
+  if (strategySelect) Array.from(strategySelect.options).forEach(option => {
+    option.textContent = ar
+      ? ({all:"كل الاستراتيجيات",scalping:"مضاربة سريعة",intraday:"تداول يومي",swing:"تداول متوسط المدى"}[option.value] || option.value)
+      : ({all:"All strategies",scalping:"Scalping",intraday:"Intraday",swing:"Swing"}[option.value] || option.value);
+  });
+  const analyzeButton = byId("go");
+  if (analyzeButton) analyzeButton.textContent = ar ? "حلّل السوق" : "Analyze market";
+  const pairPickerStatus = byId("pair-picker-status");
+  if (pairPickerStatus) pairPickerStatus.textContent = ar ? "اختر زوجًا من الأزواج المتاحة" : "Choose from available trading pairs";
+
   const navLink = document.querySelector(
     '.main-nav[aria-label="Main navigation"] .nav-link:nth-child(3)'
   );
