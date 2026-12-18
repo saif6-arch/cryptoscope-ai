@@ -122,7 +122,6 @@ const uiTranslations = {
     "#dashboard-chart .section-title .section-caption": "الزوج المحدد · الإطار الزمني الحالي",
     "#dashboard-chart .section-heading .eyebrow": "تحليل الشموع",
     "#dashboard-chart .section-heading h3": "حركة السعر",
-    "#chart-fit": "ملاءمة الرسم",
     "#dashboard-chart .detail-grid article:first-child .eyebrow": "الزخم والاتجاه",
     "#dashboard-chart .detail-grid article:first-child h3": "المؤشرات الفنية",
     "#dashboard-chart .detail-grid article:last-child .eyebrow": "مستويات السعر",
