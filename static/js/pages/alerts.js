@@ -105,6 +105,13 @@ function renderAlerts() {
 }
 
 function createSmartAlert() {
+  if (smartAlerts.length >= 20) {
+    setStatus(currentLanguage === "ar"
+      ? "وصلت للحد الأقصى: 20 تنبيهًا محفوظًا."
+      : "You have reached the 20-alert limit.", true);
+    return;
+  }
+
   const type = byId("alert-type").value;
   const value = Number(byId("alert-value").value);
   const needsValue = ["score", "price_above", "price_below"].includes(type);
@@ -136,6 +143,7 @@ function createSmartAlert() {
 
   saveAlerts();
   renderAlerts();
+  monitorSmartAlerts();
   setStatus(currentLanguage === "ar" ? "تم إنشاء التنبيه وحفظه." : "Alert created and saved.");
 }
 
@@ -156,7 +164,20 @@ function handleAlertAction(event) {
   renderAlerts();
 }
 
+function notifySmartAlert(alert) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  try {
+    new Notification(`CryptoScope AI · ${alert.symbol}`, {
+      body: alertText(alert.type) + (alert.value == null ? "" : ` · ${format(alert.value)}`),
+      tag: `cryptoscope-alert-${alert.id}`
+    });
+  } catch (error) {
+    console.warn("Browser notification could not be displayed:", error);
+  }
+}
+
 function checkSmartAlerts(data) {
+  let changed = false;
   smartAlerts.forEach((alert) => {
     if (!alert.active ||
         alert.symbol !== data.symbol ||
@@ -175,15 +196,18 @@ function checkSmartAlerts(data) {
 
     if (matched && !alert.triggered) {
       alert.triggered = true;
+      changed = true;
+      notifySmartAlert(alert);
       setStatus(currentLanguage === "ar"
         ? `تحقق تنبيه ${alert.symbol}: ${alertText(alert.type)}`
         : `Alert triggered for ${alert.symbol}: ${alertText(alert.type)}`);
-    } else if (!matched) {
+    } else if (!matched && alert.triggered) {
       alert.triggered = false;
+      changed = true;
     }
   });
 
-  saveAlerts();
+  if (changed) saveAlerts();
   renderAlerts();
 }
 
@@ -240,4 +264,50 @@ async function monitorSmartAlerts() {
     alertMonitorRunning = false;
   }
 }
+
+async function enableAlertNotifications() {
+  const button = byId("enable-alert-notifications");
+  if (typeof Notification === "undefined") {
+    setStatus(currentLanguage === "ar"
+      ? "هذا المتصفح لا يدعم إشعارات المتصفح."
+      : "This browser does not support browser notifications.", true);
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      if (button) button.textContent = currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled";
+      setStatus(currentLanguage === "ar"
+        ? "تم تفعيل إشعارات المتصفح لهذا الجهاز."
+        : "Browser notifications are enabled on this device.");
+    } else {
+      setStatus(currentLanguage === "ar"
+        ? "لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح."
+        : "Notifications were not allowed. You can enable them in browser settings.", true);
+    }
+  } catch (_) {
+    setStatus(currentLanguage === "ar"
+      ? "تعذر طلب إذن الإشعارات."
+      : "Could not request notification permission.", true);
+  }
+}
+
+function startAlertMonitoring() {
+  renderAlerts();
+  byId("enable-alert-notifications")?.addEventListener("click", enableAlertNotifications);
+  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+    const button = byId("enable-alert-notifications");
+    if (button) button.textContent = currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled";
+  }
+  monitorSmartAlerts();
+  window.setInterval(() => {
+    if (document.visibilityState === "visible") monitorSmartAlerts();
+  }, 60_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") monitorSmartAlerts();
+  });
+}
+
+startAlertMonitoring();
+
 
