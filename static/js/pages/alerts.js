@@ -186,14 +186,21 @@ function checkSmartAlerts(data) {
         alert.market !== data.market ||
         alert.exchange !== (data.exchange || "binance")) return;
 
-    const price = Number(data.indicators?.price);
+    const rawPrice = data.indicators?.price;
+    const price = Number(rawPrice);
+    const score = Number(data.score);
     let matched = false;
 
-    if (alert.type === "score") matched = data.score >= alert.value;
+    // Missing or malformed provider fields are unknown, never a signal.
+    if (alert.type === "score" && Number.isFinite(score)) matched = score >= alert.value;
     if (alert.type === "bullish") matched = data.bias === "Bullish";
     if (alert.type === "bearish") matched = data.bias === "Bearish";
-    if (alert.type === "price_above") matched = price > alert.value;
-    if (alert.type === "price_below") matched = price < alert.value;
+    if (alert.type === "price_above" && rawPrice != null && Number.isFinite(price) && price > 0) {
+      matched = price > alert.value;
+    }
+    if (alert.type === "price_below" && rawPrice != null && Number.isFinite(price) && price > 0) {
+      matched = price < alert.value;
+    }
 
     if (matched && !alert.triggered) {
       alert.triggered = true;
