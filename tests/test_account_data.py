@@ -139,3 +139,17 @@ def test_pro_plan_gets_higher_saved_data_limits(client, tmp_path):
     assert alerts.status_code == 200
     assert holdings.status_code == 200
 
+
+def test_free_plan_counts_only_active_alerts_toward_alert_limit(client):
+    _register(client, "paused-alerts@example.com")
+    payload = [
+        {"id": f"paused-{index}", "active": False} for index in range(5)
+    ] + [
+        {"id": f"active-{index}", "active": True} for index in range(3)
+    ]
+    response = client.put(
+        "/api/account/data/alerts",
+        json={"payload": payload},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
