@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze
+from .market_regime import classify_market_regime
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest
 from .indicators import calculate
@@ -301,6 +302,7 @@ async def api_analyze(
         frame = candles_to_frame(raw)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
+        result["market_regime"] = classify_market_regime(indicators, frame)
         result["exchange"] = exchange
 
         strategy_result = evaluate_strategies(indicators, frame, interval, market)
