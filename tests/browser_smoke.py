@@ -306,6 +306,27 @@ def main() -> None:
                 if malformed_result["triggered"] or malformed_result["notifications"] != 2:
                     raise AssertionError(f"Missing market price incorrectly triggered an alert: {malformed_result}")
 
+                unknown_data_result = page.evaluate("""() => {
+                    smartAlerts = [
+                        { id: "unknown-price-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "price_above",
+                          value: 100, active: true, triggered: true },
+                        { id: "unknown-score-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "score",
+                          value: 70, active: true, triggered: true },
+                        { id: "unknown-bias-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "bullish",
+                          value: null, active: true, triggered: true }
+                    ];
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance",
+                        indicators: { price: null }, score: null, bias: null
+                    });
+                    return smartAlerts.map(alert => alert.triggered);
+                }""")
+                if unknown_data_result != [True, True, True]:
+                    raise AssertionError(f"Unknown provider fields incorrectly re-armed triggered alerts: {unknown_data_result}")
+
                 reactivation = page.evaluate("""() => {
                     smartAlerts = [{
                         id: "reactivation-alert", symbol: "BTCUSDT", interval: "1h",
