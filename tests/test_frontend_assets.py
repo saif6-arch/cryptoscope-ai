@@ -140,5 +140,8 @@ def test_dashboard_analysis_toolbar_keeps_all_controls_in_order_without_empty_de
     assert 'id="exchange"' in dashboard
     assert 'id="strategy"' in dashboard
     assert 'id="go"' in dashboard
-    assert "repeat(4, minmax(80px, .9fr))" in css
-    assert "grid-column: auto;" in css\n    assert "minmax(90px, 1.05fr)" in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
+    assert "grid-template-columns: minmax(0, 1fr);" in css
+    assert "overflow-x: clip;" in css
+    assert "min-width: 0;" in css
+    assert "grid-column: 1 / -1;" in css
