@@ -74,11 +74,7 @@
         </div>
       </header>
 <section class="market-toolbar panel" aria-label="Analysis settings">
-        <label class="field pair-search-field">
-          <span>SEARCH PAIRS (OPTIONAL)</span>
-          <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
-        </label>
-        <div class="field symbol-field">
+        <label class="field symbol-field">
           <span>CHOOSE TRADING PAIR</span>
           <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
             <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
@@ -93,48 +89,33 @@
           </div>
           <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
         </label>
+        <label class="field pair-search-field">
+          <span>SEARCH PAIRS (OPTIONAL)</span>
+          <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
+        </label>
         <label class="field">
           <span>TIMEFRAME</span>
           <select id="interval">
-            <option value="1m">1m</option>
-            <option value="3m">3m</option>
-            <option value="5m">5m</option>
-            <option value="15m">15m</option>
-            <option value="30m">30m</option>
-            <option value="1h" selected>1h</option>
-            <option value="2h">2h</option>
-            <option value="4h">4h</option>
-            <option value="6h">6h</option>
-            <option value="8h">8h</option>
-            <option value="12h">12h</option>
-            <option value="1d">1d</option>
-            <option value="3d">3d</option>
-            <option value="1w">1w</option>
-            <option value="1M">1M</option>
+            <option value="1m">1m</option><option value="3m">3m</option><option value="5m">5m</option>
+            <option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1h</option>
+            <option value="2h">2h</option><option value="4h">4h</option><option value="6h">6h</option>
+            <option value="8h">8h</option><option value="12h">12h</option><option value="1d">1d</option>
+            <option value="3d">3d</option><option value="1w">1w</option><option value="1M">1M</option>
           </select>
         </label>
         <label class="field">
           <span>MARKET TYPE</span>
-          <select id="market">
-            <option value="spot">Spot</option>
-            <option value="futures">Futures</option>
-          </select>
+          <select id="market"><option value="spot">Spot</option><option value="futures">Futures</option></select>
         </label>
         <label class="field">
           <span>EXCHANGE</span>
-          <select id="exchange">
-            <option value="binance">Binance</option>
-            <option value="bybit">Bybit</option>
-            <option value="okx" selected>OKX</option>
-          </select>
+          <select id="exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx" selected>OKX</option></select>
         </label>
         <label class="field">
           <span>STRATEGY</span>
           <select id="strategy" aria-label="Trading strategy">
-            <option value="all">All strategies</option>
-            <option value="scalping">Scalping</option>
-            <option value="intraday">Intraday</option>
-            <option value="swing">Swing</option>
+            <option value="all">All strategies</option><option value="scalping">Scalping</option>
+            <option value="intraday">Intraday</option><option value="swing">Swing</option>
           </select>
         </label>
         <button id="go" class="primary-button" type="button">Analyze market</button>
