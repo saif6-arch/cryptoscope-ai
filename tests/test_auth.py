@@ -1,5 +1,7 @@
 from cryptography.fernet import Fernet
+from datetime import datetime, timedelta, timezone
 import hashlib
+import sqlite3
 import sqlite3
 import pytest
 from fastapi import HTTPException
@@ -185,3 +187,85 @@ def test_public_plan_catalog_and_authenticated_entitlements(auth_client):
     assert entitlements.json()["features"]["basic_analysis"] is True
     assert entitlements.json()["features"]["multi_timeframe"] is False
 
+
+
+
+def _activate_pro_plan(tmp_path, client, email):
+    registered = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "correct-horse-battery"},
+        headers=_headers(),
+    )
+    assert registered.status_code == 201
+    user_id = client.get("/api/auth/me").json()["id"]
+    expiry = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    with sqlite3.connect(tmp_path / "auth.sqlite3") as connection:
+        connection.execute(
+            "UPDATE subscriptions SET plan = 'pro', status = 'active', current_period_end = ? WHERE user_id = ?",
+            (expiry, user_id),
+        )
+
+
+def _paid_feature_test_klines(count=260):
+    import numpy as np
+
+    close = np.linspace(100, 160, count)
+    return [
+        [i * 3_600_000, str(value - 0.5), str(value + 1), str(value - 1), str(value), "1000",
+         i * 3_600_000 + 3_599_999, "100000", 10, "500", "50000", "0"]
+        for i, value in enumerate(close)
+    ]
+
+
+def test_free_plan_cannot_access_multi_timeframe_endpoint(auth_client, monkeypatch):
+    calls = []
+    async def fake_klines(*args, **kwargs):
+        calls.append(args)
+        return _paid_feature_test_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    registered = auth_client.post(
+        "/api/auth/register",
+        json={"email": "free-mtf@example.com", "password": "correct-horse-battery"},
+        headers=_headers(),
+    )
+    assert registered.status_code == 201
+    response = auth_client.get("/api/multi-timeframe")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "feature_not_in_plan"
+    assert response.json()["detail"]["feature"] == "multi_timeframe"
+    assert calls == []
+
+
+def test_pro_plan_can_access_multi_timeframe_and_market_regime(auth_client, tmp_path, monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return _paid_feature_test_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    _activate_pro_plan(tmp_path, auth_client, "pro-advanced@example.com")
+
+    multi = auth_client.get("/api/multi-timeframe")
+    assert multi.status_code == 200
+    assert multi.json()["expected_count"] == 3
+    assert multi.json()["available_count"] == 3
+
+    analysis = auth_client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
+    assert analysis.status_code == 200
+    assert "market_regime" in analysis.json()
+    assert "disclaimer" in analysis.json()["market_regime"]
+
+
+def test_free_plan_analysis_omits_paid_market_regime(auth_client, monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return _paid_feature_test_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    registered = auth_client.post(
+        "/api/auth/register",
+        json={"email": "free-regime@example.com", "password": "correct-horse-battery"},
+        headers=_headers(),
+    )
+    assert registered.status_code == 201
+    response = auth_client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
+    assert response.status_code == 200
+    assert "market_regime" not in response.json()
