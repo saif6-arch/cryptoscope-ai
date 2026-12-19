@@ -1,5 +1,17 @@
 function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
+  const mtfTitle = byId("mtf-title");
+  if (mtfTitle) mtfTitle.textContent = ar ? "تأكيد الاتجاه عبر الأطر الزمنية" : "Multi-timeframe confirmation";
+  const mtfButton = byId("mtf-refresh");
+  if (mtfButton) mtfButton.textContent = ar ? "فحص 1س · 4س · يومي" : "Check 1h · 4h · 1d";
+  const mtfStatus = byId("mtf-status");
+  if (mtfStatus && !mtfStatus.dataset.hasResult) mtfStatus.textContent = ar
+    ? "قارن هيكل المتوسطات المتحركة عبر ثلاثة أطر زمنية مكتملة. يتم الفحص عند الطلب فقط."
+    : "Compare EMA structure across three completed timeframes. This check runs only when requested.";
+  const mtfDisclaimer = byId("mtf-disclaimer");
+  if (mtfDisclaimer) mtfDisclaimer.textContent = ar
+    ? "سياق اتجاهي فقط — ليس احتمالًا للربح أو توصية شراء أو بيع."
+    : "Directional context only — not a probability of profit or a buy/sell recommendation.";
   const pairSearch = byId("pair-search");
   if (pairSearch) pairSearch.placeholder = ar ? "ابحث باسم العملة أو الرمز" : "Search symbol or coin";
   const marketSelect = byId("market");
