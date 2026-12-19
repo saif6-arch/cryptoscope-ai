@@ -228,7 +228,7 @@ def test_platform_semantic_colors_and_equal_column_portfolio_form():
         assert token in css
     assert ".portfolio-form {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));" in css
     assert ".portfolio-form #portfolio-add {\n  grid-column: 1 / -1;" in css
-    assert ".page-content[data-page=\"dashboard\"] > .market-toolbar" in css
+    assert ".page-content[data-page=\"dashboard\"] > :is(.market-toolbar)" in css
 
 
 def test_arabic_market_labels_and_live_opportunity_status_are_complete():
@@ -252,7 +252,7 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261219-platform-semantic-ui1"
+    css_version = "20261219-platform-semantic-ui2"
     module_version = "20261219-platform-semantic-ui2"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
