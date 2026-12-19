@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Cookie, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
@@ -27,12 +27,25 @@ from .backtest_engine import run_ema_backtest
 from .indicators import calculate
 from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
-from .auth import router as auth_router
+from .auth import _current_user, router as auth_router
+from .entitlements import resolve_entitlements
 from .account_data import router as account_data_router
 from .exchange_connections import router as exchange_connections_router
 from .google_auth import router as google_auth_router
 from .database import database, initialize_database
 from .opportunity_engine import build_spot_signal, resolve_signal
+
+def _request_entitlements(cs_session: str | None) -> dict:
+    """Resolve server-side plan access; anonymous traffic receives Free limits."""
+    if not cs_session:
+        return resolve_entitlements("free", "active")
+    user = _current_user(cs_session)
+    return resolve_entitlements(
+        user.get("plan", "free"),
+        user.get("status", "active"),
+        user.get("current_period_end"),
+    )
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -290,7 +303,11 @@ async def api_analyze(
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
     include_context: bool = Query(default=False),
+    cs_session: str | None = Cookie(default=None),
 ):
+    entitlements = _request_entitlements(cs_session)
+    if include_context and not entitlements["features"].get("advanced_signal_context", False):
+        raise HTTPException(status_code=403, detail={"code": "plan_feature_required", "feature": "advanced_signal_context", "required_plan": "pro"})
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
@@ -354,7 +371,8 @@ async def api_analyze(
 async def api_backtest(
     symbol: str = "BTCUSDT",
     interval: str = "1h",
-    limit: int = Query(default=1000, ge=100, le=3000),
+    limit: int = Query(default=1000, ge=100, le=10000),
+    cs_session: str | None = Cookie(default=None),
     initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
     fast_period: int = Query(default=20, ge=2, le=200),
     slow_period: int = Query(default=50, ge=3, le=500),
@@ -363,6 +381,10 @@ async def api_backtest(
     slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
 ):
     """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
+    entitlements = _request_entitlements(cs_session)
+    candle_limit = entitlements["limits"]["backtest_candles"]
+    if limit > candle_limit:
+        raise HTTPException(status_code=403, detail={"code": "plan_limit_exceeded", "limit": candle_limit, "resource": "backtest_candles", "plan": entitlements["plan"]})
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, "spot", exchange)
     if fast_period >= slow_period:
