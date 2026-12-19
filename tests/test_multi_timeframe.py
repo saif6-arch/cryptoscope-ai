@@ -19,17 +19,27 @@ def test_classify_timeframe_marks_missing_or_invalid_values_unavailable():
     assert invalid["direction"] == "Unknown"
 
 
-def test_summary_reports_aligned_directions_and_missing_timeframes():
+def test_summary_reports_partial_alignment_when_a_timeframe_is_missing():
     rows = {
         "1h": {"status": "available", "direction": "Bullish"},
         "4h": {"status": "available", "direction": "Bullish"},
         "1d": None,
     }
     result = summarize_timeframes(rows)
-    assert result["alignment"] == "aligned_bullish"
-    assert result["assessment"] == "Bullish"
+    assert result["alignment"] == "partial"
+    assert result["assessment"] == "Mixed"
     assert result["available_count"] == 2
     assert result["timeframes"]["1d"]["status"] == "unavailable"
+
+
+def test_summary_reports_full_bullish_alignment_only_when_all_timeframes_are_available():
+    rows = {
+        timeframe: {"status": "available", "direction": "Bullish"}
+        for timeframe in ("1h", "4h", "1d")
+    }
+    result = summarize_timeframes(rows)
+    assert result["alignment"] == "aligned_bullish"
+    assert result["assessment"] == "Bullish"
 
 
 def test_summary_exposes_conflicts_instead_of_averaging_them_away():
