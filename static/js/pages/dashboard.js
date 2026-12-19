@@ -16,6 +16,7 @@ async function loadDashboardSnapshot() {
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
+    renderMarketRegime(data.market_regime);
   } catch (error) {
     setStatus(error.message || message("Market data is temporarily unavailable."), true);
   }
@@ -174,5 +175,50 @@ async function loadDashboardNews() {
     console.warn("Market news unavailable:", error);
   } finally {
     if (button) button.disabled = false;
+  }
+}
+
+function renderMarketRegime(data) {
+  const card = byId("market-regime");
+  if (!card) return;
+  const ar = currentLanguage === "ar";
+  const labels = {
+    bullish_trend: ar ? "اتجاه صاعد" : "Bullish trend",
+    bearish_trend: ar ? "اتجاه هابط" : "Bearish trend",
+    ranging: ar ? "سوق عرضي" : "Range-bound",
+    high_volatility: ar ? "تقلبات مرتفعة" : "High volatility",
+    transition: ar ? "مرحلة انتقالية / مختلطة" : "Transition / mixed",
+    insufficient_data: ar ? "بيانات غير كافية" : "Insufficient data"
+  };
+  const regime = data?.regime || "insufficient_data";
+  const eyebrow = card.querySelector(".eyebrow");
+  const heading = card.querySelector("h2");
+  const disclaimer = card.querySelector(".market-regime-disclaimer");
+  if (eyebrow) eyebrow.textContent = ar ? "رصد حالة السوق" : "MARKET REGIME DETECTION";
+  if (heading) heading.textContent = ar ? "حالة السوق" : "Market Regime";
+  if (disclaimer) disclaimer.textContent = ar ? "سياق وصفي فقط. قد تتغير حالة السوق سريعًا؛ وهذا ليس توجيهًا للتداول." : "Descriptive context only. Regimes can change quickly; this is not a trading instruction.";
+  const title = byId("market-regime-label");
+  const direction = byId("market-regime-direction");
+  const strength = byId("market-regime-strength");
+  const volatility = byId("market-regime-volatility");
+  const reasons = byId("market-regime-reasons");
+  if (title) title.textContent = labels[regime] || labels.insufficient_data;
+  if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${data?.direction || "—"}`;
+  if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
+  if (volatility) volatility.textContent = data?.volatility_percentile == null
+    ? (ar ? "مئين التقلبات: —" : "Volatility percentile: —")
+    : `${ar ? "مئين التقلبات" : "Volatility percentile"}: ${Number(data.volatility_percentile).toFixed(0)}%`;
+  if (reasons) {
+    reasons.replaceChildren();
+    (Array.isArray(data?.reasons) ? data.reasons : []).forEach((reason) => {
+      const item = document.createElement("li");
+      item.textContent = reason;
+      reasons.append(item);
+    });
+    if (!reasons.childElementCount) {
+      const item = document.createElement("li");
+      item.textContent = ar ? "شغّل التحليل لعرض حالة السوق." : "Run analysis to view the current market regime.";
+      reasons.append(item);
+    }
   }
 }
