@@ -53,7 +53,7 @@
     "#cs-account-modal{position:fixed;inset:0;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:18px;box-sizing:border-box;overflow-x:clip;background:#000b}",
     "#cs-account-modal[hidden]{display:none!important}",
     "#cs-account-modal,#cs-account-modal *{box-sizing:border-box;min-width:0;max-width:100%}",
-    "#cs-account-modal{width:100%;max-width:100vw;overflow-x:hidden}",
+    "#cs-account-modal{inset:0;width:auto;max-width:none;overflow:clip}",
     ".cs-account-card{box-sizing:border-box;min-width:0;max-width:100%;width:min(100%,430px);padding:24px;border:1px solid #6A5125;border-radius:16px;background:#111319;color:#E6E8ED;box-shadow:0 24px 80px #000b}",
     ".cs-account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}",
     ".cs-account-head h2{margin:0;color:#fff;font-size:20px}",
