@@ -196,6 +196,14 @@ def main() -> None:
                 page.locator("#ema20-toggle").click()
                 page.locator("#ema50-toggle").click()
                 page.locator("#chart-fit").click()
+            if slug == "signals":
+                if not page.locator("#mtf-title").is_visible() or not page.locator("#mtf-refresh").is_visible():
+                    raise AssertionError("Multi-timeframe confirmation controls are missing")
+                page.locator("#mtf-refresh").click()
+                page.locator("#mtf-status").wait_for()
+                page.wait_for_function("document.querySelector('#mtf-status').dataset.hasResult === 'true'")
+                if "unavailable" not in page.locator("#mtf-status").inner_text().lower():
+                    raise AssertionError("Aborted market request did not show a clear unavailable state")
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
             if slug == "portfolio":

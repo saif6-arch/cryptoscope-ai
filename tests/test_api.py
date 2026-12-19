@@ -63,6 +63,33 @@ def test_analyze_endpoint(monkeypatch):
     assert len(response.json()["candles"]) == 260
 
 
+def test_multi_timeframe_endpoint_returns_live_venue_alignment(monkeypatch):
+    requested = []
+
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        requested.append((symbol, interval, market, exchange))
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get(
+        "/api/multi-timeframe",
+        params={"symbol": "btcusdt", "market": "spot", "exchange": "binance"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["symbol"] == "BTCUSDT"
+    assert data["source"] == "Binance public spot klines"
+    assert data["expected_count"] == 3
+    assert data["available_count"] == 3
+    assert data["alignment"] == "aligned_bullish"
+    assert {item[1] for item in requested} == {"1h", "4h", "1d"}
+
+
+def test_multi_timeframe_endpoint_rejects_unsupported_exchange():
+    response = client.get("/api/multi-timeframe", params={"exchange": "unknown"})
+    assert response.status_code == 400
+
+
 def test_market_universe_uses_recent_cached_provider_snapshot_on_network_error(monkeypatch):
     class FailingClient:
         async def __aenter__(self):
