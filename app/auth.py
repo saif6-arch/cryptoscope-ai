@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from .database import database as _database, initialize_database as _initialize_database, INTEGRITY_ERRORS
+from .entitlements import plan_catalog, resolve_entitlements
 
 SESSION_COOKIE = "cs_session"
 SESSION_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -261,3 +262,18 @@ def me(user: Annotated[dict, Depends(_current_user)]):
     return {"id": user["id"], "email": user["email"],
             "subscription": {"plan": user["plan"], "status": user["status"],
                              "current_period_end": user["current_period_end"]}}
+
+@router.get("/plans")
+def plans():
+    """Public, read-only plan catalog; it does not activate or sell subscriptions."""
+    return {"plans": plan_catalog()}
+
+
+@router.get("/entitlements")
+def entitlements(user: Annotated[dict, Depends(_current_user)]):
+    """Return the authenticated user's server-resolved feature access and limits."""
+    return resolve_entitlements(
+        user["plan"],
+        user["status"],
+        user["current_period_end"],
+    )
