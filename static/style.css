@@ -374,3 +374,7 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .market-toolbar .pair-search-field { grid-column: span 1; }
   .market-toolbar > .primary-button { grid-column: 1 / -1; }
 }
+
+
+/* Market regime card: compact factual context from live candle-derived indicators. */
+.market-regime-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.market-regime-metrics span{padding:12px;border:1px solid #34302A;border-radius:9px;background:#151515;color:#E8E2D8;font-size:12px}.market-regime-disclaimer{margin-top:12px;font-size:10px}@media(max-width:680px){.market-regime-metrics{grid-template-columns:1fr;gap:7px}.market-regime-metrics span{padding:9px}}
