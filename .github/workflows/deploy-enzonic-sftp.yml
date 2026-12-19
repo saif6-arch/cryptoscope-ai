@@ -46,7 +46,7 @@ jobs:
       - name: Stamp exact source commit for runtime diagnostics
         run: |
           set -euo pipefail
-          printf '%s\\n' "$GITHUB_SHA" > app/build_commit.txt
+          printf '%s\n' "$GITHUB_SHA" > app/build_commit.txt
 
       - name: Upload application and static assets to the new server
         env:
