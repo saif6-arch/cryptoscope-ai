@@ -148,7 +148,6 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     assert "grid-column: 1 / -1;" in css
     assert "height: auto;" in css
     assert "min-width: 0;" in css
-    assert "overflow-x: clip;" not in css or "overflow-x: clip;" in css
     toolbar_rules = css[css.rfind("/* Dashboard analysis toolbar:"):]
     assert "align-items: end" not in toolbar_rules
     assert "flex-direction: column" not in toolbar_rules
