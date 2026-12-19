@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Professional Workspace</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261216-rtl-stable1">
+  <link rel="stylesheet" href="/static/style.css?v=20261219-portfolio-analytics1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261216-modules16"></script>
+  <script defer src="/static/app.js?v=20261219-portfolio-analytics1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -347,6 +347,11 @@
           <div class="portfolio-holdings-wrap">
             <div class="section-heading"><h4 id="portfolio-holdings-title">Your holdings</h4><button id="portfolio-refresh" class="secondary-button" type="button">Refresh prices</button></div>
             <div id="portfolio-holdings" class="portfolio-holdings"><p class="muted">No holdings yet.</p></div>
+          </div>
+          <div class="portfolio-allocation-wrap">
+            <div class="section-heading"><div><p class="eyebrow">ASSET DISTRIBUTION</p><h4 id="portfolio-allocation-title">Portfolio allocation</h4></div></div>
+            <p id="portfolio-allocation-coverage" class="muted">Allocation uses priced assets only.</p>
+            <div id="portfolio-allocation" class="portfolio-allocation" aria-live="polite"><p class="muted">Add holdings to see portfolio allocation.</p></div>
           </div>
           <div class="portfolio-risk">
             <div class="section-heading"><div><p class="eyebrow">PORTFOLIO RISK SNAPSHOT</p><h4 id="portfolio-risk-title">Concentration &amp; market exposure</h4></div><strong id="portfolio-risk-level">—</strong></div>
