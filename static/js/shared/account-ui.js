@@ -8,7 +8,7 @@
   const copy = () => ar() ? {
     account:"الحساب", signIn:"تسجيل الدخول", create:"إنشاء حساب مجاني", email:"البريد الإلكتروني",
     password:"كلمة المرور", submitIn:"دخول", submitUp:"إنشاء الحساب", google:"المتابعة باستخدام Google",
-    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", watchlistTitle:"قائمة المتابعة", watchlistAdd:"إضافة", watchlistPlaceholder:"مثال: BTCUSDT", watchlistEmpty:"لا توجد أصول في قائمة المتابعة بعد.", watchlistLimit:"الحد الأقصى", logout:"تسجيل الخروج",
+    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", watchlistPlanLimit:"رموز قائمة المتابعة", watchlistTitle:"قائمة المتابعة", watchlistAdd:"إضافة", watchlistPlaceholder:"مثال: BTCUSDT", watchlistEmpty:"لا توجد أصول في قائمة المتابعة بعد.", watchlistLimit:"الحد الأقصى", logout:"تسجيل الخروج",
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"التحليل الأساسي متاح للعامة. بعض أدوات التحليل المتقدم وحدود الاستخدام تعتمد على الخطة.",
@@ -27,7 +27,7 @@
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
-    googleOff:"Google sign-in is not configured", free:"Free plan", planLimits:"Plan limits", alertsLimit:"Alerts", holdingsLimit:"Portfolio assets", candlesLimit:"Backtest candles", watchlistTitle:"Watchlist", watchlistAdd:"Add", watchlistPlaceholder:"Example: BTCUSDT", watchlistEmpty:"Your watchlist is empty.", watchlistLimit:"Maximum", logout:"Sign out",
+    googleOff:"Google sign-in is not configured", free:"Free plan", planLimits:"Plan limits", alertsLimit:"Alerts", holdingsLimit:"Portfolio assets", candlesLimit:"Backtest candles", watchlistPlanLimit:"Watchlist symbols", watchlistTitle:"Watchlist", watchlistAdd:"Add", watchlistPlaceholder:"Example: BTCUSDT", watchlistEmpty:"Your watchlist is empty.", watchlistLimit:"Maximum", logout:"Sign out",
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
     publicNote:"Basic analysis remains public. Advanced analysis features and usage limits depend on your plan.",
@@ -398,7 +398,7 @@
       plan.textContent = planCode === "premium" ? "Premium" : planCode === "pro" ? "Pro" : t.free;
       const planLimits = document.createElement("p"); planLimits.className = "cs-account-note";
       const limits = currentEntitlements?.limits || {};
-      planLimits.textContent = t.planLimits + ": " + t.alertsLimit + " " + (limits.active_alerts ?? "—") + " · " + t.holdingsLimit + " " + (limits.portfolio_holdings ?? "—") + " · " + t.candlesLimit + " " + (limits.backtest_candles ?? "—");
+      planLimits.textContent = t.planLimits + ": " + t.alertsLimit + " " + (limits.active_alerts ?? "—") + " · " + t.holdingsLimit + " " + (limits.portfolio_holdings ?? "—") + " · " + t.watchlistPlanLimit + " " + (limits.watchlist_symbols ?? "—") + " · " + t.candlesLimit + " " + (limits.backtest_candles ?? "—");
       const note = document.createElement("p"); note.className = "cs-account-note"; note.textContent = t.welcome;
       const logout = button(t.logout, "cs-account-submit", async () => {
         logout.disabled = true;
