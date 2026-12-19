@@ -590,17 +590,23 @@ async function analyzeMarket() {
     }
 
     if (candleSeries) {
-      candleSeries.setData(data.candles);
-      updateChartIndicators(data.candles);
-      const candleCount = data.candles.length;
-      // Keep the full multi-month history loaded, but start with a readable recent window.
-      chart.timeScale().setVisibleLogicalRange({
-        from: Math.max(0, candleCount - 300),
-        to: Math.max(300, candleCount + 8),
-      });
-      byId("chart-state").textContent = currentLanguage === "ar"
-        ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
-        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
+      const candles = Array.isArray(data.candles) ? data.candles : [];
+      candleSeries.setData(candles);
+      updateChartIndicators(candles);
+      if (candles.length) {
+        const candleCount = candles.length;
+        chart.timeScale().setVisibleLogicalRange({
+          from: Math.max(0, candleCount - 300),
+          to: Math.max(300, candleCount + 8),
+        });
+        byId("chart-state").textContent = currentLanguage === "ar"
+          ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
+          : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
+      } else {
+        byId("chart-state").textContent = currentLanguage === "ar"
+          ? "بيانات الشموع غير متاحة حاليًا لهذا الزوج والإطار الزمني."
+          : "Candlestick data is unavailable for this pair and timeframe.";
+      }
     }
     if (byId("market-confluence-panel")) {
       const unifiedQuery = new URLSearchParams({symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value});
@@ -613,6 +619,10 @@ async function analyzeMarket() {
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
+    const chartState = byId("chart-state");
+    if (chartState) chartState.textContent = currentLanguage === "ar"
+      ? "تعذر تحميل الرسم البياني؛ تحقق من اتصال البيانات ثم أعد المحاولة."
+      : "Chart could not load. Check the data connection and retry.";
     setStatus(message(error.message || "Unable to analyze this market."), true);
   } finally {
     setLoading(button, false, "Analyze market");
@@ -622,6 +632,7 @@ async function analyzeMarket() {
 async function refreshScanner() {
   const button = byId("scan");
   setLoading(button, true, "Refreshing…");
+  byId("scanner-status").classList.remove("is-error");
   byId("scanner-status").textContent = currentLanguage === "ar"
     ? "جارٍ فحص العملات وإشارات الاستراتيجيات..."
     : "Scanning live markets and strategy setups...";
@@ -634,9 +645,10 @@ async function refreshScanner() {
       exchange: byId("exchange").value
     });
     const data = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`));
+    const items = Array.isArray(data.items) ? data.items : [];
     const body = byId("scanner");
     body.replaceChildren();
-    data.items.forEach((item) => {
+    items.forEach((item) => {
       const row = document.createElement("tr");
       const assetCell = document.createElement("td");
       const asset = document.createElement("div");
@@ -684,7 +696,7 @@ async function refreshScanner() {
       row.append(alignment);
       body.append(row);
     });
-    if (!data.items.length) {
+    if (!items.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
       cell.colSpan = 5;
@@ -694,7 +706,7 @@ async function refreshScanner() {
       row.append(cell);
       body.append(row);
     }
-    const candidates = data.items.filter(item => item.opportunity_status === "candidate").length;
+    const candidates = items.filter(item => item.opportunity_status === "candidate").length;
     byId("scanner-status").textContent = currentLanguage === "ar"
       ? `تم فحص ${data.successful} سوقًا؛ ${candidates} مرشح مستوفٍ لشروط المراقبة، و${data.failed} تعذر تحليله. لا توجد ضمانات.`
       : `${data.successful} markets scanned; ${candidates} watchlist candidates; ${data.failed} could not be analyzed. No guarantees.`;
