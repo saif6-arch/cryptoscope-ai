@@ -18,7 +18,7 @@ from .database import database, initialize_database
 from .entitlements import resolve_entitlements
 
 router = APIRouter(prefix="/api/account/data", tags=["account data"])
-ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio"}
+ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio", "watchlist"}
 MAX_PAYLOAD_BYTES = 64 * 1024
 _NAMESPACE_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
@@ -61,15 +61,19 @@ def put_account_data(
     _origin: Annotated[None, Depends(_require_allowed_origin)],
 ):
     namespace = _namespace(namespace)
-    if namespace in {"alerts", "portfolio"} and not isinstance(body.payload, list):
+    if namespace in {"alerts", "portfolio", "watchlist"} and not isinstance(body.payload, list):
         raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
     if namespace == "preferences" and not isinstance(body.payload, dict):
         raise HTTPException(status_code=422, detail="Preferences must be a JSON object")
-    if namespace in {"alerts", "portfolio"}:
+    if namespace in {"alerts", "portfolio", "watchlist"}:
         access = resolve_entitlements(
             user["plan"], user["status"], user["current_period_end"]
         )
-        limit_key = "active_alerts" if namespace == "alerts" else "portfolio_holdings"
+        limit_key = {
+            "alerts": "active_alerts",
+            "portfolio": "portfolio_holdings",
+            "watchlist": "watchlist_symbols",
+        }[namespace]
         maximum = access["limits"][limit_key]
         # Paused alerts remain saved but do not consume the active-alert quota.
         # Malformed/non-object entries count conservatively as active.
