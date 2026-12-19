@@ -42,11 +42,14 @@ def classify_market_regime(indicators: dict, frame: pd.DataFrame) -> dict:
                 "trend_strength":None,"volatility":round(current_volatility,3),"volatility_percentile":None,
                 "reasons":["Not enough valid ATR history to compare current volatility."],
                 "method":method,"disclaimer":disclaimer}
-    percentile = float((atr_percent <= current_volatility).mean()*100)
+    lower_rank = float((atr_percent < current_volatility).mean())
+    equal_rank = float((atr_percent == current_volatility).mean())
+    percentile = (lower_rank + 0.5 * equal_rank) * 100
+    typical_volatility = float(atr_percent.median())
     adx = values["adx14"]
     bullish = price > values["ema20"] > values["ema50"] > values["ema200"]
     bearish = price < values["ema20"] < values["ema50"] < values["ema200"]
-    if percentile >= 90:
+    if percentile >= 90 and current_volatility >= typical_volatility * 1.2:
         regime,label = "high_volatility","High volatility"
         direction = "bullish" if bullish else "bearish" if bearish else "mixed"
         reasons = [f"Current ATR is in the {percentile:.0f}th percentile of its recent 100-candle history.",
