@@ -269,6 +269,12 @@ def test_derivatives_endpoint_rejects_invalid_symbol():
 
 
 def test_futures_analysis_adds_confluence_without_breaking_on_context_failure(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "_request_entitlements",
+        lambda _session: {"plan": "pro", "features": {"advanced_signal_context": True}},
+    )
+
     async def fake_klines(*args, **kwargs):
         return raw_klines()
 
@@ -288,6 +294,61 @@ def test_futures_analysis_adds_confluence_without_breaking_on_context_failure(mo
     assert data["market_context_data"]["errors"]["derivatives"] == "temporary derivatives outage"
     assert data["market_context_data"]["derivatives"] is None
 
+
+
+def test_free_plan_cannot_request_advanced_signal_context(monkeypatch):
+    requested = {"called": False}
+
+    async def fake_klines(*args, **kwargs):
+        requested["called"] = True
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h", "include_context": "true"},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "feature_not_in_plan"
+    assert response.json()["detail"]["feature"] == "advanced_signal_context"
+    assert requested["called"] is False
+
+
+def test_free_plan_cannot_access_unified_intelligence(monkeypatch):
+    requested = {"called": False}
+
+    async def fake_klines(*args, **kwargs):
+        requested["called"] = True
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/unified-intelligence")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "feature_not_in_plan"
+    assert requested["called"] is False
+
+
+def test_pro_plan_can_access_unified_intelligence(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "_request_entitlements",
+        lambda _session: {"plan": "pro", "features": {"advanced_signal_context": True}},
+    )
+
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    async def fake_derivatives(*args, **kwargs):
+        return {"openInterest": 123.0}
+
+    async def fake_book(*args, **kwargs):
+        return {"imbalance": 0.2}
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "derivatives_snapshot", fake_derivatives)
+    monkeypatch.setattr(main, "order_book", fake_book)
+    response = client.get("/api/unified-intelligence")
+    assert response.status_code == 200
 
 
 def test_all_exchange_timeframes_are_validated_for_both_markets():
