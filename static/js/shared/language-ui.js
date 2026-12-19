@@ -223,6 +223,67 @@ function applyPlatformLanguage(lang) {
       setText(selector, value);
     }
   });
+  const confluence = byId("market-confluence-panel");
+  if (confluence) {
+    const coverage = byId("confluence-coverage");
+    if (coverage && /Technical only|التحليل الفني فقط/.test(coverage.textContent)) coverage.textContent = ar ? "التحليل الفني فقط" : "Technical only";
+    confluence.querySelectorAll(".market-confluence-facts > div > span").forEach((node, i) => {
+      node.textContent = (ar ? ["التحليل الفني", "دفتر الأوامر", "سياق معدل التمويل"] : ["Technical", "Order book", "Funding context"])[i] || node.textContent;
+    });
+    const direction = byId("confluence-direction");
+    if (direction && /Awaiting analysis|في انتظار التحليل/.test(direction.textContent)) direction.textContent = ar ? "في انتظار التحليل" : "Awaiting analysis";
+    const description = byId("confluence-description");
+    if (description && /Cross-check technical structure/.test(description.textContent)) description.textContent = ar
+      ? "قارن الهيكل الفني ببيانات بنية السوق الموثّقة عند توفرها."
+      : "Cross-check technical structure against validated market microstructure data when available.";
+    const caveat = byId("confluence-caveat");
+    if (caveat && /Order-book and funding snapshots/.test(caveat.textContent)) caveat.textContent = ar
+      ? "بيانات دفتر الأوامر والتمويل سياق مساعد وليست توقعات أو احتمالات."
+      : "Order-book and funding snapshots are contextual inputs, not predictions or probabilities.";
+  }
+  const unified = byId("unified-intelligence");
+  if (unified) {
+    const eyebrow = unified.querySelector(".unified-intelligence-heading .eyebrow");
+    const title = unified.querySelector(".unified-intelligence-heading h4");
+    const quality = byId("unified-quality");
+    if (eyebrow) eyebrow.textContent = ar ? "محرك الأدلة الموحّد" : "UNIFIED EVIDENCE ENGINE";
+    if (title) title.textContent = ar ? "التحقق من الإشارات والمخاطر" : "Signal validation & risk";
+    if (quality && /Awaiting data|في انتظار البيانات/.test(quality.textContent)) quality.textContent = ar ? "في انتظار البيانات" : "Awaiting data";
+    unified.querySelectorAll(".unified-metrics > div > span").forEach((node, i) => {
+      node.textContent = (ar ? ["التقييم العام", "التوافق الاتجاهي", "جودة البيانات", "مستوى المخاطر"] : ["Overall assessment", "Directional alignment", "Data quality", "Risk level"])[i] || node.textContent;
+    });
+    unified.querySelectorAll(".unified-evidence-grid article h5").forEach((node, i) => {
+      node.textContent = (ar ? ["وحدات الأدلة", "التعارضات ومؤشرات المخاطر"] : ["Evidence modules", "Conflicts & risk flags"])[i] || node.textContent;
+    });
+    const evidencePlaceholder = unified.querySelector("#unified-evidence > p");
+    if (evidencePlaceholder && /Run an analysis to load evidence/.test(evidencePlaceholder.textContent)) evidencePlaceholder.textContent = ar ? "شغّل التحليل لتحميل الأدلة." : "Run an analysis to load evidence.";
+    const conflictPlaceholder = unified.querySelector("#unified-conflicts > p");
+    if (conflictPlaceholder && /No validation data yet/.test(conflictPlaceholder.textContent)) conflictPlaceholder.textContent = ar ? "لا توجد بيانات تحقق بعد." : "No validation data yet.";
+    const method = byId("unified-method");
+    if (method && /Unverified order-book depth is excluded from directional scoring/.test(method.textContent)) method.textContent = ar
+      ? "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه. بيانات التمويل والفائدة المفتوحة تُستخدم كسياق فقط."
+      : "Unverified order-book depth is excluded from directional scoring. Funding and open-interest data are context only.";
+    const updated = byId("unified-updated-at");
+    if (updated && /No evidence snapshot loaded yet/.test(updated.textContent)) updated.textContent = ar ? "لم يتم تحميل لقطة للأدلة بعد." : "No evidence snapshot loaded yet.";
+  }
+  const mtf = byId("multi-timeframe-panel");
+  if (mtf) {
+    const eyebrow = mtf.querySelector(".advanced-signal-context");
+    const title = byId("mtf-title");
+    const refresh = byId("mtf-refresh");
+    const status = byId("mtf-status");
+    const empty = byId("mtf-results")?.querySelector("p");
+    const disclaimer = byId("mtf-disclaimer");
+    if (eyebrow) eyebrow.textContent = ar ? "سياق الإشارات المتقدم" : "ADVANCED SIGNAL CONTEXT";
+    if (title) title.textContent = ar ? "تأكيد متعدد الأطر الزمنية" : "Multi-timeframe confirmation";
+    if (refresh) refresh.textContent = ar ? "تحقق من 1س · 4س · يوم" : "Check 1h · 4h · 1d";
+    if (status && /Compare the live EMA structure/.test(status.textContent)) status.textContent = ar
+      ? "قارن بنية EMA المباشرة عبر ثلاثة أطر زمنية مكتملة. لا يعمل هذا الفحص إلا عند طلبه."
+      : "Compare the live EMA structure across three completed timeframes. This check runs only when requested.";
+    if (empty && /No multi-timeframe check has been run/.test(empty.textContent)) empty.textContent = ar ? "لم يتم إجراء فحص متعدد الأطر الزمنية بعد." : "No multi-timeframe check has been run.";
+    if (disclaimer) disclaimer.textContent = ar ? "سياق اتجاهي فقط، وليس احتمالًا للربح أو توصية بالشراء أو البيع." : "Directional context only — not a probability of profit or a buy/sell recommendation.";
+  }
+
   const liveHeaders = document.querySelectorAll("#live-opportunities thead th");
   const liveAr = ["الزوج", "المنصة", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
   const liveEn = ["PAIR", "EXCHANGE", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];

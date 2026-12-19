@@ -903,3 +903,53 @@ html[dir="rtl"] .sidebar .nav-link.active {
 @media(max-width:680px){.radar-controls{grid-template-columns:1fr}.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:minmax(0,1fr)}}
 
+
+
+/* Asset-analysis filter grid: keep the six controls in the requested two-column rows. */
+.asset-analysis-toolbar {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-areas:
+    "symbol pair-search"
+    "exchange market"
+    "timeframe strategy"
+    "analyze analyze" !important;
+  align-items: start !important;
+  gap: 12px !important;
+  width: 100%;
+  min-width: 0;
+}
+.asset-analysis-toolbar > .field { min-width: 0; width: 100%; }
+.asset-analysis-toolbar > .symbol-field { grid-area: symbol !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > .pair-search-field { grid-area: pair-search !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > .exchange-field { grid-area: exchange !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > .market-field { grid-area: market !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > .timeframe-field { grid-area: timeframe !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > .strategy-field { grid-area: strategy !important; grid-row: auto !important; grid-column: auto !important; }
+.asset-analysis-toolbar > #go { grid-area: analyze !important; grid-row: auto !important; grid-column: 1 / -1 !important; width: 100%; min-width: 0; }
+
+/* Partial confluence ring, colored by the current directional assessment. */
+.confluence-score-ring {
+  position: relative;
+  isolation: isolate;
+  border: 0 !important;
+  background: conic-gradient(from -90deg, var(--confluence-ring-color, #cbd5e1) 0deg, var(--confluence-ring-color, #cbd5e1) var(--score-angle, 0deg), #30343E var(--score-angle, 0deg), #30343E 360deg);
+}
+.confluence-score-ring::before {
+  position: absolute;
+  inset: 5px;
+  z-index: 0;
+  border-radius: 50%;
+  background: #141414;
+  content: "";
+}
+.confluence-score-ring > * { position: relative; z-index: 1; }
+.confluence-score-ring[data-bias="Bullish"] { --confluence-ring-color: #22c55e; }
+.confluence-score-ring[data-bias="Bearish"] { --confluence-ring-color: #ef4444; }
+.confluence-score-ring[data-bias="Neutral"] { --confluence-ring-color: #cbd5e1; }
+
+/* Bid/positive green, ask/negative red, and balanced order-book grey. */
+#bid-depth-bar { background: #22c55e !important; }
+#ask-depth-bar { background: #ef4444 !important; }
+.orderbook-block .depth-track[data-bias="neutral"] #bid-depth-bar,
+.orderbook-block .depth-track[data-bias="neutral"] #ask-depth-bar { background: #cbd5e1 !important; }

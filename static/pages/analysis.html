@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Technical Analysis</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261220-live-market-radar1">
+  <link rel="stylesheet" href="/static/style.css?v=20261220-deploy-ui-fixes2">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261220-live-market-radar1"></script>
+  <script defer src="/static/app.js?v=20261220-deploy-ui-fixes2"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -76,7 +76,7 @@
 
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="analysis">
-<section class="market-toolbar panel" aria-label="Analysis settings">
+<section class="market-toolbar panel asset-analysis-toolbar" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
@@ -96,7 +96,7 @@
           </div>
           <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
         </label>
-        <label class="field">
+        <label class="field timeframe-field">
           <span>TIMEFRAME</span>
           <select id="interval">
             <option value="1m">1m</option>
@@ -116,14 +116,14 @@
             <option value="1M">1M</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field market-field">
           <span>MARKET TYPE</span>
           <select id="market">
             <option value="spot">Spot</option>
             <option value="futures">Futures</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field exchange-field">
           <span>EXCHANGE</span>
           <select id="exchange">
             <option value="binance">Binance</option>
@@ -131,7 +131,7 @@
             <option value="okx" selected>OKX</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field strategy-field">
           <span>STRATEGY</span>
           <select id="strategy" aria-label="Trading strategy">
             <option value="all">All strategies</option>
