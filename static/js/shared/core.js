@@ -147,12 +147,12 @@ async function fetchJson(url) {
       }
       throw new Error(message("Market data service is temporarily unavailable. Please try again."));
     }
-    window.clearTimeout(requestTimeout);
     let payload = null;
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
       try { payload = await response.json(); } catch { payload = null; }
     }
+    window.clearTimeout(requestTimeout);
     if (response.ok && payload !== null) return payload;
     if (attempt === 0 && retryableStatuses.has(response.status)) {
       await new Promise(resolve => window.setTimeout(resolve, 900));
