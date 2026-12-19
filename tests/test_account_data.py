@@ -92,3 +92,50 @@ def test_account_data_enforces_namespace_payload_shapes(client):
     )
     assert wrong_alert_shape.status_code == 422
     assert wrong_preferences_shape.status_code == 422
+
+def test_free_plan_enforces_alert_and_portfolio_limits_server_side(client):
+    _register(client, "free-limits@example.com")
+    too_many_alerts = client.put(
+        "/api/account/data/alerts",
+        json={"payload": [{"id": f"a-{index}"} for index in range(4)]},
+        headers=_headers(),
+    )
+    too_many_holdings = client.put(
+        "/api/account/data/portfolio",
+        json={"payload": [{"symbol": f"COIN{index}USDT"} for index in range(11)]},
+        headers=_headers(),
+    )
+    assert too_many_alerts.status_code == 403
+    assert too_many_alerts.json()["detail"]["code"] == "plan_limit_exceeded"
+    assert too_many_alerts.json()["detail"]["limit"] == 3
+    assert too_many_holdings.status_code == 403
+    assert too_many_holdings.json()["detail"]["limit"] == 10
+    assert client.get("/api/account/data/alerts").json()["payload"] is None
+
+
+def test_pro_plan_gets_higher_saved_data_limits(client, tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+
+    _register(client, "pro-limits@example.com")
+    user_id = client.get("/api/auth/me").json()["id"]
+    db_path = tmp_path / "account-data.sqlite3"
+    expiry = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "UPDATE subscriptions SET plan = 'pro', status = 'active', current_period_end = ? WHERE user_id = ?",
+            (expiry, user_id),
+        )
+    alerts = client.put(
+        "/api/account/data/alerts",
+        json={"payload": [{"id": f"a-{index}"} for index in range(4)]},
+        headers=_headers(),
+    )
+    holdings = client.put(
+        "/api/account/data/portfolio",
+        json={"payload": [{"symbol": f"COIN{index}USDT"} for index in range(11)]},
+        headers=_headers(),
+    )
+    assert alerts.status_code == 200
+    assert holdings.status_code == 200
+
