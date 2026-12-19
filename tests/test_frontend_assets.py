@@ -218,3 +218,44 @@ def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides()
     assert not re.search(r"^\s*order\s*:", toolbar_rules, re.M)
     assert "height: auto;" in toolbar_rules
     assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
+
+
+def test_platform_semantic_colors_and_equal_column_portfolio_form():
+    css = CSS.read_text(encoding="utf-8")
+    assert "--market-positive: #22c55e" in css
+    assert "--market-negative: #ef4444" in css
+    for token in (".positive,", ".negative,", ".portfolio-positive,", ".portfolio-negative,"):
+        assert token in css
+    assert ".portfolio-form {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));" in css
+    assert ".portfolio-form #portfolio-add {\n  grid-column: 1 / -1;" in css
+    assert ".page-content[data-page=\"dashboard\"] > .market-toolbar" in css
+
+
+def test_arabic_market_labels_and_live_opportunity_status_are_complete():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    ui = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
+    assert '"Waiting for data": "بانتظار البيانات"' in language
+    assert '"Support": "دعم"' in language
+    assert '"Resistance": "مقاومة"' in language
+    assert "أضف أول مركز افتراضي للبدء" in ui
+    assert 'if (node.textContent.trim().toUpperCase() === "STATUS")' in ui
+    assert '"الحالة"' in ui
+
+
+def test_chart_and_scanner_requests_have_bounded_failure_states():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "setTimeout(() => controller.abort(), 12000)" in core
+    assert "Candlestick data is unavailable for this pair and timeframe." in analysis
+    assert "تعذر إكمال الفحص" in analysis
+    assert 'Array.isArray(data.items) ? data.items : []' in analysis
+
+
+def test_frontend_asset_cache_keys_are_bumped_consistently():
+    version = "20261219-platform-semantic-ui1"
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        assert f"/static/style.css?v={version}" in source
+        assert f"/static/app.js?v={version}" in source
+    loader = APP.read_text(encoding="utf-8")
+    assert f"?v={version}" in loader
