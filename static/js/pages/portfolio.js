@@ -104,7 +104,8 @@ function renderPortfolio() {
   holdingsNode.replaceChildren();
   const priced = portfolioHoldings.map(item => {
     const market = portfolioPrices[item.symbol];
-    const currentPrice = market ? Number(market.price) : null;
+    const candidatePrice = market ? Number(market.price) : null;
+    const currentPrice = Number.isFinite(candidatePrice) && candidatePrice > 0 ? candidatePrice : null;
     const quantity = Number(item.quantity);
     const cost = quantity * Number(item.entryPrice);
     const value = currentPrice == null ? null : quantity * currentPrice;
@@ -184,8 +185,9 @@ function renderPortfolio() {
   const concentration = allPriced && totalValue > 0 ? sorted.map(item => item.value / totalValue * 100) : [];
   const largest = concentration[0] ?? null;
   const top3 = concentration.slice(0,3).reduce((sum,value) => sum + value,0);
-  const weightedMove = allPriced && totalValue > 0
-    ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h || 0),0) : null;
+  const allMovesKnown = allPriced && pricedRows.every(item => Number.isFinite(Number(item.change24h)));
+  const weightedMove = allMovesKnown && totalValue > 0
+    ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
   byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
@@ -195,6 +197,55 @@ function renderPortfolio() {
     ? ({high:"تركيز مرتفع",moderate:"تركيز متوسط",lower:"تركيز أقل"}[risk])
     : ({high:"High concentration",moderate:"Moderate concentration",lower:"Lower concentration"}[risk]);
   byId("portfolio-risk-level").className = risk ? `portfolio-risk-${risk}` : "";
+
+  const allocationNode = byId("portfolio-allocation");
+  if (allocationNode) {
+    allocationNode.replaceChildren();
+    if (!priced.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = ar ? "أضف أصولًا لعرض توزيع المحفظة." : "Add holdings to see portfolio allocation.";
+      allocationNode.append(empty);
+    } else {
+      const knownRows = priced.filter(item => item.value != null).sort((a, b) => b.value - a.value);
+      const knownTotal = knownRows.reduce((sum, item) => sum + item.value, 0);
+      knownRows.forEach(item => {
+        const share = knownTotal > 0 ? item.value / knownTotal * 100 : 0;
+        const row = document.createElement("div");
+        row.className = "portfolio-allocation-row";
+        const head = document.createElement("div");
+        head.className = "portfolio-allocation-head";
+        const name = document.createElement("strong");
+        name.textContent = item.symbol;
+        const value = document.createElement("span");
+        value.textContent = `${portfolioMoney(item.value)} · ${share.toFixed(1)}%`;
+        head.append(name, value);
+        const track = document.createElement("div");
+        track.className = "portfolio-allocation-track";
+        track.setAttribute("role", "meter");
+        track.setAttribute("aria-label", `${item.symbol} allocation`);
+        track.setAttribute("aria-valuemin", "0");
+        track.setAttribute("aria-valuemax", "100");
+        track.setAttribute("aria-valuenow", share.toFixed(1));
+        const fill = document.createElement("span");
+        fill.style.width = `${Math.max(0, Math.min(100, share))}%`;
+        track.append(fill);
+        row.append(head, track);
+        allocationNode.append(row);
+      });
+      const unpriced = priced.filter(item => item.value == null);
+      unpriced.forEach(item => {
+        const missing = document.createElement("p");
+        missing.className = "muted portfolio-allocation-missing";
+        missing.textContent = `${item.symbol} · ${ar ? "السعر غير متاح — مستبعد من التوزيع" : "Price unavailable — excluded from allocation"}`;
+        allocationNode.append(missing);
+      });
+      const note = byId("portfolio-allocation-coverage");
+      if (note) note.textContent = ar
+        ? `التوزيع محسوب من قيمة الأصول ذات الأسعار المتاحة فقط (${knownRows.length} من ${priced.length}).`
+        : `Allocation uses priced assets only (${knownRows.length} of ${priced.length}).`;
+    }
+  }
 }
 
 async function refreshPortfolioPrices() {
@@ -212,7 +263,7 @@ async function refreshPortfolioPrices() {
     if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
     portfolioPrices = Object.fromEntries((data.items || []).map(item => [item.symbol, {
       price: Number(item.price), change24h: Number(item.change24h)
-    }]));
+    }]).filter(([, item]) => Number.isFinite(item.price) && item.price > 0));
     renderPortfolio();
     const ar = currentLanguage === "ar";
     setPortfolioStatus(ar
