@@ -192,3 +192,26 @@ def test_pro_plan_gets_higher_watchlist_limit(client, tmp_path):
         headers=_headers(),
     )
     assert response.status_code == 200
+
+
+
+def test_watchlist_rejects_invalid_or_duplicate_symbols(client):
+    _register(client, "watchlist-validation@example.com")
+    invalid = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": [{"symbol": "BTC/USDT"}]},
+        headers=_headers(),
+    )
+    duplicate = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": [{"symbol": "BTCUSDT"}, {"symbol": "BTCUSDT"}]},
+        headers=_headers(),
+    )
+    malformed = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": ["BTCUSDT"]},
+        headers=_headers(),
+    )
+    assert invalid.status_code == 422
+    assert duplicate.status_code == 422
+    assert malformed.status_code == 422
