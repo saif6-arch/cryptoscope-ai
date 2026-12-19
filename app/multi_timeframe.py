@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 
 TIMEFRAMES = ("1h", "4h", "1d")
 
@@ -17,7 +19,7 @@ def classify_timeframe(indicators: dict) -> dict:
         values = tuple(float(value) for value in required)
     except (TypeError, ValueError):
         values = ()
-    if len(values) != 4 or any(not __import__("math").isfinite(value) or value <= 0 for value in values):
+    if len(values) != 4 or any(not math.isfinite(value) or value <= 0 for value in values):
         return {
             "status": "insufficient_data",
             "direction": "Unknown",
@@ -47,7 +49,7 @@ def classify_timeframe(indicators: dict) -> dict:
 
 
 def summarize_timeframes(rows: dict[str, dict]) -> dict:
-    """Summarize only available timeframe classifications; missing data stays explicit."""
+    """Summarize available classifications without implying full alignment when data is missing."""
     normalized = {timeframe: rows.get(timeframe) or {
         "status": "unavailable", "direction": "Unknown"
     } for timeframe in TIMEFRAMES}
@@ -58,19 +60,23 @@ def summarize_timeframes(rows: dict[str, dict]) -> dict:
     bullish = available.count("Bullish")
     bearish = available.count("Bearish")
     neutral = available.count("Neutral")
+    complete = len(available) == len(TIMEFRAMES)
     if not available:
         alignment = "unavailable"
         assessment = "Unknown"
-    elif bullish == len(available):
-        alignment = "aligned_bullish"
-        assessment = "Bullish"
-    elif bearish == len(available):
-        alignment = "aligned_bearish"
-        assessment = "Bearish"
     elif bullish and bearish:
         alignment = "conflicted"
         assessment = "Mixed"
-    elif neutral == len(available):
+    elif not complete:
+        alignment = "partial"
+        assessment = "Mixed"
+    elif bullish == len(TIMEFRAMES):
+        alignment = "aligned_bullish"
+        assessment = "Bullish"
+    elif bearish == len(TIMEFRAMES):
+        alignment = "aligned_bearish"
+        assessment = "Bearish"
+    elif neutral == len(TIMEFRAMES):
         alignment = "neutral"
         assessment = "Neutral"
     else:
