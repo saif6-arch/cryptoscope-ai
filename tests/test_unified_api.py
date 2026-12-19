@@ -120,4 +120,3 @@ def test_opportunity_radar_keeps_optional_source_failures_visible(monkeypatch):
     assert item["source_status"]["derivatives"] == "unavailable"
     assert item["source_status"]["order_book"] == "unverified_or_unavailable"
     assert item["source_errors"]
-}
