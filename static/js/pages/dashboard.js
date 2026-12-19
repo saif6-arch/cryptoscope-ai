@@ -191,6 +191,12 @@ function renderMarketRegime(data) {
     insufficient_data: ar ? "بيانات غير كافية" : "Insufficient data"
   };
   const regime = data?.regime || "insufficient_data";
+  const eyebrow = card.querySelector(".eyebrow");
+  const heading = card.querySelector("h2");
+  const disclaimer = card.querySelector(".market-regime-disclaimer");
+  if (eyebrow) eyebrow.textContent = ar ? "رصد حالة السوق" : "MARKET REGIME DETECTION";
+  if (heading) heading.textContent = ar ? "حالة السوق" : "Market Regime";
+  if (disclaimer) disclaimer.textContent = ar ? "سياق وصفي فقط. قد تتغير حالة السوق سريعًا؛ وهذا ليس توجيهًا للتداول." : "Descriptive context only. Regimes can change quickly; this is not a trading instruction.";
   const title = byId("market-regime-label");
   const direction = byId("market-regime-direction");
   const strength = byId("market-regime-strength");
