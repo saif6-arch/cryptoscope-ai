@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .auth import _current_user, _require_allowed_origin
 from .database import database, initialize_database
+from .entitlements import resolve_entitlements
 
 router = APIRouter(prefix="/api/account/data", tags=["account data"])
 ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio"}
@@ -64,6 +65,24 @@ def put_account_data(
         raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
     if namespace == "preferences" and not isinstance(body.payload, dict):
         raise HTTPException(status_code=422, detail="Preferences must be a JSON object")
+    if namespace in {"alerts", "portfolio"}:
+        access = resolve_entitlements(
+            user["plan"], user["status"], user["current_period_end"]
+        )
+        limit_key = "active_alerts" if namespace == "alerts" else "portfolio_holdings"
+        maximum = access["limits"][limit_key]
+        if len(body.payload) > maximum:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "plan_limit_exceeded",
+                    "namespace": namespace,
+                    "plan": access["plan"],
+                    "limit": maximum,
+                    "received": len(body.payload),
+                    "message": f"{namespace} limit for the {access['plan']} plan is {maximum}",
+                },
+            )
     try:
         serialized = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:
