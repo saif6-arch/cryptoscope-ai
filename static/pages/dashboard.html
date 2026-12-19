@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261216-modules17"></script>
+  <script defer src="/static/app.js?v=20261219-regime1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -192,6 +192,21 @@
           </article>
         </div>
       </section>
+<section class="section-block" id="market-regime" aria-label="Market regime">
+  <article class="panel section-panel">
+    <div class="section-heading">
+      <div><p class="eyebrow">MARKET REGIME DETECTION</p><h2>Market Regime</h2></div>
+      <span id="market-regime-label" class="section-caption">Waiting for analysis</span>
+    </div>
+    <div class="market-regime-metrics">
+      <span id="market-regime-direction">Direction: —</span>
+      <span id="market-regime-strength">ADX strength: —</span>
+      <span id="market-regime-volatility">Volatility percentile: —</span>
+    </div>
+    <ul id="market-regime-reasons" class="reason-list"><li>Run analysis to view the current market regime.</li></ul>
+    <p class="muted market-regime-disclaimer">Descriptive context only. Regimes can change quickly; this is not a trading instruction.</p>
+  </article>
+</section>
 <section class="section-block" id="dashboard-chart">
         <div class="section-title"><div><p class="eyebrow">PRICE STRUCTURE</p><h2>Market Chart</h2></div><span class="section-caption">Selected pair · Current timeframe</span></div>
         <article class="panel section-panel chart-panel">
