@@ -303,11 +303,7 @@ async def api_analyze(
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
     include_context: bool = Query(default=False),
-    cs_session: str | None = Cookie(default=None),
 ):
-    entitlements = _request_entitlements(cs_session)
-    if include_context and not entitlements["features"].get("advanced_signal_context", False):
-        raise HTTPException(status_code=403, detail={"code": "plan_feature_required", "feature": "advanced_signal_context", "required_plan": "pro"})
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
@@ -381,12 +377,12 @@ async def api_backtest(
     slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
 ):
     """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, interval, "spot", exchange)
     entitlements = _request_entitlements(cs_session)
     candle_limit = entitlements["limits"]["backtest_candles"]
     if limit > candle_limit:
         raise HTTPException(status_code=403, detail={"code": "plan_limit_exceeded", "limit": candle_limit, "resource": "backtest_candles", "plan": entitlements["plan"]})
-    exchange = exchange.strip().lower()
-    normalized = validate_request(symbol, interval, "spot", exchange)
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     try:
