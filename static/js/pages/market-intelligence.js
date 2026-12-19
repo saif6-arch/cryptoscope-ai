@@ -87,6 +87,8 @@ async function loadDerivativesAndBook() {
     byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
     byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
     const imbalance = Number(data.imbalance || 0);
+    const depthTrack = byId("bid-depth-bar").parentElement;
+    depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
     byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
@@ -99,6 +101,7 @@ async function loadDerivativesAndBook() {
     ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => byId(id).textContent = "—");
     byId("bid-depth-bar").style.width = "50%";
     byId("ask-depth-bar").style.width = "50%";
+    byId("bid-depth-bar").parentElement.dataset.bias = "neutral";
   }
 }
 

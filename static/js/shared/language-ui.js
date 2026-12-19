@@ -203,6 +203,42 @@ function applyPlatformLanguage(lang) {
       setText(selector, value);
     }
   });
+  const confluence = byId("market-confluence-panel");
+  if (confluence) {
+    const coverage = byId("confluence-coverage");
+    if (coverage) coverage.textContent = ar ? "التحليل الفني فقط" : "Technical only";
+    confluence.querySelectorAll(".market-confluence-facts > div > span").forEach((node, i) => {
+      node.textContent = (ar ? ["التحليل الفني", "دفتر الأوامر", "سياق معدل التمويل"] : ["Technical", "Order book", "Funding context"])[i] || node.textContent;
+    });
+    const advanced = confluence.querySelector(".advanced-signal-context");
+    if (advanced) advanced.textContent = ar ? "سياق الإشارات المتقدم" : "ADVANCED SIGNAL CONTEXT";
+  }
+  const unified = byId("unified-intelligence");
+  if (unified) {
+    const eyebrow = unified.querySelector(".unified-intelligence-heading .eyebrow");
+    const title = unified.querySelector(".unified-intelligence-heading h4");
+    const quality = byId("unified-quality");
+    if (eyebrow) eyebrow.textContent = ar ? "محرك الأدلة الموحّد" : "UNIFIED EVIDENCE ENGINE";
+    if (title) title.textContent = ar ? "التحقق من الإشارات والمخاطر" : "Signal validation & risk";
+    if (quality && /Awaiting data|في انتظار البيانات/.test(quality.textContent)) quality.textContent = ar ? "في انتظار البيانات" : "Awaiting data";
+    unified.querySelectorAll(".unified-metrics > div > span").forEach((node, i) => {
+      node.textContent = (ar ? ["التقييم العام", "التوافق الاتجاهي", "جودة البيانات", "مستوى المخاطر"] : ["Overall assessment", "Directional alignment", "Data quality", "Risk level"])[i] || node.textContent;
+    });
+    unified.querySelectorAll(".unified-evidence-grid article h5").forEach((node, i) => {
+      node.textContent = (ar ? ["وحدات الأدلة", "التعارضات ومؤشرات المخاطر"] : ["Evidence modules", "Conflicts & risk flags"])[i] || node.textContent;
+    });
+    const evidencePlaceholder = unified.querySelector("#unified-evidence > p");
+    if (evidencePlaceholder && /Run an analysis to load evidence/.test(evidencePlaceholder.textContent)) evidencePlaceholder.textContent = ar ? "شغّل التحليل لتحميل الأدلة." : "Run an analysis to load evidence.";
+    const conflictPlaceholder = unified.querySelector("#unified-conflicts > p");
+    if (conflictPlaceholder && /No validation data yet/.test(conflictPlaceholder.textContent)) conflictPlaceholder.textContent = ar ? "لا توجد بيانات تحقق بعد." : "No validation data yet.";
+    const method = byId("unified-method");
+    if (method && /Unverified order-book depth is excluded from directional scoring/.test(method.textContent)) method.textContent = ar
+      ? "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه. بيانات التمويل والفائدة المفتوحة تُستخدم كسياق فقط."
+      : "Unverified order-book depth is excluded from directional scoring. Funding and open-interest data are context only.";
+  }
+  const advancedSignalContext = document.querySelectorAll(".advanced-signal-context");
+  advancedSignalContext.forEach(node => node.textContent = ar ? "سياق الإشارات المتقدم" : "ADVANCED SIGNAL CONTEXT");
+
   const liveHeaders = document.querySelectorAll("#live-opportunities thead th");
   const liveAr = ["الزوج", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
   const liveEn = ["PAIR", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];
