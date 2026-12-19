@@ -423,7 +423,7 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .confluence-score-ring::before {
   position: absolute;
   inset: 5px;
-  z-index: -1;
+  z-index: 0;
   border-radius: 50%;
   background: #141414;
   content: "";
@@ -436,4 +436,5 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 /* Order-book depth: bid/positive green, ask/negative red, balanced neutral grey. */
 #bid-depth-bar { background: #22c55e !important; }
 #ask-depth-bar { background: #ef4444 !important; }
-.orderbook-block .depth-track[data-bias="neutral"] > span { background: #cbd5e1 !important; }
+#bid-depth-bar:is(.depth-track[data-bias="neutral"] *) { background: #cbd5e1 !important; }
+#ask-depth-bar:is(.depth-track[data-bias="neutral"] *) { background: #cbd5e1 !important; }

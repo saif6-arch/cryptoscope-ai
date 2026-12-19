@@ -236,8 +236,10 @@ function applyPlatformLanguage(lang) {
       ? "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه. بيانات التمويل والفائدة المفتوحة تُستخدم كسياق فقط."
       : "Unverified order-book depth is excluded from directional scoring. Funding and open-interest data are context only.";
   }
-  const advancedSignalContext = document.querySelectorAll(".advanced-signal-context");
-  advancedSignalContext.forEach(node => node.textContent = ar ? "سياق الإشارات المتقدم" : "ADVANCED SIGNAL CONTEXT");
+  const advancedSignalContext = document.querySelectorAll(".advanced-signal-context, .eyebrow, .section-heading h3, h4");
+  advancedSignalContext.forEach(node => {
+    if (node.textContent.trim().toUpperCase() === "ADVANCED SIGNAL CONTEXT") node.textContent = ar ? "سياق الإشارات المتقدم" : "ADVANCED SIGNAL CONTEXT";
+  });
 
   const liveHeaders = document.querySelectorAll("#live-opportunities thead th");
   const liveAr = ["الزوج", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
