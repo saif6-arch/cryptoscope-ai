@@ -547,6 +547,7 @@ async function analyzeMarket() {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
+    if (typeof renderMarketRegime === "function") renderMarketRegime(data.market_regime);
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
