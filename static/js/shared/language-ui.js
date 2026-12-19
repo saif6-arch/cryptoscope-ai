@@ -246,7 +246,7 @@ function applyLanguage(lang) {
   if (typeof applyGlobalMarketLanguage === "function") applyGlobalMarketLanguage(lang);
   if (typeof applyIntelligenceLanguage === "function") applyIntelligenceLanguage(lang);
   if (typeof applyPlatformLanguage === "function") applyPlatformLanguage(lang);
-  if (typeof applyBacktestLanguage === "function") applyBacktestLanguage(lang);
+  if (typeof applyBacktestLanguage === "function") applyBacktestLanguage(lang);\n  if (typeof refreshDashboardLanguage === "function") refreshDashboardLanguage();
   const symbolSelect = byId("symbol");
   if (symbolSelect && typeof renderCoinPicker === "function") renderCoinPicker(pairPickerOptions, symbolSelect.value);
   if (byId("strategy-cards") && typeof renderStrategyAnalysis === "function") renderStrategyAnalysis(latestStrategyAnalysis);
