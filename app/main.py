@@ -289,6 +289,15 @@ async def build_version():
         except (OSError, subprocess.SubprocessError):
             # Some hosts deploy source archives without the .git directory.
             commit = None
+    if not commit:
+        # Enzonic may deploy source without Git metadata or commit environment variables.
+        # The SFTP deploy workflow writes this non-secret marker from the exact pushed SHA.
+        try:
+            candidate = (ROOT_DIR / "app" / "build_commit.txt").read_text(encoding="utf-8").strip()
+            if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
+                commit = candidate.lower()
+        except OSError:
+            pass
     pages_dir = STATIC_DIR / "pages"
     required_pages = (
         "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
