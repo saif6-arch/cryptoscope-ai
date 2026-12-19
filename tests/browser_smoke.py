@@ -221,6 +221,67 @@ def main() -> None:
         if after - before != 2:
             raise AssertionError(f"In-flight request deduplication failed: expected 2 retry attempts, got {after-before}")
 
+        # Authenticated account-plan comparison: server catalog, both languages, and narrow screens.
+        plan_page = context.new_page()
+        plan_page.route("https://cryptoscope.test/static/**", serve_static)
+        plan_catalog = {
+            "free": {
+                "features": {"basic_analysis": True, "market_scanner": True, "portfolio_analytics": True, "smart_alerts": True, "backtesting": True, "market_regime": False, "multi_timeframe": False, "advanced_signal_context": False},
+                "limits": {"watchlist_symbols": 10, "active_alerts": 3, "portfolio_holdings": 10, "backtest_candles": 500},
+            },
+            "pro": {
+                "features": {"basic_analysis": True, "market_scanner": True, "portfolio_analytics": True, "smart_alerts": True, "backtesting": True, "market_regime": True, "multi_timeframe": True, "advanced_signal_context": True},
+                "limits": {"watchlist_symbols": 50, "active_alerts": 25, "portfolio_holdings": 100, "backtest_candles": 5000},
+            },
+            "premium": {
+                "features": {"basic_analysis": True, "market_scanner": True, "portfolio_analytics": True, "smart_alerts": True, "backtesting": True, "market_regime": True, "multi_timeframe": True, "advanced_signal_context": True},
+                "limits": {"watchlist_symbols": 200, "active_alerts": 100, "portfolio_holdings": 500, "backtest_candles": 10000},
+            },
+        }
+        def account_api(route):
+            path = urlparse(route.request.url).path
+            payloads = {
+                "/api/auth/me": {"id": "browser-smoke-user", "email": "smoke@example.test"},
+                "/api/auth/plans": {"plans": plan_catalog},
+                "/api/auth/entitlements": {"plan": "free", "limits": plan_catalog["free"]["limits"], "features": plan_catalog["free"]["features"]},
+                "/api/auth/google/status": {"configured": False},
+                "/api/account/data/preferences": {"payload": None},
+                "/api/account/data/alerts": {"payload": None},
+                "/api/account/data/portfolio": {"payload": None},
+                "/api/account/data/watchlist": {"payload": []},
+            }
+            if path in payloads:
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(payloads[path]))
+            else:
+                route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": "not found"}))
+        plan_page.route("https://cryptoscope.test/api/**", account_api)
+        plan_page.set_viewport_size({"width": 360, "height": 900})
+        plan_page.set_content(build_document("dashboard"), wait_until="domcontentloaded", timeout=30000)
+        plan_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+        plan_page.locator("#cs-account-trigger").click()
+        plan_page.locator("#cs-account-modal").wait_for(state="visible")
+        plan_page.get_by_text("Plan comparison", exact=True).wait_for()
+        if plan_page.locator("#cs-account-body article").count() != 3:
+            raise AssertionError("Plan comparison must render Free, Pro, and Premium cards")
+        if "5000" not in plan_page.locator("#cs-account-body").inner_text():
+            raise AssertionError("Plan limits must come from the public plan catalog")
+        if "Multi-timeframe confirmation: Not included" not in plan_page.locator("#cs-account-body").inner_text():
+            raise AssertionError("Free plan must clearly show advanced feature exclusion")
+        for width in (360, 390, 768, 1366):
+            plan_page.set_viewport_size({"width": width, "height": 900})
+            overflow = plan_page.evaluate("document.documentElement.scrollWidth > innerWidth + 1")
+            if overflow:
+                raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px")
+        # The account dialog is modal; close it before using the page-level language toggle.
+        plan_page.locator("#cs-account-modal .cs-account-close").click()
+        plan_page.locator("#language-toggle").click()
+        plan_page.locator("#cs-account-trigger").click()
+        plan_page.locator("#cs-account-modal").wait_for(state="visible")
+        plan_page.get_by_text("مقارنة الخطط", exact=True).wait_for()
+        if plan_page.locator("#cs-account-body article").count() != 3:
+            raise AssertionError("Arabic plan comparison must retain all three plans")
+        plan_page.close()
+
         expected_by_page = {
             slug: {*SHARED, *PAGE_MODULES[slug], "shared/bootstrap.js", "shared/mobile-nav.js"}
             for slug in PAGES
