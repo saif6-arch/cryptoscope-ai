@@ -24,8 +24,10 @@ async function refreshLiveOpportunities() {
       liveItems.forEach(item => {
         const row = document.createElement("tr");
         [item.symbol, String(item.exchange || "—").toUpperCase(), format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
-          ar ? "مفتوحة" : "OPEN"].forEach(value => {
-          const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
+          ar ? "مفتوحة" : "OPEN"].forEach((value, index) => {
+          const cell = document.createElement("td"); cell.textContent = value;
+          if (index === 6) cell.classList.add("neutral");
+          row.append(cell);
         });
         liveRoot.append(row);
       });
@@ -46,8 +48,10 @@ async function refreshLiveOpportunities() {
         const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
           : (ar ? "مفتوحة" : "OPEN");
-        [item.symbol, String(item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach(value => {
-          const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
+        [item.symbol, String(item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach((value, index) => {
+          const cell = document.createElement("td"); cell.textContent = value;
+          if (index === 5) cell.classList.add(item.outcome === "win" ? "positive" : item.outcome === "loss" ? "negative" : "neutral");
+          row.append(cell);
         });
         historyRoot.append(row);
       });
