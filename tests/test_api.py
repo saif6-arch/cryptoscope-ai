@@ -513,6 +513,11 @@ def test_backtest_uses_selected_exchange_and_reports_source(monkeypatch):
     assert requested["exchange"] == "okx"
     assert response.json()["exchange"] == "okx"
     assert response.json()["data_source"] == "Okx public spot klines"
+    result = response.json()
+    assert "expectancy_per_trade" in result
+    assert "average_holding_hours" in result
+    assert "market_exposure_percent" in result
+    assert "benchmark_outperformance_percent" in result
 
 
 def test_confirmed_non_binance_candles_receive_close_times():
