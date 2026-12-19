@@ -65,6 +65,17 @@ def put_account_data(
         raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
     if namespace == "preferences" and not isinstance(body.payload, dict):
         raise HTTPException(status_code=422, detail="Preferences must be a JSON object")
+    if namespace == "watchlist":
+        seen_symbols: set[str] = set()
+        for item in body.payload:
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail="Watchlist entries must be objects")
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]{2,20}", symbol):
+                raise HTTPException(status_code=422, detail="Watchlist symbols must be 2-20 uppercase letters or digits")
+            if symbol in seen_symbols:
+                raise HTTPException(status_code=422, detail="Watchlist symbols must be unique")
+            seen_symbols.add(symbol)
     if namespace in {"alerts", "portfolio", "watchlist"}:
         access = resolve_entitlements(
             user["plan"], user["status"], user["current_period_end"]
