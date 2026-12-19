@@ -148,11 +148,10 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     assert "grid-column: 1 / -1;" in css
     assert "height: auto;" in css
     assert "min-width: 0;" in css
-    toolbar_rules = css[css.rfind("/* Dashboard analysis toolbar:"):]
+    toolbar_rules = css[css.rfind("/* Market toolbar: page-scoped")]
     assert "align-items: end" not in toolbar_rules
     assert "flex-direction: column" not in toolbar_rules
     assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
-    assert "@media (max-width: 700px)" in toolbar_rules
 
 
 def test_mobile_navigation_toggle_is_at_logical_header_start_on_every_page():
@@ -181,3 +180,41 @@ def test_sidebar_selection_closes_drawer_and_pair_status_does_not_expand_toolbar
     assert 'window.matchMedia("(max-width: 1100px)")' in nav
     assert ".market-toolbar > .symbol-field { position: relative; }" in css
     assert ".market-toolbar .pair-picker-status {\n  position: absolute;" in css
+
+
+
+def test_market_toolbar_is_only_visible_on_overview_and_asset_analysis():
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        toolbar = re.search(r'<section([^>]*)class="market-toolbar panel"[^>]*>', source)
+        assert toolbar, page.name
+        page_name = re.search(r'data-page="([^"]+)"', source).group(1)
+        if page_name in {"dashboard", "analysis"}:
+            assert "hidden" not in toolbar.group(1), page.name
+            assert source.index('class="page-content"') < source.index('class="market-toolbar panel"')
+        else:
+            assert "hidden" in toolbar.group(1), page.name
+
+
+def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides():
+    css = CSS.read_text(encoding="utf-8")
+    assert css.count(".market-toolbar {") == 1
+    toolbar_rules = css[css.rfind("/* Market toolbar: page-scoped"):]
+    for required in (
+        "display: grid;",
+        "grid-template-columns: repeat(2, minmax(0, 1fr));",
+        "align-items: start;",
+        "gap: 12px;",
+        ".market-toolbar > .symbol-field { position: relative; grid-row: 1; grid-column: 1; }",
+        ".market-toolbar > .pair-search-field { grid-row: 1; grid-column: 2; }",
+        ".market-toolbar > .field:has(#exchange) { grid-row: 2; grid-column: 1; }",
+        ".market-toolbar > .field:has(#market) { grid-row: 2; grid-column: 2; }",
+        ".market-toolbar > .field:has(#interval) { grid-row: 3; grid-column: 1; }",
+        ".market-toolbar > .field:has(#strategy) { grid-row: 3; grid-column: 2; }",
+        "grid-column: 1 / -1;",
+    ):
+        assert required in toolbar_rules, required
+    assert "align-items: end" not in css
+    assert "order:" not in toolbar_rules
+    assert "height: auto;" in toolbar_rules
+    assert "grid-template-columns: minmax(0, 1fr);" not in css
