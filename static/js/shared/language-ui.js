@@ -228,8 +228,8 @@ function applyPlatformLanguage(lang) {
   const liveEn = ["PAIR", "EXCHANGE", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];
   liveHeaders.forEach((node, i) => { node.textContent = (ar ? liveAr : liveEn)[i] || node.textContent; });
   const historyHeaders = document.querySelectorAll("#opportunity-history-title + .table-wrap thead th");
-  const historyAr = ["الزوج", "تاريخ الإنشاء", "الدخول", "الخروج", "النتيجة"];
-  const historyEn = ["PAIR", "CREATED", "ENTRY", "EXIT", "RESULT"];
+  const historyAr = ["الزوج", "المنصة", "تاريخ الإنشاء", "الدخول", "الخروج", "النتيجة"];
+  const historyEn = ["PAIR", "EXCHANGE", "CREATED", "ENTRY", "EXIT", "RESULT"];
   historyHeaders.forEach((node, i) => { node.textContent = (ar ? historyAr : historyEn)[i] || node.textContent; });
   document.querySelectorAll("#live-opportunities thead th, #opportunity-history-title + .table-wrap thead th").forEach(node => {
     if (node.textContent.trim().toUpperCase() === "STATUS") node.textContent = ar ? "الحالة" : "STATUS";
