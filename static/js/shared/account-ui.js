@@ -8,10 +8,10 @@
   const copy = () => ar() ? {
     account:"الحساب", signIn:"تسجيل الدخول", create:"إنشاء حساب مجاني", email:"البريد الإلكتروني",
     password:"كلمة المرور", submitIn:"دخول", submitUp:"إنشاء الحساب", google:"المتابعة باستخدام Google",
-    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", logout:"تسجيل الخروج",
+    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", logout:"تسجيل الخروج",
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
-    publicNote:"كل أدوات السوق والتحليل الحالية متاحة مجانًا، ولا يلزم تسجيل الدخول لمشاهدتها.",
+    publicNote:"التحليل الأساسي متاح للعامة. بعض أدوات التحليل المتقدم وحدود الاستخدام تعتمد على الخطة.",
     welcome:"أنت مسجّل الدخول", profile:"الملف الشخصي", exchangeTab:"منصات التداول", settings:"الإعدادات", language:"لغة الواجهة", arabic:"العربية", english:"English", saved:"تم حفظ الإعدادات", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
     googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
     exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
@@ -27,10 +27,10 @@
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
-    googleOff:"Google sign-in is not configured", free:"Free plan", logout:"Sign out",
+    googleOff:"Google sign-in is not configured", free:"Free plan", planLimits:"Plan limits", alertsLimit:"Alerts", holdingsLimit:"Portfolio assets", candlesLimit:"Backtest candles", logout:"Sign out",
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
-    publicNote:"All current market and analysis tools remain free and public. Sign-in is optional.",
+    publicNote:"Basic analysis remains public. Advanced analysis features and usage limits depend on your plan.",
     welcome:"You are signed in", profile:"Profile", exchangeTab:"Exchanges", settings:"Settings", language:"Interface language", arabic:"العربية", english:"English", saved:"Settings saved", error:"The request could not be completed. Please try again.",
     googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
     exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
@@ -95,6 +95,7 @@
 
   let mode = "login";
   let currentUser = null;
+  let currentEntitlements = null;
   let googleReady = false;
   const setStatus = (message, error) => {
     status.textContent = message || "";
@@ -166,6 +167,11 @@
     setStatus("");
     try { currentUser = await request("/api/auth/me"); }
     catch (_) { currentUser = null; }
+    currentEntitlements = null;
+    if (currentUser) {
+      try { currentEntitlements = await request("/api/auth/entitlements"); }
+      catch (_) { currentEntitlements = null; }
+    }
     await loadGoogleStatus();
     render();
     if (currentUser) {
@@ -386,7 +392,12 @@
       title.textContent = t.account;
       const panel = document.createElement("div"); panel.className = "cs-account-user";
       const greeting = document.createElement("strong"); greeting.textContent = currentUser.email || "";
-      const plan = document.createElement("span"); plan.className = "cs-account-free"; plan.textContent = t.free;
+      const plan = document.createElement("span"); plan.className = "cs-account-free";
+      const planCode = currentEntitlements?.plan || "free";
+      plan.textContent = planCode === "premium" ? "Premium" : planCode === "pro" ? "Pro" : t.free;
+      const planLimits = document.createElement("p"); planLimits.className = "cs-account-note";
+      const limits = currentEntitlements?.limits || {};
+      planLimits.textContent = t.planLimits + ": " + t.alertsLimit + " " + (limits.active_alerts ?? "—") + " · " + t.holdingsLimit + " " + (limits.portfolio_holdings ?? "—") + " · " + t.candlesLimit + " " + (limits.backtest_candles ?? "—");
       const note = document.createElement("p"); note.className = "cs-account-note"; note.textContent = t.welcome;
       const logout = button(t.logout, "cs-account-submit", async () => {
         logout.disabled = true;
@@ -407,7 +418,7 @@
       };
       const profileView = document.createElement("section");
       profileView.className = "cs-account-user";
-      profileView.append(greeting, plan, note);
+      profileView.append(greeting, plan, planLimits, note);
       const profileHint = document.createElement("p");
       profileHint.className = "cs-account-note";
       profileHint.textContent = t.publicNote;
