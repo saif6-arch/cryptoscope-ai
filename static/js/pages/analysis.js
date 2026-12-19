@@ -753,8 +753,10 @@ async function runMultiTimeframeCheck() {
     status.textContent = ar
       ? `${alignment} · بيانات متاحة ${data.available_count} من ${data.expected_count} · ${String(data.exchange).toUpperCase()}`
       : `${alignment} · ${data.available_count} of ${data.expected_count} timeframes available · ${String(data.exchange).toUpperCase()}`;
+    status.dataset.hasResult = "true";
   } catch (error) {
     status.textContent = ar ? "تعذر تحميل مقارنة الأطر الزمنية. حاول مرة أخرى." : "Multi-timeframe data is unavailable. Please retry.";
+    status.dataset.hasResult = "true";
     root.replaceChildren();
     const empty = document.createElement("p");
     empty.className = "muted";
