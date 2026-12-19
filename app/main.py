@@ -33,7 +33,7 @@ from .exchange_connections import router as exchange_connections_router
 from .google_auth import router as google_auth_router
 from .database import database, initialize_database
 from .opportunity_engine import build_spot_signal, resolve_signal
-from .multi_timeframe import summarize_timeframes
+from .multi_timeframe import classify_timeframe, summarize_timeframes
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
