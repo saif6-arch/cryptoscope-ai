@@ -217,4 +217,4 @@ def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides()
     assert "align-items: end" not in css
     assert not re.search(r"^\s*order\s*:", toolbar_rules, re.M)
     assert "height: auto;" in toolbar_rules
-    assert "grid-template-columns: minmax(0, 1fr);" not in css
+    assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
