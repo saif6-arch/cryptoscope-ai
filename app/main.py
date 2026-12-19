@@ -367,7 +367,7 @@ async def api_analyze(
 async def api_backtest(
     symbol: str = "BTCUSDT",
     interval: str = "1h",
-    limit: int = Query(default=1000, ge=100, le=10000),
+    limit: int = Query(default=500, ge=100, le=10000),
     cs_session: str | None = Cookie(default=None),
     initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
     fast_period: int = Query(default=20, ge=2, le=200),
