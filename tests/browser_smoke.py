@@ -301,9 +301,18 @@ def main() -> None:
             raise AssertionError("Free plan must clearly show advanced feature exclusion")
         for width in (360, 390, 768, 1366):
             plan_page.set_viewport_size({"width": width, "height": 900})
-            overflow = plan_page.evaluate("document.documentElement.scrollWidth > innerWidth + 1")
-            if overflow:
-                raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px")
+            overflow = plan_page.evaluate("""() => {
+                const offenders = [...document.querySelectorAll("body *")]
+                  .map(el => ({tag:el.tagName, id:el.id, cls:typeof el.className === "string" ? el.className : "",
+                    left:Math.round(el.getBoundingClientRect().left), right:Math.round(el.getBoundingClientRect().right),
+                    width:Math.round(el.getBoundingClientRect().width), scrollWidth:el.scrollWidth}))
+                  .filter(x => x.right > innerWidth + 1 || x.left < -1)
+                  .sort((a,b) => b.right-a.right).slice(0,12);
+                return {overflow:document.documentElement.scrollWidth > innerWidth + 1,
+                  doc:document.documentElement.scrollWidth, body:document.body.scrollWidth, offenders};
+            }""")
+            if overflow["overflow"]:
+                raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px: {json.dumps(overflow)}")
         # The account dialog is modal; close it before using the page-level language toggle.
         plan_page.locator("#cs-account-modal .cs-account-close").click()
         plan_page.locator("#language-toggle").click()
