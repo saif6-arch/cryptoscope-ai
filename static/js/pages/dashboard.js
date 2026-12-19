@@ -176,7 +176,14 @@ async function loadDashboardNews() {
   }
 }
 
-let latestMarketRegime = null;\n\nfunction refreshDashboardLanguage() {\n  if (latestMarketRegime) renderMarketRegime(latestMarketRegime);\n}\n\nfunction renderMarketRegime(data) {\n  latestMarketRegime = data || null;
+let latestMarketRegime = null;
+
+function refreshDashboardLanguage() {
+  if (latestMarketRegime) renderMarketRegime(latestMarketRegime);
+}
+
+function renderMarketRegime(data) {
+  latestMarketRegime = data || null;
   const card = byId("market-regime");
   if (!card) return;
   const ar = currentLanguage === "ar";
