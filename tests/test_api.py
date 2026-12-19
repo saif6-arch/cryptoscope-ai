@@ -497,6 +497,35 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     assert data["items"][0]["strategy_score"] == 78
     assert data["items"][0]["strategy_candidates"][0]["status"] == "watchlist_candidate"
 
+def test_free_plan_backtest_candle_limit_is_enforced_before_market_fetch(monkeypatch):
+    requested = {"called": False}
+
+    async def fake_klines(*args, **kwargs):
+        requested["called"] = True
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/backtest", params={"limit": 501})
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "plan_limit_exceeded"
+    assert response.json()["detail"]["limit"] == 500
+    assert requested["called"] is False
+
+
+def test_free_plan_cannot_request_advanced_analysis_context(monkeypatch):
+    requested = {"called": False}
+
+    async def fake_klines(*args, **kwargs):
+        requested["called"] = True
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/analyze", params={"include_context": "true"})
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "plan_feature_required"
+    assert requested["called"] is False
+
+
 def test_backtest_uses_selected_exchange_and_reports_source(monkeypatch):
     requested = {}
 
