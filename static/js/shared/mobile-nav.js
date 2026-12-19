@@ -37,6 +37,13 @@
   sidebar.querySelectorAll(".nav-link").forEach((link) => {
     link.addEventListener("click", () => close());
   });
+  // Sidebar controls that switch an in-page panel/tab should also dismiss the
+  // drawer on compact screens; real page links retain their normal navigation.
+  sidebar.addEventListener("click", (event) => {
+    const control = event.target.closest('button, [role="tab"], [data-sidebar-action]');
+    if (!control || control.closest("a[href]")) return;
+    if (window.matchMedia("(max-width: 1100px)").matches) close();
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && sidebar.classList.contains("mobile-open")) close(true);
   });
