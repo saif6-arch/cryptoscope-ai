@@ -71,7 +71,14 @@ def put_account_data(
         )
         limit_key = "active_alerts" if namespace == "alerts" else "portfolio_holdings"
         maximum = access["limits"][limit_key]
-        if len(body.payload) > maximum:
+        # Paused alerts remain saved but do not consume the active-alert quota.
+        # Malformed/non-object entries count conservatively as active.
+        usage = (
+            sum(1 for item in body.payload if not isinstance(item, dict) or item.get("active", True))
+            if namespace == "alerts"
+            else len(body.payload)
+        )
+        if usage > maximum:
             raise HTTPException(
                 status_code=403,
                 detail={
@@ -79,7 +86,7 @@ def put_account_data(
                     "namespace": namespace,
                     "plan": access["plan"],
                     "limit": maximum,
-                    "received": len(body.payload),
+                    "received": usage,
                     "message": f"{namespace} limit for the {access['plan']} plan is {maximum}",
                 },
             )
