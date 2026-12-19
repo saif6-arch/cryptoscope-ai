@@ -252,10 +252,11 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    version = "20261219-platform-semantic-ui1"
+    css_version = "20261219-platform-semantic-ui1"
+    module_version = "20261219-platform-semantic-ui2"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert f"/static/style.css?v={version}" in source
-        assert f"/static/app.js?v={version}" in source
+        assert f"/static/style.css?v={css_version}" in source
+        assert f"/static/app.js?v={module_version}" in source
     loader = APP.read_text(encoding="utf-8")
-    assert f"?v={version}" in loader
+    assert f"?v={module_version}" in loader
