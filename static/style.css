@@ -412,3 +412,48 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   #language-toggle{min-height:34px;padding:0 8px}
   .mobile-nav-toggle{min-width:34px;min-height:34px}
 }
+
+/* Portfolio allocation and market regime presentation. */
+.portfolio-allocation-wrap{margin-top:16px}.portfolio-allocation{display:grid;gap:11px;margin-top:10px}.portfolio-allocation-row{display:grid;gap:6px}.portfolio-allocation-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px}.portfolio-allocation-head span{color:var(--muted);text-align:end;font-variant-numeric:tabular-nums}.portfolio-allocation-track{height:8px;overflow:hidden;border-radius:8px;background:var(--surface2)}.portfolio-allocation-track span{display:block;height:100%;border-radius:inherit;background:var(--mint,#20B987)}.portfolio-allocation-missing{margin:0;font-size:10px}
+.market-regime-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.market-regime-metrics span{padding:12px;border:1px solid #34302A;border-radius:9px;background:#151515;color:#E8E2D8;font-size:12px}.market-regime-disclaimer{margin-top:12px;font-size:10px}@media(max-width:680px){.market-regime-metrics{grid-template-columns:1fr;gap:7px}.market-regime-metrics span{padding:9px}}
+
+
+/* Mobile header: keep controls inside the viewport instead of forcing one oversized row. */
+@media (max-width: 900px) {
+  .topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: start !important;
+    justify-content: stretch !important;
+    gap: 8px !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .topbar > div:first-child {
+    width: 100%;
+    min-width: 0;
+  }
+  .topbar-right {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .topbar-right > * {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+  #cs-account-trigger {
+    flex: 0 1 auto !important;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

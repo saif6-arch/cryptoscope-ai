@@ -99,6 +99,7 @@ def run_ema_backtest(
             "exit_price": round(fill, 10),
             "net_pnl": round(pnl, 8),
             "return_percent": round(pnl / entry["capital"] * 100, 4),
+            "duration_hours": round(max(0, (int(rows[index]["close_time"] if reason == "end_of_test" and rows[index]["close_time"] is not None else rows[index]["open_time"]) - int(entry["time"])) / 3_600_000), 4),
             "exit_reason": reason,
         })
         cash = proceeds
@@ -131,6 +132,31 @@ def run_ema_backtest(
     gross_profit = sum(trade["net_pnl"] for trade in trades if trade["net_pnl"] > 0)
     gross_loss = -sum(trade["net_pnl"] for trade in trades if trade["net_pnl"] < 0)
 
+    winning_trades = [trade for trade in trades if trade["net_pnl"] > 0]
+    losing_trades = [trade for trade in trades if trade["net_pnl"] < 0]
+    average_win = sum(trade["net_pnl"] for trade in winning_trades) / len(winning_trades) if winning_trades else None
+    average_loss = sum(trade["net_pnl"] for trade in losing_trades) / len(losing_trades) if losing_trades else None
+    expectancy = sum(trade["net_pnl"] for trade in trades) / len(trades) if trades else None
+    average_duration = sum(trade["duration_hours"] for trade in trades) / len(trades) if trades else None
+    total_period_ms = max(0, (rows[-1]["close_time"] if rows[-1]["close_time"] is not None else rows[-1]["open_time"]) - rows[0]["open_time"])
+    invested_ms = sum(
+        max(0, (trade["exit_time"] - trade["entry_time"]))
+        for trade in trades
+    )
+    exposure_percent = min(100.0, invested_ms / total_period_ms * 100) if total_period_ms else None
+    current_win_streak = current_loss_streak = max_win_streak = max_loss_streak = 0
+    for trade in trades:
+        if trade["net_pnl"] > 0:
+            current_win_streak += 1
+            current_loss_streak = 0
+            max_win_streak = max(max_win_streak, current_win_streak)
+        elif trade["net_pnl"] < 0:
+            current_loss_streak += 1
+            current_win_streak = 0
+            max_loss_streak = max(max_loss_streak, current_loss_streak)
+        else:
+            current_win_streak = current_loss_streak = 0
+
     # Buy-and-hold is a comparable long-only benchmark with the same cost model.
     benchmark_buy = rows[0]["open"] * (1 + slippage)
     benchmark_qty = capital * (1 - fee) / benchmark_buy
@@ -155,6 +181,17 @@ def run_ema_backtest(
         "trade_count": len(trades),
         "win_rate_percent": round(wins / len(trades) * 100, 4) if trades else None,
         "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else (None if not gross_profit else "infinite"),
+        "average_win": round(average_win, 8) if average_win is not None else None,
+        "average_loss": round(average_loss, 8) if average_loss is not None else None,
+        "expectancy_per_trade": round(expectancy, 8) if expectancy is not None else None,
+        "payoff_ratio": round(average_win / abs(average_loss), 4) if average_win is not None and average_loss not in (None, 0) else None,
+        "average_holding_hours": round(average_duration, 4) if average_duration is not None else None,
+        "market_exposure_percent": round(exposure_percent, 2) if exposure_percent is not None else None,
+        "best_trade_percent": max((trade["return_percent"] for trade in trades), default=None),
+        "worst_trade_percent": min((trade["return_percent"] for trade in trades), default=None),
+        "max_consecutive_wins": max_win_streak,
+        "max_consecutive_losses": max_loss_streak,
+        "benchmark_outperformance_percent": round((final_equity / capital - benchmark_final / capital) * 100, 4),
         "total_fees_and_slippage_included": True,
         "trades": trades,
         "equity_curve": equity_curve,

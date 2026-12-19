@@ -64,3 +64,39 @@ def test_invalid_periods_and_unsorted_candles_are_rejected():
     candles[1], candles[2] = candles[2], candles[1]
     with pytest.raises(ValueError, match="chronological"):
         run_ema_backtest(candles, fast_period=3, slow_period=10)
+
+
+def test_backtest_reports_risk_and_trade_quality_metrics():
+    closes = [100 + i * 0.2 + 8 * math.sin(i / 5) for i in range(240)]
+    result = run_ema_backtest(
+        candles_from_closes(closes),
+        fast_period=3,
+        slow_period=10,
+        fee_rate=0.001,
+        slippage_rate=0.0005,
+    )
+    assert result["expectancy_per_trade"] is not None
+    assert result["average_holding_hours"] is not None
+    assert 0 <= result["market_exposure_percent"] <= 100
+    assert result["max_consecutive_wins"] >= 0
+    assert result["max_consecutive_losses"] >= 0
+    assert result["best_trade_percent"] >= result["worst_trade_percent"]
+    assert result["benchmark_outperformance_percent"] == pytest.approx(
+        result["net_return_percent"] - result["buy_and_hold_return_percent"], abs=0.0002
+    )
+    assert all(trade["duration_hours"] >= 0 for trade in result["trades"])
+
+
+def test_no_trade_metrics_are_explicitly_unavailable():
+    result = run_ema_backtest(
+        candles_from_closes([100.0] * 100),
+        fast_period=3,
+        slow_period=10,
+        fee_rate=0,
+        slippage_rate=0,
+    )
+    assert result["expectancy_per_trade"] is None
+    assert result["average_holding_hours"] is None
+    assert result["market_exposure_percent"] == 0
+    assert result["average_win"] is None
+    assert result["average_loss"] is None

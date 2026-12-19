@@ -198,10 +198,42 @@ def main() -> None:
                 page.locator("#chart-fit").click()
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
+                if not page.locator("#enable-alert-notifications").is_visible():
+                    raise AssertionError("Browser notification control is missing")
+                page.evaluate("""() => {
+                    window.__notifications = [];
+                    window.__notificationPermissionRequested = false;
+                    Object.defineProperty(window, "Notification", { configurable: true, value: class {
+                        static permission = "default";
+                        constructor(title, options) { window.__notifications.push({ title, options }); }
+                        static async requestPermission() { window.__notificationPermissionRequested = true; this.permission = "granted"; return "granted"; }
+                    }});
+                }""")
+                page.locator("#enable-alert-notifications").click()
+                if not page.evaluate("window.__notificationPermissionRequested"):
+                    raise AssertionError("Notification permission must require explicit user action")
+                page.evaluate("""() => {
+                    smartAlerts = [{ id: "smoke-alert", symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", type: "price_above", value: 100, active: true, triggered: false }];
+                    checkSmartAlerts({ symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", indicators: { price: 101 }, score: 80, bias: "Bullish" });
+                }""")
+                if page.evaluate("window.__notifications.length") != 1:
+                    raise AssertionError("A matching smart alert should issue one browser notification")
+            if slug == "signals":
+                if not page.locator("#mtf-title").is_visible() or not page.locator("#mtf-refresh").is_visible():
+                    raise AssertionError("Multi-timeframe controls are missing")
+                page.locator("#mtf-refresh").click()
+                page.wait_for_function("document.querySelector('#mtf-status').dataset.hasResult === 'true'")
+                if "unavailable" not in page.locator("#mtf-status").inner_text().lower():
+                    raise AssertionError("Aborted multi-timeframe request should show unavailable state")
             if slug == "portfolio":
+                page.locator("#portfolio-quantity").fill("0.5")
+                page.locator("#portfolio-entry").fill("60000")
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
                 )
+                page.locator("#portfolio-allocation-title").wait_for(timeout=3000)
+                if not page.locator("#portfolio-allocation").inner_text():
+                    raise AssertionError("Portfolio allocation did not render")
             page.wait_for_timeout(100)
             page.close()
 
@@ -269,9 +301,18 @@ def main() -> None:
             raise AssertionError("Free plan must clearly show advanced feature exclusion")
         for width in (360, 390, 768, 1366):
             plan_page.set_viewport_size({"width": width, "height": 900})
-            overflow = plan_page.evaluate("document.documentElement.scrollWidth > innerWidth + 1")
-            if overflow:
-                raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px")
+            overflow = plan_page.evaluate("""() => {
+                const offenders = [...document.querySelectorAll("body *")]
+                  .map(el => ({tag:el.tagName, id:el.id, cls:typeof el.className === "string" ? el.className : "",
+                    left:Math.round(el.getBoundingClientRect().left), right:Math.round(el.getBoundingClientRect().right),
+                    width:Math.round(el.getBoundingClientRect().width), scrollWidth:el.scrollWidth}))
+                  .filter(x => x.right > innerWidth + 1 || x.left < -1)
+                  .sort((a,b) => b.right-a.right).slice(0,12);
+                return {overflow:document.documentElement.scrollWidth > innerWidth + 1,
+                  doc:document.documentElement.scrollWidth, body:document.body.scrollWidth, offenders};
+            }""")
+            if overflow["overflow"]:
+                raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px: {json.dumps(overflow)}")
         # The account dialog is modal; close it before using the page-level language toggle.
         plan_page.locator("#cs-account-modal .cs-account-close").click()
         plan_page.locator("#language-toggle").click()

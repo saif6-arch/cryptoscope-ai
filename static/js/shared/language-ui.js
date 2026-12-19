@@ -1,5 +1,13 @@
 function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
+  const mtfTitle = byId("mtf-title");
+  if (mtfTitle) mtfTitle.textContent = ar ? "تأكيد الاتجاه عبر الأطر الزمنية" : "Multi-timeframe confirmation";
+  const mtfButton = byId("mtf-refresh");
+  if (mtfButton) mtfButton.textContent = ar ? "فحص 1س · 4س · يومي" : "Check 1h · 4h · 1d";
+  const mtfStatus = byId("mtf-status");
+  if (mtfStatus && !mtfStatus.dataset.hasResult) mtfStatus.textContent = ar ? "قارن هيكل المتوسطات المتحركة عبر ثلاثة أطر زمنية مكتملة. يتم الفحص عند الطلب فقط." : "Compare EMA structure across three completed timeframes. This check runs only when requested.";
+  const mtfDisclaimer = byId("mtf-disclaimer");
+  if (mtfDisclaimer) mtfDisclaimer.textContent = ar ? "سياق اتجاهي فقط — ليس احتمالًا للربح أو توصية شراء أو بيع." : "Directional context only — not a probability of profit or a buy/sell recommendation.";
   const pairSearch = byId("pair-search");
   if (pairSearch) pairSearch.placeholder = ar ? "ابحث باسم العملة أو الرمز" : "Search symbol or coin";
   const marketSelect = byId("market");
@@ -24,6 +32,8 @@ function applyIntelligenceLanguage(lang) {
     add: ar ? "إضافة للمحفظة" : "Add to portfolio",
     refresh: ar ? "تحديث الأسعار" : "Refresh prices",
     holdings: ar ? "الأصول في محفظتك" : "Your holdings",
+    allocationTitle: ar ? "توزيع المحفظة" : "Portfolio allocation",
+    allocationNote: ar ? "التوزيع محسوب من الأصول ذات الأسعار المتاحة فقط." : "Allocation uses priced assets only.",
     current: ar ? "القيمة الحالية" : "CURRENT VALUE",
     cost: ar ? "تكلفة الشراء" : "COST BASIS",
     pnl: ar ? "الربح / الخسارة غير المحققة" : "UNREALIZED P&L",
@@ -49,10 +59,16 @@ function applyIntelligenceLanguage(lang) {
     portfolio.querySelector("#portfolio-add").textContent = portfolioLabels.add;
     portfolio.querySelector("#portfolio-refresh").textContent = portfolioLabels.refresh;
     portfolio.querySelector("#portfolio-holdings-title").textContent = portfolioLabels.holdings;
+    const allocationTitle = portfolio.querySelector("#portfolio-allocation-title");
+    if (allocationTitle) allocationTitle.textContent = portfolioLabels.allocationTitle;
+    const allocationCoverage = portfolio.querySelector("#portfolio-allocation-coverage");
+    if (allocationCoverage) allocationCoverage.textContent = portfolioLabels.allocationNote;
     portfolio.querySelector("#portfolio-value-label").textContent = portfolioLabels.current;
     portfolio.querySelector("#portfolio-cost-label").textContent = portfolioLabels.cost;
     portfolio.querySelector("#portfolio-pnl-label").textContent = portfolioLabels.pnl;
     portfolio.querySelector("#portfolio-return-label").textContent = portfolioLabels.returns;
+    const allocationEyebrow = portfolio.querySelector(".portfolio-allocation-wrap .eyebrow");
+    if (allocationEyebrow) allocationEyebrow.textContent = ar ? "توزيع الأصول" : "ASSET DISTRIBUTION";
     portfolio.querySelector(".portfolio-risk .eyebrow").textContent = portfolioLabels.riskEyebrow;
     portfolio.querySelector("#portfolio-risk-title").textContent = portfolioLabels.riskTitle;
     portfolio.querySelector("#portfolio-assets-label").textContent = portfolioLabels.assets;

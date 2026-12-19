@@ -626,3 +626,47 @@ def test_opportunity_scan_uses_selected_exchange(monkeypatch, tmp_path):
     assert response.json()["market"] == "spot"
     assert isinstance(response.json()["failures"], list)
 
+
+
+def test_analyze_includes_market_regime_for_eligible_plan(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "_request_entitlements",
+        lambda _session: {"plan": "pro", "features": {"market_regime": True}},
+    )
+
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
+    assert response.status_code == 200
+    regime = response.json()["market_regime"]
+    assert regime["regime"] in {
+        "bullish_trend", "bearish_trend", "ranging", "high_volatility",
+        "transition", "insufficient_data",
+    }
+    assert "reasons" in regime
+    assert "disclaimer" in regime
+
+
+def test_multi_timeframe_endpoint_returns_completed_venue_alignment(monkeypatch):
+    monkeypatch.setattr(main, "_require_feature", lambda *_args, **_kwargs: None)
+
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get(
+        "/api/multi-timeframe",
+        params={"symbol": "btcusdt", "market": "spot", "exchange": "binance"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["symbol"] == "BTCUSDT"
+    assert data["expected_count"] == 3
+    assert set(data["timeframes"]) == {"1h", "4h", "1d"}
+    assert data["alignment"] in {
+        "aligned_bullish", "aligned_bearish", "conflicted", "neutral", "partial", "unavailable",
+    }
+
