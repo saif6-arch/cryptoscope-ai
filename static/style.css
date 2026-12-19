@@ -790,3 +790,17 @@ html, body { max-width: 100%; overflow-x: clip; }
     width: 100%;
   }
 }
+
+
+/* Market intelligence filters: compact phones use a single-column stack. */
+@media (max-width: 380px) {
+  .market-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .market-toolbar > .field,
+  .market-toolbar > #go {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}
