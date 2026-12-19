@@ -163,6 +163,24 @@ def main() -> None:
                     screen_dir.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=str(screen_dir / f"{slug}-{width}.png"), full_page=False)
 
+            if slug in ("dashboard", "analysis"):
+                page.wait_for_function(
+                    "document.querySelector('#chart-state')?.textContent.includes('Chart could not load')",
+                    timeout=8000,
+                )
+            if slug == "scanner":
+                page.wait_for_function(
+                    "document.querySelector('#scanner-status')?.classList.contains('is-error')",
+                    timeout=8000,
+                )
+            if slug == "portfolio":
+                form_grid = page.locator("#portfolio-form").evaluate(
+                    "node => ({ columns: getComputedStyle(node).gridTemplateColumns.split(' ').length, "
+                    "buttonColumn: getComputedStyle(node.querySelector('#portfolio-add')).gridColumn })"
+                )
+                if form_grid["columns"] != 2 or form_grid["buttonColumn"] != "1 / -1":
+                    raise AssertionError(f"Portfolio form grid is invalid: {form_grid}")
+
             page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
