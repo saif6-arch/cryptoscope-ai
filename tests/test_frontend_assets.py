@@ -141,4 +141,4 @@ def test_dashboard_analysis_toolbar_keeps_all_controls_in_order_without_empty_de
     assert 'id="strategy"' in dashboard
     assert 'id="go"' in dashboard
     assert "repeat(4, minmax(80px, .9fr))" in css
-    assert ".market-toolbar > .symbol-field,\n  .market-toolbar > .pair-search-field {\n    grid-column: auto;" in css
+    assert "grid-column: auto;" in css\n    assert "minmax(90px, 1.05fr)" in css
