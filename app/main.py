@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Cookie, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
@@ -27,12 +27,41 @@ from .backtest_engine import run_ema_backtest
 from .indicators import calculate
 from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
-from .auth import router as auth_router
+from .auth import _current_user, router as auth_router
+from .entitlements import resolve_entitlements
+from .market_regime import classify_market_regime
+from .multi_timeframe import classify_timeframe, summarize_timeframes
 from .account_data import router as account_data_router
 from .exchange_connections import router as exchange_connections_router
 from .google_auth import router as google_auth_router
 from .database import database, initialize_database
 from .opportunity_engine import build_spot_signal, resolve_signal
+
+def _request_entitlements(cs_session: str | None) -> dict:
+    """Resolve server-side plan access; anonymous traffic receives Free limits."""
+    if not cs_session:
+        return resolve_entitlements("free", "active")
+    user = _current_user(cs_session)
+    return resolve_entitlements(
+        user.get("plan", "free"),
+        user.get("status", "active"),
+        user.get("current_period_end"),
+    )
+
+def _require_feature(cs_session: str | None, feature: str) -> dict:
+    """Reject advanced API access unless the authenticated plan includes it."""
+    entitlements = _request_entitlements(cs_session)
+    if not entitlements["features"].get(feature, False):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "feature_not_in_plan",
+                "feature": feature,
+                "plan": entitlements["plan"],
+            },
+        )
+    return entitlements
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -290,9 +319,12 @@ async def api_analyze(
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
     include_context: bool = Query(default=False),
+    cs_session: str | None = Cookie(default=None),
 ):
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
+    if include_context:
+        _require_feature(cs_session, "advanced_signal_context")
     try:
         if exchange == "binance":
             raw = await klines(normalized_symbol, interval, limit, market)
@@ -301,6 +333,8 @@ async def api_analyze(
         frame = candles_to_frame(raw)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
+        if _request_entitlements(cs_session)["features"].get("market_regime", False):
+            result["market_regime"] = classify_market_regime(indicators, frame)
         result["exchange"] = exchange
 
         strategy_result = evaluate_strategies(indicators, frame, interval, market)
@@ -348,13 +382,56 @@ async def api_analyze(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/multi-timeframe", tags=["analysis", "market intelligence"])
+async def api_multi_timeframe(
+    symbol: str = "BTCUSDT",
+    market: str = "spot",
+    exchange: str = "binance",
+    cs_session: str | None = Cookie(default=None),
+):
+    """Compare confirmed 1h, 4h and 1d EMA alignment for eligible plans."""
+    _require_feature(cs_session, "multi_timeframe")
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, "1h", market, exchange)
+
+    async def fetch_timeframe(timeframe):
+        if exchange == "binance":
+            raw = await klines(normalized, timeframe, 260, market)
+        else:
+            raw = await klines(normalized, timeframe, 260, market, exchange=exchange)
+        raw = _with_confirmed_candle_close_times(raw, timeframe, exchange)
+        frame = candles_to_frame(raw)
+        now_ms = int(time.time() * 1000)
+        frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+        if len(frame) < 205:
+            raise ValueError("Insufficient completed candles")
+        return classify_timeframe(calculate(frame))
+
+    results = await asyncio.gather(
+        *(fetch_timeframe(timeframe) for timeframe in ("1h", "4h", "1d")),
+        return_exceptions=True,
+    )
+    rows = {
+        timeframe: result if not isinstance(result, Exception) else None
+        for timeframe, result in zip(("1h", "4h", "1d"), results)
+    }
+    summary = summarize_timeframes(rows)
+    summary.update({
+        "symbol": normalized,
+        "market": market,
+        "exchange": exchange,
+        "as_of": int(time.time() * 1000),
+        "source": f"{exchange.title()} public {market} klines",
+    })
+    return summary
 
 
 @app.get("/api/backtest", tags=["backtesting"])
 async def api_backtest(
     symbol: str = "BTCUSDT",
     interval: str = "1h",
-    limit: int = Query(default=1000, ge=100, le=3000),
+    limit: int = Query(default=500, ge=100, le=10000),
+    cs_session: str | None = Cookie(default=None),
     initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
     fast_period: int = Query(default=20, ge=2, le=200),
     slow_period: int = Query(default=50, ge=3, le=500),
@@ -365,6 +442,10 @@ async def api_backtest(
     """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, "spot", exchange)
+    entitlements = _request_entitlements(cs_session)
+    candle_limit = entitlements["limits"]["backtest_candles"]
+    if limit > candle_limit:
+        raise HTTPException(status_code=403, detail={"code": "plan_limit_exceeded", "limit": candle_limit, "resource": "backtest_candles", "plan": entitlements["plan"]})
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     try:
@@ -407,8 +488,10 @@ async def api_backtest(
 async def unified_intelligence(
     symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot",
     exchange: str = "binance", limit: int = Query(default=20, ge=5, le=100),
+    cs_session: str | None = Cookie(default=None),
 ):
     """Combine technical analysis with optional derivatives and verified order-book context."""
+    _require_feature(cs_session, "advanced_signal_context")
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, market, exchange)
     try:

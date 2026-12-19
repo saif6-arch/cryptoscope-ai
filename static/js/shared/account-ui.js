@@ -8,10 +8,10 @@
   const copy = () => ar() ? {
     account:"الحساب", signIn:"تسجيل الدخول", create:"إنشاء حساب مجاني", email:"البريد الإلكتروني",
     password:"كلمة المرور", submitIn:"دخول", submitUp:"إنشاء الحساب", google:"المتابعة باستخدام Google",
-    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", logout:"تسجيل الخروج",
+    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", watchlistPlanLimit:"رموز قائمة المتابعة", watchlistTitle:"قائمة المتابعة", watchlistAdd:"إضافة", watchlistPlaceholder:"مثال: BTCUSDT", watchlistEmpty:"لا توجد أصول في قائمة المتابعة بعد.", watchlistLimit:"الحد الأقصى", logout:"تسجيل الخروج",
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
-    publicNote:"كل أدوات السوق والتحليل الحالية متاحة مجانًا، ولا يلزم تسجيل الدخول لمشاهدتها.",
+    publicNote:"التحليل الأساسي متاح للعامة. بعض أدوات التحليل المتقدم وحدود الاستخدام تعتمد على الخطة.",
     welcome:"أنت مسجّل الدخول", profile:"الملف الشخصي", exchangeTab:"منصات التداول", settings:"الإعدادات", language:"لغة الواجهة", arabic:"العربية", english:"English", saved:"تم حفظ الإعدادات", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
     googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
     exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
@@ -27,10 +27,10 @@
   } : {
     account:"Account", signIn:"Sign in", create:"Create free account", email:"Email address",
     password:"Password", submitIn:"Sign in", submitUp:"Create account", google:"Continue with Google",
-    googleOff:"Google sign-in is not configured", free:"Free plan", logout:"Sign out",
+    googleOff:"Google sign-in is not configured", free:"Free plan", planLimits:"Plan limits", alertsLimit:"Alerts", holdingsLimit:"Portfolio assets", candlesLimit:"Backtest candles", watchlistPlanLimit:"Watchlist symbols", watchlistTitle:"Watchlist", watchlistAdd:"Add", watchlistPlaceholder:"Example: BTCUSDT", watchlistEmpty:"Your watchlist is empty.", watchlistLimit:"Maximum", logout:"Sign out",
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
-    publicNote:"All current market and analysis tools remain free and public. Sign-in is optional.",
+    publicNote:"Basic analysis remains public. Advanced analysis features and usage limits depend on your plan.",
     welcome:"You are signed in", profile:"Profile", exchangeTab:"Exchanges", settings:"Settings", language:"Interface language", arabic:"العربية", english:"English", saved:"Settings saved", error:"The request could not be completed. Please try again.",
     googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
     exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
@@ -95,6 +95,7 @@
 
   let mode = "login";
   let currentUser = null;
+  let currentEntitlements = null;
   let googleReady = false;
   const setStatus = (message, error) => {
     status.textContent = message || "";
@@ -116,7 +117,8 @@
   const ACCOUNT_DATA_KEYS = {
     preferences: "cryptoscope-account-preferences",
     alerts: "cryptoscope-smart-alerts",
-    portfolio: "cryptoscope-virtual-portfolio-v1"
+    portfolio: "cryptoscope-virtual-portfolio-v1",
+    watchlist: "cryptoscope-watchlist-v1"
   };
   const lastSavedAccountData = new Map();
   async function saveAccountData(namespace, payload) {
@@ -166,6 +168,11 @@
     setStatus("");
     try { currentUser = await request("/api/auth/me"); }
     catch (_) { currentUser = null; }
+    currentEntitlements = null;
+    if (currentUser) {
+      try { currentEntitlements = await request("/api/auth/entitlements"); }
+      catch (_) { currentEntitlements = null; }
+    }
     await loadGoogleStatus();
     render();
     if (currentUser) {
@@ -378,7 +385,7 @@
     await renderExchange(holder, t);
     return holder.firstElementChild;
   }
-  function render() {
+  async function render() {
     const t = copy();
     trigger.textContent = currentUser ? t.account + " · " + (currentUser.email || "") : t.account;
     body.replaceChildren();
@@ -386,7 +393,12 @@
       title.textContent = t.account;
       const panel = document.createElement("div"); panel.className = "cs-account-user";
       const greeting = document.createElement("strong"); greeting.textContent = currentUser.email || "";
-      const plan = document.createElement("span"); plan.className = "cs-account-free"; plan.textContent = t.free;
+      const plan = document.createElement("span"); plan.className = "cs-account-free";
+      const planCode = currentEntitlements?.plan || "free";
+      plan.textContent = planCode === "premium" ? "Premium" : planCode === "pro" ? "Pro" : t.free;
+      const planLimits = document.createElement("p"); planLimits.className = "cs-account-note";
+      const limits = currentEntitlements?.limits || {};
+      planLimits.textContent = t.planLimits + ": " + t.alertsLimit + " " + (limits.active_alerts ?? "—") + " · " + t.holdingsLimit + " " + (limits.portfolio_holdings ?? "—") + " · " + t.watchlistPlanLimit + " " + (limits.watchlist_symbols ?? "—") + " · " + t.candlesLimit + " " + (limits.backtest_candles ?? "—");
       const note = document.createElement("p"); note.className = "cs-account-note"; note.textContent = t.welcome;
       const logout = button(t.logout, "cs-account-submit", async () => {
         logout.disabled = true;
@@ -407,11 +419,94 @@
       };
       const profileView = document.createElement("section");
       profileView.className = "cs-account-user";
-      profileView.append(greeting, plan, note);
+      profileView.append(greeting, plan, planLimits, note);
       const profileHint = document.createElement("p");
       profileHint.className = "cs-account-note";
       profileHint.textContent = t.publicNote;
       profileView.append(profileHint);
+
+      const watchlistSection = document.createElement("section");
+      watchlistSection.className = "cs-account-user";
+      watchlistSection.style.cssText = "margin-top:14px;padding-top:12px;border-top:1px solid #30343E";
+      const watchlistHeading = document.createElement("strong");
+      watchlistHeading.textContent = t.watchlistTitle;
+      const watchlistLimit = Number(currentEntitlements?.limits?.watchlist_symbols || 10);
+      const watchlistStatus = document.createElement("p");
+      watchlistStatus.className = "cs-account-note";
+      const watchlistForm = document.createElement("form");
+      watchlistForm.style.cssText = "display:flex;gap:7px;flex-wrap:wrap";
+      const watchlistInput = document.createElement("input");
+      watchlistInput.type = "text";
+      watchlistInput.maxLength = 20;
+      watchlistInput.placeholder = t.watchlistPlaceholder;
+      watchlistInput.setAttribute("aria-label", t.watchlistPlaceholder);
+      watchlistInput.style.cssText = "flex:1;min-width:130px;min-height:40px;padding:0 10px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#fff";
+      const watchlistAdd = document.createElement("button");
+      watchlistAdd.type = "submit";
+      watchlistAdd.className = "cs-account-switch";
+      watchlistAdd.textContent = t.watchlistAdd;
+      watchlistForm.append(watchlistInput, watchlistAdd);
+      const watchlistList = document.createElement("div");
+      watchlistList.style.cssText = "display:grid;gap:6px";
+      let watchlistItems = [];
+      const renderWatchlist = () => {
+        watchlistList.replaceChildren();
+        watchlistStatus.textContent = t.watchlistLimit + ": " + watchlistItems.length + "/" + watchlistLimit;
+        if (!watchlistItems.length) {
+          const empty = document.createElement("p");
+          empty.className = "cs-account-note";
+          empty.textContent = t.watchlistEmpty;
+          watchlistList.append(empty);
+        }
+        watchlistItems.forEach((item, index) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #30343E;border-radius:8px";
+          const symbol = document.createElement("strong");
+          symbol.textContent = item.symbol;
+          const remove = button("×", "cs-account-switch", async () => {
+            remove.disabled = true;
+            const next = watchlistItems.filter((_, itemIndex) => itemIndex !== index);
+            try {
+              await request("/api/account/data/watchlist", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({payload:next})});
+              watchlistItems = next;
+              localStorage.setItem(ACCOUNT_DATA_KEYS.watchlist, JSON.stringify(next));
+              lastSavedAccountData.set("watchlist", JSON.stringify(next));
+              renderWatchlist();
+            } catch (error) { watchlistStatus.textContent = error.message || t.error; remove.disabled = false; }
+          });
+          remove.setAttribute("aria-label", "Remove " + item.symbol);
+          row.append(symbol, remove);
+          watchlistList.append(row);
+        });
+      };
+      watchlistForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const symbol = watchlistInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (!symbol) return;
+        if (watchlistItems.some(item => item.symbol === symbol)) { watchlistStatus.textContent = symbol + " already exists."; return; }
+        if (watchlistItems.length >= watchlistLimit) { watchlistStatus.textContent = t.watchlistLimit + ": " + watchlistLimit; return; }
+        watchlistAdd.disabled = true;
+        const next = [...watchlistItems, {symbol}];
+        try {
+          await request("/api/account/data/watchlist", {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({payload:next})});
+          watchlistItems = next;
+          localStorage.setItem(ACCOUNT_DATA_KEYS.watchlist, JSON.stringify(next));
+          lastSavedAccountData.set("watchlist", JSON.stringify(next));
+          watchlistInput.value = "";
+          renderWatchlist();
+        } catch (error) { watchlistStatus.textContent = error.message || t.error; }
+        watchlistAdd.disabled = false;
+      });
+      watchlistSection.append(watchlistHeading, watchlistStatus, watchlistForm, watchlistList);
+      profileView.append(watchlistSection);
+      try {
+        const savedWatchlist = await request("/api/account/data/watchlist");
+        watchlistItems = Array.isArray(savedWatchlist.payload) ? savedWatchlist.payload.filter(item => item && typeof item.symbol === "string") : [];
+      } catch (_) {
+        try { watchlistItems = JSON.parse(localStorage.getItem(ACCOUNT_DATA_KEYS.watchlist) || "[]"); } catch (_) { watchlistItems = []; }
+      }
+      renderWatchlist();
+
       const exchangeView = document.createElement("section");
       const settingsView = document.createElement("section");
       settingsView.className = "cs-account-form";

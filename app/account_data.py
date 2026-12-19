@@ -15,9 +15,10 @@ from pydantic import BaseModel, ConfigDict
 
 from .auth import _current_user, _require_allowed_origin
 from .database import database, initialize_database
+from .entitlements import resolve_entitlements
 
 router = APIRouter(prefix="/api/account/data", tags=["account data"])
-ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio"}
+ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio", "watchlist"}
 MAX_PAYLOAD_BYTES = 64 * 1024
 _NAMESPACE_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
@@ -60,10 +61,50 @@ def put_account_data(
     _origin: Annotated[None, Depends(_require_allowed_origin)],
 ):
     namespace = _namespace(namespace)
-    if namespace in {"alerts", "portfolio"} and not isinstance(body.payload, list):
+    if namespace in {"alerts", "portfolio", "watchlist"} and not isinstance(body.payload, list):
         raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
     if namespace == "preferences" and not isinstance(body.payload, dict):
         raise HTTPException(status_code=422, detail="Preferences must be a JSON object")
+    if namespace == "watchlist":
+        seen_symbols: set[str] = set()
+        for item in body.payload:
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail="Watchlist entries must be objects")
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]{2,20}", symbol):
+                raise HTTPException(status_code=422, detail="Watchlist symbols must be 2-20 uppercase letters or digits")
+            if symbol in seen_symbols:
+                raise HTTPException(status_code=422, detail="Watchlist symbols must be unique")
+            seen_symbols.add(symbol)
+    if namespace in {"alerts", "portfolio", "watchlist"}:
+        access = resolve_entitlements(
+            user["plan"], user["status"], user["current_period_end"]
+        )
+        limit_key = {
+            "alerts": "active_alerts",
+            "portfolio": "portfolio_holdings",
+            "watchlist": "watchlist_symbols",
+        }[namespace]
+        maximum = access["limits"][limit_key]
+        # Paused alerts remain saved but do not consume the active-alert quota.
+        # Malformed/non-object entries count conservatively as active.
+        usage = (
+            sum(1 for item in body.payload if not isinstance(item, dict) or item.get("active", True))
+            if namespace == "alerts"
+            else len(body.payload)
+        )
+        if usage > maximum:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "plan_limit_exceeded",
+                    "namespace": namespace,
+                    "plan": access["plan"],
+                    "limit": maximum,
+                    "received": usage,
+                    "message": f"{namespace} limit for the {access['plan']} plan is {maximum}",
+                },
+            )
     try:
         serialized = json.dumps(body.payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:

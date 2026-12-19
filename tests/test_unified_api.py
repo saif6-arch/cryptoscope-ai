@@ -4,11 +4,33 @@ from app import main
 
 client = TestClient(main.app)
 
+
+def _pro_cookies(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "_current_user",
+        lambda _token: {
+            "plan": "pro",
+            "status": "active",
+            "current_period_end": "2099-01-01T00:00:00+00:00",
+        },
+    )
+    return {"cs_session": "test-pro-session"}
+
+
 def raw_klines(count=260):
     close = np.linspace(100, 160, count)
     return [[i * 3_600_000, str(v - .5), str(v + 1), str(v - 1), str(v), "1000",
              i * 3_600_000 + 3_599_999, "100000", 10, "500", "50000", "0"]
             for i, v in enumerate(close)]
+
+
+def test_unified_intelligence_requires_advanced_entitlement():
+    response = client.get("/api/unified-intelligence")
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "feature_not_in_plan"
+    assert response.json()["detail"]["feature"] == "advanced_signal_context"
+
 
 def test_unified_intelligence_endpoint_combines_optional_sources(monkeypatch):
     async def fake_klines(*args, **kwargs): return raw_klines()
@@ -19,11 +41,16 @@ def test_unified_intelligence_endpoint_combines_optional_sources(monkeypatch):
     monkeypatch.setattr(main, "klines", fake_klines)
     monkeypatch.setattr(main, "derivatives_snapshot", fake_derivatives)
     monkeypatch.setattr(main, "order_book", fake_book)
-    response = client.get("/api/unified-intelligence", params={"symbol": "BTCUSDT"})
+    response = client.get(
+        "/api/unified-intelligence",
+        params={"symbol": "BTCUSDT"},
+        cookies=_pro_cookies(monkeypatch),
+    )
     assert response.status_code == 200
     data = response.json()
     assert data["data_quality"] == "Complete"
     assert data["source_status"] == {"technical": "available", "derivatives": "available", "order_book": "available"}
+
 
 def test_unified_intelligence_survives_optional_source_failure(monkeypatch):
     async def fake_klines(*args, **kwargs): return raw_klines()
@@ -31,7 +58,10 @@ def test_unified_intelligence_survives_optional_source_failure(monkeypatch):
     monkeypatch.setattr(main, "klines", fake_klines)
     monkeypatch.setattr(main, "derivatives_snapshot", failed)
     monkeypatch.setattr(main, "order_book", failed)
-    response = client.get("/api/unified-intelligence")
+    response = client.get(
+        "/api/unified-intelligence",
+        cookies=_pro_cookies(monkeypatch),
+    )
     assert response.status_code == 200
     data = response.json()
     assert data["source_status"]["technical"] == "available"
