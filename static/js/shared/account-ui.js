@@ -12,6 +12,7 @@
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"التحليل الأساسي متاح للعامة. بعض أدوات التحليل المتقدم وحدود الاستخدام تعتمد على الخطة.",
+    planCatalogTitle:"مقارنة الخطط", planCatalogNote:"مقارنة المزايا والحدود. لا يتم تفعيل الاشتراكات المدفوعة من هذه الشاشة.", planFeatures:"المزايا", planLimitsTitle:"حدود الاستخدام", featureNames:{market_regime:"تصنيف حالة السوق",multi_timeframe:"تأكيد الاتجاه عبر الأطر الزمنية",advanced_signal_context:"سياق الإشارات المتقدم",basic_analysis:"التحليل الأساسي",market_scanner:"ماسح الأسواق",portfolio_analytics:"تحليلات المحفظة",smart_alerts:"التنبيهات الذكية",backtesting:"الاختبار التاريخي"}, included:"متاح", notIncluded:"غير متاح",
     welcome:"أنت مسجّل الدخول", profile:"الملف الشخصي", exchangeTab:"منصات التداول", settings:"الإعدادات", language:"لغة الواجهة", arabic:"العربية", english:"English", saved:"تم حفظ الإعدادات", error:"تعذّر إكمال الطلب. حاول مرة أخرى.",
     googleSetup:"تسجيل Google غير متاح حتى يكتمل إعداد بيانات OAuth في الاستضافة.",
     exchange:"ربط منصة تداول", testnetOnly:"Binance Spot Testnet فقط — أموال تجريبية وليست حقيقية.",
@@ -31,6 +32,7 @@
     close:"Close", switchIn:"Already have an account? Sign in", switchUp:"New here? Create an account",
     minPass:"Password must be at least 12 characters.", loading:"Working…",
     publicNote:"Basic analysis remains public. Advanced analysis features and usage limits depend on your plan.",
+    planCatalogTitle:"Plan comparison", planCatalogNote:"Compare included features and usage limits. Paid subscriptions cannot be activated from this screen.", planFeatures:"Features", planLimitsTitle:"Usage limits", featureNames:{market_regime:"Market regime detection",multi_timeframe:"Multi-timeframe confirmation",advanced_signal_context:"Advanced signal context",basic_analysis:"Basic analysis",market_scanner:"Market scanner",portfolio_analytics:"Portfolio analytics",smart_alerts:"Smart alerts",backtesting:"Backtesting"}, included:"Included", notIncluded:"Not included",
     welcome:"You are signed in", profile:"Profile", exchangeTab:"Exchanges", settings:"Settings", language:"Interface language", arabic:"العربية", english:"English", saved:"Settings saved", error:"The request could not be completed. Please try again.",
     googleSetup:"Google sign-in is unavailable until OAuth credentials are configured in hosting.",
     exchange:"Exchange connection", testnetOnly:"Binance Spot Testnet only — simulated funds, not real money.",
@@ -96,6 +98,7 @@
   let mode = "login";
   let currentUser = null;
   let currentEntitlements = null;
+  let currentPlanCatalog = null;
   let googleReady = false;
   const setStatus = (message, error) => {
     status.textContent = message || "";
@@ -169,6 +172,7 @@
     try { currentUser = await request("/api/auth/me"); }
     catch (_) { currentUser = null; }
     currentEntitlements = null;
+    try { currentPlanCatalog = (await request("/api/auth/plans"))?.plans || null; } catch (_) { currentPlanCatalog = null; }
     if (currentUser) {
       try { currentEntitlements = await request("/api/auth/entitlements"); }
       catch (_) { currentEntitlements = null; }
@@ -424,6 +428,54 @@
       profileHint.className = "cs-account-note";
       profileHint.textContent = t.publicNote;
       profileView.append(profileHint);
+
+      const catalogSection = document.createElement("section");
+      catalogSection.style.cssText = "display:grid;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #30343E";
+      const catalogTitle = document.createElement("strong");
+      catalogTitle.textContent = t.planCatalogTitle;
+      const catalogNote = document.createElement("p");
+      catalogNote.className = "cs-account-note";
+      catalogNote.textContent = t.planCatalogNote;
+      catalogSection.append(catalogTitle, catalogNote);
+      const catalogGrid = document.createElement("div");
+      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:9px";
+      const catalog = currentPlanCatalog && typeof currentPlanCatalog === "object" ? currentPlanCatalog : {};
+      const featureKeys = ["basic_analysis","market_scanner","portfolio_analytics","smart_alerts","backtesting","market_regime","multi_timeframe","advanced_signal_context"];
+      const limitKeys = [["watchlist_symbols",t.watchlistPlanLimit],["active_alerts",t.alertsLimit],["portfolio_holdings",t.holdingsLimit],["backtest_candles",t.candlesLimit]];
+      for (const planKey of ["free","pro","premium"]) {
+        const planData = catalog[planKey];
+        if (!planData || typeof planData !== "object") continue;
+        const card = document.createElement("article");
+        card.style.cssText = "display:grid;align-content:start;gap:7px;padding:11px;border:1px solid #30343E;border-radius:10px;background:#17191F";
+        const heading = document.createElement("strong");
+        heading.textContent = planKey === "premium" ? "Premium" : planKey === "pro" ? "Pro" : t.free;
+        const featureHeading = document.createElement("span");
+        featureHeading.style.cssText = "color:#F0D18C;font-size:10px;font-weight:800";
+        featureHeading.textContent = t.planFeatures;
+        const featureList = document.createElement("ul");
+        featureList.style.cssText = "margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7";
+        for (const featureKey of featureKeys) {
+          const item = document.createElement("li");
+          const available = planData.features && planData.features[featureKey] === true;
+          item.textContent = (t.featureNames[featureKey] || featureKey) + ": " + (available ? t.included : t.notIncluded);
+          item.style.color = available ? "#D8E8E0" : "#888";
+          featureList.append(item);
+        }
+        const limitsHeading = document.createElement("span");
+        limitsHeading.style.cssText = "color:#F0D18C;font-size:10px;font-weight:800";
+        limitsHeading.textContent = t.planLimitsTitle;
+        const limitsList = document.createElement("ul");
+        limitsList.style.cssText = "margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7";
+        for (const [key,label] of limitKeys) {
+          const item = document.createElement("li");
+          item.textContent = label + ": " + (planData.limits && planData.limits[key] != null ? planData.limits[key] : "—");
+          limitsList.append(item);
+        }
+        card.append(heading, featureHeading, featureList, limitsHeading, limitsList);
+        catalogGrid.append(card);
+      }
+      catalogSection.append(catalogGrid);
+      if (catalogGrid.childElementCount) profileView.append(catalogSection);
 
       const watchlistSection = document.createElement("section");
       watchlistSection.className = "cs-account-user";
