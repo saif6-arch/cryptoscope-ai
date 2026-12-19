@@ -707,11 +707,17 @@ async function refreshScanner() {
       body.append(row);
     }
     const candidates = items.filter(item => item.opportunity_status === "candidate").length;
+    byId("scanner-status").classList.remove("is-error");
     byId("scanner-status").textContent = currentLanguage === "ar"
-      ? `تم فحص ${data.successful} سوقًا؛ ${candidates} مرشح مستوفٍ لشروط المراقبة، و${data.failed} تعذر تحليله. لا توجد ضمانات.`
-      : `${data.successful} markets scanned; ${candidates} watchlist candidates; ${data.failed} could not be analyzed. No guarantees.`;
+      ? `تم فحص ${data.successful ?? items.length} سوقًا؛ ${candidates} مرشح مستوفٍ لشروط المراقبة، و${data.failed ?? 0} تعذر تحليله. لا توجد ضمانات.`
+      : `${data.successful ?? items.length} markets scanned; ${candidates} watchlist candidates; ${data.failed ?? 0} could not be analyzed. No guarantees.`;
   } catch (error) {
-    byId("scanner-status").textContent = message(error.message || "Scanner unavailable.");
+    console.warn("Market scanner request failed:", error);
+    const status = byId("scanner-status");
+    status.classList.add("is-error");
+    status.textContent = currentLanguage === "ar"
+      ? "تعذر إكمال الفحص (انتهت مهلة الاتصال أو تعذّر تحميل البيانات). اضغط تحديث الماسح لإعادة المحاولة."
+      : "The scan could not finish (request timed out or data is unavailable). Refresh the scanner to retry.";
   } finally {
     setLoading(button, false, "Refresh scanner");
   }
