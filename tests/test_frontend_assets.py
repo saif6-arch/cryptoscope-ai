@@ -127,3 +127,18 @@ def test_english_market_toolbar_labels_match_the_actual_control_order():
         assert f'": "{label}"' in language
     assert '"label.field:has(#interval) > span": "TIMEFRAME"' in language
     assert '"label.field:has(#strategy) > span": "STRATEGY"' in language
+
+
+def test_dashboard_analysis_toolbar_keeps_all_controls_in_order_without_empty_desktop_tracks():
+    dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    assert '<span>SEARCH PAIRS (OPTIONAL)</span>' in dashboard
+    assert 'id="pair-search"' in dashboard
+    assert 'id="symbol"' in dashboard
+    assert 'id="interval"' in dashboard
+    assert 'id="market"' in dashboard
+    assert 'id="exchange"' in dashboard
+    assert 'id="strategy"' in dashboard
+    assert 'id="go"' in dashboard
+    assert "repeat(4, minmax(80px, .9fr))" in css
+    assert ".market-toolbar > .symbol-field,\n  .market-toolbar > .pair-search-field {\n    grid-column: auto;" in css
