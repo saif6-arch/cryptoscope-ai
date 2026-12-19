@@ -275,3 +275,28 @@ def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
     assert '/api/evidence-intelligence?' in analysis
     assert 'cryptoscope-last-analysis-context' in analysis
 
+
+
+
+def test_deployed_asset_analysis_grid_and_global_market_default_count():
+    analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    assert 'id="asset-analysis-toolbar"' in analysis_page
+    assert 'class="field exchange-field"' in analysis_page
+    assert 'class="field market-field"' in analysis_page
+    assert 'class="field timeframe-field"' in analysis_page
+    assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in styles
+    assert '"exchange market"' in styles and '"timeframe strategy"' in styles
+    assert "items.slice(0, 20)" in market and "available <= 20" in market
+
+
+def test_deployed_signal_ring_and_orderbook_directional_colors():
+    styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    market_intelligence = (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
+    assert "conic-gradient(" in styles and 'data-bias="Bullish"' in styles and 'data-bias="Bearish"' in styles
+    assert "#bid-depth-bar { background: #22c55e" in styles
+    assert "#ask-depth-bar { background: #ef4444" in styles
+    assert 'depthTrack.dataset.bias = imbalance > 0.02 ? "positive"' in market_intelligence
+    assert 'ring.dataset.bias = model.direction || "Neutral"' in analysis

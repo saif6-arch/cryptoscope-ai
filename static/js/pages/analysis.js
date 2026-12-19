@@ -68,6 +68,23 @@ function renderConfluence(data) {
     : "Weighted technical context · Not a probability";
 }
 
+function translateConfluenceTerm(value) {
+  if (currentLanguage !== "ar" || value == null) return value;
+  const key = String(value).trim().toLowerCase();
+  const translations = {
+    lower: "منخفض",
+    limited: "محدود",
+    technical: "التحليل الفني",
+    "order book": "دفتر الأوامر",
+    "funding context": "سياق معدل التمويل",
+    context: "سياقي",
+    "advanced signal context": "سياق الإشارات المتقدم",
+    "unverified order-book depth is excluded from directional scoring.": "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه.",
+    "order-book depth is excluded from directional scoring because its units are unverified.": "يُستبعد عمق دفتر الأوامر من احتساب الاتجاه لأن وحدة قياسه غير موثّقة."
+  };
+  return translations[key] || value;
+}
+
 function renderMarketConfluence(data) {
   const ar = currentLanguage === "ar";
   const model = data.confluence || {};
@@ -82,7 +99,7 @@ function renderMarketConfluence(data) {
   const funding = model.fundingRate;
   byId("confluence-funding").textContent = funding == null
     ? "—"
-    : `${(Number(funding) * 100).toFixed(4)}% · ${model.fundingContext || "context"}`;
+    : `${(Number(funding) * 100).toFixed(4)}% · ${translateConfluenceTerm(model.fundingContext || "context")}`;
   byId("confluence-coverage").textContent = model.coverage === "multi_factor"
     ? (ar ? "تغطية متعددة العوامل" : "Multi-factor coverage")
     : (ar ? "التحليل الفني فقط" : "Technical only");
@@ -102,9 +119,9 @@ function renderMarketConfluence(data) {
   const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"غير متاح أو وحدة غير موثّقة",unavailable:"غير متاح"}[v]||v||"—") : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unavailable / unverified units",unavailable:"Unavailable"}[v]||v||"—");
   setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
   setUnifiedText("unified-alignment",Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:"—");
-  setUnifiedText("unified-data-quality",unified.data_quality||"—");
-  setUnifiedText("unified-risk-level",risk.level||"—");
-  setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"}`:(ar?"في انتظار البيانات":"Awaiting data"));
+  setUnifiedText("unified-data-quality",translateConfluenceTerm(unified.data_quality)||"—");
+  setUnifiedText("unified-risk-level",translateConfluenceTerm(risk.level)||"—");
+  setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"} · ${translateConfluenceTerm(unified.data_quality)}`:(ar?"في انتظار البيانات":"Awaiting data"));
   if(evidenceRoot){
     evidenceRoot.replaceChildren();
     const rows=Array.isArray(unified.evidence)?unified.evidence:[];
@@ -113,7 +130,7 @@ function renderMarketConfluence(data) {
       const row=document.createElement("div");row.className="unified-evidence-item";
       const title=document.createElement("strong"),detail=document.createElement("span");
       const names=ar?{technical:"التحليل الفني",funding:"معدل التمويل",open_interest:"الفائدة المفتوحة",order_book:"دفتر الأوامر"}:{technical:"Technical",funding:"Funding",open_interest:"Open interest",order_book:"Order book"};
-      title.textContent=names[item.module]||item.module||"Evidence";
+      title.textContent=names[item.module]||translateConfluenceTerm(item.module)||"Evidence";
       const bits=[statusLabel(item.status)];if(item.direction)bits.push(directionLabel(item.direction));
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
@@ -129,11 +146,12 @@ function renderMarketConfluence(data) {
     if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
     entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${e.text}`;conflictsRoot.append(p);});
   }
-  const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes:[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
+  const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes.map(translateConfluenceTerm):[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
 
   const ring = byId("confluence-score-ring");
   ring.style.setProperty("--score-angle", `${validScore ? Math.max(0, Math.min(100, score)) * 3.6 : 0}deg`);
   ring.dataset.bias = model.direction || "Neutral";
+  ring.setAttribute("aria-label", validScore ? `${Math.round(score)}/100` : (ar ? "لا توجد درجة توافق بعد" : "No confluence score yet"));
 }
 
 
@@ -662,7 +680,7 @@ async function runMultiTimeframeCheck() {
       || exchange !== byId("exchange").value || market !== byId("market").value) return;
     root.replaceChildren();
     const labels = ar
-      ? {Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط",Unknown:"غير محدد",unavailable:"غير متاح",insufficient_data:"بيانات غير كافية"}
+      ? {Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط",Unknown:"غير محدد",unavailable:"غير متاح",insufficient_data:"بيانات غير كافية",Lower:"منخفض",Limited:"محدود"}
       : {Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Mixed:"Mixed",Unknown:"Unknown",unavailable:"Unavailable",insufficient_data:"Insufficient data"};
     ["1h", "4h", "1d"].forEach((timeframe) => {
       const item = data.timeframes?.[timeframe] || {status:"unavailable",direction:"Unknown"};
