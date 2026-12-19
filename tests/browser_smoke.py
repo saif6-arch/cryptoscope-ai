@@ -137,7 +137,7 @@ def main() -> None:
                 if metrics["page"] != slug or not metrics["modulesReady"]:
                     raise AssertionError(f"Modules did not initialize: {slug}/{width}: {metrics}")
                 toolbar_should_show = slug in ("dashboard", "analysis")
-                if page.locator(".market-toolbar").is_visible() != toolbar_should_show:
+                if page.locator('section.market-toolbar[aria-label="Analysis settings"]').is_visible() != toolbar_should_show:
                     raise AssertionError(f"Market toolbar visibility is wrong: {slug}/{width}")
                 if metrics["horizontalOverflow"]:
                     raise AssertionError(f"Horizontal overflow: {slug}/{width}: {metrics}")
