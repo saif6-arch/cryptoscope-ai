@@ -814,3 +814,113 @@ html, body { max-width: 100%; overflow-x: clip; }
     min-width: 0;
   }
 }
+
+
+/* Final header/sidebar alignment: the drawer control stays at the language's
+   logical start edge, while the title and utility actions remain on one row. */
+@media (max-width: 1100px) {
+  .topbar {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+    gap: 12px !important;
+    min-width: 0;
+    flex-wrap: nowrap !important;
+  }
+  .topbar > .mobile-nav-toggle {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    flex: 0 0 auto;
+    margin-inline-end: 5px;
+  }
+  .topbar > .topbar-heading {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    width: auto;
+    overflow: hidden;
+  }
+  .topbar-heading .eyebrow { display: none; }
+  .topbar-heading h1 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(13px, 2.2vw, 19px);
+  }
+  .topbar > .topbar-right {
+    grid-column: 3;
+    grid-row: 1;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .topbar-right > * {
+    flex: 0 0 auto !important;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .mobile-nav-toggle { display: inline-grid !important; }
+}
+@media (max-width: 680px) {
+  .topbar { gap: 8px !important; }
+  .topbar > .mobile-nav-toggle { margin-inline-end: 3px; }
+  .topbar > .topbar-right { gap: 5px !important; }
+  .topbar-right .market-status {
+    gap: 0;
+    padding: 7px;
+    font-size: 0;
+  }
+  .topbar-right .market-status .status-dot { width: 7px; height: 7px; }
+  .topbar-right .user-mode { padding: 5px 6px; font-size: 7px; letter-spacing: 0; }
+  #language-toggle { min-height: 34px; padding-inline: 8px; }
+}
+@media (min-width: 1101px) {
+  .mobile-nav-toggle { display: none !important; }
+}
+
+/* A clear active/selected state for the current sidebar destination. */
+.sidebar .nav-link[aria-current="page"],
+.sidebar .nav-link.active {
+  border-color: rgba(214, 168, 75, .58);
+  background: linear-gradient(100deg, rgba(214,168,75,.22), rgba(214,168,75,.10));
+  color: #FFF4D8;
+  box-shadow: inset 3px 0 #D6A84B, 0 0 0 1px rgba(214,168,75,.08);
+}
+html[dir="rtl"] .sidebar .nav-link[aria-current="page"],
+html[dir="rtl"] .sidebar .nav-link.active {
+  box-shadow: inset -3px 0 #D6A84B, 0 0 0 1px rgba(214,168,75,.08);
+}
+.sidebar .nav-link:focus-visible { outline-offset: -3px; }
+
+/* Pair-loading feedback occupies the toolbar gap, not an extra grid row. */
+.market-toolbar > .symbol-field { position: relative; }
+.market-toolbar .pair-picker-status {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 1px);
+  z-index: 4;
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(214,168,75,.22);
+  border-radius: 6px;
+  background: #11100D;
+  color: #C5B58F;
+  font-size: 8px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
