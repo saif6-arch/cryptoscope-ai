@@ -30,7 +30,7 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = `${new URL(file, moduleBase).href}?v=20261219-freemium2`;
+    script.src = `${new URL(file, moduleBase).href}?v=20261219-freemium3`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
     document.head.append(script);
