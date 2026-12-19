@@ -207,7 +207,11 @@ function renderMarketRegime(data) {
   const strength = byId("market-regime-strength");
   const volatility = byId("market-regime-volatility");
   const reasons = byId("market-regime-reasons");
-  if (title) title.textContent = labels[regime] || labels.insufficient_data;
+  if (title) {
+    title.textContent = labels[regime] || labels.insufficient_data;
+    title.classList.toggle("bullish", regime === "bullish_trend");
+    title.classList.toggle("bearish", regime === "bearish_trend");
+  }
   if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
   if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
   if (volatility) volatility.textContent = data?.volatility_percentile == null

@@ -193,6 +193,8 @@ function renderPortfolio() {
   byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
   byId("portfolio-top3").textContent = largest == null ? "—" : `${top3.toFixed(1)}%`;
   byId("portfolio-move").textContent = weightedMove == null ? "—" : portfolioPercent(weightedMove);
+  byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
+  byId("portfolio-move").classList.toggle("portfolio-negative", weightedMove < 0);
   byId("portfolio-risk-level").textContent = risk == null ? "—" : ar
     ? ({high:"تركيز مرتفع",moderate:"تركيز متوسط",lower:"تركيز أقل"}[risk])
     : ({high:"High concentration",moderate:"Moderate concentration",lower:"Lower concentration"}[risk]);

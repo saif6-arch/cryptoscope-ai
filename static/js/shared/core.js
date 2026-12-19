@@ -57,7 +57,7 @@ function addDefinitionRow(list, label, value) {
 
 function initChart() {
   const element = byId("chart");
-  if (!window.LightweightCharts) {
+  if (!window.LightweightCharts?.createChart) {
     element.replaceChildren(); fallbackCanvas=document.createElement("canvas");
     fallbackCanvas.className="chart-fallback-canvas";fallbackCanvas.setAttribute("role","img");
     fallbackCanvas.setAttribute("aria-label","Candlestick price chart");fallbackCanvas.style.display="block";element.append(fallbackCanvas);
@@ -78,8 +78,8 @@ function initChart() {
     timeScale: { borderColor: "#574526", timeVisible: true },
   });
   candleSeries = chart.addCandlestickSeries({
-    upColor: "#26A69A", downColor: "#EF5350",
-    wickUpColor: "#26A69A", wickDownColor: "#EF5350",
+    upColor: "#22c55e", downColor: "#ef4444",
+    wickUpColor: "#22c55e", wickDownColor: "#ef4444",
     borderVisible: false,
   });
   ema20Series = chart.addLineSeries({
@@ -135,9 +135,12 @@ async function fetchJson(url) {
   const retryableStatuses = new Set([502, 503, 520, 521, 522, 523, 524]);
   for (let attempt = 0; attempt < 2; attempt++) {
     let response;
+    const controller = new AbortController();
+    const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
     try {
-      response = await fetch(url, { headers: { Accept: "application/json" } });
+      response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
     } catch {
+      window.clearTimeout(requestTimeout);
       if (attempt === 0) {
         await new Promise(resolve => window.setTimeout(resolve, 700));
         continue;
@@ -149,6 +152,7 @@ async function fetchJson(url) {
     if (contentType.includes("application/json")) {
       try { payload = await response.json(); } catch { payload = null; }
     }
+    window.clearTimeout(requestTimeout);
     if (response.ok && payload !== null) return payload;
     if (attempt === 0 && retryableStatuses.has(response.status)) {
       await new Promise(resolve => window.setTimeout(resolve, 900));
