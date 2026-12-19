@@ -153,3 +153,42 @@ def test_free_plan_counts_only_active_alerts_toward_alert_limit(client):
         headers=_headers(),
     )
     assert response.status_code == 200
+
+
+def test_free_plan_enforces_watchlist_symbol_limit(client):
+    _register(client, "watchlist-limit@example.com")
+    too_many = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": [{"symbol": f"COIN{index}USDT"} for index in range(11)]},
+        headers=_headers(),
+    )
+    allowed = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": [{"symbol": f"COIN{index}USDT"} for index in range(10)]},
+        headers=_headers(),
+    )
+    assert too_many.status_code == 403
+    assert too_many.json()["detail"]["code"] == "plan_limit_exceeded"
+    assert too_many.json()["detail"]["limit"] == 10
+    assert allowed.status_code == 200
+
+
+def test_pro_plan_gets_higher_watchlist_limit(client, tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+
+    _register(client, "pro-watchlist@example.com")
+    user_id = client.get("/api/auth/me").json()["id"]
+    db_path = tmp_path / "account-data.sqlite3"
+    expiry = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "UPDATE subscriptions SET plan = 'pro', status = 'active', current_period_end = ? WHERE user_id = ?",
+            (expiry, user_id),
+        )
+    response = client.put(
+        "/api/account/data/watchlist",
+        json={"payload": [{"symbol": f"COIN{index}USDT"} for index in range(11)]},
+        headers=_headers(),
+    )
+    assert response.status_code == 200
