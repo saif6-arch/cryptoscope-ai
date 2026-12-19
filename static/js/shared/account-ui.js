@@ -52,6 +52,8 @@
     "#cs-account-trigger{min-height:36px;padding:0 13px;border:1px solid #6A5125;border-radius:9px;background:#211A0D;color:#F0D18C;font-size:10px;font-weight:800}",
     "#cs-account-modal{position:fixed;inset:0;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:18px;box-sizing:border-box;overflow-x:clip;background:#000b}",
     "#cs-account-modal[hidden]{display:none!important}",
+    "#cs-account-modal,#cs-account-modal *{box-sizing:border-box;min-width:0;max-width:100%}",
+    "#cs-account-modal{width:100%;max-width:100vw;overflow-x:hidden}",
     ".cs-account-card{box-sizing:border-box;min-width:0;max-width:100%;width:min(100%,430px);padding:24px;border:1px solid #6A5125;border-radius:16px;background:#111319;color:#E6E8ED;box-shadow:0 24px 80px #000b}",
     ".cs-account-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}",
     ".cs-account-head h2{margin:0;color:#fff;font-size:20px}",
@@ -438,7 +440,7 @@
       catalogNote.textContent = t.planCatalogNote;
       catalogSection.append(catalogTitle, catalogNote);
       const catalogGrid = document.createElement("div");
-      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;min-width:0;width:100%";
+      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;min-width:0;max-width:100%;width:100%;overflow-x:hidden";
       const catalog = currentPlanCatalog && typeof currentPlanCatalog === "object" ? currentPlanCatalog : {};
       const featureKeys = ["basic_analysis","market_scanner","portfolio_analytics","smart_alerts","backtesting","market_regime","multi_timeframe","advanced_signal_context"];
       const limitKeys = [["watchlist_symbols",t.watchlistPlanLimit],["active_alerts",t.alertsLimit],["portfolio_holdings",t.holdingsLimit],["backtest_candles",t.candlesLimit]];
