@@ -199,9 +199,16 @@ def main() -> None:
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
             if slug == "portfolio":
+                page.locator("#portfolio-quantity").fill("0.5")
+                page.locator("#portfolio-entry").fill("60000")
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
                 )
+                page.locator("#portfolio-holdings .portfolio-holding").wait_for(timeout=3000)
+                if not page.locator("#portfolio-allocation-title").is_visible():
+                    raise AssertionError("Portfolio allocation section is not visible")
+                if not page.locator("#portfolio-allocation").inner_text():
+                    raise AssertionError("Portfolio allocation did not render")
             page.wait_for_timeout(100)
             page.close()
 
