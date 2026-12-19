@@ -188,18 +188,24 @@ function checkSmartAlerts(data) {
 
     const rawPrice = data.indicators?.price;
     const price = Number(rawPrice);
-    const score = Number(data.score);
+    const rawScore = data.score;
+    const score = Number(rawScore);
     let matched = false;
+    let conditionKnown = false;
 
-    // Missing or malformed provider fields are unknown, never a signal.
-    if (alert.type === "score" && Number.isFinite(score)) matched = score >= alert.value;
-    if (alert.type === "bullish") matched = data.bias === "Bullish";
-    if (alert.type === "bearish") matched = data.bias === "Bearish";
-    if (alert.type === "price_above" && rawPrice != null && Number.isFinite(price) && price > 0) {
-      matched = price > alert.value;
+    // Missing or malformed provider fields are unknown, never a signal or a re-arm.
+    if (alert.type === "score" && rawScore != null && Number.isFinite(score)) {
+      conditionKnown = true;
+      matched = score >= alert.value;
     }
-    if (alert.type === "price_below" && rawPrice != null && Number.isFinite(price) && price > 0) {
-      matched = price < alert.value;
+    if (alert.type === "bullish" || alert.type === "bearish") {
+      conditionKnown = ["Bullish", "Bearish", "Neutral"].includes(data.bias);
+      matched = alert.type === "bullish" ? data.bias === "Bullish" : data.bias === "Bearish";
+    }
+    if ((alert.type === "price_above" || alert.type === "price_below") &&
+        rawPrice != null && Number.isFinite(price) && price > 0) {
+      conditionKnown = true;
+      matched = alert.type === "price_above" ? price > alert.value : price < alert.value;
     }
 
     if (matched && !alert.triggered) {
@@ -209,7 +215,7 @@ function checkSmartAlerts(data) {
       setStatus(currentLanguage === "ar"
         ? `تحقق تنبيه ${alert.symbol}: ${alertText(alert.type)}`
         : `Alert triggered for ${alert.symbol}: ${alertText(alert.type)}`);
-    } else if (!matched && alert.triggered) {
+    } else if (conditionKnown && !matched && alert.triggered) {
       alert.triggered = false;
       changed = true;
     }
