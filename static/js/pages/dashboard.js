@@ -176,7 +176,7 @@ async function loadDashboardNews() {
   }
 }
 
-function renderMarketRegime(data) {
+let latestMarketRegime = null;\n\nfunction refreshDashboardLanguage() {\n  if (latestMarketRegime) renderMarketRegime(latestMarketRegime);\n}\n\nfunction renderMarketRegime(data) {\n  latestMarketRegime = data || null;
   const card = byId("market-regime");
   if (!card) return;
   const ar = currentLanguage === "ar";
@@ -201,7 +201,7 @@ function renderMarketRegime(data) {
   const volatility = byId("market-regime-volatility");
   const reasons = byId("market-regime-reasons");
   if (title) title.textContent = labels[regime] || labels.insufficient_data;
-  if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${data?.direction || "—"}`;
+  if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
   if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
   if (volatility) volatility.textContent = data?.volatility_percentile == null
     ? (ar ? "مئين التقلبات: —" : "Volatility percentile: —")
