@@ -34,3 +34,17 @@ def test_market_regime_handles_missing_indicators():
     result = classify_market_regime({}, make_frame())
     assert result["regime"] == "insufficient_data"
     assert result["direction"] == "unknown"
+
+
+def test_flat_market_is_not_misclassified_as_high_volatility():
+    frame = pd.DataFrame({
+        "close": np.full(260, 100.0),
+        "high": np.full(260, 100.5),
+        "low": np.full(260, 99.5),
+    })
+    result = classify_market_regime(
+        {"price":100,"ema20":100,"ema50":100,"ema200":100,"adx14":10,"atr14":1},
+        frame,
+    )
+    assert result["regime"] == "ranging"
+    assert result["volatility_percentile"] == 50.0
