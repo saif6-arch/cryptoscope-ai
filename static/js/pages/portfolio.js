@@ -185,7 +185,7 @@ function renderPortfolio() {
   const concentration = allPriced && totalValue > 0 ? sorted.map(item => item.value / totalValue * 100) : [];
   const largest = concentration[0] ?? null;
   const top3 = concentration.slice(0,3).reduce((sum,value) => sum + value,0);
-  const allMovesKnown = allPriced && pricedRows.every(item => Number.isFinite(Number(item.change24h)));
+  const allMovesKnown = allPriced && pricedRows.every(item => item.change24h != null && Number.isFinite(Number(item.change24h)));
   const weightedMove = allMovesKnown && totalValue > 0
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
@@ -262,7 +262,7 @@ async function refreshPortfolioPrices() {
     const data = await fetchJson(apiUrl(`/api/markets?${query}`));
     if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
     portfolioPrices = Object.fromEntries((data.items || []).map(item => [item.symbol, {
-      price: Number(item.price), change24h: Number(item.change24h)
+      price: Number(item.price), change24h: item.change24h == null ? null : Number(item.change24h)
     }]).filter(([, item]) => Number.isFinite(item.price) && item.price > 0));
     renderPortfolio();
     const ar = currentLanguage === "ar";
