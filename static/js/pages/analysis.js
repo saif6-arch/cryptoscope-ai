@@ -685,6 +685,8 @@ async function refreshScanner() {
         ? {scalping:"سكالبينج",intraday:"يومي",swing:"سوينج"}
         : {scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
       strategy.textContent = `${strategyNames[item.strategy] || item.strategy} · ${item.strategy_direction === "Bullish" ? (currentLanguage === "ar" ? "صاعد" : "Bullish") : item.strategy_direction === "Bearish" ? (currentLanguage === "ar" ? "هابط" : "Bearish") : (currentLanguage === "ar" ? "محايد" : "Neutral")}`;
+      strategy.classList.toggle("bullish", item.strategy_direction === "Bullish");
+      strategy.classList.toggle("bearish", item.strategy_direction === "Bearish");
       row.append(strategy);
 
       const score = document.createElement("td");
