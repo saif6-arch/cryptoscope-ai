@@ -385,7 +385,7 @@
     await renderExchange(holder, t);
     return holder.firstElementChild;
   }
-  function render() {
+  async function render() {
     const t = copy();
     trigger.textContent = currentUser ? t.account + " · " + (currentUser.email || "") : t.account;
     body.replaceChildren();
