@@ -19,6 +19,10 @@ function renderConfluence(data) {
     : {trend:"Trend", momentum:"Momentum", volume:"Volume", volatility:"Volatility", structure:"Structure"};
   const components = data.score_breakdown?.components || {};
   const grid = byId("confluence-grid");
+  const rawBias = String(data.bias || "").toLowerCase();
+  const directionalBias = rawBias.includes("bull") || rawBias.includes("صعود") ? "bullish"
+    : rawBias.includes("bear") || rawBias.includes("هبوط") ? "bearish" : "neutral";
+  grid.dataset.direction = directionalBias;
   grid.replaceChildren();
   Object.entries(labels).forEach(([key, label]) => {
     const value = Math.max(0, Math.min(100, Number(components[key] ?? 50)));

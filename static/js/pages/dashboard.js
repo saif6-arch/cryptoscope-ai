@@ -139,18 +139,16 @@ function renderDashboardNews(items) {
     if (item.summary) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
-      summary.textContent = ar ? item.summaryAr : item.summary;
+      summary.textContent = (ar ? item.summaryAr : item.summary) || item.summary || "";
       card.append(summary);
-      const expand = document.createElement("button");
-      expand.type = "button";
-      expand.className = "news-summary-toggle";
-      expand.textContent = ar ? "اقرأ المزيد" : "Read more";
-      expand.addEventListener("click", () => {
-        const collapsed = summary.classList.toggle("is-collapsed");
-        expand.textContent = collapsed ? (ar ? "اقرأ المزيد" : "Read more") : (ar ? "عرض أقل" : "Show less");
-      });
-      card.append(expand);
     }
+    const readMore = document.createElement("a");
+    readMore.className = "news-read-more";
+    readMore.href = item.url;
+    readMore.target = "_blank";
+    readMore.rel = "noopener noreferrer";
+    readMore.textContent = ar ? "اقرأ المزيد" : "Read full story";
+    card.append(readMore);
     list.append(card);
   });
 }
