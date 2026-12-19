@@ -198,6 +198,156 @@ def main() -> None:
                 page.locator("#chart-fit").click()
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
+                page.evaluate("""() => {
+                    window.__notificationPermissionRequested = false;
+                    Object.defineProperty(window, "Notification", {
+                        configurable: true,
+                        value: class {
+                            static permission = "default";
+                            constructor(title, options) {
+                                window.__notifications.push({ title, options });
+                            }
+                            static async requestPermission() {
+                                window.__notificationPermissionRequested = true;
+                                this.permission = "granted";
+                                return "granted";
+                            }
+                        }
+                    });
+                    window.__notifications = [];
+                }""")
+                page.locator("#enable-alert-notifications").click()
+                if not page.evaluate("window.__notificationPermissionRequested"):
+                    raise AssertionError("Browser notification permission was not requested by explicit user action")
+                if page.locator("#enable-alert-notifications").inner_text() != "Notifications enabled":
+                    raise AssertionError("Browser notification permission state was not reflected in the UI")
+                page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "browser-smoke-alert", symbol: "BTCUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: true, triggered: false
+                    }];
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 101 }, score: 80, bias: "Bullish"
+                    });
+                }""")
+                notification_check = page.evaluate("""() => ({
+                    count: window.__notifications.length,
+                    title: window.__notifications[0]?.title,
+                    triggered: smartAlerts[0]?.triggered
+                })""")
+                if notification_check["count"] != 1 or not notification_check["triggered"]:
+                    raise AssertionError(f"Matching alert did not trigger one browser notification: {notification_check}")
+
+                page.evaluate("""() => {
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 102 }, score: 85, bias: "Bullish"
+                    });
+                }""")
+                repeated_count = page.evaluate("window.__notifications.length")
+                if repeated_count != 1:
+                    raise AssertionError(f"Repeated matching poll sent a duplicate notification: {repeated_count}")
+
+                page.evaluate("""() => {
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 99 }, score: 60, bias: "Bearish"
+                    });
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: 103 }, score: 90, bias: "Bullish"
+                    });
+                }""")
+                rearmed = page.evaluate("""() => ({
+                    count: window.__notifications.length,
+                    triggered: smartAlerts[0]?.triggered
+                })""")
+                if rearmed["count"] != 2 or not rearmed["triggered"]:
+                    raise AssertionError(f"Alert did not re-arm after its condition cleared: {rearmed}")
+
+                failure_result = page.evaluate("""async () => {
+                    smartAlerts = [{
+                        id: "provider-failure-alert", symbol: "ETHUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: true, triggered: false
+                    }];
+                    const originalFetchJson = window.fetchJson;
+                    window.fetchJson = async () => { throw new Error("simulated provider outage"); };
+                    try {
+                        await monitorSmartAlerts();
+                    } finally {
+                        window.fetchJson = originalFetchJson;
+                    }
+                    return {
+                        triggered: smartAlerts[0]?.triggered,
+                        notifications: window.__notifications.length
+                    };
+                }""")
+                if failure_result["triggered"] or failure_result["notifications"] != 2:
+                    raise AssertionError(f"Provider failure incorrectly triggered an alert: {failure_result}")
+
+                malformed_result = page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "malformed-price-alert", symbol: "ETHUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_below",
+                        value: 100, active: true, triggered: false
+                    }];
+                    checkSmartAlerts({
+                        symbol: "ETHUSDT", interval: "1h", market: "spot",
+                        exchange: "binance", indicators: { price: null }, score: 20, bias: "Bearish"
+                    });
+                    return {
+                        triggered: smartAlerts[0]?.triggered,
+                        notifications: window.__notifications.length
+                    };
+                }""")
+                if malformed_result["triggered"] or malformed_result["notifications"] != 2:
+                    raise AssertionError(f"Missing market price incorrectly triggered an alert: {malformed_result}")
+
+                unknown_data_result = page.evaluate("""() => {
+                    smartAlerts = [
+                        { id: "unknown-price-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "price_above",
+                          value: 100, active: true, triggered: true },
+                        { id: "unknown-score-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "score",
+                          value: 70, active: true, triggered: true },
+                        { id: "unknown-bias-rearm", symbol: "BTCUSDT", interval: "1h",
+                          market: "spot", exchange: "binance", type: "bullish",
+                          value: null, active: true, triggered: true }
+                    ];
+                    checkSmartAlerts({
+                        symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance",
+                        indicators: { price: null }, score: null, bias: null
+                    });
+                    return smartAlerts.map(alert => alert.triggered);
+                }""")
+                if unknown_data_result != [True, True, True]:
+                    raise AssertionError(f"Unknown provider fields incorrectly re-armed triggered alerts: {unknown_data_result}")
+
+                reactivation = page.evaluate("""() => {
+                    smartAlerts = [{
+                        id: "reactivation-alert", symbol: "BTCUSDT", interval: "1h",
+                        market: "spot", exchange: "binance", type: "price_above",
+                        value: 100, active: false, triggered: true
+                    }];
+                    handleAlertAction({
+                        target: {
+                            closest: () => ({
+                                dataset: { alertAction: "toggle", alertId: "reactivation-alert" }
+                            })
+                        }
+                    });
+                    return {
+                        active: smartAlerts[0]?.active,
+                        triggered: smartAlerts[0]?.triggered
+                    };
+                }""")
+                if not reactivation["active"] or reactivation["triggered"]:
+                    raise AssertionError(f"Reactivated alert was not reset for a fresh trigger: {reactivation}")
+
             if slug == "portfolio":
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"

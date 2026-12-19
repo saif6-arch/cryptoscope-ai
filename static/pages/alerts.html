@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261216-modules17"></script>
+  <script defer src="/static/app.js?v=20261218-alerts-v1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -168,8 +168,12 @@
 
           <div class="alert-toolbar">
             <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
-            <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+            <div class="alert-actions">
+              <button id="enable-alert-notifications" class="secondary-button" type="button">Enable browser notifications</button>
+              <button id="clear-alerts" class="secondary-button" type="button">Clear all</button>
+            </div>
           </div>
+          <p class="muted" id="alerts-monitoring-note">Alerts are checked every minute while this page is open. Background push alerts are not enabled.</p>
 
           <div id="alerts-list" class="alerts-list">
             <p class="muted">Your alerts will appear here.</p>
