@@ -198,10 +198,42 @@ def main() -> None:
                 page.locator("#chart-fit").click()
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
+                if not page.locator("#enable-alert-notifications").is_visible():
+                    raise AssertionError("Browser notification control is missing")
+                page.evaluate("""() => {
+                    window.__notifications = [];
+                    window.__notificationPermissionRequested = false;
+                    Object.defineProperty(window, "Notification", { configurable: true, value: class {
+                        static permission = "default";
+                        constructor(title, options) { window.__notifications.push({ title, options }); }
+                        static async requestPermission() { window.__notificationPermissionRequested = true; this.permission = "granted"; return "granted"; }
+                    }});
+                }""")
+                page.locator("#enable-alert-notifications").click()
+                if not page.evaluate("window.__notificationPermissionRequested"):
+                    raise AssertionError("Notification permission must require explicit user action")
+                page.evaluate("""() => {
+                    smartAlerts = [{ id: "smoke-alert", symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", type: "price_above", value: 100, active: true, triggered: false }];
+                    checkSmartAlerts({ symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", indicators: { price: 101 }, score: 80, bias: "Bullish" });
+                }""")
+                if page.evaluate("window.__notifications.length") != 1:
+                    raise AssertionError("A matching smart alert should issue one browser notification")
+            if slug == "signals":
+                if not page.locator("#mtf-title").is_visible() or not page.locator("#mtf-refresh").is_visible():
+                    raise AssertionError("Multi-timeframe controls are missing")
+                page.locator("#mtf-refresh").click()
+                page.wait_for_function("document.querySelector('#mtf-status').dataset.hasResult === 'true'")
+                if "unavailable" not in page.locator("#mtf-status").inner_text().lower():
+                    raise AssertionError("Aborted multi-timeframe request should show unavailable state")
             if slug == "portfolio":
+                page.locator("#portfolio-quantity").fill("0.5")
+                page.locator("#portfolio-entry").fill("60000")
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
                 )
+                page.locator("#portfolio-allocation-title").wait_for(timeout=3000)
+                if not page.locator("#portfolio-allocation").inner_text():
+                    raise AssertionError("Portfolio allocation did not render")
             page.wait_for_timeout(100)
             page.close()
 

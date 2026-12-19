@@ -116,6 +116,8 @@ const uiTranslations = {
     "#portfolio h3": "ذكاء المحفظة",
     "#portfolio > p": "قوائم المراقبة وتتبع المحفظة الافتراضية وتحليل مخاطرها.",
     "#portfolio .module-status": "وحدة قيد التخطيط",
+    "#enable-alert-notifications": "تفعيل إشعارات المتصفح",
+    "#alerts-monitoring-note": "يتم فحص التنبيهات كل دقيقة أثناء فتح هذه الصفحة. إشعارات الدفع في الخلفية غير مفعّلة.",
     ".section-block[aria-label=\"Market overview\"] .section-caption": "الأصل المحدد · تحليل مباشر",
     "#dashboard-chart .section-title .eyebrow": "هيكل السعر",
     "#dashboard-chart .section-title h2": "الرسم البياني للسوق",
