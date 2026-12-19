@@ -13,7 +13,13 @@ function renderBacktestResult(data) {
     [ar ? "أقصى تراجع" : "MAX DRAWDOWN", `${Number(data.max_drawdown_percent).toFixed(2)}%`],
     [ar ? "نسبة الصفقات الرابحة" : "WIN RATE", data.win_rate_percent == null ? "—" : `${Number(data.win_rate_percent).toFixed(1)}%`],
     [ar ? "عدد الصفقات" : "TRADE COUNT", String(data.trade_count)],
-    [ar ? "الاحتفاظ بالعملة" : "BUY & HOLD", `${Number(data.buy_and_hold_return_percent).toFixed(2)}%`]
+    [ar ? "الاحتفاظ بالعملة" : "BUY & HOLD", `${Number(data.buy_and_hold_return_percent).toFixed(2)}%`],
+    [ar ? "متوسط العائد لكل صفقة" : "EXPECTANCY / TRADE", data.expectancy_per_trade == null ? "—" : `${format(data.expectancy_per_trade)} USDT`],
+    [ar ? "معامل الربحية" : "PROFIT FACTOR", data.profit_factor == null ? "—" : String(data.profit_factor)],
+    [ar ? "متوسط مدة الصفقة" : "AVG HOLDING TIME", data.average_holding_hours == null ? "—" : `${Number(data.average_holding_hours).toFixed(1)} h`],
+    [ar ? "نسبة وقت التعرض للسوق" : "MARKET EXPOSURE", data.market_exposure_percent == null ? "—" : `${Number(data.market_exposure_percent).toFixed(1)}%`],
+    [ar ? "التفوق على الاحتفاظ" : "VS BUY & HOLD", `${Number(data.benchmark_outperformance_percent) >= 0 ? "+" : ""}${Number(data.benchmark_outperformance_percent).toFixed(2)} pp`],
+    [ar ? "أقصى سلسلة خسائر" : "MAX LOSING STREAK", String(data.max_consecutive_losses)]
   ];
   metrics.forEach(([label, value]) => {
     const card = document.createElement("article");
