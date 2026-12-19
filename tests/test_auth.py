@@ -166,3 +166,22 @@ def test_totp_step_up_rejects_replay_of_same_time_step(auth_client):
     with pytest.raises(HTTPException) as replay:
         require_mfa_for_user(user_id, step_up_code)
     assert replay.value.status_code == 401
+
+def test_public_plan_catalog_and_authenticated_entitlements(auth_client):
+    catalog = auth_client.get("/api/auth/plans")
+    assert catalog.status_code == 200
+    assert set(catalog.json()["plans"]) == {"free", "pro", "premium"}
+    assert auth_client.get("/api/auth/entitlements").status_code == 401
+
+    registered = auth_client.post(
+        "/api/auth/register",
+        json={"email": "plans@example.com", "password": "correct-horse-battery"},
+        headers=_headers(),
+    )
+    assert registered.status_code == 201
+    entitlements = auth_client.get("/api/auth/entitlements")
+    assert entitlements.status_code == 200
+    assert entitlements.json()["plan"] == "free"
+    assert entitlements.json()["features"]["basic_analysis"] is True
+    assert entitlements.json()["features"]["multi_timeframe"] is False
+
