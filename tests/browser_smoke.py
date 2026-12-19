@@ -136,21 +136,25 @@ def main() -> None:
                 })""")
                 if metrics["page"] != slug or not metrics["modulesReady"]:
                     raise AssertionError(f"Modules did not initialize: {slug}/{width}: {metrics}")
+                toolbar_should_show = slug in ("dashboard", "analysis")
+                if page.locator('section.market-toolbar[aria-label="Analysis settings"]').is_visible() != toolbar_should_show:
+                    raise AssertionError(f"Market toolbar visibility is wrong: {slug}/{width}")
                 if metrics["horizontalOverflow"]:
                     raise AssertionError(f"Horizontal overflow: {slug}/{width}: {metrics}")
                 if not metrics["sidebarExists"] or not metrics["toggleExists"] or metrics["navLinks"] < 12 or metrics["activeLinks"] != 1:
                     raise AssertionError(f"Navigation shell invalid: {slug}/{width}: {metrics}")
-                labels = [
-                    page.locator(".pair-search-field > span").inner_text(),
-                    page.locator(".symbol-field > span").inner_text(),
-                    page.locator("label:has(#interval) > span").inner_text(),
-                    page.locator("label:has(#market) > span").inner_text(),
-                    page.locator("label:has(#exchange) > span").inner_text(),
-                    page.locator("label:has(#strategy) > span").inner_text(),
-                ]
-                expected = ["SEARCH PAIRS", "TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"]
-                if labels != expected:
-                    raise AssertionError(f"Toolbar labels are inconsistent: {slug}/{width}: {labels}")
+                if toolbar_should_show:
+                    labels = [
+                        page.locator(".pair-search-field > span").inner_text(),
+                        page.locator(".symbol-field > span").inner_text(),
+                        page.locator("label:has(#interval) > span").inner_text(),
+                        page.locator("label:has(#market) > span").inner_text(),
+                        page.locator("label:has(#exchange) > span").inner_text(),
+                        page.locator("label:has(#strategy) > span").inner_text(),
+                    ]
+                    expected = ["SEARCH PAIRS", "TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"]
+                    if labels != expected:
+                        raise AssertionError(f"Toolbar labels are inconsistent: {slug}/{width}: {labels}")
                 if width > 900 and not page.locator("#primary-sidebar").is_visible():
                     raise AssertionError(f"Desktop sidebar hidden: {slug}/{width}")
                 results.append(metrics)
@@ -163,7 +167,7 @@ def main() -> None:
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
-            if page.locator("label:has(#interval) > span").inner_text() != "الإطار الزمني":
+            if slug in ("dashboard", "analysis") and page.locator("label:has(#interval) > span").inner_text() != "الإطار الزمني":
                 raise AssertionError(f"Arabic toolbar labels failed: {slug}")
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "ltr":
@@ -190,7 +194,7 @@ def main() -> None:
                 action.click(timeout=3000)
             if slug == "global-market":
                 page.locator("#global-market-search").fill("BTC")
-            if slug in ("analysis", "scanner", "strategy-lab"):
+            if slug == "analysis":
                 page.locator("#interval").select_option("4h")
             if slug == "analysis":
                 page.locator("#ema20-toggle").click()

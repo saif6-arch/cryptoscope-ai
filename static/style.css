@@ -286,7 +286,6 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .status-message{min-height:8px;margin:6px 2px 9px}
   .hero-banner{min-height:142px;padding:18px;margin-bottom:14px}
   .hero-banner h2{font-size:25px}
-  .market-toolbar{gap:8px;padding:12px}
 }
 .news-summary-toggle,.news-translate-link{align-self:flex-start;padding:0;border:0;background:transparent;color:#E2B957;font-size:10px;font-weight:750;text-decoration:none}
 .news-summary-toggle:hover,.news-translate-link:hover{color:#F5D991;text-decoration:underline}
@@ -304,9 +303,6 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .topbar-right { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); justify-content:stretch; gap:7px; width:100%; }
   .topbar-right > * { min-width:0; justify-content:center; text-align:center; }
   .topbar-right .market-status, .topbar-right .user-mode { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .market-toolbar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end; gap:9px; padding:12px; }
-  .market-toolbar .symbol-field, .market-toolbar .pair-search-field { min-width:0; }
-  .market-toolbar .primary-button { min-height:42px; }
   .section-block { margin-block:16px; }
   .hero-banner { min-height:138px; margin-bottom:12px; padding:20px; }
   .hero-banner h2 { font-size:clamp(23px,3vw,30px); }
@@ -328,26 +324,6 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .news-translation-note { color:#A89A7A; font-size:9px; }
 
 /* Dashboard toolbar: use the full available width instead of a narrow vertical stack. */
-@media (min-width: 681px) and (max-width: 1180px) {
-  .market-toolbar {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: end;
-    gap: 10px;
-    width: 100%;
-  }
-  .market-toolbar .symbol-field,
-  .market-toolbar .pair-search-field {
-    grid-column: span 2;
-    min-width: 0;
-  }
-  .market-toolbar .field { min-width: 0; }
-  .market-toolbar > .primary-button { grid-column: 1 / -1; width: 100%; }
-}
-@media (min-width: 681px) and (max-width: 900px) {
-}
-@media (max-width: 680px) {
-}
 
 /* UI polish: keep the mobile/desktop-mode header in one horizontal row. */
 :root{--mint:#20B987}
@@ -640,23 +616,10 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 
 /* Desktop: make the analysis controls and hero use the full available canvas. */
 @media (min-width: 1101px) {
-  .market-toolbar {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: end;
-    gap: 14px;
-    width: 100%;
-  }
-  .market-toolbar > .field,
-  .market-toolbar > .symbol-field { min-width: 0; width: 100%; }
-  .market-toolbar > .symbol-field { grid-column: span 2; }
-  .market-toolbar > #go { width: 100%; min-width: 0; }
   .hero-banner { min-height: 164px; width: 100%; }
   .hero-content { width: 100%; max-width: none; }
   .hero-banner p:not(.eyebrow) { max-width: min(760px, 78%); }
   .hero-decoration { left: 7%; right: auto; opacity: .8; }
-}
-@media (min-width: 1500px) {
 }
 
 /* Asset performance is semantic, not decorative gold. */
@@ -676,144 +639,17 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 
 /* Reliable full-width analysis toolbar across desktop and tablet layouts. */
 .user-mode { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; }
-@media (min-width:701px) and (max-width:1100px) {
-}
-@media (max-width:700px) {
-}
-@media (min-width:1500px) {
-}
 
 /* Dashboard analysis controls: keep all seven controls aligned with no implicit grid tracks. */
-@media (min-width: 1101px) {
-  .market-toolbar {
-    display: grid;
-    grid-template-columns:
-      minmax(90px, 1.05fr)
-      minmax(140px, 1.5fr)
-      repeat(4, minmax(80px, .9fr))
-      minmax(105px, 1.1fr);
-    align-items: end;
-    gap: 10px;
-    width: 100%;
-  }
-  .market-toolbar > .field,
-  .market-toolbar > .symbol-field,
-  .market-toolbar > .pair-search-field {
-    grid-column: auto;
-    min-width: 0;
-    width: 100%;
-  }
-  .market-toolbar > #go { grid-column: auto; width: 100%; min-width: 0; }
-}
-@media (min-width: 701px) and (max-width: 1100px) {
-}
-@media (max-width: 700px) {
-}
 
 /* Market intelligence toolbar: two balanced columns, no reserved/empty grid tracks. */
 html, body { max-width: 100%; overflow-x: clip; }
-@media (max-width: 700px) {
-}
 
 /* Dashboard analysis toolbar: one predictable two-column grid at every breakpoint. */
-.market-toolbar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  align-items: start;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  height: auto;
-  min-height: 0;
-  box-sizing: border-box;
-}
-
-.market-toolbar > * {
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.market-toolbar > .field {
-  display: grid;
-  grid-column: auto;
-  grid-row: auto;
-  align-self: start;
-  gap: 7px;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.market-toolbar .field > input,
-.market-toolbar .field > select,
-.market-toolbar .coin-picker,
-.market-toolbar .coin-picker-trigger {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.market-toolbar .coin-picker-current-copy,
-.market-toolbar .coin-picker-current-copy strong,
-.market-toolbar .coin-picker-current-copy small {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.market-toolbar > #go {
-  grid-column: 1 / -1;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-@media (max-width: 700px) {
-  .market-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    align-items: start;
-  }
-
-  .market-toolbar > .field {
-    grid-column: auto;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .market-toolbar > #go {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-}
 
 
 /* Market intelligence filters: compact phones use a single-column stack. */
 /* Visual placement follows the requested rows without changing DOM/event order. */
-.market-toolbar > .field:has(#exchange) { grid-row: 2; grid-column: 1; }
-.market-toolbar > .field:has(#market) { grid-row: 2; grid-column: 2; }
-.market-toolbar > .field:has(#interval) { grid-row: 3; grid-column: 1; }
-.market-toolbar > .field:has(#strategy) { grid-row: 3; grid-column: 2; }
-.market-toolbar > .field:has(#symbol) { grid-row: 1; grid-column: 1; }
-.market-toolbar > .field:has(#pair-search) { grid-row: 1; grid-column: 2; }
-.market-toolbar > #go { grid-row: 4; grid-column: 1 / -1; }
-
-@media (max-width: 380px) {
-  .market-toolbar {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    align-items: start;
-  }
-  .market-toolbar > .field,
-  .market-toolbar > #go {
-    grid-column: 1 / -1;
-    grid-row: auto;
-    min-width: 0;
-  }
-}
 
 
 /* Final header/sidebar alignment: the drawer control stays at the language's
@@ -903,7 +739,57 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .sidebar .nav-link:focus-visible { outline-offset: -3px; }
 
 /* Pair-loading feedback occupies the toolbar gap, not an extra grid row. */
-.market-toolbar > .symbol-field { position: relative; }
+
+
+/* Market toolbar: page-scoped, fixed two-column row structure. */
+.market-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+}
+.market-toolbar > * { min-width: 0; max-width: 100%; }
+.market-toolbar > .field {
+  display: grid;
+  align-self: start;
+  grid-row: auto;
+  grid-column: auto;
+  min-width: 0;
+  width: 100%;
+  gap: 7px;
+}
+.market-toolbar .field > input,
+.market-toolbar .field > select,
+.market-toolbar .coin-picker,
+.market-toolbar .coin-picker-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.market-toolbar .coin-picker-current-copy,
+.market-toolbar .coin-picker-current-copy strong,
+.market-toolbar .coin-picker-current-copy small {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.market-toolbar > .symbol-field { position: relative; grid-row: 1; grid-column: 1; }
+.market-toolbar > .pair-search-field { grid-row: 1; grid-column: 2; }
+.market-toolbar > .field:has(#exchange) { grid-row: 2; grid-column: 1; }
+.market-toolbar > .field:has(#market) { grid-row: 2; grid-column: 2; }
+.market-toolbar > .field:has(#interval) { grid-row: 3; grid-column: 1; }
+.market-toolbar > .field:has(#strategy) { grid-row: 3; grid-column: 2; }
+.market-toolbar > #go {
+  grid-row: 4;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
 .market-toolbar .pair-picker-status {
   position: absolute;
   inset-inline-start: 0;
