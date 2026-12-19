@@ -906,7 +906,7 @@ html[dir="rtl"] .sidebar .nav-link.active {
 
 
 /* Asset-analysis filter grid: keep the six controls in the requested two-column rows. */
-.asset-analysis-toolbar {
+#asset-analysis-toolbar {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   grid-template-areas:
@@ -919,14 +919,14 @@ html[dir="rtl"] .sidebar .nav-link.active {
   width: 100%;
   min-width: 0;
 }
-.asset-analysis-toolbar > .field { min-width: 0; width: 100%; }
-.asset-analysis-toolbar > .symbol-field { grid-area: symbol !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > .pair-search-field { grid-area: pair-search !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > .exchange-field { grid-area: exchange !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > .market-field { grid-area: market !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > .timeframe-field { grid-area: timeframe !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > .strategy-field { grid-area: strategy !important; grid-row: auto !important; grid-column: auto !important; }
-.asset-analysis-toolbar > #go { grid-area: analyze !important; grid-row: auto !important; grid-column: 1 / -1 !important; width: 100%; min-width: 0; }
+#asset-analysis-toolbar > .field { min-width: 0; width: 100%; }
+#asset-analysis-toolbar > .symbol-field { grid-area: symbol !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > .pair-search-field { grid-area: pair-search !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > .exchange-field { grid-area: exchange !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > .market-field { grid-area: market !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > .timeframe-field { grid-area: timeframe !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > .strategy-field { grid-area: strategy !important; grid-row: auto !important; grid-column: auto !important; }
+#asset-analysis-toolbar > #go { grid-area: analyze !important; grid-row: auto !important; grid-column: 1 / -1 !important; width: 100%; min-width: 0; }
 
 /* Partial confluence ring, colored by the current directional assessment. */
 .confluence-score-ring {

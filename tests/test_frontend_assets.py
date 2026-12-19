@@ -282,7 +282,7 @@ def test_deployed_asset_analysis_grid_and_global_market_default_count():
     analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
     market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
-    assert 'class="market-toolbar panel asset-analysis-toolbar"' in analysis_page
+    assert 'id="asset-analysis-toolbar"' in analysis_page
     assert 'class="field exchange-field"' in analysis_page
     assert 'class="field market-field"' in analysis_page
     assert 'class="field timeframe-field"' in analysis_page
