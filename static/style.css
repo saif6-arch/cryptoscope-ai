@@ -714,3 +714,25 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .six-asset-change.flat,
 .six-asset-change.unavailable { color: #FFFFFF !important; }
 .six-asset-arrow { color: #A6A19A; }
+
+
+/* Reliable full-width analysis toolbar across desktop and tablet layouts. */
+.user-mode { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; cursor:pointer; }
+.market-toolbar { display:grid; width:100%; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:end; gap:12px; }
+.market-toolbar > .field { min-width:0; width:100%; }
+.market-toolbar > .pair-search-field { grid-column:span 1; }
+.market-toolbar > .symbol-field { grid-column:span 2; min-width:0; }
+.market-toolbar > #go { width:100%; min-width:0; }
+@media (min-width:701px) and (max-width:1100px) {
+  .market-toolbar { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .market-toolbar > .symbol-field { grid-column:span 2; }
+}
+@media (max-width:700px) {
+  .market-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .market-toolbar > .pair-search-field,
+  .market-toolbar > .symbol-field { grid-column:span 2; }
+  .market-toolbar > #go { grid-column:span 2; }
+}
+@media (min-width:1500px) {
+  .market-toolbar { grid-template-columns:minmax(150px,1fr) minmax(220px,1.5fr) repeat(4,minmax(130px,1fr)) minmax(150px,1fr); }
+}
