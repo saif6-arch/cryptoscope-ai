@@ -30,12 +30,16 @@ async function loadSignalsPage() {
     exchange: byId("exchange").value
   });
   try {
-    const [analysis, unified] = await Promise.all([
+    const [analysis, evidence] = await Promise.all([
       fetchJson(apiUrl(`/api/analyze?${query}`)),
-      fetchJson(apiUrl(`/api/unified-intelligence?${query}`))
+      fetchJson(apiUrl(`/api/evidence-intelligence?${query}`))
     ]);
-    analysis.confluence = { ...(analysis.confluence || {}), unified };
+    analysis.confluence = { ...(analysis.confluence || {}), ...(evidence.confluence || {}), unified: evidence.unified || {} };
     renderMarketConfluence(analysis);
+    const updated=byId("unified-updated-at");
+    if(updated) updated.textContent=currentLanguage==="ar"
+      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("ar-EG")} · المصدر: ${evidence.source}`
+      : `Updated: ${new Date(evidence.as_of).toLocaleString()} · Source: ${evidence.source}`;
   } catch (error) {
     const status=byId("unified-quality");
     if(status) status.textContent=currentLanguage==="ar"?"بيانات توافق الإشارات غير متاحة حاليًا.":"Signal confluence data is temporarily unavailable.";

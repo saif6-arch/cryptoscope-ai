@@ -733,7 +733,8 @@ async def opportunity_radar(
     if not symbols:
         raise HTTPException(status_code=502, detail="No markets meet the requested liquidity threshold")
 
-    semaphore = asyncio.Semaphore(3)
+    market_by_symbol = {item["symbol"]: item for item in eligible}
+    semaphore = asyncio.Semaphore(5)
 
     async def analyze_symbol(symbol: str):
         async with semaphore:
@@ -757,6 +758,15 @@ async def opportunity_radar(
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
                 strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
                 profiles = list(strategy_analysis["strategies"].values())
+                ticker_data = market_by_symbol.get(symbol, {})
+                price = float(ticker_data.get("price") or indicators.get("price") or 0)
+                ema20, ema50 = indicators.get("ema20"), indicators.get("ema50")
+                rsi14, volume_ratio = indicators.get("rsi14"), indicators.get("volume_ratio")
+                evidence_parts = []
+                if ema20 is not None and ema50 is not None: evidence_parts.append("EMA20 > EMA50" if ema20 > ema50 else "EMA20 < EMA50" if ema20 < ema50 else "EMA20 = EMA50")
+                if rsi14 is not None: evidence_parts.append(f"RSI14 {float(rsi14):.1f}")
+                if volume_ratio is not None: evidence_parts.append(f"Volume {float(volume_ratio):.2f}x")
+                evidence_summary = " · ".join(evidence_parts) or "Technical indicators unavailable"
                 timeframe_profiles = [profile for profile in profiles if profile.get("timeframe_fit")]
                 candidates = [profile for profile in timeframe_profiles if profile.get("status") == "watchlist_candidate"]
                 best_profile = max(
@@ -770,7 +780,12 @@ async def opportunity_radar(
                 }
                 return {
                     "symbol": symbol,
-                    "quote_volume_24h": next((float(item.get("volume") or 0) for item in eligible if item["symbol"] == symbol), None),
+                    "market": market, "interval": interval, "price": price,
+                    "change24h": float(ticker_data.get("change24h") or 0),
+                    "quote_volume_24h": float(ticker_data.get("volume") or 0),
+                    "funding_rate": (derivatives_data or {}).get("fundingRate") if market == "futures" else None,
+                    "evidence_summary": evidence_summary,
+                    "evidence_indicators": {"ema20": ema20, "ema50": ema50, "rsi14": rsi14, "volume_ratio": volume_ratio},
                     "technical_score": intelligence["technical_score"],
                     "technical_bias": intelligence["technical_bias"],
                     "overall_assessment": intelligence["overall_assessment"],
@@ -1149,3 +1164,33 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
         "sources": [name for name, _ in _NEWS_FEEDS],
         "unavailableSources": errors,
     }
+
+
+@app.get("/api/evidence-intelligence", tags=["analysis", "market intelligence"])
+async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
+    """Public evidence snapshot built from the selected venue's current candles."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, interval, market, exchange)
+    try:
+        raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
+        frame = candles_to_frame(raw)
+        indicators = calculate(frame)
+        technical = analyze(indicators, frame, normalized, interval, market)
+        technical["exchange"] = exchange
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    async def optional(coro):
+        try: return await coro
+        except (MarketDataError, HTTPException, KeyError, TypeError, ValueError): return None
+    derivatives_task = optional(derivatives_snapshot(normalized, exchange)) if market == "futures" else asyncio.sleep(0, result=None)
+    derivatives_data, book_data = await asyncio.gather(derivatives_task, optional(order_book(normalized, market, exchange, 20)))
+    unified = build_unified_intelligence(technical, derivatives_data, book_data)
+    return {
+        "symbol": normalized, "exchange": exchange, "market": market, "interval": interval,
+        "as_of": int(time.time() * 1000), "source": f"{exchange.title()} public {market} candles",
+        "indicators": {key: indicators.get(key) for key in ("price", "ema20", "ema50", "ema200", "rsi14", "volume", "volume_ratio")},
+        "confluence": build_confluence(technical, derivatives_data, book_data), "unified": unified,
+        "source_status": {"technical": "available", "derivatives": "available" if derivatives_data else "unavailable",
+          "order_book": "available" if book_data and book_data.get("depthNormalization") in {"price_times_base_quantity", "contract_value"} else "unavailable_or_unverified"},
+    }
+

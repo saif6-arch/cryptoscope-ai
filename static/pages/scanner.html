@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Market Scanner</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261219-platform-semantic-ui2">
+  <link rel="stylesheet" href="/static/style.css?v=20261220-live-market-radar1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261219-platform-semantic-ui2"></script>
+  <script defer src="/static/app.js?v=20261220-live-market-radar1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -151,14 +151,16 @@
             <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
           </div>
           <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
+          <div class="radar-controls" aria-label="Scanner market filters"><label class="field"><span>MARKET</span><select id="scanner-market"><option value="spot" selected>Spot</option><option value="futures">Perpetual futures</option></select></label><label class="field"><span>EXCHANGE</span><select id="scanner-exchange"><option value="okx" selected>OKX</option><option value="binance">Binance</option><option value="bybit">Bybit</option></select></label><label class="field"><span>TIMEFRAME</span><select id="scanner-interval"><option>15m</option><option>1h</option><option selected>4h</option><option>1d</option></select></label></div>
+          <p class="radar-source-note">Source: active USDT markets, public 24h tickers, venue candles and perpetual funding snapshots.</p>
           <p id="scanner-status" class="muted" role="status"></p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>ASSET</th><th>SETUP</th><th>STRATEGY / DIRECTION</th><th>STRATEGY SCORE</th><th>EVIDENCE ALIGNMENT</th></tr>
+                <tr><th>PAIR</th><th>MARKET</th><th>TIMEFRAME</th><th>DIRECTION</th><th>PRICE</th><th>24H CHANGE</th><th>24H VOLUME</th><th>FUNDING</th><th>ALIGNMENT</th><th>TECHNICAL EVIDENCE</th></tr>
               </thead>
               <tbody id="scanner">
-                <tr><td colspan="5" class="muted">Scanner has not run yet.</td></tr>
+                <tr><td colspan="10" class="muted">Scanner has not run yet.</td></tr>
               </tbody>
             </table>
           </div>
