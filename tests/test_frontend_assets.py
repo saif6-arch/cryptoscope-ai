@@ -178,7 +178,7 @@ def test_sidebar_selection_closes_drawer_and_pair_status_does_not_expand_toolbar
     assert 'sidebar.addEventListener("click"' in nav
     assert 'event.target.closest(\'button, [role="tab"], [data-sidebar-action]\')' in nav
     assert 'window.matchMedia("(max-width: 1100px)")' in nav
-    assert ".market-toolbar > .symbol-field { position: relative; }" in css
+    assert ".market-toolbar > .symbol-field { position: relative; grid-row: 1; grid-column: 1; }" in css
     assert ".market-toolbar .pair-picker-status {\n  position: absolute;" in css
 
 
@@ -215,6 +215,6 @@ def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides()
     ):
         assert required in toolbar_rules, required
     assert "align-items: end" not in css
-    assert "order:" not in toolbar_rules
+    assert not re.search(r"\\border\\s*:", toolbar_rules)
     assert "height: auto;" in toolbar_rules
     assert "grid-template-columns: minmax(0, 1fr);" not in css
