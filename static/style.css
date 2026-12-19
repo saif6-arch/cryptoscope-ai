@@ -613,3 +613,63 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
     min-height: 24px !important; max-height: 24px !important;
   }
 }
+
+
+/* Dashboard desktop composition: use the available canvas instead of stacking every module. */
+@media (min-width: 1100px) {
+  .page-content[data-page="dashboard"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(360px, .92fr);
+    align-items: start;
+    column-gap: 18px;
+    row-gap: 8px;
+    width: 100%;
+  }
+  .page-content[data-page="dashboard"] > .hero-banner,
+  .page-content[data-page="dashboard"] > #six-asset-watchlist,
+  .page-content[data-page="dashboard"] > #dashboard-chart {
+    grid-column: 1 / -1;
+  }
+  .page-content[data-page="dashboard"] > .section-block[aria-label="Market overview"] { grid-column: 1; }
+  .page-content[data-page="dashboard"] > #market-regime { grid-column: 2; }
+  .page-content[data-page="dashboard"] > #market-pulse { grid-column: 1; }
+  .page-content[data-page="dashboard"] > #market-news { grid-column: 2; }
+  .page-content[data-page="dashboard"] > #strategy-intelligence { grid-column: 1; }
+  .page-content[data-page="dashboard"] > #trade-plan { grid-column: 2; }
+  .page-content[data-page="dashboard"] > .section-block { min-width: 0; margin-block: 12px; }
+  .page-content[data-page="dashboard"] .metric-grid,
+  .page-content[data-page="dashboard"] .six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page-content[data-page="dashboard"] #market-pulse .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page-content[data-page="dashboard"] #market-regime .market-regime-metrics { grid-template-columns: 1fr; }
+  .page-content[data-page="dashboard"] #market-regime .market-regime-metrics span { min-width: 0; }
+}
+@media (min-width: 1100px) and (max-width: 1350px) {
+  .page-content[data-page="dashboard"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .page-content[data-page="dashboard"] .metric-grid { gap: 8px; }
+  .page-content[data-page="dashboard"] .metric-card { padding: 13px; }
+}
+@media (max-width: 1099px) {
+  .page-content[data-page="dashboard"] { display: block; }
+}
+
+/* Semantic values: neutral is white, gains are green, losses are red. Gold remains decorative. */
+.metric-card h3,
+.metric-card .score-bias.neutral,
+.price-card h3,
+.six-assets-grid strong,
+.strategy-grid strong,
+.market-regime-metrics span,
+.unified-metrics strong,
+.context-strip strong,
+.trade-plan-grid strong,
+.portfolio-metrics strong,
+.portfolio-risk-grid strong { color: #FFFFFF; }
+.market-positive,
+.score-bias.bullish,
+.value-positive,
+.direction-up { color: #20B987 !important; }
+.market-negative,
+.score-bias.bearish,
+.value-negative,
+.direction-down { color: #E34D59 !important; }
+.score-bias.neutral { color: #FFFFFF !important; }
