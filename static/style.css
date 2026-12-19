@@ -787,3 +787,80 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
   .market-toolbar > .symbol-field,
   .market-toolbar > #go { grid-column: 1 / -1; }
 }
+
+/* Market intelligence toolbar: two balanced columns, no reserved/empty grid tracks. */
+html, body { max-width: 100%; overflow-x: clip; }
+.market-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  overflow: clip;
+}
+.market-toolbar > *,
+.market-toolbar .field,
+.market-toolbar .symbol-field,
+.market-toolbar .pair-search-field,
+.market-toolbar .coin-picker,
+.market-toolbar .coin-picker-trigger,
+.market-toolbar .coin-picker-current-copy {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.market-toolbar > .field,
+.market-toolbar > .symbol-field,
+.market-toolbar > .pair-search-field {
+  grid-column: auto;
+  width: 100%;
+  min-width: 0;
+}
+.market-toolbar .field > input,
+.market-toolbar .field > select,
+.market-toolbar .coin-picker,
+.market-toolbar .coin-picker-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.market-toolbar .coin-picker-current-copy,
+.market-toolbar .coin-picker-current-copy strong,
+.market-toolbar .coin-picker-current-copy small {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.market-toolbar #go {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.market-toolbar .field > span,
+.market-toolbar .field > label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .market-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .market-toolbar > *,
+  .market-toolbar > .field,
+  .market-toolbar > .symbol-field,
+  .market-toolbar > .pair-search-field,
+  .market-toolbar #go {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+}
