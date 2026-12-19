@@ -76,6 +76,10 @@ function applyIntelligenceLanguage(lang) {
     portfolio.querySelector("#portfolio-top3-label").textContent = portfolioLabels.top3;
     portfolio.querySelector("#portfolio-move-label").textContent = portfolioLabels.move;
     portfolio.querySelector("#portfolio-risk-note").textContent = portfolioLabels.note;
+    const portfolioStatus = portfolio.querySelector("#portfolio-status");
+    if (portfolioStatus && (!Array.isArray(portfolioHoldings) || !portfolioHoldings.length || /Add your first simulated holding to get started|أضف أول مركز افتراضي للبدء/.test(portfolioStatus.textContent))) {
+      portfolioStatus.textContent = ar ? "أضف أول مركز افتراضي للبدء" : "Add your first simulated holding to get started";
+    }
     portfolio.querySelector(".portfolio-disclaimer").textContent = portfolioLabels.disclaimer;
     renderPortfolio();
   }
@@ -220,13 +224,16 @@ function applyPlatformLanguage(lang) {
     }
   });
   const liveHeaders = document.querySelectorAll("#live-opportunities thead th");
-  const liveAr = ["الزوج", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
-  const liveEn = ["PAIR", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];
+  const liveAr = ["الزوج", "المنصة", "الدخول", "وقف الخسارة", "الهدف", "السعر الحالي", "الحالة"];
+  const liveEn = ["PAIR", "EXCHANGE", "ENTRY", "STOP", "TARGET", "LAST PRICE", "STATUS"];
   liveHeaders.forEach((node, i) => { node.textContent = (ar ? liveAr : liveEn)[i] || node.textContent; });
   const historyHeaders = document.querySelectorAll("#opportunity-history-title + .table-wrap thead th");
   const historyAr = ["الزوج", "تاريخ الإنشاء", "الدخول", "الخروج", "النتيجة"];
   const historyEn = ["PAIR", "CREATED", "ENTRY", "EXIT", "RESULT"];
   historyHeaders.forEach((node, i) => { node.textContent = (ar ? historyAr : historyEn)[i] || node.textContent; });
+  document.querySelectorAll("#live-opportunities thead th, #opportunity-history-title + .table-wrap thead th").forEach(node => {
+    if (node.textContent.trim().toUpperCase() === "STATUS") node.textContent = ar ? "الحالة" : "STATUS";
+  });
   const navLive = document.querySelector('.main-nav[aria-label="Main navigation"] .nav-link[href="#live-opportunities"]');
   if (navLive) navLive.lastChild.textContent = ar ? " فرص التداول المباشرة" : " Live Opportunities";
 }
