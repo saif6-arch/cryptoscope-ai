@@ -351,6 +351,48 @@ async def api_analyze(
 
 
 
+@app.get("/api/multi-timeframe", tags=["analysis", "market intelligence"])
+async def api_multi_timeframe(
+    symbol: str = "BTCUSDT",
+    market: str = "spot",
+    exchange: str = "binance",
+):
+    """Compare 1h, 4h and 1d EMA alignment using the selected venue's public candles."""
+    exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, "1h", market, exchange)
+
+    async def fetch_timeframe(timeframe):
+        if exchange == "binance":
+            raw = await klines(normalized, timeframe, 260, market)
+        else:
+            raw = await klines(normalized, timeframe, 260, market, exchange=exchange)
+        raw = _with_confirmed_candle_close_times(raw, timeframe, exchange)
+        frame = candles_to_frame(raw)
+        now_ms = int(time.time() * 1000)
+        frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+        if len(frame) < 205:
+            raise ValueError("Insufficient completed candles")
+        return classify_timeframe(calculate(frame))
+
+    results = await asyncio.gather(
+        *(fetch_timeframe(timeframe) for timeframe in ("1h", "4h", "1d")),
+        return_exceptions=True,
+    )
+    rows = {
+        timeframe: result if not isinstance(result, Exception) else None
+        for timeframe, result in zip(("1h", "4h", "1d"), results)
+    }
+    summary = summarize_timeframes(rows)
+    summary.update({
+        "symbol": normalized,
+        "market": market,
+        "exchange": exchange,
+        "as_of": int(time.time() * 1000),
+        "source": f"{exchange.title()} public {market} klines",
+    })
+    return summary
+
+
 @app.get("/api/backtest", tags=["backtesting"])
 async def api_backtest(
     symbol: str = "BTCUSDT",
