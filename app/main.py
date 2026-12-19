@@ -46,6 +46,20 @@ def _request_entitlements(cs_session: str | None) -> dict:
         user.get("current_period_end"),
     )
 
+def _require_feature(cs_session: str | None, feature: str) -> dict:
+    """Reject advanced API access unless the authenticated plan includes it."""
+    entitlements = _request_entitlements(cs_session)
+    if not entitlements["features"].get(feature, False):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "feature_not_in_plan",
+                "feature": feature,
+                "plan": entitlements["plan"],
+            },
+        )
+    return entitlements
+
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT_DIR / "static"
@@ -303,9 +317,12 @@ async def api_analyze(
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
     include_context: bool = Query(default=False),
+    cs_session: str | None = Cookie(default=None),
 ):
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
+    if include_context:
+        _require_feature(cs_session, "advanced_signal_context")
     try:
         if exchange == "binance":
             raw = await klines(normalized_symbol, interval, limit, market)
@@ -425,8 +442,10 @@ async def api_backtest(
 async def unified_intelligence(
     symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot",
     exchange: str = "binance", limit: int = Query(default=20, ge=5, le=100),
+    cs_session: str | None = Cookie(default=None),
 ):
     """Combine technical analysis with optional derivatives and verified order-book context."""
+    _require_feature(cs_session, "advanced_signal_context")
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, market, exchange)
     try:
