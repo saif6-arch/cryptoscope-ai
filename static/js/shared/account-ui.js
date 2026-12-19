@@ -117,7 +117,8 @@
   const ACCOUNT_DATA_KEYS = {
     preferences: "cryptoscope-account-preferences",
     alerts: "cryptoscope-smart-alerts",
-    portfolio: "cryptoscope-virtual-portfolio-v1"
+    portfolio: "cryptoscope-virtual-portfolio-v1",
+    watchlist: "cryptoscope-watchlist-v1"
   };
   const lastSavedAccountData = new Map();
   async function saveAccountData(namespace, payload) {
