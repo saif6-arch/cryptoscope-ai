@@ -153,3 +153,31 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     assert "flex-direction: column" not in toolbar_rules
     assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
     assert "@media (max-width: 700px)" in toolbar_rules
+
+
+def test_mobile_navigation_toggle_is_at_logical_header_start_on_every_page():
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        header = re.search(r'<header class="topbar">(.*?)</header>', source, re.S)
+        assert header, page.name
+        markup = header.group(1)
+        toggle = markup.index('id="mobile-nav-toggle"')
+        heading = markup.index('class="topbar-heading"')
+        utilities = markup.index('class="topbar-right"')
+        assert toggle < heading < utilities, page.name
+        assert markup.count('id="mobile-nav-toggle"') == 1, page.name
+
+    css = CSS.read_text(encoding="utf-8")
+    assert "grid-template-columns: auto minmax(0, 1fr) auto !important;" in css
+    assert ".topbar > .mobile-nav-toggle" in css
+    assert "flex-wrap: nowrap !important;" in css
+
+
+def test_sidebar_selection_closes_drawer_and_pair_status_does_not_expand_toolbar_row():
+    nav = (ROOT / "static" / "js" / "shared" / "mobile-nav.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    assert 'sidebar.addEventListener("click"' in nav
+    assert 'event.target.closest(\'button, [role="tab"], [data-sidebar-action]\')' in nav
+    assert 'window.matchMedia("(max-width: 1100px)")' in nav
+    assert ".market-toolbar > .symbol-field { position: relative; }" in css
+    assert ".market-toolbar .pair-picker-status {\n  position: absolute;" in css
