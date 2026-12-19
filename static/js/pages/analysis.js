@@ -702,3 +702,67 @@ async function refreshScanner() {
 }
 
 
+
+
+async function runMultiTimeframeCheck() {
+  const button = byId("mtf-refresh");
+  const root = byId("mtf-results");
+  const status = byId("mtf-status");
+  if (!button || !root || !status) return;
+  const ar = currentLanguage === "ar";
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  const exchange = byId("exchange").value;
+  const market = byId("market").value;
+  button.disabled = true;
+  status.textContent = ar ? "جارٍ مقارنة الأطر الزمنية من بيانات المنصة..." : "Comparing timeframes using venue market data…";
+  try {
+    const query = new URLSearchParams({ symbol, exchange, market });
+    const data = await fetchJson(apiUrl(`/api/multi-timeframe?${query}`));
+    if (symbol !== byId("symbol").value.trim().toUpperCase()
+      || exchange !== byId("exchange").value || market !== byId("market").value) return;
+    root.replaceChildren();
+    const labels = ar
+      ? {Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط",Unknown:"غير محدد",unavailable:"غير متاح",insufficient_data:"بيانات غير كافية"}
+      : {Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Mixed:"Mixed",Unknown:"Unknown",unavailable:"Unavailable",insufficient_data:"Insufficient data"};
+    ["1h", "4h", "1d"].forEach((timeframe) => {
+      const item = data.timeframes?.[timeframe] || {status:"unavailable",direction:"Unknown"};
+      const row = document.createElement("div");
+      row.className = "unified-evidence-item";
+      const title = document.createElement("strong");
+      title.textContent = timeframe;
+      const detail = document.createElement("span");
+      const direction = labels[item.direction] || item.direction || labels.Unknown;
+      const statusLabel = item.status === "available"
+        ? direction
+        : (labels[item.status] || labels.unavailable);
+      const metrics = item.status === "available"
+        ? ` · EMA20 ${format(item.ema20)} · EMA50 ${format(item.ema50)} · EMA200 ${format(item.ema200)}`
+        : "";
+      detail.textContent = statusLabel + metrics;
+      row.append(title, detail);
+      root.append(row);
+    });
+    const alignment = {
+      aligned_bullish: ar ? "توافق صاعد" : "Bullish alignment",
+      aligned_bearish: ar ? "توافق هابط" : "Bearish alignment",
+      conflicted: ar ? "تعارض بين الأطر" : "Conflicting timeframes",
+      neutral: ar ? "محايد" : "Neutral",
+      partial: ar ? "توافق جزئي" : "Partial alignment",
+      unavailable: ar ? "البيانات غير متاحة" : "Data unavailable"
+    }[data.alignment] || data.alignment;
+    status.textContent = ar
+      ? `${alignment} · بيانات متاحة ${data.available_count} من ${data.expected_count} · ${String(data.exchange).toUpperCase()}`
+      : `${alignment} · ${data.available_count} of ${data.expected_count} timeframes available · ${String(data.exchange).toUpperCase()}`;
+  } catch (error) {
+    status.textContent = ar ? "تعذر تحميل مقارنة الأطر الزمنية. حاول مرة أخرى." : "Multi-timeframe data is unavailable. Please retry.";
+    root.replaceChildren();
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = error.message || (ar ? "الخدمة غير متاحة." : "Service unavailable.");
+    root.append(empty);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+byId("mtf-refresh")?.addEventListener("click", runMultiTimeframeCheck);
