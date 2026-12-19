@@ -69,7 +69,7 @@
     ".cs-account-status[data-error=true]{color:#E34D59}",
     ".cs-account-user{display:grid;gap:9px}.cs-account-user strong{color:#fff;overflow-wrap:anywhere}",
     ".cs-account-free{color:#F0D18C;font-size:11px;font-weight:800}",
-    "@media(max-width:600px){.cs-account-card{padding:19px}}"
+    "@media(max-width:600px){.cs-account-card{padding:19px}.cs-plan-catalog-grid{grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%;overflow-x:clip}.cs-plan-catalog-grid>article{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere}}"
   ].join("");
   document.head.append(style);
 
@@ -440,7 +440,8 @@
       catalogNote.textContent = t.planCatalogNote;
       catalogSection.append(catalogTitle, catalogNote);
       const catalogGrid = document.createElement("div");
-      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;min-width:0;max-width:100%;width:100%;overflow-x:hidden";
+      catalogGrid.className = "cs-plan-catalog-grid";
+      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;min-width:0;max-width:100%;width:100%;overflow-x:clip;box-sizing:border-box";
       const catalog = currentPlanCatalog && typeof currentPlanCatalog === "object" ? currentPlanCatalog : {};
       const featureKeys = ["basic_analysis","market_scanner","portfolio_analytics","smart_alerts","backtesting","market_regime","multi_timeframe","advanced_signal_context"];
       const limitKeys = [["watchlist_symbols",t.watchlistPlanLimit],["active_alerts",t.alertsLimit],["portfolio_holdings",t.holdingsLimit],["backtest_candles",t.candlesLimit]];
