@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Live Opportunities</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261219-platform-semantic-ui2">
+  <link rel="stylesheet" href="/static/style.css?v=20261220-live-market-radar1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261219-platform-semantic-ui2"></script>
+  <script defer src="/static/app.js?v=20261220-live-market-radar1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -151,6 +151,8 @@
             <button id="opportunity-scan" class="secondary-button" type="button">Scan for new signals</button>
           </div>
           <p id="opportunity-status" class="muted" role="status">Signals are technical candidates, not guaranteed trades. Open signals are refreshed automatically.</p>
+          <div class="radar-controls" aria-label="Live opportunity market filters"><label class="field"><span>MARKET</span><select id="opportunity-market"><option value="spot" selected>Spot</option><option value="futures">Perpetual futures</option></select></label><label class="field"><span>EXCHANGE</span><select id="opportunity-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select></label><label class="field"><span>TIMEFRAME</span><select id="opportunity-interval"><option>15m</option><option selected>1h</option><option>4h</option><option>1d</option></select></label></div>
+          <p id="opportunity-radar-status" class="muted" role="status" aria-live="polite">Live public market data has not been loaded yet.</p><div class="table-wrap"><table class="radar-table"><thead><tr><th>PAIR</th><th>MARKET</th><th>TIMEFRAME</th><th>DIRECTION</th><th>PRICE</th><th>24H CHANGE</th><th>24H VOLUME</th><th>FUNDING</th><th>TECHNICAL EVIDENCE</th></tr></thead><tbody id="opportunity-radar-list"><tr><td colspan="9" class="muted">No live market snapshot loaded.</td></tr></tbody></table></div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>PAIR</th><th>EXCHANGE</th><th>ENTRY</th><th>STOP</th><th>TARGET</th><th>LAST PRICE</th><th>STATUS</th></tr></thead>

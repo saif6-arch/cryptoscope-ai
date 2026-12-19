@@ -879,3 +879,27 @@ html[dir="rtl"] .sidebar .nav-link.active {
 @media (max-width: 420px) {
   .portfolio-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Live market radar: semantic colors and balanced analysis layout. */
+:root{--market-positive:#22c55e;--market-negative:#ef4444}
+.positive,.bullish,.score-bias.bullish,.six-asset-change.positive,.breadth-row .positive,.positive-fill{color:#22c55e!important}
+.negative,.bearish,.score-bias.bearish,.six-asset-change.negative,.breadth-row .negative,.negative-fill{color:#ef4444!important}
+.confluence-track i.positive-fill,.confluence-grid .positive-fill{background:#22c55e!important}
+.confluence-track i.negative-fill,.confluence-grid .negative-fill{background:#ef4444!important}
+.market-pulse-grid .positive,.breadth-list .positive,.market-regime-metrics .bullish{color:#22c55e!important}
+.market-pulse-grid .negative,.breadth-list .negative,.market-regime-metrics .bearish{color:#ef4444!important}
+.page-content[data-page="analysis"]>.market-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;width:100%;min-width:0}
+.page-content[data-page="analysis"]>#analysis,.page-content[data-page="analysis"]>#trade-plan{grid-column:1/-1;width:100%;min-width:0}
+.page-content[data-page="analysis"] .chart-panel,#chart{width:100%;min-width:0}
+.chart-panel #chart-state{max-width:55%;text-align:end;overflow-wrap:anywhere}
+.radar-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.radar-controls .field{min-width:0}.radar-table td{vertical-align:middle}
+.radar-evidence{min-width:190px;max-width:320px;white-space:normal;line-height:1.5}
+.radar-price{font-variant-numeric:tabular-nums;font-weight:750}
+.radar-change.positive{color:#22c55e!important}.radar-change.negative{color:#ef4444!important}
+.radar-source-note{margin:8px 0;color:var(--muted);font-size:10px}
+#unified-updated-at{margin:8px 0 0;color:var(--muted);font-size:10px}
+@media(max-width:680px){.radar-controls{grid-template-columns:1fr}.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:minmax(0,1fr)}}
+

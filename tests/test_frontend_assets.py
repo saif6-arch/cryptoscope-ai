@@ -252,11 +252,26 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261219-platform-semantic-ui2"
-    module_version = "20261219-platform-semantic-ui2"
+    css_version = "20261220-live-market-radar1"
+    module_version = "20261220-live-market-radar1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert f"/static/style.css?v={css_version}" in source
         assert f"/static/app.js?v={module_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert f"?v={module_version}" in loader
+
+
+def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    scanner = (ROOT / "static" / "pages" / "scanner.html").read_text(encoding="utf-8")
+    opportunities = (ROOT / "static" / "pages" / "opportunities.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '@app.get("/api/evidence-intelligence"' in main
+    for field in ('"price": price', '"change24h":', '"quote_volume_24h":', '"funding_rate":', '"evidence_summary":'):
+        assert field in main
+    assert 'id="scanner-market"' in scanner and 'id="scanner-exchange"' in scanner
+    assert 'id="opportunity-market"' in opportunities and 'id="opportunity-radar-list"' in opportunities
+    assert '/api/evidence-intelligence?' in analysis
+    assert 'cryptoscope-last-analysis-context' in analysis
+

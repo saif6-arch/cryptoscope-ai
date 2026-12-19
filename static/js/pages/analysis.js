@@ -546,9 +546,12 @@ async function analyzeMarket() {
   }
   setLoading(button, true, "Analyze market");
   setStatus(message("Loading market data…"));
+  const chartStateLoading=byId("chart-state");
+  if(chartStateLoading) chartStateLoading.textContent=currentLanguage==="ar"?"جارٍ تحميل بيانات الشموع والرسم البياني…":"Loading candle data and chart…";
   try {
     const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200" });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
@@ -629,105 +632,8 @@ async function analyzeMarket() {
   }
 }
 
-async function refreshScanner() {
-  const button = byId("scan");
-  setLoading(button, true, "Refreshing…");
-  byId("scanner-status").classList.remove("is-error");
-  byId("scanner-status").textContent = currentLanguage === "ar"
-    ? "جارٍ فحص العملات وإشارات الاستراتيجيات..."
-    : "Scanning live markets and strategy setups...";
-  try {
-    const query = new URLSearchParams({
-      interval: byId("interval").value,
-      market: byId("market").value,
-      limit: "12",
-      min_volume: "1000000",
-      exchange: byId("exchange").value
-    });
-    const data = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`));
-    const items = Array.isArray(data.items) ? data.items : [];
-    const body = byId("scanner");
-    body.replaceChildren();
-    items.forEach((item) => {
-      const row = document.createElement("tr");
-      const assetCell = document.createElement("td");
-      const asset = document.createElement("div");
-      asset.className = "scanner-asset";
-      const logoWrap = document.createElement("span");
-      logoWrap.className = "scanner-asset-logo";
-      const logo = document.createElement("img");
-      logo.src = coinLogoUrl(item.symbol);
-      logo.alt = "";
-      logo.loading = "lazy";
-      logo.onerror = () => { logo.style.display = "none"; };
-      logoWrap.append(logo);
-      const label = document.createElement("strong");
-      label.textContent = coinDisplayName(coinBaseSymbol(item.symbol));
-      const pair = document.createElement("small");
-      pair.textContent = item.symbol;
-      const copy = document.createElement("span");
-      copy.className = "scanner-asset-copy";
-      copy.append(label, pair);
-      asset.append(logoWrap, copy);
-      assetCell.append(asset);
-      row.append(assetCell);
-
-      const candidate = item.opportunity_status === "candidate";
-      const status = document.createElement("td");
-      status.textContent = currentLanguage === "ar"
-        ? (candidate ? "مرشح للمراقبة" : "قيد المتابعة")
-        : (candidate ? "Watchlist candidate" : "Watch");
-      status.className = candidate ? "opportunity-candidate" : "opportunity-watch";
-      row.append(status);
-
-      const strategy = document.createElement("td");
-      const strategyNames = currentLanguage === "ar"
-        ? {scalping:"سكالبينج",intraday:"يومي",swing:"سوينج"}
-        : {scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
-      strategy.textContent = `${strategyNames[item.strategy] || item.strategy} · ${item.strategy_direction === "Bullish" ? (currentLanguage === "ar" ? "صاعد" : "Bullish") : item.strategy_direction === "Bearish" ? (currentLanguage === "ar" ? "هابط" : "Bearish") : (currentLanguage === "ar" ? "محايد" : "Neutral")}`;
-      strategy.classList.toggle("bullish", item.strategy_direction === "Bullish");
-      strategy.classList.toggle("bearish", item.strategy_direction === "Bearish");
-      row.append(strategy);
-
-      const score = document.createElement("td");
-      score.textContent = item.strategy_score == null ? "—" : `${item.strategy_score}/100`;
-      row.append(score);
-
-      const alignment = document.createElement("td");
-      alignment.textContent = `${Math.round(item.directional_alignment_percent)}%`;
-      row.append(alignment);
-      body.append(row);
-    });
-    if (!items.length) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-      cell.colSpan = 5;
-      cell.textContent = currentLanguage === "ar"
-        ? "لم تتوفر بيانات كافية من الأسواق حاليًا. حاول التحديث بعد قليل."
-        : "No sufficient live market data is available right now. Try again shortly.";
-      row.append(cell);
-      body.append(row);
-    }
-    const candidates = items.filter(item => item.opportunity_status === "candidate").length;
-    byId("scanner-status").classList.remove("is-error");
-    byId("scanner-status").textContent = currentLanguage === "ar"
-      ? `تم فحص ${data.successful ?? items.length} سوقًا؛ ${candidates} مرشح مستوفٍ لشروط المراقبة، و${data.failed ?? 0} تعذر تحليله. لا توجد ضمانات.`
-      : `${data.successful ?? items.length} markets scanned; ${candidates} watchlist candidates; ${data.failed ?? 0} could not be analyzed. No guarantees.`;
-  } catch (error) {
-    console.warn("Market scanner request failed:", error);
-    const status = byId("scanner-status");
-    status.classList.add("is-error");
-    status.textContent = currentLanguage === "ar"
-      ? "تعذر إكمال الفحص (انتهت مهلة الاتصال أو تعذّر تحميل البيانات). اضغط تحديث الماسح لإعادة المحاولة."
-      : "The scan could not finish (request timed out or data is unavailable). Refresh the scanner to retry.";
-  } finally {
-    setLoading(button, false, "Refresh scanner");
-  }
-}
-
-
-
-
+async function refreshScanner(){const button=byId("scan"),status=byId("scanner-status"),body=byId("scanner");if(!button||!status||!body)return;setLoading(button,true,"Refreshing…");status.classList.remove("is-error");status.textContent=currentLanguage==="ar"?"جارٍ جلب الأسعار والشموع الحقيقية من المنصة…":"Loading live venue tickers and candles…";try{const market=byId("scanner-market")?.value||"futures",exchange=byId("scanner-exchange")?.value||"binance",interval=byId("scanner-interval")?.value||"1h",q=new URLSearchParams({interval,market,limit:"10",min_volume:"1000000",exchange}),data=await fetchJson(apiUrl(`/api/opportunity-radar?${q}`)),items=Array.isArray(data.items)?data.items:[];body.replaceChildren();const ar=currentLanguage==="ar",cell=(row,v,c="")=>{const td=document.createElement("td");td.textContent=v==null?"—":String(v);if(c)td.className=c;row.append(td);};items.forEach(item=>{const row=document.createElement("tr");cell(row,item.symbol);cell(row,market==="spot"?(ar?"فوري":"Spot"):(ar?"عقود دائمة":"Perpetual"));cell(row,interval);const d=item.strategy_direction||item.technical_bias||"Neutral";cell(row,ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[d]||d):d,d==="Bullish"?"bullish":d==="Bearish"?"bearish":"");cell(row,format(item.price),"radar-price");const ch=Number(item.change24h);cell(row,Number.isFinite(ch)?`${ch>0?"+":""}${ch.toFixed(2)}%`:"—",`radar-change ${ch>0?"positive":ch<0?"negative":""}`);const vol=Number(item.quote_volume_24h);cell(row,Number.isFinite(vol)?new Intl.NumberFormat(ar?"ar-EG":"en-US",{notation:"compact",maximumFractionDigits:2}).format(vol):"—");cell(row,item.funding_rate==null?"—":`${(Number(item.funding_rate)*100).toFixed(4)}%`);const al=Number(item.directional_alignment_percent);cell(row,Number.isFinite(al)?`${Math.round(al)}%`:"—");cell(row,item.evidence_summary||"—","radar-evidence");body.append(row);});if(!items.length){const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.textContent=ar?"لم تُرجع المنصة أزواجًا قابلة للتحليل.":"The venue returned no analyzable markets.";row.append(td);body.append(row);}status.textContent=ar?`تم تحليل ${data.successful??items.length} زوجًا · ${exchange.toUpperCase()} · ${market==="spot"?"فوري":"عقود دائمة"} · ${data.failed??0} تعذر تحليلها · مصدر عام مباشر.`:`${data.successful??items.length} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${data.failed??0} failed · Live public venue data.`;}catch(error){console.warn("Market scanner request failed:",error);status.classList.add("is-error");status.textContent=currentLanguage==="ar"?"تعذر تحميل بيانات الماسح؛ انتهت مهلة الطلب أو لم يستجب مصدر البيانات. اضغط تحديث الماسح للمحاولة مجددًا.":"Live scanner data could not be loaded; request timed out or venue did not respond. Refresh to retry.";}finally{setLoading(button,false,"Refresh scanner");}}
+byId("scan")?.addEventListener("click",refreshScanner);["scanner-market","scanner-exchange","scanner-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshScanner));
 async function runMultiTimeframeCheck() {
   const button = byId("mtf-refresh");
   const root = byId("mtf-results");
@@ -792,3 +698,9 @@ async function runMultiTimeframeCheck() {
 }
 
 byId("mtf-refresh")?.addEventListener("click", runMultiTimeframeCheck);
+
+
+async function loadSignalEvidence(){const root=byId("unified-intelligence");if(!root)return;const ar=currentLanguage==="ar",updated=byId("unified-updated-at"),quality=byId("unified-quality");if(quality)quality.textContent=ar?"جارٍ تحميل الأدلة من بيانات السوق…":"Loading evidence from live market data…";try{let saved={};try{saved=JSON.parse(localStorage.getItem("cryptoscope-last-analysis-context")||"{}")||{};}catch{}const symbol=(saved.symbol&&/^[A-Z0-9]{3,20}$/.test(saved.symbol)?saved.symbol:(byId("symbol")?.value||"BTCUSDT")).toUpperCase(),interval=saved.interval||byId("interval")?.value||"1h",market=saved.market||byId("market")?.value||"spot",exchange=saved.exchange||byId("exchange")?.value||"binance",q=new URLSearchParams({symbol,interval,market,exchange}),data=await fetchJson(apiUrl(`/api/evidence-intelligence?${q}`));renderMarketConfluence({confluence:{...(data.confluence||{}),unified:data.unified||{}}});if(updated)updated.textContent=ar?`آخر تحديث: ${new Date(data.as_of).toLocaleString("ar-EG")} · المصدر: ${data.source} · ${symbol} · ${interval}`:`Updated: ${new Date(data.as_of).toLocaleString()} · Source: ${data.source} · ${symbol} · ${interval}`;const v=data.indicators||{},m=byId("unified-method");if(m)m.textContent=ar?`المؤشرات الفعلية: RSI ${v.rsi14==null?"—":Number(v.rsi14).toFixed(1)} · EMA20 ${v.ema20==null?"—":format(v.ema20)} · EMA50 ${v.ema50==null?"—":format(v.ema50)} · نسبة الحجم ${v.volume_ratio==null?"—":Number(v.volume_ratio).toFixed(2)+"x"}. التمويل سياق فقط ولا يدخل التوافق الاتجاهي.`:`Live indicators: RSI ${v.rsi14==null?"—":Number(v.rsi14).toFixed(1)} · EMA20 ${v.ema20==null?"—":format(v.ema20)} · EMA50 ${v.ema50==null?"—":format(v.ema50)} · Volume ratio ${v.volume_ratio==null?"—":Number(v.volume_ratio).toFixed(2)+"x"}. Funding is context only, not a directional vote.`;}catch(error){if(quality){quality.classList.add("is-error");quality.textContent=ar?"بيانات التوافق غير متاحة":"Evidence data unavailable";}if(updated)updated.textContent=ar?"تعذر تحديث الأدلة من مصدر البيانات؛ حاول إعادة التحميل.":`Could not refresh evidence: ${error.message||"request failed"}`;console.warn("Evidence intelligence unavailable:",error);}}
+function restoreSignalAnalysisContext(){if(!byId("unified-intelligence"))return;try{const saved=JSON.parse(localStorage.getItem("cryptoscope-last-analysis-context")||"{}")||{};if(saved.symbol&&/^[A-Z0-9]{3,20}$/.test(saved.symbol)&&byId("symbol")){if(![...byId("symbol").options].some(o=>o.value===saved.symbol)){const op=document.createElement("option");op.value=saved.symbol;op.textContent=saved.symbol;byId("symbol").add(op);}byId("symbol").value=saved.symbol;}["interval","market","exchange"].forEach(k=>{if(saved[k]&&byId(k))byId(k).value=saved[k];});}catch{}loadSignalEvidence();}
+restoreSignalAnalysisContext();["symbol","interval","market","exchange"].forEach(id=>byId(id)?.addEventListener("change",loadSignalEvidence));
+
