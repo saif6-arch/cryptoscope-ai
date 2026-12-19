@@ -269,3 +269,54 @@ def test_free_plan_analysis_omits_paid_market_regime(auth_client, monkeypatch):
     response = auth_client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
     assert response.status_code == 200
     assert "market_regime" not in response.json()
+
+
+
+def test_free_plan_cannot_request_advanced_signal_context(auth_client, monkeypatch):
+    calls = []
+
+    async def unexpected_provider_call(*args, **kwargs):
+        calls.append((args, kwargs))
+        return _paid_feature_test_klines()
+
+    monkeypatch.setattr(main, "klines", unexpected_provider_call)
+    monkeypatch.setattr(main, "derivatives_snapshot", unexpected_provider_call)
+    monkeypatch.setattr(main, "order_book", unexpected_provider_call)
+
+    registered = auth_client.post(
+        "/api/auth/register",
+        json={"email": "free-context@example.com", "password": "correct-horse-battery"},
+        headers=_headers(),
+    )
+    assert registered.status_code == 201
+
+    analyze = auth_client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h", "include_context": "true"},
+    )
+    assert analyze.status_code == 403
+    assert analyze.json()["detail"]["code"] == "feature_not_in_plan"
+    assert analyze.json()["detail"]["feature"] == "advanced_signal_context"
+
+    unified = auth_client.get("/api/unified-intelligence")
+    assert unified.status_code == 403
+    assert unified.json()["detail"]["code"] == "feature_not_in_plan"
+    assert unified.json()["detail"]["feature"] == "advanced_signal_context"
+    assert calls == []
+
+
+def test_anonymous_cannot_request_advanced_signal_context(auth_client, monkeypatch):
+    calls = []
+
+    async def unexpected_provider_call(*args, **kwargs):
+        calls.append((args, kwargs))
+        return _paid_feature_test_klines()
+
+    monkeypatch.setattr(main, "klines", unexpected_provider_call)
+    response = auth_client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h", "include_context": "true"},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "feature_not_in_plan"
+    assert calls == []
