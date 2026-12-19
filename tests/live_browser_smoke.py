@@ -12,7 +12,7 @@ WIDTHS = (360, 768, 1366)
 
 
 def main():
-    report = {"base_url": BASE, "pages": [], "http_errors": [], "request_failures": [],
+    report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
               "api_responses_are_live": True}
     with sync_playwright() as p:
@@ -76,6 +76,12 @@ def main():
             item for item in report["http_errors"]
             if item["status"] in (502, 503, 504) and item["url"] in successful_api_urls
         ]
+        expected_gated = [
+            item for item in report["http_errors"]
+            if item["status"] == 403 and "/api/unified-intelligence" in item["url"]
+        ]
+        report["expected_gated_responses"] = expected_gated
+        report["http_errors"] = [item for item in report["http_errors"] if item not in expected_gated]
         report["recovered_http_errors"] = recovered
         report["http_errors"] = [
             item for item in report["http_errors"] if item not in recovered

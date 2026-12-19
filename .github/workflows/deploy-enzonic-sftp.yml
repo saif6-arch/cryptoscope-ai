@@ -43,6 +43,11 @@ jobs:
             fi
           done
 
+      - name: Stamp exact source commit for runtime diagnostics
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GITHUB_SHA" > app/build_commit.txt
+
       - name: Upload application and static assets to the new server
         env:
           SFTP_HOST: ${{ secrets.SFTP_HOST }}
@@ -82,6 +87,7 @@ jobs:
             -P "$SFTP_PORT" \
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           get app/main.py /tmp/enzonic-verify/main.py
+          get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
           bye
           SFTP_COMMANDS
           echo "Repository entry point:"
@@ -89,4 +95,5 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
-          echo "Verified: remote app/main.py exactly matches this GitHub commit."
+          test "$(cat /tmp/enzonic-verify/build_commit.txt)" = "$GITHUB_SHA"
+          echo "Verified: remote app/main.py and runtime build marker match this GitHub commit."

@@ -59,14 +59,21 @@ jobs:
       - name: Test the configured lon-two Enzonic service without deploying
         if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
-          set +e
-          python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1
-          identity_result=$?
+          set -euo pipefail
+          identity_result=1
+          for attempt in $(seq 1 45); do
+            if python scripts/check_deployed_commit.py --base-url http://lon-two.enzonic.com:25649 --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1; then
+              identity_result=0
+              break
+            fi
+            echo "Waiting for Enzonic to serve the exact pushed commit (attempt $attempt/45)."
+            sleep 3
+          done
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
           if [ "$identity_result" -ne 0 ]; then
             cat test-reports/lon-two-build-identity.json
-            echo "Enzonic is not serving the expected commit; refusing to report live diagnostics as successful."
-            exit "$identity_result"
+            echo "Enzonic did not expose the expected commit after the deployment wait window."
+            exit 1
           fi
           python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30
           result=$?

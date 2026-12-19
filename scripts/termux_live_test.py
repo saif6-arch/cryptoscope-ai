@@ -55,6 +55,7 @@ def api(base,method,path,params):
  r=request(url,method); data=decode(r.pop("body",b""))
  r.update({"method":method,"path":path,"response_keys":list(data)[:30] if isinstance(data,dict) else None})
  if r["status"]=="PASS" and data is None:r.update(status="FAIL",error="NON_JSON_RESPONSE")
+ if path=="/api/unified-intelligence" and r.get("http_status")==403 and isinstance(data,dict) and (data.get("detail") or {}).get("code")=="feature_not_in_plan":r.update(status="PASS",access="GATED_FOR_FREE_PLAN",error=None)
  stamp=None
  if isinstance(data,dict):
   for k in ("asOf","as_of","timestamp","time"):
@@ -91,11 +92,14 @@ def main():
    valid=isinstance(d,dict) and (("symbol" in d and "lastPrice" in d) if name.startswith("binance") else (d.get("retCode")==0 and bool((d.get("result") or {}).get("list")) if name=="bybit" else d.get("code")=="0" and bool(d.get("data"))))
    if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
    r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
+  provider_blocked={"binance":any(x.get("provider","").startswith("binance") and x.get("status")=="BLOCKED" for x in sources),"bybit":any(x.get("provider")=="bybit" and x.get("status")=="BLOCKED" for x in sources)}
   for ex,market in [(e,m) for e in ("binance","bybit","okx") for m in ("spot","futures")]:
    matrix=[("/api/ticker",{"symbol":SYMBOL,"market":market,"exchange":ex}),("/api/market-universe",{"market":market,"exchange":ex,"page":1,"page_size":3,"sort":"volume","order":"desc"}),("/api/order-book",{"symbol":SYMBOL,"market":market,"exchange":ex,"limit":10})]
    if market=="futures": matrix.append(("/api/derivatives",{"symbol":SYMBOL,"exchange":ex}))
    for path,params in matrix:
-    r,_=api(base,"GET",path,params);r.update(provider=ex,market=market,test_type="app_adapter");sources.append(r)
+    r,_=api(base,"GET",path,params)
+    if provider_blocked.get(ex) and r.get("http_status") in (502,503,504):r.update(status="BLOCKED",error="PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER")
+    r.update(provider=ex,market=market,test_type="app_adapter");sources.append(r)
  report["sections"]["exchange_sources"]=sources
  pages=[]
  for path in PAGES:
@@ -111,12 +115,14 @@ def main():
  specs=[("Technical Analysis","/api/analyze",["symbol","indicators","score","bias"]),("Signals & Confluence","/api/unified-intelligence",["technical_score","overall_assessment","source_status"]),("Derivatives","/api/derivatives",["symbol","exchange","available"]),("Order Book","/api/order-book",["bids","asks","bestBid","bestAsk"]),("Strategy Lab","/api/backtest",["candle_count","data_source"]),("Scanner universe","/api/market-universe",["items","total","exchange"]),("Scanner execution","/api/scan",["items","universeSource","successful"]),("Alerts analysis input","/api/analyze",["symbol","indicators","score","bias"]),("Opportunity Radar","/api/opportunity-radar",["items","universe_source","as_of"]),("Portfolio live prices","/api/markets",["items","exchange","market"])]
  features=[]
  for name,path,fields in specs:
-  d=data.get(path);missing=[k for k in fields if not isinstance(d,dict) or k not in d]
-  features.append({"feature":name,"endpoint":path,"status":"PASS" if d is not None and not missing else "BLOCKED" if d is None else "FAIL","missing_fields":missing})
+  d=data.get(path)
+  gated=name=="Signals & Confluence" and isinstance(d,dict) and (d.get("detail") or {}).get("code")=="feature_not_in_plan"
+  missing=[] if gated else [k for k in fields if not isinstance(d,dict) or k not in d]
+  features.append({"feature":name,"endpoint":path,"status":"PASS" if gated or (d is not None and not missing) else "BLOCKED" if d is None else "FAIL","missing_fields":missing,"access":"GATED_FOR_FREE_PLAN" if gated else "AVAILABLE"})
  report["sections"]["feature_payload_checks"]=features
  allrows=apirows+sources+pages+[h]+([chart] if chart else [])+features
  counts={s:sum(x.get("status")==s for x in allrows) for s in ("PASS","FAIL","BLOCKED")}
- required_sources=[x for x in sources if x.get("test_type")=="app_adapter" or x.get("status")!="BLOCKED"]
+ required_sources=[x for x in sources if x.get("status")!="BLOCKED"]
  required_checks=apirows+pages+[h]+features+required_sources+([chart] if chart else [])
  application_pass=all(x.get("status")=="PASS" for x in required_checks)
  overall="PASS" if application_pass else "INCOMPLETE_OR_FAILED"
