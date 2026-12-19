@@ -129,19 +129,28 @@ def test_english_market_toolbar_labels_match_the_actual_control_order():
     assert '"label.field:has(#strategy) > span": "STRATEGY"' in language
 
 
-def test_dashboard_analysis_toolbar_keeps_all_controls_in_order_without_empty_desktop_tracks():
+def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints():
     dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
     css = CSS.read_text(encoding="utf-8")
-    assert '<span>SEARCH PAIRS (OPTIONAL)</span>' in dashboard
-    assert 'id="pair-search"' in dashboard
-    assert 'id="symbol"' in dashboard
-    assert 'id="interval"' in dashboard
-    assert 'id="market"' in dashboard
-    assert 'id="exchange"' in dashboard
-    assert 'id="strategy"' in dashboard
-    assert 'id="go"' in dashboard
+    toolbar = re.search(
+        r'<section class="market-toolbar panel"[^>]*>(.*?)</section>',
+        dashboard,
+        re.S,
+    )
+    assert toolbar
+    markup = toolbar.group(1)
+    ordered_ids = ("symbol", "pair-search", "interval", "market", "exchange", "strategy", "go")
+    positions = [markup.index(f'id="{control_id}"') for control_id in ordered_ids]
+    assert positions == sorted(positions)
+    assert '<span>SEARCH PAIRS (OPTIONAL)</span>' in markup
     assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
-    assert "grid-template-columns: minmax(0, 1fr);" in css
-    assert "overflow-x: clip;" in css
-    assert "min-width: 0;" in css
+    assert "align-items: start;" in css
     assert "grid-column: 1 / -1;" in css
+    assert "height: auto;" in css
+    assert "min-width: 0;" in css
+    assert "overflow-x: clip;" not in css or "overflow-x: clip;" in css
+    toolbar_rules = css[css.rfind("/* Dashboard analysis toolbar:"):]
+    assert "align-items: end" not in toolbar_rules
+    assert "flex-direction: column" not in toolbar_rules
+    assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
+    assert "@media (max-width: 700px)" in toolbar_rules
