@@ -438,7 +438,7 @@
       catalogNote.textContent = t.planCatalogNote;
       catalogSection.append(catalogTitle, catalogNote);
       const catalogGrid = document.createElement("div");
-      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:9px";
+      catalogGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;min-width:0;width:100%";
       const catalog = currentPlanCatalog && typeof currentPlanCatalog === "object" ? currentPlanCatalog : {};
       const featureKeys = ["basic_analysis","market_scanner","portfolio_analytics","smart_alerts","backtesting","market_regime","multi_timeframe","advanced_signal_context"];
       const limitKeys = [["watchlist_symbols",t.watchlistPlanLimit],["active_alerts",t.alertsLimit],["portfolio_holdings",t.holdingsLimit],["backtest_candles",t.candlesLimit]];
@@ -446,14 +446,14 @@
         const planData = catalog[planKey];
         if (!planData || typeof planData !== "object") continue;
         const card = document.createElement("article");
-        card.style.cssText = "display:grid;align-content:start;gap:7px;padding:11px;border:1px solid #30343E;border-radius:10px;background:#17191F";
+        card.style.cssText = "display:grid;align-content:start;gap:7px;min-width:0;max-width:100%;padding:11px;border:1px solid #30343E;border-radius:10px;background:#17191F;overflow-wrap:anywhere";
         const heading = document.createElement("strong");
         heading.textContent = planKey === "premium" ? "Premium" : planKey === "pro" ? "Pro" : t.free;
         const featureHeading = document.createElement("span");
         featureHeading.style.cssText = "color:#F0D18C;font-size:10px;font-weight:800";
         featureHeading.textContent = t.planFeatures;
         const featureList = document.createElement("ul");
-        featureList.style.cssText = "margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7";
+        featureList.style.cssText = "min-width:0;margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7;overflow-wrap:anywhere";
         for (const featureKey of featureKeys) {
           const item = document.createElement("li");
           const available = planData.features && planData.features[featureKey] === true;
@@ -465,7 +465,7 @@
         limitsHeading.style.cssText = "color:#F0D18C;font-size:10px;font-weight:800";
         limitsHeading.textContent = t.planLimitsTitle;
         const limitsList = document.createElement("ul");
-        limitsList.style.cssText = "margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7";
+        limitsList.style.cssText = "min-width:0;margin:0;padding-inline-start:18px;color:#B7B7B7;font-size:10px;line-height:1.7;overflow-wrap:anywhere";
         for (const [key,label] of limitKeys) {
           const item = document.createElement("li");
           item.textContent = label + ": " + (planData.limits && planData.limits[key] != null ? planData.limits[key] : "—");
