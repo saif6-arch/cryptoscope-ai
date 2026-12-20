@@ -62,3 +62,55 @@ jobs:
           path: ${{ runner.temp }}/cryptoscope-ai-source.zip
           if-no-files-found: error
           retention-days: 7
+
+  deploy:
+    name: Deploy to Enzonic e-ai
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check Enzonic deployment token
+        env:
+          ENZONIC_TOKEN: ${{ secrets.ENZONIC_TOKEN }}
+        run: |
+          if [ -z "${ENZONIC_TOKEN:-}" ]; then
+            echo "::error::Add the Enzonic Deploy API token as the GitHub Actions secret ENZONIC_TOKEN."
+            exit 1
+          fi
+
+      - name: Deploy production project
+        id: enzonic
+        uses: enzonic/deploy-action@v1
+        with:
+          token: ${{ secrets.ENZONIC_TOKEN }}
+          project: e-ai
+
+      - name: Verify Enzonic deployment URL
+        env:
+          DEPLOY_URL: ${{ steps.enzonic.outputs.url }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_URL"
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent --show-error --max-time 15 "$DEPLOY_URL/api/health" -o /tmp/enzonic-health.json; then
+              cat /tmp/enzonic-health.json
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Enzonic deployment URL did not pass /api/health."
+          exit 1
+
+      - name: Verify requested production domain
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 18); do
+            if curl --fail --silent --show-error --max-time 15 https://e-ai.enzonic.dev/api/health -o /tmp/e-ai-health.json; then
+              cat /tmp/e-ai-health.json
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::https://e-ai.enzonic.dev is not serving a healthy app. Check the domain assignment and DNS in Enzonic Deploy."
+          exit 1
