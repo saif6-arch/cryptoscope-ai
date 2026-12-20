@@ -186,6 +186,9 @@ async function loadTradingPairs() {
   const currentSymbol = select.value || "BTCUSDT";
   const term = search.value.trim();
   const ar = currentLanguage === "ar";
+  status.dataset.state = "loading";
+  status.dataset.exchange = byId("exchange").value;
+  status.dataset.market = byId("market").value;
   status.textContent = ar ? "جارٍ تحميل أزواج التداول المتاحة…" : "Loading available trading pairs…";
 
   const params = new URLSearchParams({
@@ -197,9 +200,10 @@ async function loadTradingPairs() {
     sort: "volume",
     order: "desc"
   });
+  const requestUrl = apiUrl(`/api/market-universe?${params}`);
 
   try {
-    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    const data = await fetchJson(requestUrl);
     if (requestId !== pairLoadSequence) return;
 
     const items = Array.isArray(data.items) ? data.items : [];
@@ -252,11 +256,27 @@ async function loadTradingPairs() {
     pairPickerExpanded = false;
     renderCoinPicker(options, select.value);
     syncPortfolioPairOptions(options);
+    status.dataset.state = "success";
+    status.dataset.exchange = data.exchange || params.get("exchange");
+    status.dataset.market = params.get("market");
+    status.dataset.pairCount = String(options.length);
     status.textContent = ar
-      ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
-      : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
+      ? `تم تحميل ${options.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
+      : `${options.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
   } catch (error) {
     if (requestId !== pairLoadSequence) return;
+    status.dataset.state = "error";
+    status.dataset.exchange = params.get("exchange");
+    status.dataset.market = params.get("market");
+    status.dataset.errorName = error?.name || "Error";
+    status.dataset.errorMessage = String(error?.message || error || "Unknown error");
+    console.error("Trading pair universe request failed", {
+      url: requestUrl,
+      exchange: params.get("exchange"),
+      market: params.get("market"),
+      errorName: status.dataset.errorName,
+      errorMessage: status.dataset.errorMessage
+    });
     status.textContent = ar ? "تعذر تحميل الأزواج؛ تحقق من الاتصال وحاول مجددًا." : "Could not load pairs. Check the connection and retry.";
   }
 }
