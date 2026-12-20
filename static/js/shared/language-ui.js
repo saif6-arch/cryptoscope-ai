@@ -272,6 +272,10 @@ function applyLanguage(lang) {
   const symbolSelect = byId("symbol");
   if (symbolSelect && typeof renderCoinPicker === "function") renderCoinPicker(pairPickerOptions, symbolSelect.value);
   if (byId("strategy-cards") && typeof renderStrategyAnalysis === "function") renderStrategyAnalysis(latestStrategyAnalysis);
+  if (window.__CRYPTOSCOPE_MARKET_BIAS && typeof updateMarketStatus === "function") updateMarketStatus(window.__CRYPTOSCOPE_MARKET_BIAS);
+  if (byId("price-live-status") && typeof refreshLiveTicker === "function") refreshLiveTicker();
+  if (byId("market-pulse") && typeof loadDashboardMarketPulse === "function") loadDashboardMarketPulse();
+  if (byId("market-news-list") && typeof loadDashboardNews === "function") loadDashboardNews();
 }
 
 
