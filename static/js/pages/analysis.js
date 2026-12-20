@@ -266,7 +266,7 @@ function renderStrategyAnalysis(analysis) {
       const label = document.createElement("span");
       label.textContent = t.score;
       const value = document.createElement("strong");
-      value.textContent = `${item.score}/100`;
+      setLtrText(value, `${item.score}/100`);
       row.append(label, value);
       card.append(row);
 
@@ -300,7 +300,7 @@ function renderStrategyAnalysis(analysis) {
       for (const key of ["trend", "momentum", "volume", "structure", "volatility"]) {
         if (item.components[key] === undefined) continue;
         const li = document.createElement("li");
-        li.textContent = `${t[key]}: ${item.components[key]}/100`;
+        li.replaceChildren(document.createTextNode(`${t[key]}: `), Object.assign(document.createElement("span"), {dir:"ltr",textContent:`${item.components[key]}/100`}));
         ul.append(li);
       }
       card.append(ul);
