@@ -304,6 +304,8 @@ def test_deployed_signal_ring_and_orderbook_directional_colors():
     assert "conic-gradient(" in styles and 'data-bias="Bullish"' in styles and 'data-bias="Bearish"' in styles
     assert "#bid-depth-bar { background: #22c55e" in styles
     assert "#ask-depth-bar { background: #ef4444" in styles
+    assert ".confluence-track i.neutral-fill" in styles and "background:#cbd5e1" in styles
+    assert 'title.classList.toggle("neutral", !["bullish_trend", "bearish_trend"].includes(regime))' in (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
     assert 'depthTrack.dataset.bias = imbalance > 0.02 ? "positive"' in market_intelligence
     assert 'ring.dataset.bias = model.direction || "Neutral"' in analysis
 
