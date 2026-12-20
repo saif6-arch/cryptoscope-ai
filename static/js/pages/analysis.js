@@ -380,6 +380,7 @@ async function refreshLiveTicker() {
 function startLiveMarketRefresh() {
   if (liveTickerTimer) window.clearInterval(liveTickerTimer);
   if (liveAnalysisTimer) window.clearInterval(liveAnalysisTimer);
+  refreshLiveTicker();
   liveAnalysisTimer = window.setInterval(() => { if (!document.hidden) analyzeMarket(); }, 60000);
 }
 
