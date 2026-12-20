@@ -164,7 +164,6 @@ async function expandTradingPairList() {
       option.textContent = item.label;
       nativeSelect.append(option);
     });
-    syncPortfolioPairOptions(pairPickerOptions);
   } catch (error) {
     const status = byId("pair-picker-status");
     if (status) status.textContent = currentLanguage === "ar"
