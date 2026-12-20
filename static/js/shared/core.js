@@ -48,12 +48,24 @@ function setLoading(button, loading, label) {
   button.textContent = loading ? message(label === "Refreshing…" ? "Refreshing…" : "Loading…") : message(label);
 }
 
+function formatIndicatorValue(value) {
+  if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
+  const number = Number(value);
+  const magnitude = Math.abs(number);
+  const digits = magnitude >= 100 ? 2 : magnitude >= 1 ? 3 : 4;
+  return new Intl.NumberFormat(currentLanguage === "ar" ? "ar-EG" : undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+    useGrouping: true
+  }).format(number);
+}
+
 function addDefinitionRow(list, label, value) {
   const row = document.createElement("div");
   const term = document.createElement("dt");
   const detail = document.createElement("dd");
   term.textContent = label;
-  detail.textContent = format(value);
+  detail.textContent = formatIndicatorValue(value);
   row.append(term, detail);
   list.append(row);
 }
