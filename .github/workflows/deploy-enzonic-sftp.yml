@@ -53,7 +53,7 @@ jobs:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          printf '%s\\n' "$EXPECTED_COMMIT" > .cryptoscope-build-commit
+          printf '%s\n' "$EXPECTED_COMMIT" > .cryptoscope-build-commit
           test -f app/main.py
           test -d static/pages
           sshpass -e sftp \
