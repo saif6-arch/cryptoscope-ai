@@ -245,7 +245,8 @@ def test_arabic_market_labels_and_live_opportunity_status_are_complete():
 def test_chart_and_scanner_requests_have_bounded_failure_states():
     core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert "setTimeout(() => controller.abort(), 12000)" in core
+    assert 'url.includes("/api/market-universe") ? 30000 : 12000' in core
+    assert "setTimeout(() => controller.abort(), timeoutMs)" in core
     assert "Candlestick data is unavailable for this pair and timeframe." in analysis
     assert "تعذر إكمال الفحص" in analysis
     assert 'Array.isArray(data.items) ? data.items : []' in analysis
@@ -253,7 +254,7 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     css_version = "20261220-light-theme1"
-    module_version = "20261220-light-theme1"
+    module_version = "20261220-pair-universe1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert f"/static/style.css?v={css_version}" in source
