@@ -165,14 +165,15 @@ function renderPortfolio() {
       identity.append(logoWrap, copy);
       const details = document.createElement("span");
       details.className = "portfolio-asset-details";
-      details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
+      details.replaceChildren(Object.assign(document.createElement("span"), {dir:"ltr",textContent:format(item.quantity)}), document.createTextNode(` · ${ar ? "متوسط الشراء" : "Avg. buy"}: `), Object.assign(document.createElement("span"), {dir:"ltr",textContent:portfolioMoney(item.entryPrice)}));
       asset.append(identity, details);
       const price = document.createElement("div");
       price.className = "portfolio-holding-price";
       const current = document.createElement("strong");
-      current.textContent = item.currentPrice == null ? "—" : portfolioMoney(item.value);
+      setPortfolioLtr(current, item.currentPrice == null ? "—" : portfolioMoney(item.value));
       const pnl = document.createElement("span");
-      pnl.textContent = item.pnl == null ? (ar ? "السعر غير متاح" : "Price unavailable") : `${portfolioMoney(item.pnl)} · ${portfolioPercent(item.pnl / item.cost * 100)}`;
+      if (item.pnl == null) pnl.textContent = ar ? "السعر غير متاح" : "Price unavailable";
+      else setPortfolioLtr(pnl, `${portfolioMoney(item.pnl)} · ${portfolioPercent(item.pnl / item.cost * 100)}`);
       pnl.classList.toggle("portfolio-positive", item.pnl > 0);
       pnl.classList.toggle("portfolio-negative", item.pnl < 0);
       price.append(current, pnl);
@@ -196,7 +197,8 @@ function renderPortfolio() {
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
-  byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
+  if (largest == null) byId("portfolio-largest").textContent = "—";
+  else byId("portfolio-largest").replaceChildren(document.createTextNode(`${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · `), Object.assign(document.createElement("span"), {dir:"ltr",textContent:`${largest.toFixed(1)}%`}));
   setPortfolioLtr(byId("portfolio-top3"), largest == null ? "—" : `${top3.toFixed(1)}%`);
   setPortfolioLtr(byId("portfolio-move"), weightedMove == null ? "—" : portfolioPercent(weightedMove));
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
