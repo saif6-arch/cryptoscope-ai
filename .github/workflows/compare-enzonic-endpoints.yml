@@ -1,4 +1,4 @@
-name: Compare Enzonic live endpoints
+name: Diagnose legacy Enzonic live endpoint
 
 on:
   workflow_dispatch:
@@ -32,8 +32,8 @@ jobs:
               echo "REQUEST_FAILED exit=$rc"
             fi
           }
-          check "TARGET HTTPS DOMAIN (e-ai)" "https://e-ai.enzonic.dev/api/build/version"
-          check "LEGACY HTTPS DOMAIN (diagnostic)" "https://cryptoscope-ai.enzonic.dev/api/build/version"
+          check "LEGACY LIVE HTTPS DOMAIN (primary)" "https://cryptoscope-ai.enzonic.dev/api/build/version"
+          check "NEW DOMAIN (diagnostic only)" "https://e-ai.enzonic.dev/api/build/version"
           check "DIRECT SERVER HTTPS PORT (diagnostic)" "https://lon-two.enzonic.com:25649/api/build/version"
           check "DIRECT SERVER HTTP PORT" "http://lon-two.enzonic.com:25649/api/build/version"
           echo "===== COMPARISON COMPLETE ====="
