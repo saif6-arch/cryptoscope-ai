@@ -366,7 +366,7 @@ let liveTickerInFlight = false;
 function formatMarketTimestamp(timestamp) {
   const date = new Date(Number(timestamp) * 1000);
   if (!Number.isFinite(date.getTime())) return "—";
-  return date.toLocaleTimeString(currentLanguage === "ar" ? "ar-EG" : undefined, {
+  return date.toLocaleTimeString("en-US", {
     hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
 }
@@ -635,8 +635,8 @@ async function analyzeMarket() {
           to: Math.max(300, candleCount + 8),
         });
         byId("chart-state").textContent = currentLanguage === "ar"
-          ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
-          : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
+          ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
+          : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} candles · ${(data.exchange || "binance").toUpperCase()}`;
       } else {
         byId("chart-state").textContent = currentLanguage === "ar"
           ? "بيانات الشموع غير متاحة حاليًا لهذا الزوج والإطار الزمني."
@@ -651,8 +651,8 @@ async function analyzeMarket() {
           renderMarketConfluence(data);
           const updated = byId("unified-updated-at");
           if (updated) updated.textContent = currentLanguage === "ar"
-            ? `آخر تحديث: ${new Date(evidenceData.as_of).toLocaleString("ar-EG")} · المصدر: ${evidenceData.source}`
-            : `Updated: ${new Date(evidenceData.as_of).toLocaleString()} · Source: ${evidenceData.source}`;
+            ? `آخر تحديث: ${new Date(evidenceData.as_of).toLocaleString("en-US")} · المصدر: ${evidenceData.source}`
+            : `Updated: ${new Date(evidenceData.as_of).toLocaleString("en-US")} · Source: ${evidenceData.source}`;
           const v = evidenceData.indicators || {};
           const method = byId("unified-method");
           if (method) method.textContent = currentLanguage === "ar"
