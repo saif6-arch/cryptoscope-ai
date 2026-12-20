@@ -4,7 +4,7 @@ const API_BASE = (window.CRYPTOSCOPE_API_BASE || "").replace(/\/+$/, "");
 const apiUrl = (path) => `${API_BASE}${path}`;
 
 const byId = (id) => document.getElementById(id);
-const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
 let chart;
 let candleSeries;
@@ -53,11 +53,19 @@ function formatIndicatorValue(value) {
   const number = Number(value);
   const magnitude = Math.abs(number);
   const digits = magnitude >= 100 ? 2 : magnitude >= 1 ? 3 : 4;
-  return new Intl.NumberFormat(currentLanguage === "ar" ? "ar-EG" : undefined, {
+  return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: digits,
     useGrouping: true
   }).format(number);
+}
+
+function setLtrText(node, value) {
+  if (!node) return;
+  const span = document.createElement("span");
+  span.dir = "ltr";
+  span.textContent = String(value ?? "");
+  node.replaceChildren(span);
 }
 
 function addDefinitionRow(list, label, value) {
