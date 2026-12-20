@@ -21,6 +21,7 @@ async function loadMarketBreadth() {
         const change = document.createElement("span");
         change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
         change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        change.dir = "ltr"; change.classList.add("numeric-ltr");
         row.append(symbol, change);
         root.append(row);
       });
@@ -28,7 +29,7 @@ async function loadMarketBreadth() {
     renderList("breadth-leaders", data.leaders || []);
     renderList("breadth-laggards", data.laggards || []);
     status.textContent = currentLanguage === "ar"
-      ? `${Number(data.universeSize).toLocaleString("ar-EG")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
+      ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
       : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · 24h venue data`;
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
@@ -58,7 +59,7 @@ async function loadDerivativesAndBook() {
     byId("funding-rate").textContent = Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—";
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     byId("funding-next").textContent = data.nextFundingTime
-      ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString(currentLanguage === "ar" ? "ar-EG" : "en-US")}`
+      ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
       : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable");
     byId("open-interest").textContent = Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—";
     byId("open-interest-unit").textContent = data.openInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units");
@@ -90,6 +91,7 @@ async function loadDerivativesAndBook() {
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
     byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
+    byId("book-imbalance").dir = "ltr"; byId("book-imbalance").classList.add("numeric-ltr");
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;

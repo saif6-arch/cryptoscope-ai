@@ -89,17 +89,17 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
     byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
     byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
-    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
     const total = advancing + declining + Number(data.unchanged || 0);
     byId("market-pulse-summary").textContent = ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
       : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
     const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
-    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString(ar ? "ar-EG" : "en-US", {hour:"2-digit",minute:"2-digit"})}`;
+    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit"})}`;
   } catch (error) {
     byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
     console.warn("Market pulse unavailable:", error);
@@ -134,7 +134,7 @@ function renderDashboardNews(items) {
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
-      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source, date);
     const link = document.createElement("a");
@@ -161,13 +161,14 @@ function renderDashboardNews(items) {
     }
     list.append(card);
   });
-  let showAll = byId("dashboard-news-show-all");
+  let showAll = list.parentElement?.querySelector("#dashboard-news-show-all") || (list.nextElementSibling?.id === "dashboard-news-show-all" ? list.nextElementSibling : null);
   if (!showAll) {
     showAll = document.createElement("button"); showAll.id = "dashboard-news-show-all";
     showAll.type = "button"; showAll.className = "secondary-button"; list.after(showAll);
     showAll.addEventListener("click", () => { dashboardNewsExpanded = !dashboardNewsExpanded; renderDashboardNews(dashboardNewsItems); });
   }
   showAll.hidden = dashboardNewsItems.length <= 6;
+  showAll.setAttribute("aria-expanded", String(dashboardNewsExpanded));
   showAll.textContent = ar ? (dashboardNewsExpanded ? "عرض أقل" : "عرض الكل") : (dashboardNewsExpanded ? "Show less" : "Show all");
 }
 async function loadDashboardNews() {

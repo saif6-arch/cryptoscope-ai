@@ -19,6 +19,7 @@ function renderConfluence(data) {
     : {trend:"Trend", momentum:"Momentum", volume:"Volume", volatility:"Volatility", structure:"Structure"};
   const components = data.score_breakdown?.components || {};
   const grid = byId("confluence-grid");
+  grid.dataset.direction = String(data.bias || "Neutral").toLowerCase();
   grid.replaceChildren();
   Object.entries(labels).forEach(([key, label]) => {
     const value = Math.max(0, Math.min(100, Number(components[key] ?? 50)));
@@ -29,13 +30,13 @@ function renderConfluence(data) {
     const name = document.createElement("span");
     name.textContent = label;
     const score = document.createElement("strong");
-    score.textContent = `${Math.round(value)}/100`;
+    setLtrText(score, `${Math.round(value)}/100`);
     heading.append(name, score);
     const track = document.createElement("div");
     track.className = "confluence-track";
     const fill = document.createElement("i");
     fill.style.width = `${value}%`;
-    fill.className = value >= 60 ? "positive-fill" : value <= 40 ? "negative-fill" : "";
+    fill.className = value >= 55 ? "positive-fill" : value <= 45 ? "negative-fill" : "neutral-fill";
     track.append(fill);
     item.append(heading, track);
     grid.append(item);
@@ -56,6 +57,7 @@ function renderConfluence(data) {
     const strong = document.createElement("strong");
     caption.textContent = label;
     strong.textContent = value;
+    if (/[-+/%\d]/.test(String(value))) { strong.dir = "ltr"; strong.classList.add("numeric-ltr"); }
     cell.append(caption, strong);
     strip.append(cell);
   });
@@ -86,16 +88,16 @@ function renderMarketConfluence(data) {
   const model = data.confluence || {};
   const score = Number(model.score);
   const validScore = Number.isFinite(score);
-  byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : "—";
+  setLtrText(byId("confluence-score"), validScore ? `${Math.round(score)}` : "—");
   byId("confluence-direction").textContent = validScore
     ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
     : (ar ? "في انتظار التحليل" : "Awaiting analysis");
-  byId("confluence-technical").textContent = model.technicalScore == null ? "—" : `${model.technicalScore}/100`;
-  byId("confluence-orderbook").textContent = model.orderBookScore == null ? "—" : `${model.orderBookScore}/100`;
+  setLtrText(byId("confluence-technical"), model.technicalScore == null ? "—" : `${model.technicalScore}/100`);
+  setLtrText(byId("confluence-orderbook"), model.orderBookScore == null ? "—" : `${model.orderBookScore}/100`);
   const funding = model.fundingRate;
-  byId("confluence-funding").textContent = funding == null
+  setLtrText(byId("confluence-funding"), funding == null
     ? "—"
-    : `${(Number(funding) * 100).toFixed(4)}% · ${translateConfluenceTerm(model.fundingContext || "context")}`;
+    : `${(Number(funding) * 100).toFixed(4)}% · ${translateConfluenceTerm(model.fundingContext || "context")}`);
   byId("confluence-coverage").textContent = model.coverage === "multi_factor"
     ? (ar ? "تغطية متعددة العوامل" : "Multi-factor coverage")
     : (ar ? "التحليل الفني فقط" : "Technical only");
@@ -429,6 +431,7 @@ function renderSixAssetCards(items = []) {
     const price = document.createElement("strong");
     price.className = "six-asset-price";
     price.textContent = item ? format(item.price) : "—";
+    price.dir = "ltr"; price.classList.add("numeric-ltr");
 
     const footer = document.createElement("span");
     footer.className = "six-asset-footer";
@@ -438,6 +441,7 @@ function renderSixAssetCards(items = []) {
       const direction = changeValue > 0 ? "positive" : changeValue < 0 ? "negative" : "flat";
       change.className = "six-asset-change " + direction;
       change.textContent = (changeValue > 0 ? "+" : "") + changeValue.toFixed(2) + "%";
+      change.dir = "ltr"; change.classList.add("numeric-ltr");
     } else {
       change.className = "six-asset-change unavailable";
       change.textContent = currentLanguage === "ar" ? "غير متاح" : "Unavailable";
@@ -501,8 +505,13 @@ function renderTradePlan(plan) {
   const labels = ar
     ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
     : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
-  const set = (id,value) => { const node=byId(id); if(node) node.textContent=value; };
-  if (!plan) return;
+  const set = (id,value) => { const node=byId(id); if(node) { node.textContent=value == null ? "" : String(value); const row=node.closest(".trade-plan-grid > div"); if(row) row.hidden = !String(value ?? "").trim(); if(/[-+/%\d]/.test(String(value ?? ""))) { node.dir="ltr"; node.classList.add("numeric-ltr"); } } };
+  if (!plan) {
+    set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal");
+    set("trade-plan-reason", "");
+    ["plan-direction","plan-support","plan-resistance","plan-entry","plan-stop","plan-target-1","plan-target-2","plan-risk-reward"].forEach(id => set(id, ""));
+    return;
+  }
   set("trade-plan-status", plan.status === "no_setup" || plan.status === "insufficient_data" ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || ""));
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
@@ -516,9 +525,10 @@ function renderTradePlan(plan) {
   set("plan-support",plan.support == null ? "" : format(plan.support)); set("plan-resistance",plan.resistance == null ? "" : format(plan.resistance));
   set("plan-entry",plan.entry == null || plan.entry_low == null || plan.entry_high == null ? "" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
   set("plan-stop",plan.stop_loss == null ? "" : format(plan.stop_loss)); set("plan-target-1",plan.take_profit_1 == null ? "" : format(plan.take_profit_1)); set("plan-target-2",plan.take_profit_2 == null ? "" : format(plan.take_profit_2));
-  set("plan-risk-reward",plan.risk_reward_1 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
-  const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
+  const status=byId("trade-plan-status"); if(status) { status.dataset.state=plan.status || "unknown"; status.dir="auto"; }
+  const grid=byId("trade-plan-status")?.closest(".trade-plan-panel")?.querySelector(".trade-plan-grid"); if(grid) grid.dataset.state=plan.status || "unknown";
 }
 
 async function analyzeMarket() {
@@ -583,7 +593,7 @@ async function analyzeMarket() {
         to: Math.max(300, candleCount + 8),
       });
       byId("chart-state").textContent = currentLanguage === "ar"
-        ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
+        ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
         : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
     }
     if (byId("market-confluence-panel")) {

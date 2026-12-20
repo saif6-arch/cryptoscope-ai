@@ -6,7 +6,7 @@ const apiUrl = (path) => `${API_BASE}${path}`;
 const byId = (id) => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
-function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
+function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.classList.add("numeric-ltr"); node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
 let chart;
 let candleSeries;
 let ema20Series;
@@ -51,7 +51,7 @@ function addDefinitionRow(list, label, value) {
   const term = document.createElement("dt");
   const detail = document.createElement("dd");
   term.textContent = label;
-  detail.textContent = format(value);
+  setLtrText(detail, format(value));
   row.append(term, detail);
   list.append(row);
 }
