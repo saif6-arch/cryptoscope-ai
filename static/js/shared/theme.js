@@ -5,7 +5,7 @@
   try{const saved=localStorage.getItem(key);if(valid.has(saved))preference=saved;}catch(_){}
   const resolve=value=>value==="auto"?(media.matches?"dark":"light"):value;
   const apply=(value,persist=true)=>{preference=valid.has(value)?value:"auto";if(persist){try{localStorage.setItem(key,preference);}catch(_){}}
-    const theme=resolve(preference);root.dataset.theme=theme;root.dataset.themePreference=preference;
+    const theme=resolve(preference);root.setAttribute("data-theme",theme);root.setAttribute("data-theme-preference",preference);
     const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==="dark"?"#08090C":"#F4F6FA";
     const select=document.getElementById("theme-mode");if(select)select.value=preference;
     document.dispatchEvent(new CustomEvent("cryptoscope:theme-change",{detail:{theme,preference}}));};
@@ -16,6 +16,6 @@
     labels();select.addEventListener("change",()=>apply(select.value));host.insertBefore(select,host.firstChild);
     new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:["lang"]});}
   apply(preference,false);
-  const changed=()=>{if(preference==="auto")apply("auto",false);};
-  if(media.addEventListener)media.addEventListener("change",changed);else if(media.addListener)media.addListener(changed);
+  const onSystemChange=()=>{if(preference==="auto")apply("auto",false);};
+  if(media.addEventListener)media.addEventListener("change",onSystemChange);else if(media.addListener)media.addListener(onSystemChange);
 })();
