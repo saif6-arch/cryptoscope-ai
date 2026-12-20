@@ -186,12 +186,15 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
             current_close = float(closes.iloc[-1])
             fast_ema = float(closes.ewm(span=profile["trend_fast"], adjust=False).mean().iloc[-1])
             slow_ema = float(closes.ewm(span=profile["trend_slow"], adjust=False).mean().iloc[-1])
-            if current_close > fast_ema > slow_ema:
-                components["trend"] = _clamp(85 + (5 if ema200 is not None and current_close > ema200 else 0))
-            elif current_close < fast_ema < slow_ema:
-                components["trend"] = _clamp(15 - (5 if ema200 is not None and current_close < ema200 else 0))
-            else:
-                components["trend"] = 50.0
+            # Preserve missing-input semantics: candle-derived trend is only
+            # substituted when the source EMA inputs are available.
+            if ema20 is not None and ema50 is not None:
+                if current_close > fast_ema > slow_ema:
+                    components["trend"] = _clamp(85 + (5 if ema200 is not None and current_close > ema200 else 0))
+                elif current_close < fast_ema < slow_ema:
+                    components["trend"] = _clamp(15 - (5 if ema200 is not None and current_close < ema200 else 0))
+                else:
+                    components["trend"] = 50.0
 
             lookback = profile["momentum_lookback"]
             momentum_change = float(closes.pct_change(lookback).iloc[-1]) if len(closes) > lookback else 0.0
@@ -206,7 +209,7 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
                 average_volume = float(volumes.iloc[-profile["volume_lookback"]-1:-1].mean())
                 current_volume = float(volumes.iloc[-1])
                 profile_volume_ratio = current_volume / average_volume if average_volume > 0 else None
-                if profile_volume_ratio is not None:
+                if profile_volume_ratio is not None and volume_ratio is None:
                     components["volume"] = _clamp(50 + (profile_volume_ratio - 1) * 25)
                     volume_ratio = profile_volume_ratio
 
@@ -219,7 +222,10 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
             true_range = true_range.combine((highs - previous_close).abs(), max)
             true_range = true_range.combine((lows - previous_close).abs(), max)
             profile_atr = float(true_range.tail(profile["atr_lookback"]).mean())
-            atr_percent = profile_atr / current_close * 100 if current_close > 0 else None
+            profile_atr_percent = profile_atr / current_close * 100 if current_close > 0 else None
+            # Use the more conservative of the profile window and canonical ATR.
+            if profile_atr_percent is not None:
+                atr_percent = max(atr_percent or 0.0, profile_atr_percent)
             components["volatility"] = (
                 20.0 if atr_percent is not None and atr_percent > profile["max_atr_percent"] else 75.0
             ) if atr_percent is not None else None
