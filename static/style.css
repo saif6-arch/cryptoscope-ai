@@ -1013,7 +1013,6 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #asset-analysis-toolbar > .exchange-field { grid-column: 1 !important; grid-row: 3 !important; }
 #asset-analysis-toolbar > .strategy-field { grid-column: 2 !important; grid-row: 3 !important; }
 #asset-analysis-toolbar > #go {
-  display: block !important;
   grid-column: 1 / -1 !important;
   grid-row: 4 !important;
   width: 100% !important;
