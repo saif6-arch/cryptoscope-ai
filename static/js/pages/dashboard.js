@@ -190,7 +190,7 @@ async function loadDashboardNews() {
   if (button) button.disabled = true;
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
   try {
-    const data = await fetchJson(apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`));
+    const data = await fetchJson(apiUrl(`/api/news?limit=50&lang=${ar ? "ar" : "en"}`));
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
