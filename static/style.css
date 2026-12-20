@@ -991,6 +991,8 @@ html[dir="rtl"] .sidebar .nav-link.active {
 @media(max-width:680px){.topbar{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);align-items:center;gap:9px}.topbar-heading{min-width:0}.topbar-right{min-width:0;max-width:100%;gap:5px}.topbar-right > .theme-mode-select{min-width:88px;min-height:34px;padding-inline:6px;font-size:9px}}
 
 /* Asset analysis uses the same two-column filter layout as the dashboard at every viewport width. */
+#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+
 #asset-analysis-toolbar {
   display: grid !important;
   direction: rtl !important;
