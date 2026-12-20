@@ -236,4 +236,4 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
     for page in pages:
         source = page.read_text(encoding="utf-8")
         assert "20261221-rtl-numeric-market19" in source, page.name
-        assert re.search(r"/static/app\\.js\\?v=20261221-rtl-numeric-market19", source), page.name
+        assert "/static/app.js?v=20261221-rtl-numeric-market19" in source, page.name
