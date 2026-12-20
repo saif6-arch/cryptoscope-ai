@@ -527,7 +527,7 @@ function renderTradePlan(plan) {
   const grid = panel?.querySelector(".trade-plan-grid");
   const reason = byId("trade-plan-reason");
   const disclaimer = byId("trade-plan-disclaimer");
-  const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data";
+  const waiting = !plan || ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase());
   if (grid) grid.hidden = waiting;
   if (reason) reason.hidden = waiting;
   if (disclaimer) disclaimer.hidden = waiting;
