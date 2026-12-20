@@ -9,9 +9,9 @@ permissions:
 jobs:
   compare-endpoints:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
-      - name: Compare public domain and direct server port
+      - name: Compare target domain, legacy domain and direct server
         shell: bash
         run: |
           set -u
@@ -32,7 +32,8 @@ jobs:
               echo "REQUEST_FAILED exit=$rc"
             fi
           }
-          check "PUBLIC HTTPS DOMAIN" "https://cryptoscope-ai.enzonic.dev/api/build/version"
+          check "TARGET HTTPS DOMAIN (e-ai)" "https://e-ai.enzonic.dev/api/build/version"
+          check "LEGACY HTTPS DOMAIN (diagnostic)" "https://cryptoscope-ai.enzonic.dev/api/build/version"
           check "DIRECT SERVER HTTPS PORT (diagnostic)" "https://lon-two.enzonic.com:25649/api/build/version"
           check "DIRECT SERVER HTTP PORT" "http://lon-two.enzonic.com:25649/api/build/version"
           echo "===== COMPARISON COMPLETE ====="
