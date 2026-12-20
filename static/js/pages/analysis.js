@@ -39,7 +39,7 @@ function renderConfluence(data) {
     track.className = "confluence-track";
     const fill = document.createElement("i");
     fill.style.width = `${value}%`;
-    fill.className = value >= 60 ? "positive-fill" : value <= 40 ? "negative-fill" : "";
+    fill.className = value > 55 ? "positive-fill" : value < 45 ? "negative-fill" : "neutral-fill";
     track.append(fill);
     item.append(heading, track);
     grid.append(item);
@@ -298,7 +298,21 @@ function renderStrategyAnalysis(analysis) {
         "Volatility is unavailable or above the profile threshold.": "بيانات التذبذب غير متاحة أو أن مستوى التذبذب أعلى من الحد المقبول لهذه الاستراتيجية.",
         "Valid price is unavailable.": "سعر صالح للتحليل غير متاح حاليًا.",
         "Leverage and liquidation risk are not modeled.": "مخاطر الرافعة المالية والتصفية غير محسوبة في هذا التقييم.",
-        "High observed ATR volatility.": "التذبذب المقاس بمؤشر ATR مرتفع."
+        "High observed ATR volatility.": "التذبذب المقاس بمؤشر ATR مرتفع.",
+        "Short-term trend is aligned bullish.": "الاتجاه قصير المدى متوافق مع الصعود.",
+        "Short-term trend is aligned bearish.": "الاتجاه قصير المدى متوافق مع الهبوط.",
+        "Price is above the long-term EMA200.": "السعر أعلى المتوسط المتحرك طويل المدى EMA200.",
+        "Price is below the long-term EMA200.": "السعر أدنى المتوسط المتحرك طويل المدى EMA200.",
+        "RSI confirms bullish momentum.": "يؤكد مؤشر RSI زخمًا صعوديًا.",
+        "RSI confirms bearish momentum.": "يؤكد مؤشر RSI زخمًا هبوطيًا.",
+        "MACD confirms bullish momentum.": "يؤكد مؤشر MACD زخمًا صعوديًا.",
+        "MACD confirms bearish momentum.": "يؤكد مؤشر MACD زخمًا هبوطيًا.",
+        "Volume confirms the move.": "يدعم حجم التداول الحركة الحالية.",
+        "Volume confirmation is weak.": "تأكيد حجم التداول ضعيف.",
+        "Price is near recent support.": "السعر قريب من مستوى الدعم الأخير.",
+        "Price is near recent resistance.": "السعر قريب من مستوى المقاومة الأخير.",
+        "Price is above the recent range midpoint.": "السعر أعلى منتصف النطاق السعري الأخير.",
+        "Price is below the recent range midpoint.": "السعر أدنى منتصف النطاق السعري الأخير."
       };
       if (exact[String(value)]) return exact[String(value)];
       const directional = String(value).match(/^Directional evidence is incomplete: (.+)\\.$/);
@@ -358,45 +372,21 @@ function formatMarketTimestamp(timestamp) {
 }
 
 async function refreshLiveTicker() {
-  if (liveTickerInFlight || document.hidden) return;
-  liveTickerInFlight = true;
-  const symbol = byId("symbol").value.trim().toUpperCase();
-  const exchange = byId("exchange").value;
-  const market = byId("market").value;
-  try {
-    const query = new URLSearchParams({ symbol, exchange, market });
-    const data = await fetchJson(apiUrl(`/api/ticker?${query}`));
-    if (data.symbol !== byId("symbol").value.trim().toUpperCase()
-      || data.exchange !== byId("exchange").value
-      || data.market !== byId("market").value) return;
-    byId("price").textContent = format(data.price);
-    byId("pair").textContent = data.symbol;
-    const stamp = formatMarketTimestamp(data.asOf);
-    const status = byId("price-live-status");
-    if (status) status.textContent = currentLanguage === "ar"
-      ? `مباشر · ${data.source.toUpperCase()} · آخر تحديث ${stamp}`
-      : `LIVE · ${data.source.toUpperCase()} · Updated ${stamp}`;
-    byId("price").classList.remove("price-unavailable");
-  } catch (error) {
-    byId("price").textContent = "—";
-    byId("price").classList.add("price-unavailable");
-    const status = byId("price-live-status");
-    if (status) status.textContent = currentLanguage === "ar"
-      ? "السعر المباشر غير متاح — أعد المحاولة"
-      : "Live price unavailable — retrying";
-  } finally {
-    liveTickerInFlight = false;
-  }
+  // The analysis response is the canonical price/candle snapshot. Do not overwrite
+  // its last-candle close with a separately-timed ticker response.
+  const status = byId("price-live-status");
+  if (status) status.textContent = currentLanguage === "ar"
+    ? "السعر المعروض مأخوذ من آخر شمعة في التحليل"
+    : "Displayed price uses the latest analysis candle";
+
 }
 
 function startLiveMarketRefresh() {
-  if (liveTickerTimer) window.clearInterval(liveTickerTimer);
   if (liveAnalysisTimer) window.clearInterval(liveAnalysisTimer);
-  refreshLiveTicker();
-  liveTickerTimer = window.setInterval(refreshLiveTicker, 5000);
   liveAnalysisTimer = window.setInterval(() => {
     if (!document.hidden) analyzeMarket();
   }, 60000);
+
 }
 
 document.addEventListener("visibilitychange", () => {
