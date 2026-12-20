@@ -1,6 +1,6 @@
 function backtestDate(value) {
   const date = new Date(Number(value));
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : "—";
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("en-US") : "—";
 }
 
 function renderBacktestResult(data) {
@@ -29,6 +29,8 @@ function renderBacktestResult(data) {
     caption.textContent = label;
     const strong = document.createElement("h3");
     strong.textContent = value;
+    strong.dir = "ltr";
+    strong.style.unicodeBidi = "isolate";
     card.append(caption, strong);
     root.append(card);
   });
@@ -45,6 +47,7 @@ function renderBacktestResult(data) {
     values.forEach(value => {
       const cell = document.createElement("td");
       cell.textContent = value;
+      if (/[0-9%+\-/]/.test(value)) { cell.dir = "ltr"; cell.style.unicodeBidi = "isolate"; }
       row.append(cell);
     });
     tbody.append(row);
