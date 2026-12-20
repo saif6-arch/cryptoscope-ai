@@ -387,10 +387,12 @@ async def market_instruments(
         info_path = "/fapi/v1/exchangeInfo" if futures else "/api/v3/exchangeInfo"
         ticker_path = "/fapi/v1/ticker/24hr" if futures else "/api/v3/ticker/24hr"
 
-        info, prices = await asyncio.gather(
-            _get(info_path, {}, market, stale_if_error=True),
-            _get(ticker_path, {}, market, stale_if_error=True),
-        )
+        info = await _get(info_path, {}, market, stale_if_error=True)
+        try:
+            prices = await _get(ticker_path, {}, market, stale_if_error=True)
+        except MarketDataError:
+            # Pair discovery must remain available even when the 24h ticker feed is down.
+            prices = []
 
         for item in info.get("symbols", []):
             if (
@@ -445,15 +447,18 @@ async def market_instruments(
                 break
             cursor = next_cursor
 
-        data = await _get(
-            "/v5/market/tickers",
-            {"category": category},
-            market,
-            exchange="bybit",
-            stale_if_error=True,
-        )
+        try:
+            data = await _get(
+                "/v5/market/tickers",
+                {"category": category},
+                market,
+                exchange="bybit",
+                stale_if_error=True,
+            )
+        except MarketDataError:
+            data = None
         if not isinstance(data, dict) or data.get("retCode") != 0:
-            raise MarketDataError("Invalid Bybit tickers response")
+            data = {"result": {"list": []}}
 
         tickers = {
             item["symbol"]: item
@@ -488,15 +493,18 @@ async def market_instruments(
                 symbol = inst_id.replace("-USDT-SWAP", "").replace("-USDT", "") + "USDT"
                 instruments[symbol] = item
 
-        data = await _get(
-            "/api/v5/market/tickers",
-            {"instType": inst_type},
-            market,
-            exchange="okx",
-            stale_if_error=True,
-        )
+        try:
+            data = await _get(
+                "/api/v5/market/tickers",
+                {"instType": inst_type},
+                market,
+                exchange="okx",
+                stale_if_error=True,
+            )
+        except MarketDataError:
+            data = None
         if not isinstance(data, dict) or data.get("code") != "0":
-            raise MarketDataError("Invalid OKX tickers response")
+            data = {"data": []}
 
         for item in data.get("data", []):
             inst_id = item.get("instId", "")
@@ -509,6 +517,15 @@ async def market_instruments(
     for symbol, instrument in instruments.items():
         item = tickers.get(symbol)
         if not item:
+            # Preserve the tradable pair in the selector; price metrics can refresh later.
+            results.append({
+                "symbol": symbol,
+                "baseAsset": symbol[:-4],
+                "price": 0.0,
+                "change24h": 0.0,
+                "volume": 0.0,
+                "tickerAvailable": False,
+            })
             continue
 
         try:
@@ -542,6 +559,7 @@ async def market_instruments(
                 "price": last,
                 "change24h": change,
                 "volume": volume,
+                "tickerAvailable": True,
             })
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue
