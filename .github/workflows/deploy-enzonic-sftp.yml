@@ -50,8 +50,10 @@ jobs:
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
+          printf '%s\\n' "$EXPECTED_COMMIT" > .cryptoscope-build-commit
           test -f app/main.py
           test -d static/pages
           sshpass -e sftp \
@@ -65,6 +67,7 @@ jobs:
           put -r app
           put -r static
           put requirements.txt
+          put .cryptoscope-build-commit
           bye
           SFTP_COMMANDS
 
@@ -84,6 +87,7 @@ jobs:
             -P "$SFTP_PORT" \
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           get app/main.py /tmp/enzonic-verify/main.py
+          get .cryptoscope-build-commit /tmp/enzonic-verify/.cryptoscope-build-commit
           bye
           SFTP_COMMANDS
           echo "Repository entry point:"
@@ -91,7 +95,8 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
-          echo "Verified: remote app/main.py exactly matches this GitHub commit."
+          cmp -s .cryptoscope-build-commit /tmp/enzonic-verify/.cryptoscope-build-commit
+          echo "Verified: remote app/main.py and build marker match this GitHub commit."
 
       - name: Check legacy live site after upload
         env:
