@@ -3,7 +3,7 @@ async function loadDashboardSnapshot() {
   if (!symbol || !byId("overview")) return;
   const query = new URLSearchParams({
     symbol, interval: byId("interval").value, market: byId("market").value,
-    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200"
+    exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500"
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
@@ -115,7 +115,27 @@ let dashboardNewsItems = [];
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
-  dashboardNewsItems = Array.isArray(items) ? items : [];
+  const seenUrls = new Set();
+  const seenTitles = new Set();
+  dashboardNewsItems = (Array.isArray(items) ? items : []).filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    const url = String(item.url || "").trim();
+    const normalizedUrl = url ? (() => {
+      try {
+        const parsed = new URL(url);
+        parsed.hash = "";
+        ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "source"].forEach(key => parsed.searchParams.delete(key));
+        return parsed.toString().replace(/\/$/, "").toLowerCase();
+      } catch { return url.toLowerCase().replace(/\/$/, ""); }
+    })() : "";
+    const title = String(item.title || item.titleAr || "")
+      .normalize("NFKC").toLowerCase().replace(/[\u064B-\u065F\u0670]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if ((normalizedUrl && seenUrls.has(normalizedUrl)) || (title && seenTitles.has(title))) return false;
+    if (normalizedUrl) seenUrls.add(normalizedUrl);
+    if (title) seenTitles.add(title);
+    return true;
+  });
   list.replaceChildren();
   const ar = currentLanguage === "ar";
   dashboardNewsItems.forEach((item) => {
