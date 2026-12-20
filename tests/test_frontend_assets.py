@@ -288,7 +288,7 @@ def test_deployed_asset_analysis_grid_and_global_market_default_count():
     assert 'class="field timeframe-field"' in analysis_page
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in styles
     assert '"exchange market"' in styles and '"timeframe strategy"' in styles
-    assert "items.slice(0, 20)" in market and "available <= 20" in market
+    assert "items.slice(0, 25)" in market and "available <= 25" in market
 
 
 def test_deployed_signal_ring_and_orderbook_directional_colors():
