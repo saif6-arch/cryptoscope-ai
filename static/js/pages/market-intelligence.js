@@ -5,11 +5,11 @@ async function loadMarketBreadth() {
   const query = new URLSearchParams({ market: byId("market").value, exchange: byId("exchange").value });
   try {
     const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`));
-    byId("breadth-advancing").textContent = format(data.advancing);
-    byId("breadth-declining").textContent = format(data.declining);
+    setLtrText(byId("breadth-advancing"), format(data.advancing));
+    setLtrText(byId("breadth-declining"), format(data.declining));
     setLtrText(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
     byId("breadth-average").className = Number(data.averageChange24h) > 0 ? "positive numeric-ltr" : Number(data.averageChange24h) < 0 ? "negative numeric-ltr" : "neutral numeric-ltr";
-    byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
+    setLtrText(byId("breadth-volume"), globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0)));
     const renderList = (id, rows) => {
       const root = byId(id);
       root.replaceChildren();
@@ -21,6 +21,7 @@ async function loadMarketBreadth() {
         const change = document.createElement("span");
         change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
         change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        change.dir = "ltr"; change.classList.add("numeric-ltr");
         change.dir = "ltr"; change.classList.add("numeric-ltr");
         row.append(symbol, change);
         root.append(row);
@@ -61,12 +62,12 @@ async function loadDerivativesAndBook() {
     byId("funding-next").textContent = data.nextFundingTime
       ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
       : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable");
-    byId("open-interest").textContent = Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—";
+    setLtrText(byId("open-interest"), Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—");
     byId("open-interest-unit").textContent = data.openInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units");
-    byId("mark-price").textContent = data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice);
-    byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
+    setLtrText(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
+    setLtrText(byId("index-price"), data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
-      : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
+      : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`);
     derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
@@ -84,9 +85,16 @@ async function loadDerivativesAndBook() {
   try {
     const data = await fetchJson(apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`));
     if (requestId !== derivativesRequestSequence) return;
-    byId("book-spread").textContent = `${ar ? "الفارق" : "Spread"}: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`;
-    byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
-    byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
+    const setLabelValue = (node, label, value) => {
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const numeric = document.createElement("b");
+      setLtrText(numeric, value);
+      node.replaceChildren(caption, numeric);
+    };
+    setLabelValue(byId("book-spread"), ar ? "الفارق: " : "Spread: ", `${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`);
+    setLabelValue(byId("bid-depth"), ar ? "عمق الشراء: " : "Bid depth: ", globalVolumeFormat.format(data.bidDepthQuote));
+    setLabelValue(byId("ask-depth"), ar ? "عمق البيع: " : "Ask depth: ", globalVolumeFormat.format(data.askDepthQuote));
     const imbalance = Number(data.imbalance || 0);
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";

@@ -220,3 +220,20 @@ def test_numeric_formatting_uses_latin_digits_and_asset_sensitive_precision():
     assert "maximumFractionDigits = reference >= 1000 ? 2 : reference >= 1 ? 3 : 4" in core
     assert 'toLocaleString("en-US")} candles' in analysis
     assert "unicode-bidi: isolate" in styles
+
+
+def test_dashboard_and_analysis_price_use_the_same_latest_candle_close():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "data.candles?.[data.candles.length - 1]?.close" in dashboard
+    assert "data.candles?.[data.candles.length - 1]?.close" in analysis
+    assert 'setLtrText(node, value ?? "—")' in dashboard
+    assert "candleSeries.setData(data.candles)" in analysis
+
+
+def test_all_application_pages_use_the_same_fresh_asset_version():
+    pages = [INDEX, *PAGES]
+    for page in pages:
+        source = page.read_text(encoding="utf-8")
+        assert "20261221-rtl-numeric-market19" in source, page.name
+        assert re.search(r"/static/app\\.js\\?v=20261221-rtl-numeric-market19", source), page.name

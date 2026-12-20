@@ -7,12 +7,14 @@ async function loadDashboardSnapshot() {
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    const latestCandleClose = Number(data.candles?.[data.candles.length - 1]?.close);
+    if (Number.isFinite(latestCandleClose)) data.indicators.price = latestCandleClose;
     const values = {
       pair: data.symbol, price: format(data.indicators.price),
       score: `${data.score}/100`, bias: translated(data.bias),
       risk: translated(data.risk), explain: data.explanation
     };
-    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
+    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) { if(id === "price") setLtrText(node, value ?? "—"); else node.textContent=value??"—"; } });
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);

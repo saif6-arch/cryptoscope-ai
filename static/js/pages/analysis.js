@@ -56,7 +56,8 @@ function renderConfluence(data) {
     const caption = document.createElement("span");
     const strong = document.createElement("strong");
     caption.textContent = label;
-    setLtrText(strong, value);
+    strong.textContent = value;
+    if (/[-+/%\\d]/.test(String(value))) setLtrText(strong, value);
     cell.append(caption, strong);
     strip.append(cell);
   });
@@ -445,7 +446,7 @@ function renderSixAssetCards(items = []) {
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
-    price.textContent = item ? format(item.price) : "—";
+    setLtrText(price, item ? format(item.price) : "—");
     price.dir = "ltr"; price.classList.add("numeric-ltr");
 
     const footer = document.createElement("span");
@@ -578,10 +579,10 @@ async function analyzeMarket() {
 
     const levels = byId("levels");
     levels.replaceChildren();
-    addDefinitionRow(levels, translated("Support"), data.support);
-    addDefinitionRow(levels, translated("Resistance"), data.resistance);
-    addDefinitionRow(levels, translated("Upside reference"), data.scenarios.upside_reference);
-    addDefinitionRow(levels, translated("Downside reference"), data.scenarios.downside_reference);
+    addDefinitionRow(levels, translated("Support"), data.support, data.indicators.price);
+    addDefinitionRow(levels, translated("Resistance"), data.resistance, data.indicators.price);
+    addDefinitionRow(levels, translated("Upside reference"), data.scenarios.upside_reference, data.indicators.price);
+    addDefinitionRow(levels, translated("Downside reference"), data.scenarios.downside_reference, data.indicators.price);
 
     renderConfluence(data);
 
