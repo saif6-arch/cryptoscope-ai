@@ -253,6 +253,7 @@ function renderMarketRegime(data) {
     title.textContent = labels[regime] || labels.insufficient_data;
     title.classList.toggle("bullish", regime === "bullish_trend");
     title.classList.toggle("bearish", regime === "bearish_trend");
+    title.classList.toggle("neutral", !["bullish_trend", "bearish_trend"].includes(regime));
   }
   if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
   if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
