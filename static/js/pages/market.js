@@ -306,7 +306,7 @@ byId("symbol")?.addEventListener("change", () => {
   else if (byId("unified-intelligence")) loadSignalsPage();
 });
 
-const globalVolumeFormat = new Intl.NumberFormat(undefined, {
+const globalVolumeFormat = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 2
 });
@@ -400,7 +400,7 @@ function renderGlobalMarketRows(items) {
     return '<tr class="global-market-row" data-symbol="' + safeSymbol + '" tabindex="0" role="button">' +
       '<td><div class="global-market-asset"><span class="asset-mark"><span class="asset-fallback">' + safeBase.slice(0, 2) + '</span><img src="' + logo + '" alt="" loading="lazy" onerror="this.style.display=&quot;none&quot;"></span>' +
       '<span class="asset-details"><strong>' + safeName + '</strong><span class="muted">' + safeBase + ' / ' + safeQuote + '</span></span></div></td>' +
-      '<td data-label="' + (ar ? "السعر" : "Price") + '">' + priceText + '</td><td data-label="' + (ar ? "تغير 24س" : "24h change") + '" class="' + changeClass + '">' + changeText + '</td><td data-label="' + (ar ? "حجم 24س" : "24h volume") + '">' + volumeText + '</td></tr>';
+      '<td data-label="' + (ar ? "السعر" : "Price") + '"><span dir="ltr" class="numeric-ltr">' + priceText + '</span></td><td data-label="' + (ar ? "تغير 24س" : "24h change") + '" class="' + changeClass + '"><span dir="ltr" class="numeric-ltr">' + changeText + '</span></td><td data-label="' + (ar ? "حجم 24س" : "24h volume") + '"><span dir="ltr" class="numeric-ltr">' + volumeText + '</span></td></tr>';
   }).join("");
 }
 
@@ -447,8 +447,8 @@ async function loadGlobalMarket() {
     updateGlobalMarketMoreButton();
 
     status.textContent = ar
-      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("ar-EG")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
-      : `${Number(data.total || 0).toLocaleString()} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
+      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
+      : `${Number(data.total || 0).toLocaleString("en-US")} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
 
     byId("global-market-page").textContent = ar
       ? `صفحة ${globalMarketPage} من ${globalMarketPages}`

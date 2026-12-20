@@ -4,8 +4,34 @@ const API_BASE = (window.CRYPTOSCOPE_API_BASE || "").replace(/\/+$/, "");
 const apiUrl = (path) => `${API_BASE}${path}`;
 
 const byId = (id) => document.getElementById(id);
-const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
+function formatIndicator(value, assetPrice) {
+  const number = Number(value);
+  if (value == null || !Number.isFinite(number)) return "—";
+  const reference = Math.abs(Number(assetPrice));
+  const maximumFractionDigits = reference >= 1000 ? 2 : reference >= 1 ? 3 : 4;
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits }).format(number);
+}
+function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.classList.add("numeric-ltr"); node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
+function setMixedText(node, value) {
+  if (!node) return;
+  const source = String(value ?? "");
+  const pattern = /[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:%|\/\d+|[A-Za-z]{1,4})?/g;
+  node.replaceChildren();
+  let cursor = 0, match;
+  while ((match = pattern.exec(source)) !== null) {
+    if (match.index > cursor) node.append(document.createTextNode(source.slice(cursor, match.index)));
+    const number = document.createElement("span");
+    number.className = "numeric-ltr";
+    number.dir = "ltr";
+    number.textContent = match[0];
+    node.append(number);
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < source.length) node.append(document.createTextNode(source.slice(cursor)));
+  node.dir = "auto";
+}
 let chart;
 let candleSeries;
 let ema20Series;
@@ -45,12 +71,12 @@ function setLoading(button, loading, label) {
   button.textContent = loading ? message(label === "Refreshing…" ? "Refreshing…" : "Loading…") : message(label);
 }
 
-function addDefinitionRow(list, label, value) {
+function addDefinitionRow(list, label, value, referencePrice) {
   const row = document.createElement("div");
   const term = document.createElement("dt");
   const detail = document.createElement("dd");
   term.textContent = label;
-  detail.textContent = format(value);
+  setLtrText(detail, formatIndicator(value, referencePrice));
   row.append(term, detail);
   list.append(row);
 }

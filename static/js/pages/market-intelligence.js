@@ -5,11 +5,11 @@ async function loadMarketBreadth() {
   const query = new URLSearchParams({ market: byId("market").value, exchange: byId("exchange").value });
   try {
     const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`));
-    byId("breadth-advancing").textContent = format(data.advancing);
-    byId("breadth-declining").textContent = format(data.declining);
-    byId("breadth-average").textContent = `${Number(data.averageChange24h).toFixed(2)}%`;
-    byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
-    byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
+    setLtrText(byId("breadth-advancing"), format(data.advancing));
+    setLtrText(byId("breadth-declining"), format(data.declining));
+    setLtrText(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
+    byId("breadth-average").className = Number(data.averageChange24h) > 0 ? "positive numeric-ltr" : Number(data.averageChange24h) < 0 ? "negative numeric-ltr" : "neutral numeric-ltr";
+    setLtrText(byId("breadth-volume"), globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0)));
     const renderList = (id, rows) => {
       const root = byId(id);
       root.replaceChildren();
@@ -21,6 +21,8 @@ async function loadMarketBreadth() {
         const change = document.createElement("span");
         change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
         change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        change.dir = "ltr"; change.classList.add("numeric-ltr");
+        change.dir = "ltr"; change.classList.add("numeric-ltr");
         row.append(symbol, change);
         root.append(row);
       });
@@ -28,7 +30,7 @@ async function loadMarketBreadth() {
     renderList("breadth-leaders", data.leaders || []);
     renderList("breadth-laggards", data.laggards || []);
     status.textContent = currentLanguage === "ar"
-      ? `${Number(data.universeSize).toLocaleString("ar-EG")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
+      ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
       : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · 24h venue data`;
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
@@ -55,17 +57,17 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     const fundingRate = Number(data.fundingRate);
     const openInterest = Number(data.openInterest);
-    byId("funding-rate").textContent = Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—";
-    byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
-    byId("funding-next").textContent = data.nextFundingTime
-      ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString(currentLanguage === "ar" ? "ar-EG" : "en-US")}`
-      : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable");
-    byId("open-interest").textContent = Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—";
+    setLtrText(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
+    byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate > 0 ? "positive numeric-ltr" : fundingRate < 0 ? "negative numeric-ltr" : "neutral numeric-ltr") : "";
+    setMixedText(byId("funding-next"), data.nextFundingTime
+      ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
+      : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable"));
+    setLtrText(byId("open-interest"), Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—");
     byId("open-interest-unit").textContent = data.openInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units");
-    byId("mark-price").textContent = data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice);
-    byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
+    setLtrText(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
+    setMixedText(byId("index-price"), data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
-      : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
+      : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`);
     derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
@@ -83,22 +85,39 @@ async function loadDerivativesAndBook() {
   try {
     const data = await fetchJson(apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`));
     if (requestId !== derivativesRequestSequence) return;
-    byId("book-spread").textContent = `${ar ? "الفارق" : "Spread"}: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`;
-    byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
-    byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
+    const setLabelValue = (node, label, value) => {
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const numeric = document.createElement("b");
+      setLtrText(numeric, value);
+      node.replaceChildren(caption, numeric);
+    };
+    setLabelValue(byId("book-spread"), ar ? "الفارق: " : "Spread: ", `${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`);
+    setLabelValue(byId("bid-depth"), ar ? "عمق الشراء: " : "Bid depth: ", globalVolumeFormat.format(data.bidDepthQuote));
+    setLabelValue(byId("ask-depth"), ar ? "عمق البيع: " : "Ask depth: ", globalVolumeFormat.format(data.askDepthQuote));
     const imbalance = Number(data.imbalance || 0);
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
-    byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
+    const imbalanceNode = byId("book-imbalance");
+    imbalanceNode.replaceChildren();
+    const imbalanceLabel = document.createElement("span");
+    imbalanceLabel.textContent = ar ? "اختلال التوازن: " : "Imbalance: ";
+    const imbalanceValue = document.createElement("b");
+    setLtrText(imbalanceValue, `${(imbalance * 100).toFixed(1)}%`);
+    imbalanceNode.append(imbalanceLabel, imbalanceValue);
+    const imbalanceBias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
+    imbalanceNode.dataset.bias = imbalanceBias;
+    imbalanceNode.className = `orderbook-imbalance ${imbalanceBias}`;
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
+    depthTrack.setAttribute("aria-label", ar ? `اختلال دفتر الأوامر ${(imbalance * 100).toFixed(1)}%` : `Order-book imbalance ${(imbalance * 100).toFixed(1)}%`);
     bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ${ar ? "لقطة دفتر الأوامر" : "Order-book snapshot"}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Order-book feed unavailable:", error);
     bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
-    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => byId(id).textContent = "—");
+    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => { byId(id).textContent = "—"; byId(id).className = "neutral"; byId(id).dataset.bias = "neutral"; });
     byId("bid-depth-bar").style.width = "50%";
     byId("ask-depth-bar").style.width = "50%";
     byId("bid-depth-bar").parentElement.dataset.bias = "neutral";

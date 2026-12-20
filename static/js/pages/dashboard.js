@@ -7,12 +7,14 @@ async function loadDashboardSnapshot() {
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    const latestCandleClose = Number(data.candles?.[data.candles.length - 1]?.close);
+    if (Number.isFinite(latestCandleClose)) data.indicators.price = latestCandleClose;
     const values = {
       pair: data.symbol, price: format(data.indicators.price),
       score: `${data.score}/100`, bias: translated(data.bias),
       risk: translated(data.risk), explain: data.explanation
     };
-    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
+    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) { if(id === "price") setLtrText(node, value ?? "—"); else node.textContent=value??"—"; } });
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
@@ -89,17 +91,17 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
-    byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
-    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
+    setMixedText(byId("pulse-average"), `${average > 0 ? "+" : ""}${average.toFixed(2)}%`);
+    byId("pulse-average").className = average > 0 ? "market-positive numeric-ltr" : average < 0 ? "market-negative numeric-ltr" : "neutral numeric-ltr";
+    setMixedText(byId("pulse-volume"), `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`);
     const total = advancing + declining + Number(data.unchanged || 0);
-    byId("market-pulse-summary").textContent = ar
+    setMixedText(byId("market-pulse-summary"), ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
-      : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
+      : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`));
     const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
-    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString(ar ? "ar-EG" : "en-US", {hour:"2-digit",minute:"2-digit"})}`;
+    setMixedText(byId("market-pulse-asof"), `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit"})}`);
   } catch (error) {
     byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
     console.warn("Market pulse unavailable:", error);
@@ -107,13 +109,22 @@ async function loadDashboardMarketPulse() {
 }
 
 let dashboardNewsItems = [];
+let dashboardNewsExpanded = false;
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
-  dashboardNewsItems = Array.isArray(items) ? items : [];
+  const seenUrls = new Set(), seenTitles = new Set();
+  dashboardNewsItems = (Array.isArray(items) ? items : []).filter(item => {
+    if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return false;
+    const urlKey = item.url.trim().replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
+    const titleKey = String(item.title || item.titleAr || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (seenUrls.has(urlKey) || (titleKey && seenTitles.has(titleKey))) return false;
+    seenUrls.add(urlKey); if (titleKey) seenTitles.add(titleKey); return true;
+  });
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  dashboardNewsItems.forEach((item) => {
+  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems.slice(0, 6);
+  visibleItems.forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -125,7 +136,7 @@ function renderDashboardNews(items) {
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
-      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+      setMixedText(date, new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"}));
     }
     meta.append(source, date);
     const link = document.createElement("a");
@@ -152,6 +163,15 @@ function renderDashboardNews(items) {
     }
     list.append(card);
   });
+  let showAll = list.parentElement?.querySelector("#dashboard-news-show-all") || (list.nextElementSibling?.id === "dashboard-news-show-all" ? list.nextElementSibling : null);
+  if (!showAll) {
+    showAll = document.createElement("button"); showAll.id = "dashboard-news-show-all";
+    showAll.type = "button"; showAll.className = "secondary-button"; list.after(showAll);
+    showAll.addEventListener("click", () => { dashboardNewsExpanded = !dashboardNewsExpanded; renderDashboardNews(dashboardNewsItems); });
+  }
+  showAll.hidden = dashboardNewsItems.length <= 6;
+  showAll.setAttribute("aria-expanded", String(dashboardNewsExpanded));
+  showAll.textContent = ar ? (dashboardNewsExpanded ? "عرض أقل" : "عرض الكل") : (dashboardNewsExpanded ? "Show less" : "Show all");
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;

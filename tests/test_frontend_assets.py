@@ -152,3 +152,88 @@ def test_signal_ring_and_orderbook_use_directional_semantic_colors():
     assert "#ask-depth-bar { background: #ef4444" in styles
     assert 'depthTrack.dataset.bias = imbalance > 0.02 ? "positive"' in market_intelligence
     assert 'ring.dataset.bias = model.direction || "Neutral"' in analysis
+
+
+def test_rtl_numeric_news_and_trade_plan_regressions_are_guarded():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'new Intl.NumberFormat("en-US"' in market
+    assert "function setLtrText(node, value)" in core
+    assert 'dashboardNewsItems.slice(0, 6)' in dashboard
+    assert 'normalize("NFKC").toLowerCase()' in dashboard
+    assert 'id = "dashboard-news-show-all"' in dashboard
+    assert "بانتظار إشارة مكتملة" in analysis
+    assert 'plan.support == null ? "" : format(plan.support)' in analysis
+    assert '"Funding context": "سياق معدل التمويل"' in language
+    assert '#bid-depth-bar{background:#22c55e' in css
+    assert '#ask-depth-bar{background:#ef4444' in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr)) !important" in css
+
+def test_all_visible_numeric_locales_are_latin_and_isolated_in_rtl():
+    modules = "\\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'toLocaleString("ar-EG")' not in modules
+    assert 'numeric-ltr' in core and 'unicode-bidi: isolate' in styles
+
+
+def test_trade_plan_hides_unavailable_values_and_has_waiting_fallback():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert "بانتظار إشارة مكتملة" in analysis
+    assert 'row.hidden = !String(value ?? "").trim()' in analysis
+    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? ""' in analysis
+    assert ".trade-plan-grid > div[hidden]" in styles
+
+
+def test_strategy_profiles_render_actual_interval_and_preferred_intervals():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    engine = (ROOT / "app" / "strategy_engine.py").read_text(encoding="utf-8")
+    assert "analysis.interval || byId(\"interval\")?.value" in analysis
+    assert "item.preferred_timeframes" in analysis
+    assert "timeframe_fit = interval in profile[\"intervals\"]" in engine
+    assert '"timeframe": interval' in engine
+    assert '"preferred_timeframes": profile["intervals"]' in engine
+
+
+def test_market_state_colors_and_confluence_evidence_colors_are_independent():
+    styles = CSS.read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert ".confluence-track i.positive-fill { background: #22c55e" in styles
+    assert ".confluence-track i.negative-fill { background: #ef4444" in styles
+    assert ".confluence-track i.neutral-fill { background: #cbd5e1" in styles
+    assert 'const validScore = model.score != null && Number.isFinite(score)' in analysis
+
+
+def test_numeric_formatting_uses_latin_digits_and_asset_sensitive_precision():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert "function formatIndicator(value, assetPrice)" in core
+    assert "maximumFractionDigits = reference >= 1000 ? 2 : reference >= 1 ? 3 : 4" in core
+    assert 'toLocaleString("en-US")} candles' in analysis
+    assert "unicode-bidi: isolate" in styles
+
+
+def test_dashboard_and_analysis_price_use_the_same_latest_candle_close():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "data.candles?.[data.candles.length - 1]?.close" in dashboard
+    assert "data.candles?.[data.candles.length - 1]?.close" in analysis
+    assert 'setLtrText(node, value ?? "—")' in dashboard
+    assert "candleSeries.setData(data.candles)" in analysis
+
+
+def test_all_application_pages_use_the_same_fresh_asset_version():
+    pages = [INDEX, *PAGES]
+    for page in pages:
+        source = page.read_text(encoding="utf-8")
+        assert "20261221-rtl-numeric-market19" in source, page.name
+        assert "/static/app.js?v=20261221-rtl-numeric-market19" in source, page.name

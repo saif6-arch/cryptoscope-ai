@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.indicators import calculate
 from app.strategy_engine import PROFILES, evaluate_strategies
@@ -169,3 +170,45 @@ def test_directional_score_weights_exclude_volume_and_volatility():
     assert abs(sum(result["score_weights"].values()) - 1.0) < 1e-9
     assert "volume" not in result["score_basis"]
     assert "volatility" not in result["score_basis"]
+
+def test_all_strategy_profiles_match_their_intended_timeframe_bands():
+    frame = sample_frame()
+    expected = {
+        "1m": {"scalping": True, "intraday": False, "swing": False},
+        "3m": {"scalping": True, "intraday": False, "swing": False},
+        "5m": {"scalping": True, "intraday": False, "swing": False},
+        "15m": {"scalping": True, "intraday": True, "swing": False},
+        "30m": {"scalping": False, "intraday": True, "swing": False},
+        "1h": {"scalping": False, "intraday": True, "swing": False},
+        "2h": {"scalping": False, "intraday": True, "swing": False},
+        "4h": {"scalping": False, "intraday": False, "swing": True},
+        "6h": {"scalping": False, "intraday": False, "swing": True},
+        "12h": {"scalping": False, "intraday": False, "swing": True},
+        "1d": {"scalping": False, "intraday": False, "swing": True},
+        "1w": {"scalping": False, "intraday": False, "swing": True},
+    }
+    for interval, profile_expectations in expected.items():
+        result = evaluate_strategies(calculate(frame), frame, interval, "spot")["strategies"]
+        for key, expected_fit in profile_expectations.items():
+            assert result[key]["timeframe_fit"] is expected_fit, (interval, key)
+
+
+@pytest.mark.parametrize(
+    ("interval", "expected"),
+    [
+        ("1m", (True, False, False)),
+        ("5m", (True, False, False)),
+        ("15m", (True, True, False)),
+        ("1h", (False, True, False)),
+        ("4h", (False, False, True)),
+        ("1d", (False, False, True)),
+    ],
+)
+def test_strategy_profiles_match_the_actual_selected_timeframe(interval, expected):
+    frame = sample_frame()
+    strategies = evaluate_strategies(calculate(frame), frame, interval, "spot")["strategies"]
+    assert (
+        strategies["scalping"]["timeframe_fit"],
+        strategies["intraday"]["timeframe_fit"],
+        strategies["swing"]["timeframe_fit"],
+    ) == expected

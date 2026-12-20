@@ -1,6 +1,6 @@
 function backtestDate(value) {
   const date = new Date(Number(value));
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : "—";
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("en-US") : "—";
 }
 
 function renderBacktestResult(data) {
@@ -22,7 +22,7 @@ function renderBacktestResult(data) {
     caption.className = "eyebrow";
     caption.textContent = label;
     const strong = document.createElement("h3");
-    strong.textContent = value;
+    setLtrText(strong, value);
     card.append(caption, strong);
     root.append(card);
   });
@@ -39,6 +39,7 @@ function renderBacktestResult(data) {
     values.forEach(value => {
       const cell = document.createElement("td");
       cell.textContent = value;
+      if (/[-+/%\\d]/.test(String(value))) { cell.dir = "ltr"; cell.classList.add("numeric-ltr"); }
       row.append(cell);
     });
     tbody.append(row);
@@ -47,7 +48,7 @@ function renderBacktestResult(data) {
   const status = ar
     ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة من ${data.exchange || "المصدر المحدد"} Spot · ${data.symbol} · ${data.interval}. جميع النتائج تاريخية وليست توقعًا.`
     : `Completed on ${data.candle_count} completed ${data.exchange || "selected"} Spot candles · ${data.symbol} · ${data.interval}. Historical results only; not a forecast.`;
-  byId("backtest-status").textContent = status;
+  setMixedText(byId("backtest-status"), status);
 }
 
 async function runHistoricalBacktest() {
