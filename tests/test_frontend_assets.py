@@ -235,8 +235,13 @@ def test_arabic_market_labels_and_live_opportunity_status_are_complete():
     language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
     ui = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
     assert '"Waiting for data": "بانتظار البيانات"' in language
-    assert '"Support": "دعم"' in language
-    assert '"Resistance": "مقاومة"' in language
+    assert '"Limited": "محدود"' in language
+    assert '"Technical": "التحليل الفني"' in language
+    assert '"Order book": "دفتر الأوامر"' in language
+    assert '"Funding context": "سياق معدل التمويل"' in language
+    assert '"STATUS": "الحالة"' in language
+    assert '"Support": "الدعم"' in language
+    assert '"Resistance": "المقاومة"' in language
     assert "أضف أول مركز افتراضي للبدء" in ui
     assert 'if (node.textContent.trim().toUpperCase() === "STATUS")' in ui
     assert '"الحالة"' in ui
