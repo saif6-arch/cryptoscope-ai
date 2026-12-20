@@ -1107,3 +1107,5 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .orderbook-block .depth-track[data-bias="neutral"] #bid-depth-bar,.orderbook-block .depth-track[data-bias="neutral"] #ask-depth-bar{background:#cbd5e1!important}
 .neutral,.neutral-fill{color:#cbd5e1!important}
 @media(max-width:680px){#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
