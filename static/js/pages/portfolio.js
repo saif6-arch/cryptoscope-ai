@@ -31,7 +31,13 @@ function savePortfolio() {
 
 function portfolioMoney(value) {
   if (!Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
+}
+
+function setPortfolioLtr(node, value) {
+  if (!node) return;
+  const span = document.createElement("span"); span.dir = "ltr"; span.textContent = String(value ?? "");
+  node.replaceChildren(span);
 }
 
 function portfolioPercent(value) {
@@ -117,10 +123,10 @@ function renderPortfolio() {
   const allPriced = pricedRows.length === priced.length && priced.length > 0;
   const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
-  byId("portfolio-current-value").textContent = allPriced ? portfolioMoney(totalValue) : "—";
-  byId("portfolio-cost-value").textContent = portfolioMoney(totalCost);
-  byId("portfolio-pnl-value").textContent = totalPnl == null ? "—" : portfolioMoney(totalPnl);
-  byId("portfolio-return-value").textContent = totalReturn == null ? "—" : portfolioPercent(totalReturn);
+  setPortfolioLtr(byId("portfolio-current-value"), allPriced ? portfolioMoney(totalValue) : "—");
+  setPortfolioLtr(byId("portfolio-cost-value"), portfolioMoney(totalCost));
+  setPortfolioLtr(byId("portfolio-pnl-value"), totalPnl == null ? "—" : portfolioMoney(totalPnl));
+  setPortfolioLtr(byId("portfolio-return-value"), totalReturn == null ? "—" : portfolioPercent(totalReturn));
   byId("portfolio-pnl-value").classList.toggle("portfolio-positive", totalPnl > 0);
   byId("portfolio-pnl-value").classList.toggle("portfolio-negative", totalPnl < 0);
   byId("portfolio-return-value").classList.toggle("portfolio-positive", totalReturn > 0);
@@ -191,8 +197,8 @@ function renderPortfolio() {
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
   byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
-  byId("portfolio-top3").textContent = largest == null ? "—" : `${top3.toFixed(1)}%`;
-  byId("portfolio-move").textContent = weightedMove == null ? "—" : portfolioPercent(weightedMove);
+  setPortfolioLtr(byId("portfolio-top3"), largest == null ? "—" : `${top3.toFixed(1)}%`);
+  setPortfolioLtr(byId("portfolio-move"), weightedMove == null ? "—" : portfolioPercent(weightedMove));
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
   byId("portfolio-move").classList.toggle("portfolio-negative", weightedMove < 0);
   byId("portfolio-risk-level").textContent = risk == null ? "—" : ar
@@ -220,7 +226,7 @@ function renderPortfolio() {
         const name = document.createElement("strong");
         name.textContent = item.symbol;
         const value = document.createElement("span");
-        value.textContent = `${portfolioMoney(item.value)} · ${share.toFixed(1)}%`;
+        setPortfolioLtr(value, `${portfolioMoney(item.value)} · ${share.toFixed(1)}%`);
         head.append(name, value);
         const track = document.createElement("div");
         track.className = "portfolio-allocation-track";
