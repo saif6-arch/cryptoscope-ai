@@ -336,3 +336,20 @@ def test_theme_controller_and_chart_palettes_are_wired():
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
     assert "/static/js/shared/theme.js?v=20261221-rtl-numeric1" in standalone
+
+
+def test_rtl_numeric_formatting_news_limit_and_trade_plan_fallbacks():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'new Intl.NumberFormat("en-US"' in market
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'function setLtrText(node, value)' in core
+    assert 'dashboardNewsItems.slice(0, 6)' in dashboard
+    assert 'showAll.textContent = ar ? (dashboardNewsExpanded ? "عرض أقل" : "عرض الكل")' in dashboard
+    assert '.normalize("NFKC").toLowerCase()' in dashboard
+    assert 'بانتظار إشارة مكتملة' in analysis
+    assert 'plan.support == null ? "" : format(plan.support)' in analysis
+    assert 'plan.stop_loss == null ? "" : format(plan.stop_loss)' in analysis
