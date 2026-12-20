@@ -1091,3 +1091,19 @@ html[dir="rtl"] .sidebar .nav-link.active {
 :root[data-theme="light"] .confluence-track i.neutral-fill {
   background: #AAB4C2 !important;
 }
+
+
+/* RTL numeric and market-direction consistency. */
+#asset-analysis-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+#asset-analysis-toolbar #go{grid-column:1/-1;width:100%}
+#asset-analysis-toolbar>.field{min-width:0}
+#asset-analysis-toolbar .field>span{word-break:keep-all;overflow-wrap:normal}
+[dir="rtl"] [dir="ltr"],html[dir="rtl"] .numeric-ltr{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.news-show-all{display:block;width:100%;margin:12px 0 0}
+.orderbook-block .depth-track[data-bias="positive"] #bid-depth-bar{background:#22c55e!important}
+.orderbook-block .depth-track[data-bias="positive"] #ask-depth-bar{background:#cbd5e1!important}
+.orderbook-block .depth-track[data-bias="negative"] #bid-depth-bar{background:#cbd5e1!important}
+.orderbook-block .depth-track[data-bias="negative"] #ask-depth-bar{background:#ef4444!important}
+.orderbook-block .depth-track[data-bias="neutral"] #bid-depth-bar,.orderbook-block .depth-track[data-bias="neutral"] #ask-depth-bar{background:#cbd5e1!important}
+.neutral,.neutral-fill{color:#cbd5e1!important}
+@media(max-width:680px){#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
