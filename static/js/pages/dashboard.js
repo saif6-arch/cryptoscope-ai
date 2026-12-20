@@ -37,9 +37,11 @@ async function loadSignalsPage() {
     analysis.confluence = { ...(analysis.confluence || {}), ...(evidence.confluence || {}), unified: evidence.unified || {} };
     renderMarketConfluence(analysis);
     const updated=byId("unified-updated-at");
-    if(updated) updated.textContent=currentLanguage==="ar"
-      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("en-US")} · المصدر: ${evidence.source}`
-      : `Updated: ${new Date(evidence.as_of).toLocaleString()} · Source: ${evidence.source}`;
+    if(updated) {
+      updated.replaceChildren(document.createTextNode(currentLanguage==="ar" ? "آخر تحديث: " : "Updated: "));
+      const stamp = document.createElement("span"); stamp.dir = "ltr"; stamp.textContent = new Date(evidence.as_of).toLocaleString("en-US");
+      updated.append(stamp, document.createTextNode(currentLanguage==="ar" ? ` · المصدر: ${evidence.source}` : ` · Source: ${evidence.source}`));
+    }
   } catch (error) {
     const status=byId("unified-quality");
     if(status) status.textContent=currentLanguage==="ar"?"بيانات توافق الإشارات غير متاحة حاليًا.":"Signal confluence data is temporarily unavailable.";
@@ -96,7 +98,7 @@ async function loadDashboardMarketPulse() {
     const average = Number(data.averageChange24h || 0);
     byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
     byId("pulse-declining").textContent = declining.toLocaleString("en-US");
-    byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
+    setLtrText(byId("pulse-average"), `${average > 0 ? "+" : ""}${average.toFixed(2)}%`);
     byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
     byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
     const total = advancing + declining + Number(data.unchanged || 0);
