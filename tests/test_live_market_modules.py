@@ -219,3 +219,56 @@ def test_binance_exchange_info_failure_keeps_order_book(monkeypatch):
     assert data["bestBid"] == 100.0
     assert data["bidDepthQuoteNormalized"] is None
     assert data["depthNormalization"] == "unavailable"
+
+
+
+def test_binance_pair_discovery_survives_ticker_feed_failure(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+        if path == "/api/v3/exchangeInfo":
+            return {"symbols": [{
+                "symbol": "BTCUSDT", "status": "TRADING", "quoteAsset": "USDT",
+                "isSpotTradingAllowed": True,
+            }]}
+        if path == "/api/v3/ticker/24hr":
+            raise market_data.MarketDataError("temporary ticker outage")
+        raise AssertionError(f"Unexpected endpoint: {path}")
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    items = asyncio.run(market_data.market_instruments("spot", "binance"))
+    assert items == [{
+        "symbol": "BTCUSDT", "baseAsset": "BTC", "price": 0.0,
+        "change24h": 0.0, "volume": 0.0, "tickerAvailable": False,
+    }]
+
+
+def test_bybit_pair_discovery_survives_ticker_feed_failure(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+        if path == "/v5/market/instruments-info":
+            return {"retCode": 0, "result": {"list": [{
+                "symbol": "BTCUSDT", "status": "Trading", "quoteCoin": "USDT",
+                "contractType": "LinearPerpetual",
+            }], "nextPageCursor": ""}}
+        if path == "/v5/market/tickers":
+            raise market_data.MarketDataError("temporary ticker outage")
+        raise AssertionError(f"Unexpected endpoint: {path}")
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    items = asyncio.run(market_data.market_instruments("spot", "bybit"))
+    assert items and items[0]["symbol"] == "BTCUSDT"
+    assert items[0]["tickerAvailable"] is False
+
+
+def test_okx_pair_discovery_survives_ticker_feed_failure(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+        if path == "/api/v5/public/instruments":
+            return {"code": "0", "data": [{
+                "instId": "BTC-USDT", "state": "live", "quoteCcy": "USDT",
+            }]}
+        if path == "/api/v5/market/tickers":
+            raise market_data.MarketDataError("temporary ticker outage")
+        raise AssertionError(f"Unexpected endpoint: {path}")
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    items = asyncio.run(market_data.market_instruments("spot", "okx"))
+    assert items and items[0]["symbol"] == "BTCUSDT"
+    assert items[0]["tickerAvailable"] is False
