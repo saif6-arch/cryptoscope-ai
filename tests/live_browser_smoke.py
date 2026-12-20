@@ -47,6 +47,34 @@ def main():
                 })""")
                 if metrics["page"] != slug or not metrics["modulesReady"] or metrics["horizontalOverflow"]:
                     raise AssertionError(f"UI layout/module failure: {slug}: {metrics}")
+                if slug == "analysis":
+                    toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
+                        const rect = selector => {
+                            const element = node.querySelector(selector);
+                            const box = element.getBoundingClientRect();
+                            return { top: box.top, left: box.left, right: box.right, width: box.width };
+                        };
+                        const style = getComputedStyle(node);
+                        return {
+                            display: style.display,
+                            columns: style.gridTemplateColumns.trim().split(/\\s+/).length,
+                            toolbarWidth: node.getBoundingClientRect().width,
+                            symbol: rect(".symbol-field"),
+                            search: rect(".pair-search-field"),
+                            exchange: rect(".exchange-field"),
+                            market: rect(".market-field"),
+                            timeframe: rect(".timeframe-field"),
+                            strategy: rect(".strategy-field"),
+                            button: rect("#go")
+                        };
+                    }""")
+                    if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 2:
+                        raise AssertionError(f"Asset analysis toolbar is not a two-column grid at {width}px: {toolbar_grid}")
+                    for first, second in (("symbol", "search"), ("exchange", "market"), ("timeframe", "strategy")):
+                        if abs(toolbar_grid[first]["top"] - toolbar_grid[second]["top"]) > 2:
+                            raise AssertionError(f"Asset analysis fields are not horizontally paired at {width}px ({first}/{second}): {toolbar_grid}")
+                    if toolbar_grid["button"]["width"] < toolbar_grid["toolbarWidth"] - 4:
+                        raise AssertionError(f"Analyze button does not span both columns at {width}px: {toolbar_grid}")
             page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
