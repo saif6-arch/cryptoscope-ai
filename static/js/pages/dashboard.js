@@ -12,7 +12,7 @@ async function loadDashboardSnapshot() {
       score: `${data.score}/100`, bias: translated(data.bias),
       risk: translated(data.risk), explain: data.explanation
     };
-    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
+    Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(!node)return; if(id==="score")setLtrText(node,value??"—"); else node.textContent=value??"—"; });
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
