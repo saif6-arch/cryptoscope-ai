@@ -325,3 +325,8 @@ def test_theme_controller_and_chart_palettes_are_wired():
     for token in ("--chart-bg", "--chart-text", "--chart-grid", "--chart-up", "--chart-down", "--chart-ema20", "--chart-ema50"):
         assert token in css and token in core, token
     assert 'cryptoscope:theme-change' in core
+
+
+def test_standalone_strategy_lab_loads_the_shared_theme_controller():
+    standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
+    assert "/static/js/shared/theme.js?v=20261220-light-theme1" in standalone

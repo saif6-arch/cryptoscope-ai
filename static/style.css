@@ -1003,3 +1003,12 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #asset-analysis-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
 #asset-analysis-toolbar>.field{min-width:0;width:100%}
 @media(max-width:390px){#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+:root[data-theme="light"] .field>span,:root[data-theme="light"] .field>label,
+:root[data-theme="light"] .metric-card .eyebrow,:root[data-theme="light"] .reason-list,
+:root[data-theme="light"] .confluence-item,:root[data-theme="light"] .strategy-card,
+:root[data-theme="light"] .strategy-card p,:root[data-theme="light"] .strategy-card span,
+:root[data-theme="light"] .trade-plan-status,:root[data-theme="light"] .portfolio-description,
+:root[data-theme="light"] .section-panel p { color:var(--text); }
+:root[data-theme="light"] .metric-card .eyebrow,:root[data-theme="light"] .field>span,
+:root[data-theme="light"] .field>label { color:#526078!important; }
