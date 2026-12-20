@@ -556,15 +556,15 @@ function translateAnalysisReason(reason) {
     "Price is below the long-term EMA200.": "السعر أدنى المتوسط المتحرك طويل المدى EMA200."
   };
   if (exact[value]) return exact[value];
-  let match = value.match(/^RSI\\(14\\) is ([0-9.]+); momentum is (strong|weak|mixed)\\.$/);
+  let match = value.match(/^RSI\(14\) is ([0-9.]+); momentum is (strong|weak|mixed)\.$/);
   if (match) return `مؤشر RSI(14) عند ${match[1]}؛ الزخم ${({strong:"قوي",weak:"ضعيف",mixed:"متباين"})[match[2]]}.`;
-  match = value.match(/^ADX\\(14\\) is ([0-9.]+); trend strength is (strong|weak or developing)\\.$/);
+  match = value.match(/^ADX\(14\) is ([0-9.]+); trend strength is (strong|weak or developing)\.$/);
   if (match) return `مؤشر ADX(14) عند ${match[1]}؛ قوة الاتجاه ${match[2] === "strong" ? "قوية" : "ضعيفة أو في طور التكوّن"}.`;
-  match = value.match(/^Volume is ([0-9.]+)x its 20-candle average\\.$/);
+  match = value.match(/^Volume is ([0-9.]+)x its 20-candle average\.$/);
   if (match) return `حجم التداول يعادل ${match[1]} ضعف متوسط آخر 20 شمعة.`;
-  match = value.match(/^Price is ([0-9.]+)% through the recent 50-candle range\\.$/);
+  match = value.match(/^Price is ([0-9.]+)% through the recent 50-candle range\.$/);
   if (match) return `يقع السعر عند ${match[1]}٪ من النطاق السعري لآخر 50 شمعة.`;
-  match = value.match(/^ATR volatility is ([0-9.]+)% of price\\.$/);
+  match = value.match(/^ATR volatility is ([0-9.]+)% of price\.$/);
   if (match) return `يبلغ تذبذب ATR نسبة ${match[1]}٪ من السعر.`;
   return translated(reason);
 }
