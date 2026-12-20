@@ -1109,3 +1109,5 @@ html[dir="rtl"] .sidebar .nav-link.active {
 @media(max-width:680px){#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.confluence-track i.neutral-fill,.confluence-grid .neutral-fill{background:#cbd5e1!important}
