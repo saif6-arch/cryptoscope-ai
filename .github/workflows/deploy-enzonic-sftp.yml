@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/multipage-architecture
+      - main
 
 permissions:
   contents: read
@@ -70,6 +71,25 @@ jobs:
           put requirements.txt
           bye
           SFTP_COMMANDS
+
+
+      - name: Verify the public e-ai.enzonic.dev deployment serves this exact commit
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          result=1
+          for attempt in $(seq 1 60); do
+            if python scripts/check_deployed_commit.py --base-url https://e-ai.enzonic.dev --expected-commit "$GITHUB_SHA"; then
+              result=0
+              break
+            fi
+            echo "Waiting for e-ai.enzonic.dev to serve the uploaded commit (attempt $attempt/60)."
+            sleep 5
+          done
+          if [ "$result" -ne 0 ]; then
+            echo "::error::e-ai.enzonic.dev did not serve the exact deployed commit."
+            exit 1
+          fi
 
       - name: Verify uploaded application entry point
         env:
