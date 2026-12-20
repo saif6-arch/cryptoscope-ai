@@ -8,7 +8,7 @@ async function loadMarketBreadth() {
     byId("breadth-advancing").textContent = format(data.advancing);
     byId("breadth-declining").textContent = format(data.declining);
     setLtrText(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
-    byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
+    byId("breadth-average").className = Number(data.averageChange24h) > 0 ? "positive" : Number(data.averageChange24h) < 0 ? "negative" : "neutral";
     byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
     const renderList = (id, rows) => {
       const root = byId(id);
@@ -19,7 +19,7 @@ async function loadMarketBreadth() {
         const symbol = document.createElement("strong");
         symbol.textContent = item.symbol;
         const change = document.createElement("span");
-        change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
+        change.className = Number(item.change24h) > 0 ? "positive" : Number(item.change24h) < 0 ? "negative" : "neutral";
         setLtrText(change, `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`);
         row.append(symbol, change);
         root.append(row);
