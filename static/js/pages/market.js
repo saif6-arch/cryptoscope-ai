@@ -415,7 +415,7 @@ function renderGlobalMarketRows(items) {
     body.innerHTML = '<tr><td colspan="4" class="muted">' + (ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found.") + '</td></tr>';
     return;
   }
-  const visible = globalMarketExpanded ? items : items.slice(0, 20);
+  const visible = globalMarketExpanded ? items : items.slice(0, 25);
   body.innerHTML = visible.map(item => {
     const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
     if (!symbol) return "";
@@ -442,7 +442,7 @@ function updateGlobalMarketMoreButton() {
   const button = byId("global-market-more");
   if (!button) return;
   const available = globalMarketCurrentItems.length;
-  button.hidden = available <= 20;
+  button.hidden = available <= 25;
   const ar = currentLanguage === "ar";
   button.textContent = globalMarketExpanded
     ? (ar ? "عرض أقل" : "Show less")
@@ -465,7 +465,7 @@ async function loadGlobalMarket() {
     market: byId("market").value,
     search: byId("global-market-search").value.trim(),
     page: String(globalMarketPage),
-    page_size: "100",
+    page_size: "25",
     sort: byId("global-market-sort").value,
     order: byId("global-market-order").value
   });
