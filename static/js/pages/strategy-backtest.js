@@ -1,6 +1,6 @@
 function backtestDate(value) {
   const date = new Date(Number(value));
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : "—";
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("en-US") : "—";
 }
 
 function renderBacktestResult(data) {

@@ -41,7 +41,7 @@ async function refreshLiveOpportunities() {
     } else {
       historyItems.forEach(item => {
         const row = document.createElement("tr");
-        const created = item.created_at ? new Date(item.created_at).toLocaleString() : "—";
+        const created = item.created_at ? new Date(item.created_at).toLocaleString("en-US") : "—";
         const exit = item.exit_price == null ? "—" : format(item.exit_price);
         const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")

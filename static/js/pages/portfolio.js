@@ -31,7 +31,7 @@ function savePortfolio() {
 
 function portfolioMoney(value) {
   if (!Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
 }
 
 function portfolioPercent(value) {
