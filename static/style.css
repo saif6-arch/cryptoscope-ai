@@ -1063,3 +1063,31 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #asset-analysis-toolbar > .field:has(#interval) { grid-area: 3 / 1 / 4 / 2 !important; }
 #asset-analysis-toolbar > .field:has(#strategy) { grid-area: 3 / 2 / 4 / 3 !important; }
 #asset-analysis-toolbar > button#go { grid-area: 4 / 1 / 5 / 3 !important; }
+
+
+/* Technical indicators: preserve Arabic indicator names and keep values aligned. */
+#indicators > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+#indicators dt {
+  min-width: 0;
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  line-height: 1.45;
+}
+#indicators dd {
+  min-width: 0;
+  direction: ltr;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.confluence-track i.neutral-fill {
+  background: #D6DCE5 !important;
+}
+:root[data-theme="light"] .confluence-track i.neutral-fill {
+  background: #AAB4C2 !important;
+}
