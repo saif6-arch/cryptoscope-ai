@@ -4,8 +4,9 @@ const API_BASE = (window.CRYPTOSCOPE_API_BASE || "").replace(/\/+$/, "");
 const apiUrl = (path) => `${API_BASE}${path}`;
 
 const byId = (id) => document.getElementById(id);
-const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
+const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
+function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
 let chart;
 let candleSeries;
 let ema20Series;

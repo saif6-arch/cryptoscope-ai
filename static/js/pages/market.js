@@ -306,7 +306,7 @@ byId("symbol")?.addEventListener("change", () => {
   else if (byId("unified-intelligence")) loadSignalsPage();
 });
 
-const globalVolumeFormat = new Intl.NumberFormat(undefined, {
+const globalVolumeFormat = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 2
 });

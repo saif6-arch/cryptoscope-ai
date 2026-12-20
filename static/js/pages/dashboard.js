@@ -107,13 +107,22 @@ async function loadDashboardMarketPulse() {
 }
 
 let dashboardNewsItems = [];
+let dashboardNewsExpanded = false;
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
-  dashboardNewsItems = Array.isArray(items) ? items : [];
+  const seenUrls = new Set(), seenTitles = new Set();
+  dashboardNewsItems = (Array.isArray(items) ? items : []).filter(item => {
+    if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return false;
+    const urlKey = item.url.trim().replace(/#.*$/, "").replace(/\/$/, "").toLowerCase();
+    const titleKey = String(item.title || item.titleAr || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (seenUrls.has(urlKey) || (titleKey && seenTitles.has(titleKey))) return false;
+    seenUrls.add(urlKey); if (titleKey) seenTitles.add(titleKey); return true;
+  });
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  dashboardNewsItems.forEach((item) => {
+  const visibleItems = dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems.slice(0, 6);
+  visibleItems.forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -152,6 +161,14 @@ function renderDashboardNews(items) {
     }
     list.append(card);
   });
+  let showAll = byId("dashboard-news-show-all");
+  if (!showAll) {
+    showAll = document.createElement("button"); showAll.id = "dashboard-news-show-all";
+    showAll.type = "button"; showAll.className = "secondary-button"; list.after(showAll);
+    showAll.addEventListener("click", () => { dashboardNewsExpanded = !dashboardNewsExpanded; renderDashboardNews(dashboardNewsItems); });
+  }
+  showAll.hidden = dashboardNewsItems.length <= 6;
+  showAll.textContent = ar ? (dashboardNewsExpanded ? "عرض أقل" : "عرض الكل") : (dashboardNewsExpanded ? "Show less" : "Show all");
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;

@@ -152,3 +152,24 @@ def test_signal_ring_and_orderbook_use_directional_semantic_colors():
     assert "#ask-depth-bar { background: #ef4444" in styles
     assert 'depthTrack.dataset.bias = imbalance > 0.02 ? "positive"' in market_intelligence
     assert 'ring.dataset.bias = model.direction || "Neutral"' in analysis
+
+
+def test_rtl_numeric_news_and_trade_plan_regressions_are_guarded():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'new Intl.NumberFormat("en-US"' in market
+    assert "function setLtrText(node, value)" in core
+    assert 'dashboardNewsItems.slice(0, 6)' in dashboard
+    assert 'normalize("NFKC").toLowerCase()' in dashboard
+    assert 'id = "dashboard-news-show-all"' in dashboard
+    assert "بانتظار إشارة مكتملة" in analysis
+    assert 'plan.support == null ? "" : format(plan.support)' in analysis
+    assert '"Funding context": "سياق معدل التمويل"' in language
+    assert '#bid-depth-bar{background:#22c55e' in css
+    assert '#ask-depth-bar{background:#ef4444' in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr)) !important" in css

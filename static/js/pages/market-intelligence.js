@@ -93,6 +93,7 @@ async function loadDerivativesAndBook() {
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
+    depthTrack.setAttribute("aria-label", ar ? `اختلال دفتر الأوامر ${(imbalance * 100).toFixed(1)}%` : `Order-book imbalance ${(imbalance * 100).toFixed(1)}%`);
     bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ${ar ? "لقطة دفتر الأوامر" : "Order-book snapshot"}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;

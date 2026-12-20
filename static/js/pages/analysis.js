@@ -348,51 +348,21 @@ let liveTickerInFlight = false;
 function formatMarketTimestamp(timestamp) {
   const date = new Date(Number(timestamp) * 1000);
   if (!Number.isFinite(date.getTime())) return "—";
-  return date.toLocaleTimeString(currentLanguage === "ar" ? "ar-EG" : undefined, {
+  return date.toLocaleTimeString("en-US", {
     hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
 }
 
 async function refreshLiveTicker() {
-  if (liveTickerInFlight || document.hidden) return;
-  liveTickerInFlight = true;
-  const symbol = byId("symbol").value.trim().toUpperCase();
-  const exchange = byId("exchange").value;
-  const market = byId("market").value;
-  try {
-    const query = new URLSearchParams({ symbol, exchange, market });
-    const data = await fetchJson(apiUrl(`/api/ticker?${query}`));
-    if (data.symbol !== byId("symbol").value.trim().toUpperCase()
-      || data.exchange !== byId("exchange").value
-      || data.market !== byId("market").value) return;
-    byId("price").textContent = format(data.price);
-    byId("pair").textContent = data.symbol;
-    const stamp = formatMarketTimestamp(data.asOf);
-    const status = byId("price-live-status");
-    if (status) status.textContent = currentLanguage === "ar"
-      ? `مباشر · ${data.source.toUpperCase()} · آخر تحديث ${stamp}`
-      : `LIVE · ${data.source.toUpperCase()} · Updated ${stamp}`;
-    byId("price").classList.remove("price-unavailable");
-  } catch (error) {
-    byId("price").textContent = "—";
-    byId("price").classList.add("price-unavailable");
-    const status = byId("price-live-status");
-    if (status) status.textContent = currentLanguage === "ar"
-      ? "السعر المباشر غير متاح — أعد المحاولة"
-      : "Live price unavailable — retrying";
-  } finally {
-    liveTickerInFlight = false;
-  }
+  const status = byId("price-live-status");
+  if (status) status.textContent = currentLanguage === "ar"
+    ? "السعر المعروض مأخوذ من آخر شمعة في التحليل"
+    : "Displayed price uses the latest analysis candle";
 }
-
 function startLiveMarketRefresh() {
   if (liveTickerTimer) window.clearInterval(liveTickerTimer);
   if (liveAnalysisTimer) window.clearInterval(liveAnalysisTimer);
-  refreshLiveTicker();
-  liveTickerTimer = window.setInterval(refreshLiveTicker, 5000);
-  liveAnalysisTimer = window.setInterval(() => {
-    if (!document.hidden) analyzeMarket();
-  }, 60000);
+  liveAnalysisTimer = window.setInterval(() => { if (!document.hidden) analyzeMarket(); }, 60000);
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -533,7 +503,7 @@ function renderTradePlan(plan) {
     : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const set = (id,value) => { const node=byId(id); if(node) node.textContent=value; };
   if (!plan) return;
-  set("trade-plan-status",labels[plan.status] || plan.status || "—");
+  set("trade-plan-status", plan.status === "no_setup" || plan.status === "insufficient_data" ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || ""));
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
@@ -542,10 +512,10 @@ function renderTradePlan(plan) {
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر."
   };
   set("trade-plan-reason",ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—"));
-  set("plan-direction",labels[plan.direction] || plan.direction || "—");
-  set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
-  set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
-  set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
+  set("plan-direction",labels[plan.direction] || plan.direction || "");
+  set("plan-support",plan.support == null ? "" : format(plan.support)); set("plan-resistance",plan.resistance == null ? "" : format(plan.resistance));
+  set("plan-entry",plan.entry == null || plan.entry_low == null || plan.entry_high == null ? "" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
+  set("plan-stop",plan.stop_loss == null ? "" : format(plan.stop_loss)); set("plan-target-1",plan.take_profit_1 == null ? "" : format(plan.take_profit_1)); set("plan-target-2",plan.take_profit_2 == null ? "" : format(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
