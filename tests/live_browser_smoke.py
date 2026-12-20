@@ -52,7 +52,12 @@ def main():
                         const rect = selector => {
                             const element = node.querySelector(selector);
                             const box = element.getBoundingClientRect();
-                            return { top: box.top, left: box.left, right: box.right, width: box.width };
+                            const itemStyle = getComputedStyle(element);
+                            return {
+                                top: box.top, left: box.left, right: box.right, width: box.width,
+                                gridRowStart: itemStyle.gridRowStart, gridColumnStart: itemStyle.gridColumnStart,
+                                gridColumnEnd: itemStyle.gridColumnEnd
+                            };
                         };
                         const style = getComputedStyle(node);
                         return {
@@ -70,6 +75,18 @@ def main():
                     }""")
                     if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 2:
                         raise AssertionError(f"Asset analysis toolbar is not a two-column grid at {width}px: {toolbar_grid}")
+                    expected_placements = {
+                        "symbol": ("1", "1"), "search": ("1", "2"),
+                        "exchange": ("2", "1"), "market": ("2", "2"),
+                        "timeframe": ("3", "1"), "strategy": ("3", "2")
+                    }
+                    for field, (expected_row, expected_column) in expected_placements.items():
+                        actual = toolbar_grid[field]
+                        if (actual["gridRowStart"], actual["gridColumnStart"]) != (expected_row, expected_column):
+                            raise AssertionError(f"Asset analysis field has incorrect grid placement at {width}px ({field}): {toolbar_grid}")
+                    if (toolbar_grid["button"]["gridRowStart"], toolbar_grid["button"]["gridColumnStart"],
+                        toolbar_grid["button"]["gridColumnEnd"]) != ("4", "1", "3"):
+                        raise AssertionError(f"Analyze button does not span the fourth grid row at {width}px: {toolbar_grid}")
                     for first, second in (("symbol", "search"), ("exchange", "market"), ("timeframe", "strategy")):
                         if abs(toolbar_grid[first]["top"] - toolbar_grid[second]["top"]) > 2:
                             raise AssertionError(f"Asset analysis fields are not horizontally paired at {width}px ({first}/{second}): {toolbar_grid}")
