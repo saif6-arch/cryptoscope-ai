@@ -178,7 +178,7 @@ function renderDashboardNews(items) {
     card.append(readMore);
     list.append(card);
   });
-  let showAll = byId("news-show-all");
+  let showAll = list.parentElement?.querySelector("#news-show-all");
   if (!showAll) {
     showAll = document.createElement("button");
     showAll.id = "news-show-all";
