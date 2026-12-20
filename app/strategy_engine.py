@@ -14,7 +14,8 @@ PROFILES = {
             "structure": 0.15,
             "volatility": 0.10,
         },
-        "max_atr_percent": 2.0,\n        "trend_fast": 5, "trend_slow": 13, "momentum_lookback": 3, "structure_lookback": 12, "volume_lookback": 10, "atr_lookback": 10,
+        "max_atr_percent": 2.0,
+        "trend_fast": 5, "trend_slow": 13, "momentum_lookback": 3, "structure_lookback": 12, "volume_lookback": 10, "atr_lookback": 10,
         "min_volume_ratio": 1.0,
     },
     "intraday": {
@@ -27,7 +28,8 @@ PROFILES = {
             "structure": 0.20,
             "volatility": 0.10,
         },
-        "max_atr_percent": 4.0,\n        "trend_fast": 9, "trend_slow": 21, "momentum_lookback": 6, "structure_lookback": 24, "volume_lookback": 20, "atr_lookback": 14,
+        "max_atr_percent": 4.0,
+        "trend_fast": 9, "trend_slow": 21, "momentum_lookback": 6, "structure_lookback": 24, "volume_lookback": 20, "atr_lookback": 14,
         "min_volume_ratio": 0.8,
     },
     "swing": {
@@ -40,7 +42,8 @@ PROFILES = {
             "structure": 0.25,
             "volatility": 0.10,
         },
-        "max_atr_percent": 8.0,\n        "trend_fast": 20, "trend_slow": 50, "momentum_lookback": 12, "structure_lookback": 48, "volume_lookback": 30, "atr_lookback": 20,
+        "max_atr_percent": 8.0,
+        "trend_fast": 20, "trend_slow": 50, "momentum_lookback": 12, "structure_lookback": 48, "volume_lookback": 30, "atr_lookback": 20,
         "min_volume_ratio": 0.5,
     },
 }
