@@ -173,3 +173,20 @@ def test_rtl_numeric_news_and_trade_plan_regressions_are_guarded():
     assert '#bid-depth-bar{background:#22c55e' in css
     assert '#ask-depth-bar{background:#ef4444' in css
     assert "grid-template-columns: repeat(2, minmax(0, 1fr)) !important" in css
+
+def test_all_visible_numeric_locales_are_latin_and_isolated_in_rtl():
+    modules = "\\n".join(path.read_text(encoding="utf-8") for path in JS_MODULES)
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert 'new Intl.NumberFormat("en-US"' in core
+    assert 'toLocaleString("ar-EG")' not in modules
+    assert 'numeric-ltr' in core and 'unicode-bidi: isolate' in styles
+
+
+def test_trade_plan_hides_unavailable_values_and_has_waiting_fallback():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert "بانتظار إشارة مكتملة" in analysis
+    assert 'row.hidden = !String(value ?? "").trim()' in analysis
+    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? ""' in analysis
+    assert ".trade-plan-grid > div[hidden]" in styles

@@ -443,3 +443,12 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .confluence-grid[data-direction="bullish"] .confluence-track i { background: #22c55e; }
 .confluence-grid[data-direction="bearish"] .confluence-track i { background: #ef4444; }
 .confluence-grid[data-direction="neutral"] .confluence-track i { background: #cbd5e1; }
+
+.numeric-ltr { direction: ltr !important; unicode-bidi: isolate !important; display: inline-block; font-variant-numeric: tabular-nums; }
+.score-bias.bullish, .market-status.is-positive { color: #22c55e !important; }
+.score-bias.bearish, .market-status.is-negative { color: #ef4444 !important; }
+.score-bias.neutral, .market-status.is-neutral { color: #cbd5e1 !important; }
+.trade-plan-grid > div[hidden] { display: none !important; }
+.confluence-grid[data-direction="bullish"] .confluence-track i { background: #22c55e; }
+.confluence-grid[data-direction="bearish"] .confluence-track i { background: #ef4444; }
+.confluence-grid[data-direction="neutral"] .confluence-track i { background: #cbd5e1; }
