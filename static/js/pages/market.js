@@ -254,7 +254,6 @@ async function loadTradingPairs() {
     pairPickerOptions = options;
     pairPickerExpanded = false;
     renderCoinPicker(options, select.value);
-    syncPortfolioPairOptions(options);
     status.dataset.state = "success";
     status.dataset.exchange = data.exchange || params.get("exchange");
     status.dataset.market = params.get("market");
