@@ -48,7 +48,7 @@ function renderBacktestResult(data) {
   const status = ar
     ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة من ${data.exchange || "المصدر المحدد"} Spot · ${data.symbol} · ${data.interval}. جميع النتائج تاريخية وليست توقعًا.`
     : `Completed on ${data.candle_count} completed ${data.exchange || "selected"} Spot candles · ${data.symbol} · ${data.interval}. Historical results only; not a forecast.`;
-  byId("backtest-status").textContent = status;
+  setMixedText(byId("backtest-status"), status);
 }
 
 async function runHistoricalBacktest() {

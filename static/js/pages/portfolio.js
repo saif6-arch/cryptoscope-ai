@@ -158,7 +158,7 @@ function renderPortfolio() {
       identity.append(logoWrap, copy);
       const details = document.createElement("span");
       details.className = "portfolio-asset-details";
-      details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
+      setMixedText(details, `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`);
       asset.append(identity, details);
       const price = document.createElement("div");
       price.className = "portfolio-holding-price";
@@ -189,7 +189,7 @@ function renderPortfolio() {
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h || 0),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   setLtrText(byId("portfolio-assets"), String(portfolioHoldings.length));
-  setLtrText(byId("portfolio-largest"), largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`);
+  setMixedText(byId("portfolio-largest"), largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`);
   setLtrText(byId("portfolio-top3"), largest == null ? "—" : `${top3.toFixed(1)}%`);
   setLtrText(byId("portfolio-move"), weightedMove == null ? "—" : portfolioPercent(weightedMove));
   byId("portfolio-risk-level").textContent = risk == null ? "—" : ar

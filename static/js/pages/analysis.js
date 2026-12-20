@@ -95,7 +95,7 @@ function renderMarketConfluence(data) {
   setLtrText(byId("confluence-technical"), model.technicalScore == null ? "—" : `${model.technicalScore}/100`);
   setLtrText(byId("confluence-orderbook"), model.orderBookScore == null ? "—" : `${model.orderBookScore}/100`);
   const funding = model.fundingRate;
-  setLtrText(byId("confluence-funding"), funding == null
+  setMixedText(byId("confluence-funding"), funding == null
     ? "—"
     : `${(Number(funding) * 100).toFixed(4)}% · ${translateConfluenceTerm(model.fundingContext || "context")}`);
   byId("confluence-coverage").textContent = model.coverage === "multi_factor"
@@ -134,7 +134,7 @@ function renderMarketConfluence(data) {
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
       if(item.open_interest!=null)bits.push(`${ar?"فائدة مفتوحة":"OI"} ${item.open_interest} ${item.open_interest_unit||""}`.trim());
       if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
-      detail.textContent=bits.join(" · ");row.append(title,detail);evidenceRoot.append(row);
+      setMixedText(detail, bits.join(" · "));row.append(title,detail);evidenceRoot.append(row);
     });
   }
   if(conflictsRoot){
@@ -610,9 +610,9 @@ async function analyzeMarket() {
         from: Math.max(0, candleCount - 300),
         to: Math.max(300, candleCount + 8),
       });
-      byId("chart-state").textContent = currentLanguage === "ar"
+      setMixedText(byId("chart-state"), currentLanguage === "ar"
         ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
-        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} candles · ${(data.exchange || "binance").toUpperCase()}`;
+        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} candles · ${(data.exchange || "binance").toUpperCase()}`);
     }
     if (byId("market-confluence-panel")) {
       const unifiedQuery = new URLSearchParams({symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value});

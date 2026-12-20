@@ -14,6 +14,24 @@ function formatIndicator(value, assetPrice) {
   return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits }).format(number);
 }
 function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.classList.add("numeric-ltr"); node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
+function setMixedText(node, value) {
+  if (!node) return;
+  const source = String(value ?? "");
+  const pattern = /[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:%|\/\d+|[A-Za-z]{1,4})?/g;
+  node.replaceChildren();
+  let cursor = 0, match;
+  while ((match = pattern.exec(source)) !== null) {
+    if (match.index > cursor) node.append(document.createTextNode(source.slice(cursor, match.index)));
+    const number = document.createElement("span");
+    number.className = "numeric-ltr";
+    number.dir = "ltr";
+    number.textContent = match[0];
+    node.append(number);
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < source.length) node.append(document.createTextNode(source.slice(cursor)));
+  node.dir = "auto";
+}
 let chart;
 let candleSeries;
 let ema20Series;

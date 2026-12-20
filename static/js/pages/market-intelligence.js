@@ -59,13 +59,13 @@ async function loadDerivativesAndBook() {
     const openInterest = Number(data.openInterest);
     setLtrText(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate > 0 ? "positive numeric-ltr" : fundingRate < 0 ? "negative numeric-ltr" : "neutral numeric-ltr") : "";
-    byId("funding-next").textContent = data.nextFundingTime
+    setMixedText(byId("funding-next"), data.nextFundingTime
       ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
-      : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable");
+      : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable"));
     setLtrText(byId("open-interest"), Number.isFinite(openInterest) ? globalVolumeFormat.format(openInterest) : "—");
     byId("open-interest-unit").textContent = data.openInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units");
     setLtrText(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
-    setLtrText(byId("index-price"), data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
+    setMixedText(byId("index-price"), data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
       : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`);
     derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"}`;
