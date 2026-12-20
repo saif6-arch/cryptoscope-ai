@@ -1091,3 +1091,14 @@ html[dir="rtl"] .sidebar .nav-link.active {
 :root[data-theme="light"] .confluence-track i.neutral-fill {
   background: #AAB4C2 !important;
 }
+
+/* Consistent semantic market colors and readable numeric RTL layout. */
+:root { --market-positive: #22c55e; --market-negative: #ef4444; --market-neutral: #e5e7eb; }
+.positive, .market-positive, .bullish, [data-bias="positive"] { color: #22c55e !important; }
+.negative, .market-negative, .bearish, [data-bias="negative"] { color: #ef4444 !important; }
+.neutral, [data-bias="neutral"] { color: #e5e7eb; }
+#asset-analysis-toolbar { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+#asset-analysis-toolbar > #go { grid-column:1 / -1 !important; width:100%; }
+#asset-analysis-toolbar .field, #asset-analysis-toolbar .field > span { min-width:0; }
+.data-list dt { min-width:0; overflow-wrap:normal; word-break:keep-all; }
+.data-list dd { direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
