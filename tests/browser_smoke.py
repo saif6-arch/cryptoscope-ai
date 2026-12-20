@@ -23,7 +23,7 @@ PAGES = (
 )
 SHARED = (
     "shared/core.js", "shared/language-state.js", "shared/language-ui.js",
-    "shared/account-ui.js",
+    "shared/theme.js", "shared/account-ui.js",
 )
 PAGE_MODULES = {
     "dashboard": ("pages/analysis.js", "pages/market.js", "pages/dashboard.js"),
