@@ -38,7 +38,7 @@ async function loadSignalsPage() {
     renderMarketConfluence(analysis);
     const updated=byId("unified-updated-at");
     if(updated) updated.textContent=currentLanguage==="ar"
-      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("ar-EG")} · المصدر: ${evidence.source}`
+      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("en-US")} · المصدر: ${evidence.source}`
       : `Updated: ${new Date(evidence.as_of).toLocaleString()} · Source: ${evidence.source}`;
   } catch (error) {
     const status=byId("unified-quality");
@@ -94,11 +94,11 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
     byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
     byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
-    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
     const total = advancing + declining + Number(data.unchanged || 0);
     byId("market-pulse-summary").textContent = ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
@@ -112,6 +112,7 @@ async function loadDashboardMarketPulse() {
 }
 
 let dashboardNewsItems = [];
+let dashboardNewsExpanded = false;
 function renderDashboardNews(items) {
   const list = byId("market-news-list");
   if (!list) return;
@@ -138,7 +139,7 @@ function renderDashboardNews(items) {
   });
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  dashboardNewsItems.forEach((item) => {
+  (dashboardNewsExpanded ? dashboardNewsItems : dashboardNewsItems.slice(0, 6)).forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -150,7 +151,7 @@ function renderDashboardNews(items) {
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
-      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source, date);
     const link = document.createElement("a");
@@ -175,6 +176,20 @@ function renderDashboardNews(items) {
     card.append(readMore);
     list.append(card);
   });
+  let showAll = byId("news-show-all");
+  if (!showAll) {
+    showAll = document.createElement("button");
+    showAll.id = "news-show-all";
+    showAll.type = "button";
+    showAll.className = "secondary-button news-show-all";
+    list.after(showAll);
+    showAll.addEventListener("click", () => {
+      dashboardNewsExpanded = !dashboardNewsExpanded;
+      renderDashboardNews(dashboardNewsItems);
+    });
+  }
+  showAll.hidden = dashboardNewsItems.length <= 6;
+  showAll.textContent = ar ? (dashboardNewsExpanded ? "عرض أقل" : "عرض الكل") : (dashboardNewsExpanded ? "Show less" : "Show all");
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;
@@ -185,6 +200,7 @@ async function loadDashboardNews() {
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
   try {
     const data = await fetchJson(apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`));
+    dashboardNewsExpanded = false;
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
