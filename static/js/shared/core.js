@@ -6,6 +6,13 @@ const apiUrl = (path) => `${API_BASE}${path}`;
 const byId = (id) => document.getElementById(id);
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 const format = (value) => value == null || !Number.isFinite(Number(value)) ? "—" : numberFormat.format(Number(value));
+function formatIndicator(value, assetPrice) {
+  const number = Number(value);
+  if (value == null || !Number.isFinite(number)) return "—";
+  const reference = Math.abs(Number(assetPrice));
+  const maximumFractionDigits = reference >= 1000 ? 2 : reference >= 1 ? 3 : 4;
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits }).format(number);
+}
 function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.classList.add("numeric-ltr"); node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
 let chart;
 let candleSeries;
@@ -46,12 +53,12 @@ function setLoading(button, loading, label) {
   button.textContent = loading ? message(label === "Refreshing…" ? "Refreshing…" : "Loading…") : message(label);
 }
 
-function addDefinitionRow(list, label, value) {
+function addDefinitionRow(list, label, value, referencePrice) {
   const row = document.createElement("div");
   const term = document.createElement("dt");
   const detail = document.createElement("dd");
   term.textContent = label;
-  setLtrText(detail, format(value));
+  setLtrText(detail, formatIndicator(value, referencePrice));
   row.append(term, detail);
   list.append(row);
 }

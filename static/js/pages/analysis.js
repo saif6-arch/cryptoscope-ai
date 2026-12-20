@@ -56,8 +56,7 @@ function renderConfluence(data) {
     const caption = document.createElement("span");
     const strong = document.createElement("strong");
     caption.textContent = label;
-    strong.textContent = value;
-    if (/[-+/%\d]/.test(String(value))) { strong.dir = "ltr"; strong.classList.add("numeric-ltr"); }
+    setLtrText(strong, value);
     cell.append(caption, strong);
     strip.append(cell);
   });
@@ -87,7 +86,7 @@ function renderMarketConfluence(data) {
   const ar = currentLanguage === "ar";
   const model = data.confluence || {};
   const score = Number(model.score);
-  const validScore = Number.isFinite(score);
+  const validScore = model.score != null && Number.isFinite(score);
   setLtrText(byId("confluence-score"), validScore ? `${Math.round(score)}` : "—");
   byId("confluence-direction").textContent = validScore
     ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
@@ -147,9 +146,11 @@ function renderMarketConfluence(data) {
   const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes.map(translateConfluenceTerm):[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
 
   const ring = byId("confluence-score-ring");
-  ring.style.setProperty("--score-angle", `${validScore ? Math.max(0, Math.min(100, score)) * 3.6 : 0}deg`);
-  ring.dataset.bias = model.direction || "Neutral";
-  ring.setAttribute("aria-label", validScore ? `${Math.round(score)}/100` : (ar ? "لا توجد درجة توافق بعد" : "No confluence score yet"));
+  if (ring) {
+    ring.style.setProperty("--score-angle", `${validScore ? Math.max(0, Math.min(100, score)) * 3.6 : 0}deg`);
+    ring.dataset.bias = model.direction || "Neutral";
+    ring.setAttribute("aria-label", validScore ? `${Math.round(score)}/100` : (ar ? "لا توجد درجة توافق بعد" : "No confluence score yet"));
+  }
 }
 
 
@@ -248,7 +249,7 @@ function renderStrategyAnalysis(analysis) {
       const label = document.createElement("span");
       label.textContent = t.score;
       const value = document.createElement("strong");
-      value.textContent = `${item.score}/100`;
+      setLtrText(value, `${item.score}/100`);
       row.append(label, value);
       card.append(row);
 
@@ -269,7 +270,21 @@ function renderStrategyAnalysis(analysis) {
 
     if (item.timeframe_fit !== undefined) {
       const p = document.createElement("p");
-      p.textContent = `${t.timeframe}: ${item.timeframe_fit ? t.yes : t.no}`;
+      const current = item.timeframe || analysis.interval || byId("interval")?.value || "—";
+      const preferred = Array.isArray(item.preferred_timeframes) ? item.preferred_timeframes : [];
+      p.append(document.createTextNode(`${t.timeframe}: `));
+      const currentNode = document.createElement("b");
+      currentNode.className = "numeric-ltr";
+      currentNode.dir = "ltr";
+      currentNode.textContent = current;
+      p.append(currentNode, document.createTextNode(` · ${item.timeframe_fit ? t.yes : t.no}`));
+      if (preferred.length) {
+        const preferredNode = document.createElement("small");
+        preferredNode.className = "strategy-preferred-timeframes numeric-ltr";
+        preferredNode.dir = "ltr";
+        preferredNode.textContent = preferred.join(", ");
+        p.append(document.createElement("br"), preferredNode);
+      }
       card.append(p);
     }
 
@@ -548,7 +563,9 @@ async function analyzeMarket() {
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
-    byId("price").textContent = format(data.indicators.price);
+    const latestCandleClose = Number(data.candles?.[data.candles.length - 1]?.close);
+    if (Number.isFinite(latestCandleClose)) data.indicators.price = latestCandleClose;
+    setLtrText(byId("price"), format(data.indicators.price));
     byId("score").textContent = `${data.score}/100`;
     byId("bias").textContent = translated(data.bias);
     byId("bias").className = `score-bias ${data.bias.toLowerCase()}`;
@@ -557,7 +574,7 @@ async function analyzeMarket() {
 
     const indicators = byId("indicators");
     indicators.replaceChildren();
-    Object.entries(data.indicators).forEach(([key, value]) => addDefinitionRow(indicators, indicatorLabel(key), value));
+    Object.entries(data.indicators).forEach(([key, value]) => addDefinitionRow(indicators, indicatorLabel(key), value, data.indicators.price));
 
     const levels = byId("levels");
     levels.replaceChildren();
@@ -594,7 +611,7 @@ async function analyzeMarket() {
       });
       byId("chart-state").textContent = currentLanguage === "ar"
         ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
-        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
+        : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} candles · ${(data.exchange || "binance").toUpperCase()}`;
     }
     if (byId("market-confluence-panel")) {
       const unifiedQuery = new URLSearchParams({symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value});

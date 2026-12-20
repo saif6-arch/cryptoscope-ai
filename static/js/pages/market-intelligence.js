@@ -7,8 +7,8 @@ async function loadMarketBreadth() {
     const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`));
     byId("breadth-advancing").textContent = format(data.advancing);
     byId("breadth-declining").textContent = format(data.declining);
-    byId("breadth-average").textContent = `${Number(data.averageChange24h).toFixed(2)}%`;
-    byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
+    setLtrText(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
+    byId("breadth-average").className = Number(data.averageChange24h) > 0 ? "positive numeric-ltr" : Number(data.averageChange24h) < 0 ? "negative numeric-ltr" : "neutral numeric-ltr";
     byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
     const renderList = (id, rows) => {
       const root = byId(id);
@@ -56,8 +56,8 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     const fundingRate = Number(data.fundingRate);
     const openInterest = Number(data.openInterest);
-    byId("funding-rate").textContent = Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—";
-    byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
+    setLtrText(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
+    byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate > 0 ? "positive numeric-ltr" : fundingRate < 0 ? "negative numeric-ltr" : "neutral numeric-ltr") : "";
     byId("funding-next").textContent = data.nextFundingTime
       ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
       : (ar ? "موعد التمويل غير متاح" : "Funding time unavailable");
@@ -90,8 +90,16 @@ async function loadDerivativesAndBook() {
     const imbalance = Number(data.imbalance || 0);
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
-    byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
-    byId("book-imbalance").dir = "ltr"; byId("book-imbalance").classList.add("numeric-ltr");
+    const imbalanceNode = byId("book-imbalance");
+    imbalanceNode.replaceChildren();
+    const imbalanceLabel = document.createElement("span");
+    imbalanceLabel.textContent = ar ? "اختلال التوازن: " : "Imbalance: ";
+    const imbalanceValue = document.createElement("b");
+    setLtrText(imbalanceValue, `${(imbalance * 100).toFixed(1)}%`);
+    imbalanceNode.append(imbalanceLabel, imbalanceValue);
+    const imbalanceBias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
+    imbalanceNode.dataset.bias = imbalanceBias;
+    imbalanceNode.className = `orderbook-imbalance ${imbalanceBias}`;
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
@@ -101,7 +109,7 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Order-book feed unavailable:", error);
     bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
-    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => byId(id).textContent = "—");
+    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => { byId(id).textContent = "—"; byId(id).className = "neutral"; byId(id).dataset.bias = "neutral"; });
     byId("bid-depth-bar").style.width = "50%";
     byId("ask-depth-bar").style.width = "50%";
     byId("bid-depth-bar").parentElement.dataset.bias = "neutral";

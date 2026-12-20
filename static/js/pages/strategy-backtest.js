@@ -22,7 +22,7 @@ function renderBacktestResult(data) {
     caption.className = "eyebrow";
     caption.textContent = label;
     const strong = document.createElement("h3");
-    strong.textContent = value;
+    setLtrText(strong, value);
     card.append(caption, strong);
     root.append(card);
   });
@@ -39,6 +39,7 @@ function renderBacktestResult(data) {
     values.forEach(value => {
       const cell = document.createElement("td");
       cell.textContent = value;
+      if (/[-+/%\\d]/.test(String(value))) { cell.dir = "ltr"; cell.classList.add("numeric-ltr"); }
       row.append(cell);
     });
     tbody.append(row);

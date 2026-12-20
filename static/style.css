@@ -452,3 +452,21 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .confluence-grid[data-direction="bullish"] .confluence-track i { background: #22c55e; }
 .confluence-grid[data-direction="bearish"] .confluence-track i { background: #ef4444; }
 .confluence-grid[data-direction="neutral"] .confluence-track i { background: #cbd5e1; }
+
+
+/* Semantic market states and numeric isolation across Arabic RTL layouts. */
+.positive, .market-positive, .score-bias.bullish { color: #22c55e !important; }
+.negative, .market-negative, .score-bias.bearish { color: #ef4444 !important; }
+.neutral, .flat, .score-bias.neutral { color: #cbd5e1 !important; }
+.confluence-track i { background: #cbd5e1; }
+.confluence-track i.positive-fill { background: #22c55e !important; }
+.confluence-track i.negative-fill { background: #ef4444 !important; }
+.confluence-track i.neutral-fill { background: #cbd5e1 !important; }
+#book-imbalance[data-bias="positive"] { color: #22c55e !important; }
+#book-imbalance[data-bias="negative"] { color: #ef4444 !important; }
+#book-imbalance[data-bias="neutral"] { color: #cbd5e1 !important; }
+.orderbook-imbalance b { direction: ltr; unicode-bidi: isolate; }
+.data-list dt, .six-asset-name, .six-asset-pair { white-space: nowrap; }
+.strategy-preferred-timeframes { display: inline-block; margin-top: 3px; color: #9aa1ad; }
+.trade-plan-status[data-state="watchlist_candidate"] { color: #22c55e; }
+.trade-plan-status[data-state="not_ready"], .trade-plan-status[data-state="no_setup"] { color: #cbd5e1; }
