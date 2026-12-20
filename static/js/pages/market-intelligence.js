@@ -7,7 +7,7 @@ async function loadMarketBreadth() {
     const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`));
     byId("breadth-advancing").textContent = format(data.advancing);
     byId("breadth-declining").textContent = format(data.declining);
-    byId("breadth-average").textContent = `${Number(data.averageChange24h).toFixed(2)}%`;
+    setLtrText(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
     byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
     byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
     const renderList = (id, rows) => {
@@ -20,7 +20,7 @@ async function loadMarketBreadth() {
         symbol.textContent = item.symbol;
         const change = document.createElement("span");
         change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
-        change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        setLtrText(change, `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`);
         row.append(symbol, change);
         root.append(row);
       });
@@ -55,7 +55,7 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     const fundingRate = Number(data.fundingRate);
     const openInterest = Number(data.openInterest);
-    byId("funding-rate").textContent = Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—";
+    setLtrText(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     byId("funding-next").textContent = data.nextFundingTime
       ? `${ar ? "التمويل القادم" : "Next funding"}: ${new Date(Number(data.nextFundingTime)).toLocaleString("en-US")}`
@@ -89,7 +89,7 @@ async function loadDerivativesAndBook() {
     const imbalance = Number(data.imbalance || 0);
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
-    byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
+    byId("book-imbalance").replaceChildren(document.createTextNode(`${ar ? "اختلال التوازن" : "Imbalance"}: `), Object.assign(document.createElement("span"), {dir:"ltr",textContent:`${(imbalance * 100).toFixed(1)}%`}));
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
