@@ -901,7 +901,7 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .radar-source-note{margin:8px 0;color:var(--muted);font-size:10px}
 #unified-updated-at{margin:8px 0 0;color:var(--muted);font-size:10px}
 @media(max-width:680px){.radar-controls{grid-template-columns:1fr}.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:390px){.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:minmax(0,1fr)}}
+
 
 
 
@@ -953,3 +953,53 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #ask-depth-bar { background: #ef4444 !important; }
 .orderbook-block .depth-track[data-bias="neutral"] #bid-depth-bar,
 .orderbook-block .depth-track[data-bias="neutral"] #ask-depth-bar { background: #cbd5e1 !important; }
+
+
+/* Adaptive system / light / dark theme palette. */
+:root {
+  --chart-bg:#050505;--chart-text:#D0CCC4;--chart-grid:#34302A;--chart-border:#574526;
+  --chart-up:#22c55e;--chart-down:#ef4444;--chart-ema20:#2962FF;--chart-ema50:#FF6D00;
+}
+:root[data-theme="light"] {
+  color-scheme:light;--bg:#F4F6FA;--surface:#FFFFFF;--surface2:#EEF2F7;--line:#D7DEE9;
+  --text:#253044;--strong:#111827;--muted:#657187;--accent:#9A6A12;--mint:#16865F;
+  --red:#D93645;--yellow:#9A6A12;--shadow:0 8px 24px rgba(31,41,55,.09);
+  --chart-bg:#FFFFFF;--chart-text:#39465A;--chart-grid:#E5EAF1;--chart-border:#C8D1DE;
+  --chart-up:#16A36A;--chart-down:#DC3545;--chart-ema20:#2563EB;--chart-ema50:#D97706;
+}
+:root[data-theme="light"] html,:root[data-theme="light"] body{background:var(--bg)!important;color:var(--text)!important}
+:root[data-theme="light"] body{background-image:radial-gradient(ellipse at 76% -12%,rgba(154,106,18,.055),transparent 38%)!important}
+:root[data-theme="light"] .sidebar{background:#FFF!important;border-color:var(--line)!important;box-shadow:8px 0 30px rgba(31,41,55,.08)!important}
+:root[data-theme="light"] .brand{color:var(--strong)!important;border-color:var(--line)!important}
+:root[data-theme="light"] .sidebar-label,:root[data-theme="light"] .sidebar-version,:root[data-theme="light"] .system-status,:root[data-theme="light"] .nav-link,:root[data-theme="light"] .nav-link>span{color:var(--muted)!important}
+:root[data-theme="light"] .nav-link:hover,:root[data-theme="light"] .nav-link.active,:root[data-theme="light"] .sidebar .nav-link[aria-current="page"]{color:var(--strong)!important;background:#F1F4F8!important;border-color:#D9E0EA!important}
+:root[data-theme="light"] .topbar,:root[data-theme="light"] .sidebar-bottom{border-color:var(--line)!important}
+:root[data-theme="light"] .eyebrow,:root[data-theme="light"] .section-caption{color:#80601E!important}
+:root[data-theme="light"] .panel,:root[data-theme="light"] .section-panel,:root[data-theme="light"] .metric-card,:root[data-theme="light"] .strategy-grid>*,:root[data-theme="light"] .six-assets-grid>*,:root[data-theme="light"] .professional-workspace-shell,:root[data-theme="light"] .strategy-lab-page .panel,:root[data-theme="light"] .strategy-lab-page .card{color:var(--text)!important;background:#FFF!important;border-color:var(--line)!important;box-shadow:var(--shadow)!important}
+:root[data-theme="light"] .topbar h1,:root[data-theme="light"] .section-title h2,:root[data-theme="light"] .section-heading h2,:root[data-theme="light"] .section-heading h3,:root[data-theme="light"] .section-panel h3,:root[data-theme="light"] .section-panel h4,:root[data-theme="light"] .metric-card h3,:root[data-theme="light"] .data-list dd,:root[data-theme="light"] .context-strip strong,:root[data-theme="light"] .trade-plan-grid strong,:root[data-theme="light"] .portfolio-metrics strong,:root[data-theme="light"] .portfolio-risk-grid strong,:root[data-theme="light"] .strategy-lab-page .score{color:var(--strong)!important}
+:root[data-theme="light"] .muted,:root[data-theme="light"] .section-description,:root[data-theme="light"] .data-list dt,:root[data-theme="light"] .context-strip span,:root[data-theme="light"] .trade-plan-grid span,:root[data-theme="light"] .portfolio-metrics span,:root[data-theme="light"] .portfolio-risk-grid span,:root[data-theme="light"] .strategy-lab-page .sub,:root[data-theme="light"] .strategy-lab-page .muted{color:var(--muted)!important}
+:root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea,:root[data-theme="light"] .coin-picker-trigger,:root[data-theme="light"] .coin-picker-menu,:root[data-theme="light"] #chart,:root[data-theme="light"] .strategy-lab-page input,:root[data-theme="light"] .strategy-lab-page select{color:var(--text)!important;background:#FFF!important;border-color:var(--line)!important}
+:root[data-theme="light"] input::placeholder,:root[data-theme="light"] textarea::placeholder{color:#7B8798!important}
+:root[data-theme="light"] .coin-picker-current-logo,:root[data-theme="light"] .chart-tool,:root[data-theme="light"] .secondary-button,:root[data-theme="light"] .context-strip>div,:root[data-theme="light"] .trade-plan-grid>div,:root[data-theme="light"] .portfolio-metrics>div,:root[data-theme="light"] .portfolio-risk-grid>div,:root[data-theme="light"] .confluence-item,:root[data-theme="light"] .workspace-quick-nav a{color:var(--text)!important;background:var(--surface2)!important;border-color:var(--line)!important}
+:root[data-theme="light"] #language-toggle,:root[data-theme="light"] .theme-mode-select,:root[data-theme="light"] .user-mode{color:var(--text)!important;background:var(--surface2)!important;border-color:var(--line)!important}
+:root[data-theme="light"] .market-status,:root[data-theme="light"] .user-mode,:root[data-theme="light"] .unified-quality,:root[data-theme="light"] .confluence-status,:root[data-theme="light"] .module-status{color:#79560E!important;background:#FFF7E5!important;border-color:#E8D6A9!important}
+:root[data-theme="light"] .hero-banner{color:var(--text)!important;background:linear-gradient(120deg,#FFF,#F5F0E5 58%,#F2E8D2)!important;border-color:#E4D4B4!important;box-shadow:var(--shadow)!important}
+:root[data-theme="light"] .hero-banner h2,:root[data-theme="light"] .hero-banner p:not(.eyebrow){color:var(--strong)!important}
+:root[data-theme="light"] .hero-banner h2 span,:root[data-theme="light"] .hero-banner .eyebrow{color:#8A6115!important}
+:root[data-theme="light"] .table-wrap,:root[data-theme="light"] table{color:var(--text)!important;background:#FFF!important;border-color:var(--line)!important}
+:root[data-theme="light"] th{color:#526078!important;background:#EDF1F6!important;border-color:var(--line)!important}
+:root[data-theme="light"] td{color:var(--text)!important;border-color:var(--line)!important}
+:root[data-theme="light"] tbody tr:hover{background:#F4F7FB!important}
+:root[data-theme="light"] .data-list>div{border-color:var(--line)!important}
+:root[data-theme="light"] .confluence-track,:root[data-theme="light"] .depth-track,:root[data-theme="light"] .strategy-lab-page .track{background:#DCE3EC!important}
+:root[data-theme="light"] .confluence-score-ring::before{background:#FFF!important}
+:root[data-theme="light"] .strategy-lab-page .metric,:root[data-theme="light"] .strategy-lab-page .tag{color:var(--text)!important}
+:root[data-theme="light"] .strategy-lab-page .tag{border-color:var(--line)!important}
+:root[data-theme="light"] .strategy-lab-page #message{color:var(--muted)!important;background:#FFF!important;border-color:var(--line)!important}
+:root[data-theme="light"] .strategy-lab-page footer,:root[data-theme="light"] .disclaimer{color:var(--muted)!important}
+:root[data-theme="light"] .pair-picker-status{color:#5F4A20!important;background:#FFF8E8!important;border-color:#E8D6A9!important}
+:root[data-theme="light"] .sidebar-backdrop{background:rgba(25,35,50,.28)!important}
+.theme-mode-select{min-height:36px;max-width:132px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font-size:10px;font-weight:750}
+#asset-analysis-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+#asset-analysis-toolbar>.field{min-width:0;width:100%}
+@media(max-width:390px){#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}}

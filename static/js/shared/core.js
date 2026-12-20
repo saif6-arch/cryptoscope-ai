@@ -13,6 +13,9 @@ let ema50Series;
 let resizeObserver;
 let fallbackCanvas, fallbackCandles = [], fallbackEMA20 = [], fallbackEMA50 = [];
 let fallbackEMA20Visible = true, fallbackEMA50Visible = true;
+function chartThemePalette(){const s=getComputedStyle(document.documentElement),r=(k,d)=>s.getPropertyValue(k).trim()||d;return{bg:r("--chart-bg","#050505"),text:r("--chart-text","#D0CCC4"),grid:r("--chart-grid","#34302A"),border:r("--chart-border","#574526"),up:r("--chart-up","#22c55e"),down:r("--chart-down","#ef4444"),ema20:r("--chart-ema20","#2962FF"),ema50:r("--chart-ema50","#FF6D00")};}
+function applyChartTheme(){if(!chart)return;const p=chartThemePalette();if(fallbackCanvas){drawFallbackChart();return;}chart.applyOptions({layout:{background:{color:p.bg},textColor:p.text},grid:{vertLines:{color:p.grid},horzLines:{color:p.grid}},rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border}});candleSeries?.applyOptions({upColor:p.up,downColor:p.down,wickUpColor:p.up,wickDownColor:p.down});ema20Series?.applyOptions({color:p.ema20});ema50Series?.applyOptions({color:p.ema50});}
+document.addEventListener("cryptoscope:theme-change",applyChartTheme);
 function drawFallbackChart() {
   if (!fallbackCanvas) return;
   const el=byId("chart"), w=Math.max(320,el.clientWidth||320), h=Math.max(240,el.clientHeight||370);
@@ -20,17 +23,17 @@ function drawFallbackChart() {
   fallbackCanvas.width=Math.round(w*dpr); fallbackCanvas.height=Math.round(h*dpr);
   fallbackCanvas.style.width=w+"px"; fallbackCanvas.style.height=h+"px";
   const x=fallbackCanvas.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
-  x.fillStyle="#101010";x.fillRect(0,0,w,h);
+  const palette=chartThemePalette();x.fillStyle=palette.bg;x.fillRect(0,0,w,h);
   const data=fallbackCandles.slice(-100);
-  if(!data.length){x.fillStyle="#A6A19A";x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
+  if(!data.length){x.fillStyle=palette.text;x.font="12px sans-serif";x.fillText(message("Waiting for market data…"),16,28);return;}
   const vals=[...data.map(v=>+v.low),...data.map(v=>+v.high)],lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,Math.abs(hi)*.001,1e-8);
   const top=18,bottom=h-28,left=12,right=w-76,y=v=>bottom-((+v-(lo-span*.06))/(span*1.12))*(bottom-top);
-  x.strokeStyle="#34302A";x.fillStyle="#A6A19A";x.font="10px sans-serif";
+  x.strokeStyle=palette.grid;x.fillStyle=palette.text;x.font="10px sans-serif";
   for(let i=0;i<=4;i++){const gy=top+(bottom-top)*i/4;x.beginPath();x.moveTo(left,gy);x.lineTo(right,gy);x.stroke();x.fillText(format(hi+span*.06-span*1.12*i/4),right+7,gy+3);}
   const slot=(right-left)/data.length,bw=Math.max(2,Math.min(9,slot*.62));
-  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?"#26A69A":"#EF5350";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
+  data.forEach((v,i)=>{const px=left+slot*(i+.5),up=+v.close>=+v.open,col=up?palette.up:palette.down;x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(px,y(v.high));x.lineTo(px,y(v.low));x.stroke();const a=y(v.open),b=y(v.close);x.fillRect(px-bw/2,Math.min(a,b),bw,Math.max(1,Math.abs(b-a)));});
   const line=(points,color,visible)=>{if(!visible||!points.length)return;const map=new Map(points.map(v=>[String(v.time),+v.value]));x.strokeStyle=color;x.lineWidth=1.7;x.beginPath();let started=false;data.forEach((v,i)=>{const val=map.get(String(v.time));if(!Number.isFinite(val))return;const px=left+slot*(i+.5),py=y(val);if(!started){x.moveTo(px,py);started=true;}else x.lineTo(px,py);});if(started)x.stroke();};
-  line(fallbackEMA20,"#2962FF",fallbackEMA20Visible);line(fallbackEMA50,"#FF6D00",fallbackEMA50Visible);
+  line(fallbackEMA20,palette.ema20,fallbackEMA20Visible);line(fallbackEMA50,palette.ema50,fallbackEMA50Visible);
 }
 
 function setStatus(message, isError = false) {
@@ -67,7 +70,7 @@ function initChart() {
     chart={timeScale(){return{setVisibleLogicalRange(){drawFallbackChart();},fitContent(){drawFallbackChart();}};},applyOptions(){drawFallbackChart();}};
     byId("chart-state").textContent=message("Built-in chart mode");
     if("ResizeObserver" in window){resizeObserver=new ResizeObserver(drawFallbackChart);resizeObserver.observe(element);}else window.addEventListener("resize",drawFallbackChart);
-    drawFallbackChart();return;
+    applyChartTheme();drawFallbackChart();return;
   }
   chart = window.LightweightCharts.createChart(element, {
     width: element.clientWidth,
@@ -96,6 +99,7 @@ function initChart() {
     lastValueVisible: true,
     priceLineVisible: false,
   });
+  applyChartTheme();
   if ("ResizeObserver" in window) {
     resizeObserver = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth }));
     resizeObserver.observe(element);

@@ -252,8 +252,8 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261220-live-market-radar1"
-    module_version = "20261220-live-market-radar1"
+    css_version = "20261220-light-theme1"
+    module_version = "20261220-light-theme1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert f"/static/style.css?v={css_version}" in source
@@ -300,3 +300,28 @@ def test_deployed_signal_ring_and_orderbook_directional_colors():
     assert "#ask-depth-bar { background: #ef4444" in styles
     assert 'depthTrack.dataset.bias = imbalance > 0.02 ? "positive"' in market_intelligence
     assert 'ring.dataset.bias = model.direction || "Neutral"' in analysis
+
+
+def test_asset_analysis_toolbar_remains_two_columns_at_mobile_widths():
+    css = CSS.read_text(encoding="utf-8")
+    for token in ('"symbol pair-search"', '"exchange market"', '"timeframe strategy"', '"analyze analyze"',
+                  "grid-template-columns: repeat(2, minmax(0, 1fr));", "align-items: start;", "gap: 12px;",
+                  "grid-column: 1 / -1"):
+        assert token in css, token
+    assert '#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}' in css
+    assert '@media(max-width:390px){.page-content[data-page="analysis"]>.market-toolbar{grid-template-columns:minmax(0,1fr)}}' not in css
+
+
+def test_theme_controller_and_chart_palettes_are_wired():
+    app = APP.read_text(encoding="utf-8")
+    theme = (ROOT / "static" / "js" / "shared" / "theme.js").read_text(encoding="utf-8")
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    assert '"shared/theme.js"' in app
+    for token in ('"auto"', '"light"', '"dark"', 'localStorage.setItem', 'prefers-color-scheme: dark', 'data-theme'):
+        assert token in theme, token
+    assert 'addEventListener("change", onSystemChange)' in theme
+    assert ':root[data-theme="light"]' in css
+    for token in ("--chart-bg", "--chart-text", "--chart-grid", "--chart-up", "--chart-down", "--chart-ema20", "--chart-ema50"):
+        assert token in css and token in core, token
+    assert 'cryptoscope:theme-change' in core
