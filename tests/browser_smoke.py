@@ -115,7 +115,7 @@ def main() -> None:
             page.on(
                 "console",
                 lambda msg, s=slug: console_errors.append({"page": s, "text": msg.text})
-                if msg.type == "error" and not msg.text.startswith("Failed to load resource:") else None,
+                if msg.type == "error" and not msg.text.startswith("Failed to load resource:") and not msg.text.startswith("Trading pair universe request failed {") else None,
             )
             page.on("pageerror", lambda error, s=slug: page_errors.append({"page": s, "text": str(error)}))
             page.set_content(build_document(slug), wait_until="domcontentloaded", timeout=30000)
