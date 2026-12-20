@@ -163,9 +163,9 @@ function renderDashboardNews(items) {
     }
     list.append(card);
   });
-  let showAll = list.parentElement?.querySelector("[data-role=\"dashboard-news-show-all\"]") || (list.nextElementSibling?.dataset.role === "dashboard-news-show-all" ? list.nextElementSibling : null);
+  let showAll = list.parentElement?.querySelector("#dashboard-news-show-all") || (list.nextElementSibling?.id === "dashboard-news-show-all" ? list.nextElementSibling : null);
   if (!showAll) {
-    showAll = document.createElement("button"); showAll.dataset.role = "dashboard-news-show-all";
+    showAll = document.createElement("button"); showAll.id = "dashboard-news-show-all";
     showAll.type = "button"; showAll.className = "secondary-button"; list.after(showAll);
     showAll.addEventListener("click", () => { dashboardNewsExpanded = !dashboardNewsExpanded; renderDashboardNews(dashboardNewsItems); });
   }
