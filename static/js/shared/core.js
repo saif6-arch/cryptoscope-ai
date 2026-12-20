@@ -92,8 +92,12 @@ function addDefinitionRow(list, label, value, referencePrice) {
   const row = document.createElement("div");
   const term = document.createElement("dt");
   const detail = document.createElement("dd");
+  const numeric = document.createElement("span");
+  numeric.className = "numeric-ltr";
+  numeric.dir = "ltr";
+  numeric.textContent = formatIndicator(value, referencePrice);
   term.textContent = label;
-  setLtrText(detail, formatIndicator(value, referencePrice));
+  detail.append(numeric);
   row.append(term, detail);
   list.append(row);
 }
