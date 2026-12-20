@@ -108,6 +108,31 @@ def main():
                 if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
                     raise AssertionError("Mobile navigation did not close after toggle")
                 page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
+                pair_checks = []
+                for exchange in ("binance", "bybit", "okx"):
+                    for market in ("spot", "futures"):
+                        with page.expect_response(lambda r, e=exchange, m=market: "/api/market-universe?" in r.url and f"exchange={e}" in r.url and f"market={m}" in r.url, timeout=40000) as pair_response:
+                            page.locator("#exchange").select_option(exchange)
+                            page.locator("#market").select_option(market)
+                        response = pair_response.value
+                        if response.status != 200:
+                            raise AssertionError(f"Pair universe failed for {exchange}/{market}: HTTP {response.status}")
+                        page.wait_for_function("""() => {
+                            const s = document.querySelector('#pair-picker-status');
+                            return s && s.dataset.state !== 'loading' && s.dataset.state !== '';
+                        }""", timeout=40000)
+                        state = page.locator("#pair-picker-status").get_attribute("data-state")
+                        if state != "success":
+                            detail = page.locator("#pair-picker-status").evaluate("(e) => ({text:e.textContent, error:e.dataset.errorMessage})")
+                            raise AssertionError(f"Pair picker UI failed for {exchange}/{market}: {detail}")
+                        option_count = page.locator("#symbol option").count()
+                        if option_count < 2:
+                            raise AssertionError(f"No selectable pairs for {exchange}/{market}: {option_count}")
+                        pair_checks.append({"exchange": exchange, "market": market, "status": response.status, "options": option_count})
+                report["pair_universe_ui_checks"] = pair_checks
+                page.locator("#exchange").select_option("binance")
+                page.locator("#market").select_option("spot")
+                page.wait_for_function("() => document.querySelector('#pair-picker-status')?.dataset.state === 'success' && document.querySelector('#pair-picker-status')?.dataset.exchange === 'binance' && document.querySelector('#pair-picker-status')?.dataset.market === 'spot'", timeout=40000)
                 page.locator("#go").click()
                 page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
             report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
