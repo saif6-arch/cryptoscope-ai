@@ -140,7 +140,8 @@ async function fetchJson(url) {
   for (let attempt = 0; attempt < 2; attempt++) {
     let response;
     const controller = new AbortController();
-    const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
+    const timeoutMs = url.includes("/api/market-universe") ? 30000 : 12000;
+    const requestTimeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
       response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
     } catch {
