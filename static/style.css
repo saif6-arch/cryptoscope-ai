@@ -1043,3 +1043,13 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #asset-analysis-toolbar > .timeframe-field { grid-area: timeframe !important; }
 #asset-analysis-toolbar > .strategy-field { grid-area: strategy !important; }
 #asset-analysis-toolbar > #go { grid-area: analyze !important; }
+
+
+/* Hard-pin the asset-analysis controls to explicit grid cells. */
+#asset-analysis-toolbar > label.field.symbol-field { grid-area: 1 / 1 / 2 / 2 !important; }
+#asset-analysis-toolbar > label.field.pair-search-field { grid-area: 1 / 2 / 2 / 3 !important; }
+#asset-analysis-toolbar > label.field.exchange-field { grid-area: 2 / 1 / 3 / 2 !important; }
+#asset-analysis-toolbar > label.field.market-field { grid-area: 2 / 2 / 3 / 3 !important; }
+#asset-analysis-toolbar > label.field.timeframe-field { grid-area: 3 / 1 / 4 / 2 !important; }
+#asset-analysis-toolbar > label.field.strategy-field { grid-area: 3 / 2 / 4 / 3 !important; }
+#asset-analysis-toolbar > button#go { grid-area: 4 / 1 / 5 / 3 !important; }
