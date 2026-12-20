@@ -17,5 +17,5 @@
     new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:["lang"]});}
   apply(preference,false);
   const onSystemChange=()=>{if(preference==="auto")apply("auto",false);};
-  if(media.addEventListener)media.addEventListener("change",onSystemChange);else if(media.addListener)media.addListener(onSystemChange);
+  if(media.addEventListener)media.addEventListener("change", onSystemChange);else if(media.addListener)media.addListener(onSystemChange);
 })();
