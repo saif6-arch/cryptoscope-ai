@@ -523,13 +523,24 @@ function renderTradePlan(plan) {
     ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
     : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const set = (id,value) => { const node=byId(id); if(node) { node.textContent=value == null ? "" : String(value); const row=node.closest(".trade-plan-grid > div"); if(row) row.hidden = !String(value ?? "").trim(); if(/[-+/%\d]/.test(String(value ?? ""))) { node.dir="ltr"; node.classList.add("numeric-ltr"); } } };
-  if (!plan) {
+  const panel = byId("trade-plan-status")?.closest(".trade-plan-panel");
+  const grid = panel?.querySelector(".trade-plan-grid");
+  const reason = byId("trade-plan-reason");
+  const disclaimer = byId("trade-plan-disclaimer");
+  const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data";
+  if (grid) grid.hidden = waiting;
+  if (reason) reason.hidden = waiting;
+  if (disclaimer) disclaimer.hidden = waiting;
+  if (waiting) {
     set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal");
     set("trade-plan-reason", "");
     ["plan-direction","plan-support","plan-resistance","plan-entry","plan-stop","plan-target-1","plan-target-2","plan-risk-reward"].forEach(id => set(id, ""));
+    const status = byId("trade-plan-status");
+    if (status) { status.dataset.state = "not_ready"; status.dir = "auto"; }
+    if (grid) grid.dataset.state = "not_ready";
     return;
   }
-  set("trade-plan-status", plan.status === "no_setup" || plan.status === "insufficient_data" ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || ""));
+  set("trade-plan-status", labels[plan.status] || plan.status || "");
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
@@ -537,6 +548,8 @@ function renderTradePlan(plan) {
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر."
   };
+  if (reason) reason.hidden = false;
+  if (disclaimer) disclaimer.hidden = false;
   set("trade-plan-reason",ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—"));
   set("plan-direction",labels[plan.direction] || plan.direction || "");
   set("plan-support",plan.support == null ? "" : format(plan.support)); set("plan-resistance",plan.resistance == null ? "" : format(plan.resistance));
@@ -545,7 +558,7 @@ function renderTradePlan(plan) {
   set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const status=byId("trade-plan-status"); if(status) { status.dataset.state=plan.status || "unknown"; status.dir="auto"; }
-  const grid=byId("trade-plan-status")?.closest(".trade-plan-panel")?.querySelector(".trade-plan-grid"); if(grid) grid.dataset.state=plan.status || "unknown";
+  if(grid) { grid.hidden = false; grid.dataset.state=plan.status || "unknown"; }
 }
 
 async function analyzeMarket() {
@@ -560,6 +573,7 @@ async function analyzeMarket() {
   try {
     const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "2200" });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    updateMarketStatus(data.bias);
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);

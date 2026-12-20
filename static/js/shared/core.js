@@ -14,6 +14,23 @@ function formatIndicator(value, assetPrice) {
   return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits }).format(number);
 }
 function setLtrText(node, value) { if (!node) return; node.dir = "ltr"; node.classList.add("numeric-ltr"); node.style.unicodeBidi = "isolate"; node.textContent = value == null ? "—" : String(value); }
+function updateMarketStatus(bias) {
+  const node = byId("market-status");
+  if (!node) return;
+  window.__CRYPTOSCOPE_MARKET_BIAS = bias || null;
+  const ar = typeof currentLanguage !== "undefined" && currentLanguage === "ar";
+  const key = String(bias || "").toLowerCase();
+  const state = key === "bullish" ? "positive" : key === "bearish" ? "negative" : key === "neutral" ? "neutral" : "waiting";
+  const labels = ar
+    ? { bullish: "حالة السوق: صاعد", bearish: "حالة السوق: هابط", neutral: "حالة السوق: محايد" }
+    : { bullish: "Market state: Bullish", bearish: "Market state: Bearish", neutral: "Market state: Neutral" };
+  const dot = document.createElement("span");
+  dot.className = "status-dot";
+  node.replaceChildren(dot, document.createTextNode(labels[key] || (ar ? "حالة السوق: بانتظار التحليل" : "Market state: Awaiting analysis")));
+  node.classList.remove("is-positive", "is-negative", "is-neutral");
+  if (state !== "waiting") node.classList.add(`is-${state}`);
+  node.dir = "auto";
+}
 function setMixedText(node, value) {
   if (!node) return;
   const source = String(value ?? "");

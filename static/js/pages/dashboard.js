@@ -9,6 +9,7 @@ async function loadDashboardSnapshot() {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     const latestCandleClose = Number(data.candles?.[data.candles.length - 1]?.close);
     if (Number.isFinite(latestCandleClose)) data.indicators.price = latestCandleClose;
+    updateMarketStatus(data.bias);
     const values = {
       pair: data.symbol, price: format(data.indicators.price),
       score: `${data.score}/100`, bias: translated(data.bias),
@@ -91,12 +92,13 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
+    setLtrText(byId("pulse-advancing"), advancing.toLocaleString("en-US"));
+    setLtrText(byId("pulse-declining"), declining.toLocaleString("en-US"));
     setMixedText(byId("pulse-average"), `${average > 0 ? "+" : ""}${average.toFixed(2)}%`);
     byId("pulse-average").className = average > 0 ? "market-positive numeric-ltr" : average < 0 ? "market-negative numeric-ltr" : "neutral numeric-ltr";
     setMixedText(byId("pulse-volume"), `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`);
     const total = advancing + declining + Number(data.unchanged || 0);
+    const count = value => Number(value).toLocaleString("en-US");
     setMixedText(byId("market-pulse-summary"), ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
       : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`));
@@ -139,6 +141,7 @@ function renderDashboardNews(items) {
       setMixedText(date, new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"}));
     }
     meta.append(source, date);
+    const untranslated = ar && (!item.titleAr || (item.summary && !item.summaryAr));
     const link = document.createElement("a");
     link.className = "market-news-title";
     link.href = item.url;
@@ -146,10 +149,16 @@ function renderDashboardNews(items) {
     link.rel = "noopener noreferrer";
     link.textContent = (ar ? item.titleAr : item.title) || item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
     card.append(meta, link);
+    if (untranslated) {
+      const sourceNote = document.createElement("span");
+      sourceNote.className = "news-translation-note";
+      sourceNote.textContent = "العنوان أو الملخص باللغة الأصلية للمصدر";
+      card.append(sourceNote);
+    }
     if (item.summary) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
-      summary.textContent = ar ? item.summaryAr : item.summary;
+      summary.textContent = (ar ? item.summaryAr : item.summary) || item.summary || "";
       card.append(summary);
       const expand = document.createElement("button");
       expand.type = "button";
