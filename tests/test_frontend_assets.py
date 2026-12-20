@@ -237,3 +237,33 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
         source = page.read_text(encoding="utf-8")
         assert "20261221-rtl-numeric-market19" in source, page.name
         assert "/static/app.js?v=20261221-rtl-numeric-market19" in source, page.name
+
+
+def test_market_status_tracks_live_analysis_and_arabic_initial_price_state():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    for page in (ROOT / "static" / "pages" / "dashboard.html", ROOT / "static" / "pages" / "analysis.html"):
+        source = page.read_text(encoding="utf-8")
+        assert 'id="market-status"' in source
+        assert "بانتظار تحديث السعر المباشر..." in source
+    assert "function updateMarketStatus(bias)" in core
+    assert "updateMarketStatus(data.bias)" in dashboard
+    assert "updateMarketStatus(data.bias)" in analysis
+    assert "Market state: Bullish" in core and "حالة السوق: صاعد" in core
+
+
+def test_market_pulse_counts_are_en_us_and_news_has_original_language_fallback():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert 'setLtrText(byId("pulse-advancing"), advancing.toLocaleString("en-US"))' in dashboard
+    assert 'const count = value => Number(value).toLocaleString("en-US")' in dashboard
+    assert "العنوان أو الملخص باللغة الأصلية للمصدر" in dashboard
+    assert '(ar ? item.summaryAr : item.summary) || item.summary || ""' in dashboard
+    assert 'dashboardNewsItems.slice(0, 6)' in dashboard
+
+
+def test_trade_plan_no_setup_is_one_status_without_empty_grid_cells():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data"' in analysis
+    assert "if (grid) grid.hidden = waiting" in analysis
+    assert 'set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
