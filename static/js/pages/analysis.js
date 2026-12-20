@@ -525,9 +525,16 @@ function renderTradePlan(plan) {
   const labels = ar
     ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
     : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
-  const set = (id,value) => { const node=byId(id); if(node) node.textContent=value; };
+  const set = (id,value) => {
+    const node=byId(id); if(!node) return;
+    const missing = value == null || value === "" || value === "—" || value === "-";
+    node.textContent = missing ? "" : String(value);
+    if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
+    if (/^plan-(support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
+  };
   if (!plan) return;
-  set("trade-plan-status",labels[plan.status] || plan.status || "—");
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase());
+  set("trade-plan-status", noClearSetup ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || "—"));
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
@@ -535,7 +542,7 @@ function renderTradePlan(plan) {
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر."
   };
-  set("trade-plan-reason",ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—"));
+  set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
   set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
