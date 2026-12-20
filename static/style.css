@@ -992,13 +992,24 @@ html[dir="rtl"] .sidebar .nav-link.active {
 
 /* Final, page-scoped asset-analysis filter layout. Keep two equal columns at every breakpoint. */
 #asset-analysis-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  width: 100%;
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   align-items: start !important;
   gap: 12px !important;
   width: 100% !important;
   min-width: 0 !important;
+  grid-template-areas:
+    "symbol pair-search"
+    "exchange market"
+    "timeframe strategy"
+    "analyze analyze";
 }
+#asset-analysis-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
 #asset-analysis-toolbar > .field {
   display: grid !important;
   grid-column: auto !important;
@@ -1006,13 +1017,14 @@ html[dir="rtl"] .sidebar .nav-link.active {
   min-width: 0 !important;
   width: 100% !important;
 }
-#asset-analysis-toolbar > .pair-search-field { grid-column: 1 !important; grid-row: 1 !important; }
-#asset-analysis-toolbar > .symbol-field { grid-column: 2 !important; grid-row: 1 !important; }
-#asset-analysis-toolbar > .timeframe-field { grid-column: 1 !important; grid-row: 2 !important; }
-#asset-analysis-toolbar > .market-field { grid-column: 2 !important; grid-row: 2 !important; }
-#asset-analysis-toolbar > .exchange-field { grid-column: 1 !important; grid-row: 3 !important; }
-#asset-analysis-toolbar > .strategy-field { grid-column: 2 !important; grid-row: 3 !important; }
+#asset-analysis-toolbar > .pair-search-field { grid-area: pair-search !important; }
+#asset-analysis-toolbar > .symbol-field { grid-area: symbol !important; }
+#asset-analysis-toolbar > .timeframe-field { grid-area: timeframe !important; }
+#asset-analysis-toolbar > .market-field { grid-area: market !important; }
+#asset-analysis-toolbar > .exchange-field { grid-area: exchange !important; }
+#asset-analysis-toolbar > .strategy-field { grid-area: strategy !important; }
 #asset-analysis-toolbar > #go {
+  grid-area: analyze !important;
   grid-column: 1 / -1 !important;
   grid-row: 4 !important;
   width: 100% !important;
