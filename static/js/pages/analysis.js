@@ -30,7 +30,7 @@ function renderConfluence(data) {
     const name = document.createElement("span");
     name.textContent = label;
     const score = document.createElement("strong");
-    setLtrText(score, `${Math.round(value)}/100`);
+    setMixedText(score, `${Math.round(value)}/100`);
     heading.append(name, score);
     const track = document.createElement("div");
     track.className = "confluence-track";
@@ -56,8 +56,8 @@ function renderConfluence(data) {
     const caption = document.createElement("span");
     const strong = document.createElement("strong");
     caption.textContent = label;
-    strong.textContent = value;
-    if (/[-+/%\\d]/.test(String(value))) setLtrText(strong, value);
+    if (/[-+/%\\d]/.test(String(value))) setMixedText(strong, value);
+    else strong.textContent = value;
     cell.append(caption, strong);
     strip.append(cell);
   });
