@@ -79,6 +79,16 @@ function translateConfluenceTerm(value) {
     "funding context": "سياق معدل التمويل",
     context: "سياقي",
     "advanced signal context": "سياق الإشارات المتقدم",
+    "waiting for data": "بانتظار البيانات",
+    "waiting for market data…": "بانتظار بيانات السوق…",
+    "support": "الدعم",
+    "resistance": "المقاومة",
+    "status": "الحالة",
+    "lower": "منخفض",
+    "limited": "محدود",
+    "technical": "التحليل الفني",
+    "funding": "معدل التمويل",
+    "open interest": "الفائدة المفتوحة",
     "unverified order-book depth is excluded from directional scoring.": "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه.",
     "order-book depth is excluded from directional scoring because its units are unverified.": "يُستبعد عمق دفتر الأوامر من احتساب الاتجاه لأن وحدة قياسه غير موثّقة."
   };
