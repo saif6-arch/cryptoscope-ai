@@ -1151,3 +1151,31 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .confluence-track > .positive-fill { background:#22c55e !important; }
 .confluence-track > .negative-fill { background:#ef4444 !important; }
 .confluence-track > .neutral-fill { background:#94a3b8 !important; }
+
+
+/* Final RTL toolbar and neutral assessment presentation */
+html[dir="rtl"] .topbar { direction:rtl; }
+html[dir="rtl"] .topbar .mobile-nav-toggle { order:0; margin-inline-start:0; margin-inline-end:0; }
+html[dir="rtl"] .topbar-heading { text-align:right; }
+html[dir="rtl"] .topbar-right { margin-inline-start:auto; }
+#asset-analysis-toolbar.market-toolbar { grid-template-columns:minmax(170px,1.15fr) minmax(190px,1.35fr) repeat(4,minmax(105px,1fr)) minmax(120px,.9fr); }
+#asset-analysis-toolbar .field { min-width:0; }
+#asset-analysis-toolbar .field select,
+#asset-analysis-toolbar .field input { max-width:100%; }
+#score, #risk { color:#e5e7eb !important; }
+#bias.neutral, .risk-value { color:#cbd5e1 !important; }
+#bias.bullish { color:#22c55e !important; }
+#bias.bearish { color:#ef4444 !important; }
+.market-positive, .change-positive, .price-up { color:#22c55e !important; }
+.market-negative, .change-negative, .price-down { color:#ef4444 !important; }
+@media(max-width:1100px) {
+  html[dir="rtl"] .topbar { justify-content:flex-start; }
+  html[dir="rtl"] .topbar .mobile-nav-toggle { order:-1; flex:0 0 auto; }
+  html[dir="rtl"] .topbar-heading { flex:1; min-width:0; }
+  html[dir="rtl"] .topbar-right { margin-inline-start:0; }
+}
+@media(max-width:760px) {
+  #asset-analysis-toolbar.market-toolbar { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  #asset-analysis-toolbar .field { min-width:0; }
+  #asset-analysis-toolbar #go { grid-column:1 / -1; }
+}
