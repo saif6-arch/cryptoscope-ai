@@ -179,6 +179,8 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
     # Recalculate each profile from its own lookback windows on the selected timeframe.
     # This keeps all strategies grounded in the same venue candles without reusing
     # one generic indicator snapshot as three nominally different evaluations.
+    profile_volume_ratio = volume_ratio
+    strategy_atr = atr if atr is not None and atr >= 0 else None
     if frame is not None and len(frame) >= max(profile["trend_slow"], profile["structure_lookback"] + 2):
         try:
             closes = frame["close"].astype(float)
