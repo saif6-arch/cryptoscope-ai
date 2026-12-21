@@ -183,7 +183,9 @@ function renderStrategyAnalysis(analysis) {
     Bullish: "صعودي", Bearish: "هبوطي", Neutral: "محايد",
     trend: "الاتجاه", momentum: "الزخم", volume: "الحجم",
     structure: "هيكل السعر", volatility: "التذبذب",
-    atr: "تذبذب ATR"
+    atr: "تذبذب ATR",
+    atrValue: "قيمة ATR",
+    volumeRatio: "نسبة حجم التداول"
   } : {
     empty: "Run an analysis to evaluate the strategies.",
     score: "Evidence score",
@@ -204,7 +206,9 @@ function renderStrategyAnalysis(analysis) {
     Bullish: "Bullish", Bearish: "Bearish", Neutral: "Neutral",
     trend: "Trend", momentum: "Momentum", volume: "Volume",
     structure: "Price structure", volatility: "Volatility",
-    atr: "ATR volatility"
+    atr: "ATR volatility",
+    atrValue: "ATR value",
+    volumeRatio: "Volume ratio"
   };
 
   byId("strategy-disclaimer").textContent =
@@ -352,6 +356,18 @@ function renderStrategyAnalysis(analysis) {
     if (item.risk?.atr_percent != null) {
       const p = document.createElement("p");
       p.textContent = `${t.atr}: ${item.risk.atr_percent}%`;
+      card.append(p);
+    }
+    for (const [key, label, suffix] of [
+      ["atr", t.atrValue, ""],
+      ["volume_ratio", t.volumeRatio, "x"]
+    ]) {
+      if (item.risk?.[key] == null) continue;
+      const p = document.createElement("p");
+      const value = document.createElement("b");
+      value.dir = "ltr";
+      value.textContent = `${item.risk[key]}${suffix}`;
+      p.append(`${label}: `, value);
       card.append(p);
     }
     addList(t.risks, item.risk?.flags);
@@ -522,43 +538,60 @@ function renderTradePlan(plan) {
   const labels = ar
     ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
     : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
-  const set = (id,value) => { const node=byId(id); if(node) { node.textContent=value == null ? "" : String(value); const row=node.closest(".trade-plan-grid > div"); if(row) row.hidden = !String(value ?? "").trim(); if(/[-+/%\d]/.test(String(value ?? ""))) { node.dir="ltr"; node.classList.add("numeric-ltr"); } } };
-  const panel = byId("trade-plan-status")?.closest(".trade-plan-panel");
-  const grid = panel?.querySelector(".trade-plan-grid");
-  const reason = byId("trade-plan-reason");
-  const disclaimer = byId("trade-plan-disclaimer");
-  const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data" || String(plan.status || "").toLowerCase() === "waiting_for_signal";
-  if (grid) grid.hidden = waiting;
-  if (reason) reason.hidden = waiting;
-  if (disclaimer) disclaimer.hidden = waiting;
-  if (waiting) {
-    set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal");
-    set("trade-plan-reason", "");
-    ["plan-direction","plan-support","plan-resistance","plan-entry","plan-stop","plan-target-1","plan-target-2","plan-risk-reward"].forEach(id => set(id, ""));
-    const status = byId("trade-plan-status");
-    if (status) { status.dataset.state = "not_ready"; status.dir = "auto"; }
-    if (grid) grid.dataset.state = "not_ready";
-    return;
-  }
-  set("trade-plan-status", labels[plan.status] || plan.status || "");
+  const set = (id,value) => {
+    const node=byId(id); if(!node) return;
+    const missing = value == null || value === "" || value === "—" || value === "-";
+    node.textContent = missing ? "" : String(value);
+    if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
+    if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
+  };
+  if (!plan) return;
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase());
+  set("trade-plan-status", noClearSetup ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || "—"));
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
     "A valid risk distance could not be calculated.":"تعذر حساب مسافة مخاطرة صالحة.",
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
-    "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر."
+    "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر.",
+    "The setup is not active: wait for the entry area and volume confirmation.":"الإعداد غير نشط بعد؛ انتظر وصول السعر إلى منطقة الدخول وتأكيد حجم التداول."
   };
-  if (reason) reason.hidden = false;
-  if (disclaimer) disclaimer.hidden = false;
-  set("trade-plan-reason",ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—"));
-  set("plan-direction",labels[plan.direction] || plan.direction || "");
-  set("plan-support",plan.support == null ? "" : format(plan.support)); set("plan-resistance",plan.resistance == null ? "" : format(plan.resistance));
-  set("plan-entry",plan.entry == null || plan.entry_low == null || plan.entry_high == null ? "" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
-  set("plan-stop",plan.stop_loss == null ? "" : format(plan.stop_loss)); set("plan-target-1",plan.take_profit_1 == null ? "" : format(plan.take_profit_1)); set("plan-target-2",plan.take_profit_2 == null ? "" : format(plan.take_profit_2));
-  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+  set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
+  set("plan-direction",labels[plan.direction] || plan.direction || "—");
+  set("plan-last-close",format(plan.last_close));
+  set("plan-swing-low",format(plan.swing_low));
+  set("plan-swing-high",format(plan.swing_high));
+  set("plan-atr",format(plan.atr));
+  set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
+  set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
+  set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
+  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
-  const status=byId("trade-plan-status"); if(status) { status.dataset.state=plan.status || "unknown"; status.dir="auto"; }
-  if(grid) { grid.hidden = false; grid.dataset.state=plan.status || "unknown"; }
+  const conditions = byId("trade-plan-conditions");
+  if (conditions) {
+    conditions.replaceChildren();
+    const arConditions = {
+      "At least 30 valid candles are required.": "يلزم توفر 30 شمعة صحيحة على الأقل.",
+      "A positive last close and ATR value are required.": "يلزم توفر آخر إغلاق صالح وقيمة موجبة لمتوسط المدى الحقيقي.",
+      "Wait for a completed candle before reassessing the setup.": "انتظر إغلاق شمعة مكتملة قبل إعادة تقييم الإعداد.",
+      "For Spot, wait until price is above EMA20 and EMA20 is above EMA50.": "في السوق الفوري، انتظر أن يكون السعر أعلى EMA20 وأن يكون EMA20 أعلى EMA50.",
+      "If EMA200 is available, price must also remain above EMA200.": "إذا توفر EMA200، يجب أن يظل السعر أعلى منه أيضًا.",
+      "Wait for a completed candle and volume confirmation.": "انتظر شمعة مكتملة وتأكيدًا من حجم التداول.",
+      "Wait for EMA20/EMA50 alignment in one direction.": "انتظر توافق EMA20 وEMA50 في اتجاه واحد.",
+      "If EMA200 is available, price must confirm the same direction.": "إذا توفر EMA200، يجب أن يؤكد السعر الاتجاه نفسه.",
+      "Price must enter the calculated entry area.": "يجب أن يصل السعر إلى منطقة الدخول المحسوبة.",
+      "Volume ratio must be at least 0.8.": "يجب ألا تقل نسبة حجم التداول عن 0.8.",
+      "EMA direction must remain aligned on the selected timeframe.": "يجب أن يظل اتجاه المتوسطات متوافقًا على الإطار الزمني المحدد.",
+      "Reassess using a completed candle; do not chase price.": "أعد التقييم بعد إغلاق شمعة مكتملة، ولا تطارد السعر.",
+      "Wait until a valid swing level and positive ATR produce a non-zero stop distance.": "انتظر توفر مستوى تأرجح صالح ومتوسط مدى حقيقي موجب لحساب مسافة وقف خسارة غير صفرية."
+    };
+    (Array.isArray(plan.activation_conditions) ? plan.activation_conditions : []).forEach((condition) => {
+      const item = document.createElement("li");
+      item.textContent = ar ? (arConditions[condition] || "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا.") : condition;
+      conditions.append(item);
+    });
+  }
+  const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
 }
 
 async function analyzeMarket() {

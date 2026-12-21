@@ -15,6 +15,7 @@ PROFILES = {
             "volatility": 0.10,
         },
         "max_atr_percent": 2.0,
+        "trend_fast": 5, "trend_slow": 13, "momentum_lookback": 3, "structure_lookback": 12, "volume_lookback": 10, "atr_lookback": 10,
         "min_volume_ratio": 1.0,
     },
     "intraday": {
@@ -28,6 +29,7 @@ PROFILES = {
             "volatility": 0.10,
         },
         "max_atr_percent": 4.0,
+        "trend_fast": 9, "trend_slow": 21, "momentum_lookback": 6, "structure_lookback": 24, "volume_lookback": 20, "atr_lookback": 14,
         "min_volume_ratio": 0.8,
     },
     "swing": {
@@ -41,6 +43,7 @@ PROFILES = {
             "volatility": 0.10,
         },
         "max_atr_percent": 8.0,
+        "trend_fast": 20, "trend_slow": 50, "momentum_lookback": 12, "structure_lookback": 48, "volume_lookback": 30, "atr_lookback": 20,
         "min_volume_ratio": 0.5,
     },
 }
@@ -173,6 +176,76 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
     else:
         components["volatility"] = 75.0
 
+    # Recalculate each profile from its own lookback windows on the selected timeframe.
+    # This keeps all strategies grounded in the same venue candles without reusing
+    # one generic indicator snapshot as three nominally different evaluations.
+    profile_volume_ratio = volume_ratio
+    strategy_atr = atr if atr is not None and atr >= 0 else None
+    if frame is not None and len(frame) >= max(profile["trend_slow"], profile["structure_lookback"] + 2):
+        try:
+            closes = frame["close"].astype(float)
+            volumes = frame["volume"].astype(float) if "volume" in frame else None
+            current_close = float(closes.iloc[-1])
+            fast_ema = float(closes.ewm(span=profile["trend_fast"], adjust=False).mean().iloc[-1])
+            slow_ema = float(closes.ewm(span=profile["trend_slow"], adjust=False).mean().iloc[-1])
+            # Preserve missing-input semantics: candle-derived trend is only
+            # substituted when the source EMA inputs are available.
+            if ema20 is not None and ema50 is not None:
+                if current_close > fast_ema > slow_ema:
+                    components["trend"] = _clamp(85 + (5 if ema200 is not None and current_close > ema200 else 0))
+                elif current_close < fast_ema < slow_ema:
+                    components["trend"] = _clamp(15 - (5 if ema200 is not None and current_close < ema200 else 0))
+                else:
+                    components["trend"] = 50.0
+
+            lookback = profile["momentum_lookback"]
+            momentum_change = float(closes.pct_change(lookback).iloc[-1]) if len(closes) > lookback else 0.0
+            components["momentum"] = _clamp(50 + momentum_change * 2500)
+
+            structure_window = frame.iloc[-profile["structure_lookback"]-1:-1]
+            recent_high = float(structure_window["high"].astype(float).max())
+            recent_low = float(structure_window["low"].astype(float).min())
+            components["structure"] = 85.0 if current_close > recent_high else 15.0 if current_close < recent_low else 50.0
+
+            profile_volume_ratio = volume_ratio
+            if volumes is not None and len(volumes) > profile["volume_lookback"]:
+                average_volume = float(volumes.iloc[-profile["volume_lookback"]-1:-1].mean())
+                current_volume = float(volumes.iloc[-1])
+                profile_volume_ratio = (
+                    current_volume / average_volume
+                    if average_volume > 0 and current_volume >= 0
+                    else None
+                )
+                components["volume"] = (
+                    _clamp(50 + (profile_volume_ratio - 1) * 25)
+                    if profile_volume_ratio is not None
+                    else None
+                )
+                if profile_volume_ratio is None:
+                    missing.append("volume_ratio")
+
+            # Profile-specific true-range estimate makes the volatility filter
+            # responsive to each strategy's holding horizon.
+            highs = frame["high"].astype(float)
+            lows = frame["low"].astype(float)
+            previous_close = closes.shift(1)
+            true_range = highs - lows
+            true_range = true_range.combine((highs - previous_close).abs(), max)
+            true_range = true_range.combine((lows - previous_close).abs(), max)
+            profile_atr = float(true_range.tail(profile["atr_lookback"]).mean())
+            profile_atr_percent = profile_atr / current_close * 100 if current_close > 0 else None
+            # Each strategy reports and filters against its own ATR window.
+            # The canonical ATR remains a fallback only when candle-derived ATR
+            # cannot be computed for the selected profile.
+            if profile_atr_percent is not None:
+                strategy_atr = profile_atr
+                atr_percent = profile_atr_percent
+            components["volatility"] = (
+                20.0 if atr_percent is not None and atr_percent > profile["max_atr_percent"] else 75.0
+            ) if atr_percent is not None else None
+        except (KeyError, TypeError, ValueError, ZeroDivisionError):
+            pass
+
     # Re-normalize weights over available directional evidence only.
     # Volume and volatility are deliberately excluded from the direction score.
     available = {
@@ -207,8 +280,8 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
 
     timeframe_fit = interval in profile["intervals"]
     volume_ok = (
-        volume_ratio is not None
-        and volume_ratio >= profile["min_volume_ratio"]
+        profile_volume_ratio is not None
+        and profile_volume_ratio >= profile["min_volume_ratio"]
     )
     volatility_ok = (
         atr_percent is not None
@@ -273,7 +346,9 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         "blockers": blockers,
         "warnings": warnings,
         "risk": {
+            "atr": round(strategy_atr, 8) if strategy_atr is not None else None,
             "atr_percent": round(atr_percent, 3) if atr_percent is not None else None,
+            "volume_ratio": round(profile_volume_ratio, 3) if profile_volume_ratio is not None else None,
             "flags": risk_flags,
         },
         "multi_timeframe_status": "not_evaluated",

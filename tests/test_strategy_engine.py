@@ -83,19 +83,18 @@ def test_multitimeframe_is_not_claimed_without_data():
 
 
 def test_volume_does_not_change_directional_score():
-    frame = sample_frame()
-    indicators = calculate(frame)
-
-    low_volume = dict(indicators)
-    high_volume = dict(indicators)
-    low_volume["volume_ratio"] = 0.2
-    high_volume["volume_ratio"] = 5.0
+    low_frame = sample_frame()
+    high_frame = sample_frame()
+    low_frame.loc[low_frame.index[-21:-1], "volume"] = 2000.0
+    low_frame.loc[low_frame.index[-1], "volume"] = 1000.0
+    high_frame.loc[high_frame.index[-21:-1], "volume"] = 500.0
+    high_frame.loc[high_frame.index[-1], "volume"] = 1000.0
 
     low = evaluate_strategies(
-        low_volume, frame, "1h", "spot"
+        calculate(low_frame), low_frame, "1h", "spot"
     )["strategies"]["intraday"]
     high = evaluate_strategies(
-        high_volume, frame, "1h", "spot"
+        calculate(high_frame), high_frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert low["score"] == high["score"]
@@ -105,43 +104,36 @@ def test_volume_does_not_change_directional_score():
     assert low["warnings"]
     assert high["warnings"] == []
 
-
-
 def test_low_volume_is_warning_not_a_hard_directional_blocker():
     frame = sample_frame()
-    indicators = calculate(frame)
-    indicators["volume_ratio"] = 0.2
+    frame.loc[frame.index[-21:-1], "volume"] = 2000.0
+    frame.loc[frame.index[-1], "volume"] = 1000.0
 
     result = evaluate_strategies(
-        indicators, frame, "1h", "spot"
+        calculate(frame), frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert result["status"] == "watchlist_candidate"
     assert result["blockers"] == []
     assert any("Volume confirmation" in warning for warning in result["warnings"])
 
-
 def test_volatility_does_not_change_directional_score():
-    frame = sample_frame()
-    indicators = calculate(frame)
-
-    low_atr = dict(indicators)
-    high_atr = dict(indicators)
-    low_atr["atr14"] = 0.5
-    high_atr["atr14"] = 10.0
+    low_frame = sample_frame()
+    high_frame = sample_frame()
+    high_frame.loc[high_frame.index[-14:], "high"] = high_frame.loc[high_frame.index[-14:], "close"] + 10.0
+    high_frame.loc[high_frame.index[-14:], "low"] = high_frame.loc[high_frame.index[-14:], "close"] - 10.0
 
     low = evaluate_strategies(
-        low_atr, frame, "1h", "spot"
+        calculate(low_frame), low_frame, "1h", "spot"
     )["strategies"]["intraday"]
     high = evaluate_strategies(
-        high_atr, frame, "1h", "spot"
+        calculate(high_frame), high_frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert low["score"] == high["score"]
     assert low["direction"] == high["direction"]
     assert low["status"] == "watchlist_candidate"
     assert high["status"] == "not_ready"
-
 
 def test_missing_directional_component_blocks_candidate():
     frame = sample_frame()

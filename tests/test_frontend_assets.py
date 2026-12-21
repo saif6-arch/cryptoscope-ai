@@ -177,7 +177,7 @@ def test_rtl_numeric_news_and_trade_plan_regressions_are_guarded():
     assert 'normalize("NFKC").toLowerCase()' in dashboard
     assert 'id = "dashboard-news-show-all"' in dashboard
     assert "بانتظار إشارة مكتملة" in analysis
-    assert 'plan.support == null ? "" : format(plan.support)' in analysis
+    assert 'set("plan-support",format(plan.support))' in analysis
     assert '"Funding context": "سياق معدل التمويل"' in language
     assert '#bid-depth-bar{background:#22c55e' in css
     assert '#ask-depth-bar{background:#ef4444' in css
@@ -196,8 +196,8 @@ def test_trade_plan_hides_unavailable_values_and_has_waiting_fallback():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     styles = CSS.read_text(encoding="utf-8")
     assert "بانتظار إشارة مكتملة" in analysis
-    assert 'row.hidden = !String(value ?? "").trim()' in analysis
-    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? ""' in analysis
+    assert 'node.closest("div").hidden = missing' in analysis
+    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—"' in analysis
     assert ".trade-plan-grid > div[hidden]" in styles
 
 
@@ -245,11 +245,11 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
     for page in pages:
         source = page.read_text(encoding="utf-8")
         if page.name == "analysis.html":
-            assert "20261221-filters-layout2" in source, page.name
-            assert "/static/app.js?v=20261221-filters-layout2" in source, page.name
+            assert "20261222-market-hardening1" in source, page.name
+            assert "/static/app.js?v=20261222-market-hardening1" in source, page.name
         else:
-            assert "20261221-rtl-market-final21" in source, page.name
-            assert "/static/app.js?v=20261221-rtl-market-final21" in source, page.name
+            assert "20261222-market-hardening1" in source, page.name
+            assert "/static/app.js?v=20261222-market-hardening1" in source, page.name
 
 
 def test_market_status_tracks_live_analysis_and_arabic_initial_price_state():
@@ -277,9 +277,10 @@ def test_market_pulse_counts_are_en_us_and_news_has_original_language_fallback()
 
 def test_trade_plan_no_setup_is_one_status_without_empty_grid_cells():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert 'const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data"' in analysis
-    assert "if (grid) grid.hidden = waiting" in analysis
-    assert 'set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
+    assert 'const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase())' in analysis
+    assert 'set("trade-plan-status", noClearSetup ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
+    assert 'plan.activation_conditions' in analysis
+    assert 'node.closest("div").hidden = missing' in analysis
 
 
 def test_final_technical_evidence_track_contrast_and_root_market_state():
@@ -304,8 +305,8 @@ def test_analysis_filter_grid_is_not_overridden_by_responsive_toolbar_rules():
     assert '#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }' in grid
     assert 'grid-column: 1 / -1 !important' in grid
     assert 'id="asset-analysis-toolbar"' in analysis
-    assert "style.css?v=20261221-filters-layout2" in analysis
-    assert "app.js?v=20261221-filters-layout2" in analysis
+    assert "style.css?v=20261222-market-hardening1" in analysis
+    assert "app.js?v=20261222-market-hardening1" in analysis
 
 
 def test_default_trading_pair_cache_preserves_bitcoin_when_market_api_fails():
@@ -316,3 +317,31 @@ def test_default_trading_pair_cache_preserves_bitcoin_when_market_api_fails():
     assert 'symbol: currentSymbol || "BTCUSDT"' in market
     assert "Saved trading pairs and the selected asset were kept available." in market
     assert "Could not load pairs. Check the connection and retry." not in market
+
+
+def test_trade_plan_exposes_market_basis_and_activation_conditions():
+    analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    for token in ("plan-last-close", "plan-swing-low", "plan-swing-high", "plan-atr", "trade-plan-conditions"):
+        assert f'id="{token}"' in analysis_page
+    assert "plan.activation_conditions" in analysis
+    assert "plan.last_close" in analysis
+    assert '"#trade-plan-conditions-title": "شروط التفعيل"' in language
+    assert ".trade-plan-activation" in styles
+
+
+def test_market_news_stale_cache_and_strategy_profile_context_are_visible():
+    app = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    engine = (ROOT / "app" / "strategy_engine.py").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '"updated_at": 0.0' in app
+    assert '"fallback": "stale_cache"' in app
+    assert 'data.stale' in dashboard
+    assert '5 * 60 * 1000' in dashboard
+    for key in ("trend_fast", "trend_slow", "momentum_lookback", "structure_lookback", "volume_lookback", "atr_lookback"):
+        assert key in engine
+    assert 'item.risk?.[key]' in analysis
+    assert 'volume_ratio' in analysis
