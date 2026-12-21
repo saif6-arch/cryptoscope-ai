@@ -530,7 +530,7 @@ function renderTradePlan(plan) {
     const missing = value == null || value === "" || value === "—" || value === "-";
     node.textContent = missing ? "" : String(value);
     if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
-    if (/^plan-(support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
+    if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
   };
   if (!plan) return;
   const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase());
@@ -540,15 +540,44 @@ function renderTradePlan(plan) {
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
     "A valid risk distance could not be calculated.":"تعذر حساب مسافة مخاطرة صالحة.",
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
-    "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر."
+    "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر.",
+    "The setup is not active: wait for the entry area and volume confirmation.":"الإعداد غير نشط بعد؛ انتظر وصول السعر إلى منطقة الدخول وتأكيد حجم التداول."
   };
   set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
+  set("plan-last-close",format(plan.last_close));
+  set("plan-swing-low",format(plan.swing_low));
+  set("plan-swing-high",format(plan.swing_high));
+  set("plan-atr",format(plan.atr));
   set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
   set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
   set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
+  const conditions = byId("trade-plan-conditions");
+  if (conditions) {
+    conditions.replaceChildren();
+    const arConditions = {
+      "At least 30 valid candles are required.": "يلزم توفر 30 شمعة صحيحة على الأقل.",
+      "A positive last close and ATR value are required.": "يلزم توفر آخر إغلاق صالح وقيمة موجبة لمتوسط المدى الحقيقي.",
+      "Wait for a completed candle before reassessing the setup.": "انتظر إغلاق شمعة مكتملة قبل إعادة تقييم الإعداد.",
+      "For Spot, wait until price is above EMA20 and EMA20 is above EMA50.": "في السوق الفوري، انتظر أن يكون السعر أعلى EMA20 وأن يكون EMA20 أعلى EMA50.",
+      "If EMA200 is available, price must also remain above EMA200.": "إذا توفر EMA200، يجب أن يظل السعر أعلى منه أيضًا.",
+      "Wait for a completed candle and volume confirmation.": "انتظر شمعة مكتملة وتأكيدًا من حجم التداول.",
+      "Wait for EMA20/EMA50 alignment in one direction.": "انتظر توافق EMA20 وEMA50 في اتجاه واحد.",
+      "If EMA200 is available, price must confirm the same direction.": "إذا توفر EMA200، يجب أن يؤكد السعر الاتجاه نفسه.",
+      "Price must enter the calculated entry area.": "يجب أن يصل السعر إلى منطقة الدخول المحسوبة.",
+      "Volume ratio must be at least 0.8.": "يجب ألا تقل نسبة حجم التداول عن 0.8.",
+      "EMA direction must remain aligned on the selected timeframe.": "يجب أن يظل اتجاه المتوسطات متوافقًا على الإطار الزمني المحدد.",
+      "Reassess using a completed candle; do not chase price.": "أعد التقييم بعد إغلاق شمعة مكتملة، ولا تطارد السعر.",
+      "Wait until a valid swing level and positive ATR produce a non-zero stop distance.": "انتظر توفر مستوى تأرجح صالح ومتوسط مدى حقيقي موجب لحساب مسافة وقف خسارة غير صفرية."
+    };
+    (Array.isArray(plan.activation_conditions) ? plan.activation_conditions : []).forEach((condition) => {
+      const item = document.createElement("li");
+      item.textContent = ar ? (arConditions[condition] || condition) : condition;
+      conditions.append(item);
+    });
+  }
   const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
 }
 
