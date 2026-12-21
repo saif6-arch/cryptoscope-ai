@@ -357,3 +357,36 @@ def test_trade_plan_exposes_market_basis_and_activation_conditions():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert "plan.activation_conditions" in analysis
     assert 'node.dir = "ltr"' in analysis
+
+
+def test_arabic_analysis_sections_and_news_disclaimer_are_localized():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    for phrase in (
+        "الأصل المحدد · تحليل مباشر",
+        "هيكل السعر",
+        "تفسير الإشارة",
+        "نموذج التوافق",
+        "لماذا يرى النموذج هذا الإعداد؟",
+        "نبض السوق",
+        "العناوين مقدمة من ناشريها",
+    ):
+        assert phrase in language, phrase
+
+
+def test_market_rating_and_orderbook_colors_are_semantic_not_gold():
+    css = CSS.read_text(encoding="utf-8")
+    assert ".score-bias.bullish{color:#22c55e}" in css
+    assert ".score-bias.bearish{color:#ef4444}" in css
+    assert ".score-bias.neutral{color:#9ca3af}" in css
+    assert "#bid-depth-bar{background:#22c55e" in css
+    assert "#ask-depth-bar{background:var(--red)" in css
+    assert ".score-bias.bullish{color:#D6A84B}" not in css
+
+
+def test_strategy_and_news_backends_use_independent_metrics_and_stale_fallback():
+    strategy = (ROOT / "app" / "strategy_engine.py").read_text(encoding="utf-8")
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "profile_volume_ratio" in strategy
+    assert '"atr": round(strategy_atr, 8)' in strategy
+    assert '"fallback": "stale_cache" if stale' in main
+    assert '"stale": stale' in main
