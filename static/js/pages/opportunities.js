@@ -166,7 +166,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
   const formatVolume = (value) => {
     const number = Number(value);
     if (!Number.isFinite(number)) return "—";
-    return new Intl.NumberFormat(currentLanguage === "ar" ? "ar-EG" : "en-US", {
+    return new Intl.NumberFormat("en-US", {
       notation: "compact", maximumFractionDigits: 2
     }).format(number) + " USDT";
   };
