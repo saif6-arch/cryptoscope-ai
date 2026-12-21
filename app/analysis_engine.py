@@ -140,7 +140,7 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         else "The setup is not active: wait for the entry area and volume confirmation."
     )
     activation_conditions = [
-        f"Price must trade inside {entry_low:.8g}–{entry_high:.8g}.",
+        f"Price must enter the calculated entry area.",
         "Volume ratio must be at least 0.8.",
         "EMA direction must remain aligned on the selected timeframe.",
         "Reassess using a completed candle; do not chase price.",
