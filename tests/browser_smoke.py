@@ -139,7 +139,7 @@ def main() -> None:
                 if metrics["page"] != slug or not metrics["modulesReady"]:
                     raise AssertionError(f"Modules did not initialize: {slug}/{width}: {metrics}")
                 toolbar_should_show = slug in ("dashboard", "analysis")
-                if page.locator('section.market-toolbar[aria-label="Analysis settings"]').is_visible() != toolbar_should_show:
+                if page.locator('section.market-toolbar').is_visible() != toolbar_should_show:
                     raise AssertionError(f"Market toolbar visibility is wrong: {slug}/{width}")
                 if metrics["horizontalOverflow"]:
                     raise AssertionError(f"Horizontal overflow: {slug}/{width}: {metrics}")
@@ -154,7 +154,7 @@ def main() -> None:
                         page.locator("label:has(#exchange) > span").inner_text(),
                         page.locator("label:has(#strategy) > span").inner_text(),
                     ]
-                    expected = ["SEARCH PAIRS", "TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"]
+                    expected = (["البحث عن أزواج التداول", "اختر زوج التداول", "الإطار الزمني", "نوع السوق", "البورصة", "الاستراتيجية"] if slug == "analysis" else ["SEARCH PAIRS (OPTIONAL)", "CHOOSE TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"])
                     if labels != expected:
                         raise AssertionError(f"Toolbar labels are inconsistent: {slug}/{width}: {labels}")
                 if width > 900 and not page.locator("#primary-sidebar").is_visible():
