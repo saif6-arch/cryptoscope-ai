@@ -31,23 +31,24 @@ jobs:
 
       - name: Validate required secrets
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in SFTP_HOST SFTP_PORT SFTP_USERNAME SSHPASS; do
+          for name in SFTP_USERNAME SSHPASS; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required repository secret: ${name/SSHPASS/SFTP_PASSWORD}"
               exit 1
             fi
           done
+          echo "Deployment target: ${SFTP_HOST}:${SFTP_PORT}"
 
       - name: Inspect SFTP destination and upload application and static assets
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
           EXPECTED_COMMIT: ${{ github.sha }}
@@ -73,8 +74,8 @@ jobs:
 
       - name: Verify uploaded application entry point
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
         run: |
