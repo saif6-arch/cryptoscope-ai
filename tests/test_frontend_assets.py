@@ -344,7 +344,7 @@ def test_professional_workspace_entry_works_as_a_direct_route():
         user_mode = re.search(r'<a[^>]*class="user-mode"[^>]*>', source)
         assert user_mode and 'href="/workspace"' in user_mode.group(0), page.name
     workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
-    assert '<a class="nav-link professional-nav-link active" href="/workspace" aria-current="page">' in workspace
+    assert '<a class="nav-link active professional-nav-link" href="/workspace" aria-current="page">' in workspace
     assert workspace.count('id="mobile-nav-toggle"') == 1
     assert '".user-mode": "مساحة المحترفين"' in (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
 
