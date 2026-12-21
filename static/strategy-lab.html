@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CryptoScope AI — Strategy Lab</title>
+<title>CryptoScope AI — مختبر الاستراتيجيات</title>
 <link rel="stylesheet" href="/static/style.css?v=20261221-engineering1">
 
   <script defer src="/static/js/shared/theme.js?v=20261221-engineering1"></script>
@@ -13,7 +13,7 @@
 <header>
  <div>
   <h1>مختبر الاستراتيجيات</h1>
-  <div class="sub">CryptoScope AI · Strategy Lab · تحليل مباشر من بيانات السوق</div>
+  <div class="sub">CryptoScope AI · تحليل مباشر من بيانات السوق</div>
  </div>
  <div style="min-width:145px"><button id="refresh">تحديث التحليل ↻</button></div>
 </header>
@@ -27,7 +27,7 @@
    <option selected>1h</option><option>2h</option><option>4h</option>
    <option>6h</option><option>12h</option><option>1d</option><option>1w</option>
   </select></div>
-  <div><label>السوق</label><select id="market"><option value="spot">Spot</option><option value="futures">Futures</option></select></div>
+  <div><label>السوق</label><select id="market"><option value="spot">السوق الفوري</option><option value="futures">العقود الآجلة</option></select></div>
   <div><label>المنصة</label><select id="exchange">
    <option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option>
   </select></div>
@@ -42,15 +42,15 @@
  <h2>كيف تُحسب الدرجة؟</h2>
  <div class="sub">الدرجة تقيس قوة الأدلة الاتجاهية المتاحة، وليست احتمال ربح أو نسبة نجاح متوقعة.</div>
  <div class="tags">
-  <span class="tag">Trend — الاتجاه</span>
-  <span class="tag">Momentum — الزخم</span>
-  <span class="tag">Structure — هيكل السعر</span>
+  <span class="tag">الاتجاه</span>
+  <span class="tag">الزخم</span>
+  <span class="tag">هيكل السعر</span>
  </div>
  <p class="sub">الحجم والتذبذب عوامل تأكيد ومخاطر مستقلة، ولا يدخلان في الدرجة الاتجاهية.</p>
 </section>
 
 <footer>
-CryptoScope AI · Decision support only · ليست توصية شراء أو بيع.
+CryptoScope AI · دعم تحليلي لاتخاذ القرار فقط · ليست توصية شراء أو بيع.
 <br>الاستراتيجية غير الجاهزة لا تتحول إلى إشارة دخول.
 </footer>
 </main>
@@ -58,8 +58,18 @@ CryptoScope AI · Decision support only · ليست توصية شراء أو ب�
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const names={scalping:'Scalping · سكالبينج',intraday:'Intraday · تداول يومي',swing:'Swing · سوينج'};
+const names={scalping:'المضاربة السريعة',intraday:'التداول اليومي',swing:'التداول متوسط المدى'};
 const labels={trend:'الاتجاه',momentum:'الزخم',structure:'هيكل السعر',volume:'الحجم',volatility:'التذبذب'};
+const directions={Bullish:'صاعد',Bearish:'هابط',Neutral:'محايد',Unknown:'غير محدد'};
+const statuses={watchlist_candidate:'مرشح للمراقبة',not_ready:'غير جاهزة',no_directional_setup:'لا يوجد اتجاه واضح',insufficient_data:'بيانات غير كافية'};
+const inputNames={ema20:'EMA20',ema50:'EMA50',ema200:'EMA200',rsi14:'RSI(14)',macd:'MACD',structure:'هيكل السعر',volume_ratio:'نسبة حجم التداول',atr14:'ATR(14)',price:'السعر'};
+const blockerNames={
+ "Timeframe is outside this strategy's preferred intervals.":'الإطار الزمني خارج النطاق المفضل للاستراتيجية.',
+ 'Volume confirmation is missing or below the profile threshold.':'تأكيد حجم التداول غير متاح أو أقل من الحد المطلوب.',
+ 'Volatility is unavailable or above the profile threshold.':'التذبذب غير متاح أو أعلى من الحد المطلوب.',
+ 'Leverage and liquidation risk are not modeled.':'لم تُحتسب مخاطر الرافعة المالية والتصفية.',
+ 'High observed ATR volatility.':'تذبذب ATR مرتفع في البيانات المرصودة.'
+};
 function componentHTML(key,value){
  if(value===null||value===undefined)return '';
  const n=Number(value);if(!Number.isFinite(n))return '';
@@ -69,12 +79,12 @@ function componentHTML(key,value){
 function renderCard(key,x){
  const score=x.score;
  const scoreText=score===null||score===undefined?'—':esc(score);
- const direction=esc(x.direction||'غير محدد');
- const status=esc(x.status||'unknown');
+ const direction=esc(directions[x.direction]||'غير محدد');
+ const status=esc(statuses[x.status]||'حالة غير محددة');
  const components=x.components||{};
- const basis=(x.score_basis||[]).map(esc);
- const blockers=(x.blockers||[]).map(b=>`<div class="blocker">${esc(b)}</div>`).join('');
- const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(v)}</span>`).join('');
+ const basis=(x.score_basis||[]).map(k=>labels[k]||inputNames[k]||k).map(esc);
+ const blockers=(x.blockers||[]).map(b=>{const text=blockerNames[b]||(b.startsWith('Directional evidence is incomplete:')?'الأدلة الاتجاهية غير مكتملة: '+b.split(':').slice(1).join(':').trim().split(',').map(v=>inputNames[v.trim()]||v.trim()).join('،'):b);return `<div class="blocker">${esc(text)}</div>`;}).join('');
+ const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(inputNames[v]||v)}</span>`).join('');
  const bars=Object.entries(components).map(([k,v])=>componentHTML(k,v)).join('');
  return `<article class="card">
   <div class="cardhead"><b>${names[key]||esc(key)}</b><span class="status">${status}</span></div>
