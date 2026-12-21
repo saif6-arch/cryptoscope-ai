@@ -257,8 +257,8 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     module_versions = set()
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        css = re.search(r"/static/style\\.css\\?v=([^\\"']+)", source)
-        app = re.search(r"/static/app\\.js\\?v=([^\\"']+)", source)
+        css = re.search(r"/static/style[.]css[?]v=([^"']+)", source)
+        app = re.search(r"/static/app[.]js[?]v=([^"']+)", source)
         assert css and app, page.name
         css_versions.add(css.group(1))
         module_versions.add(app.group(1))
@@ -335,4 +335,25 @@ def test_theme_controller_and_chart_palettes_are_wired():
 
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
-    assert re.search(r"/static/js/shared/theme\\.js\\?v=[^\\"']+", standalone)
+    assert re.search(r"/static/js/shared/theme[.]js[?]v=[^"']+", standalone)
+
+
+def test_professional_workspace_entry_works_as_a_direct_route():
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        user_mode = re.search(r'<a[^>]*class="user-mode"[^>]*>', source)
+        assert user_mode and 'href="/workspace"' in user_mode.group(0), page.name
+    workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
+    assert '<a class="nav-link professional-nav-link active" href="/workspace" aria-current="page">' in workspace
+    assert workspace.count('id="mobile-nav-toggle"') == 1
+    assert '".user-mode": "مساحة المحترفين"' in (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+
+
+def test_trade_plan_exposes_market_basis_and_activation_conditions():
+    for name in ("dashboard", "analysis"):
+        page = (ROOT / "static" / "pages" / f"{name}.html").read_text(encoding="utf-8")
+        for element_id in ("plan-last-close", "plan-swing-low", "plan-swing-high", "plan-atr", "trade-plan-conditions"):
+            assert f'id="{element_id}"' in page
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "plan.activation_conditions" in analysis
+    assert 'node.dir = "ltr"' in analysis
