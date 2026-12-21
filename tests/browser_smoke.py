@@ -154,7 +154,7 @@ def main() -> None:
                         page.locator("label:has(#exchange) > span").inner_text(),
                         page.locator("label:has(#strategy) > span").inner_text(),
                     ]
-                    expected = (["البحث عن أزواج التداول", "اختر زوج التداول", "الإطار الزمني", "نوع السوق", "البورصة", "الاستراتيجية"] if slug == "analysis" else ["SEARCH PAIRS (OPTIONAL)", "CHOOSE TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"])
+                    expected = (["البحث عن أزواج التداول", "اختر زوج التداول", "الإطار الزمني", "نوع السوق", "البورصة", "الاستراتيجية"] if slug == "analysis" else ["SEARCH PAIRS", "TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"])
                     if labels != expected:
                         raise AssertionError(f"Toolbar labels are inconsistent: {slug}/{width}: {labels}")
                 if width > 900 and not page.locator("#primary-sidebar").is_visible():
