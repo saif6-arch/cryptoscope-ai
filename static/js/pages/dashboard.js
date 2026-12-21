@@ -104,7 +104,7 @@ async function loadDashboardMarketPulse() {
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
       : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
     const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
-    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit"})}`;
+    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}`;
   } catch (error) {
     byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
     console.warn("Market pulse unavailable:", error);
@@ -200,7 +200,7 @@ async function loadDashboardNews() {
   if (button) button.disabled = true;
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
   try {
-    const data = await fetchJson(apiUrl(`/api/news?limit=50&lang=${ar ? "ar" : "en"}`));
+    const data = await fetchJson(apiUrl(`/api/news?limit=30&lang=${ar ? "ar" : "en"}`));
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
