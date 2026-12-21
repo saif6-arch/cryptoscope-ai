@@ -205,13 +205,22 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
             recent_low = float(structure_window["low"].astype(float).min())
             components["structure"] = 85.0 if current_close > recent_high else 15.0 if current_close < recent_low else 50.0
 
-            if volumes is not None and len(volumes) >= profile["volume_lookback"]:
+            profile_volume_ratio = volume_ratio
+            if volumes is not None and len(volumes) > profile["volume_lookback"]:
                 average_volume = float(volumes.iloc[-profile["volume_lookback"]-1:-1].mean())
                 current_volume = float(volumes.iloc[-1])
-                profile_volume_ratio = current_volume / average_volume if average_volume > 0 else None
-                if profile_volume_ratio is not None and volume_ratio is None:
-                    components["volume"] = _clamp(50 + (profile_volume_ratio - 1) * 25)
-                    volume_ratio = profile_volume_ratio
+                profile_volume_ratio = (
+                    current_volume / average_volume
+                    if average_volume > 0 and current_volume >= 0
+                    else None
+                )
+                components["volume"] = (
+                    _clamp(50 + (profile_volume_ratio - 1) * 25)
+                    if profile_volume_ratio is not None
+                    else None
+                )
+                if profile_volume_ratio is None:
+                    missing.append("volume_ratio")
 
             # Profile-specific true-range estimate makes the volatility filter
             # responsive to each strategy's holding horizon.
@@ -223,8 +232,11 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
             true_range = true_range.combine((lows - previous_close).abs(), max)
             profile_atr = float(true_range.tail(profile["atr_lookback"]).mean())
             profile_atr_percent = profile_atr / current_close * 100 if current_close > 0 else None
+            strategy_atr = atr if atr is not None and atr >= 0 else None
             # Use the more conservative of the profile window and canonical ATR.
             if profile_atr_percent is not None:
+                if profile_atr_percent > (atr_percent or 0.0):
+                    strategy_atr = profile_atr
                 atr_percent = max(atr_percent or 0.0, profile_atr_percent)
             components["volatility"] = (
                 20.0 if atr_percent is not None and atr_percent > profile["max_atr_percent"] else 75.0
@@ -266,8 +278,8 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
 
     timeframe_fit = interval in profile["intervals"]
     volume_ok = (
-        volume_ratio is not None
-        and volume_ratio >= profile["min_volume_ratio"]
+        profile_volume_ratio is not None
+        and profile_volume_ratio >= profile["min_volume_ratio"]
     )
     volatility_ok = (
         atr_percent is not None
@@ -332,7 +344,9 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         "blockers": blockers,
         "warnings": warnings,
         "risk": {
+            "atr": round(strategy_atr, 8) if strategy_atr is not None else None,
             "atr_percent": round(atr_percent, 3) if atr_percent is not None else None,
+            "volume_ratio": round(profile_volume_ratio, 3) if profile_volume_ratio is not None else None,
             "flags": risk_flags,
         },
         "multi_timeframe_status": "not_evaluated",
