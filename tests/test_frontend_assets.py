@@ -409,3 +409,17 @@ def test_strategy_cards_display_profile_specific_atr_and_volume_ratio():
     assert '["atr", t.atrValue, ""]' in analysis
     assert '["volume_ratio", t.volumeRatio, "x"]' in analysis
     assert 'value.dir = "ltr"' in analysis
+
+
+def test_dynamic_signal_explanations_have_arabic_rendering():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    for phrase in (
+        "الاتجاه قصير المدى متوافق مع الصعود",
+        "الاتجاه قصير المدى متوافق مع الهبوط",
+        "مؤشر RSI(14)",
+        "مؤشر ADX(14)",
+        "حجم التداول يعادل",
+        "يقع السعر عند",
+        "يبلغ تذبذب ATR نسبة",
+    ):
+        assert phrase in analysis, phrase
