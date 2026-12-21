@@ -82,9 +82,9 @@ function renderCard(key,x){
  const direction=esc(directions[x.direction]||'غير محدد');
  const status=esc(statuses[x.status]||'حالة غير محددة');
  const components=x.components||{};
- const basis=(x.score_basis||[]).map(k=>labels[k]||inputNames[k]||k).map(esc);
- const blockers=(x.blockers||[]).map(b=>{const text=blockerNames[b]||(b.startsWith('Directional evidence is incomplete:')?'الأدلة الاتجاهية غير مكتملة: '+b.split(':').slice(1).join(':').trim().split(',').map(v=>inputNames[v.trim()]||v.trim()).join('،'):b);return `<div class="blocker">${esc(text)}</div>`;}).join('');
- const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(inputNames[v]||v)}</span>`).join('');
+ const basis=(x.score_basis||[]).map(k=>labels[k]||inputNames[k]||'عامل فني').map(esc);
+ const blockers=(x.blockers||[]).map(b=>{const text=blockerNames[b]||(b.startsWith('Directional evidence is incomplete:')?'الأدلة الاتجاهية غير مكتملة: '+b.split(':').slice(1).join(':').trim().split(',').map(v=>inputNames[v.trim()]||'عامل فني').join('،'):'يتطلب الإعداد مراجعة شروط السوق والبيانات.');return `<div class="blocker">${esc(text)}</div>`;}).join('');
+ const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(inputNames[v]||'مدخل فني')}</span>`).join('');
  const bars=Object.entries(components).map(([k,v])=>componentHTML(k,v)).join('');
  return `<article class="card">
   <div class="cardhead"><b>${names[key]||esc(key)}</b><span class="status" data-status="${esc(x.status||"unknown")}">${status}</span></div>
@@ -120,7 +120,8 @@ async function load(){
   $('cards').innerHTML=available.map(k=>renderCard(k,strategies[k])).join('');
   $('message').textContent=`تم التحليل بنجاح · ${esc(p.get('symbol'))} · ${esc(p.get('interval'))} · ${esc(p.get('exchange'))} · ${available.length} استراتيجيات`;
  }catch(e){
-  $('message').textContent='تعذر عرض التحليل: '+e.message;
+  console.warn('Strategy analysis unavailable:',e);
+  $('message').textContent='تعذر تحميل التحليل حاليًا. تحقق من الاتصال ببيانات السوق ثم أعد المحاولة.';
  }finally{
   btn.disabled=false;btn.textContent='تحديث التحليل ↻';
  }
