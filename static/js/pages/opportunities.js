@@ -144,6 +144,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
   };
 
   const copy = () => labels[currentLanguage === "ar" ? "ar" : "en"];
+  let lastPayload = null;
   const cell = (value) => {
     const td = document.createElement("td");
     td.textContent = value == null || value === "" ? "—" : String(value);
@@ -174,7 +175,9 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
     const map = {
       Bullish: c.bullish, Bearish: c.bearish, Neutral: c.neutral,
       Complete: c.complete, Partial: c.partial, Limited: c.limited,
-      candidate: c.candidate, watch: c.watch
+      candidate: c.candidate, watch: c.watch,
+      "Mixed / Neutral": c.neutral,
+      watchlist_candidate: c.candidate
     };
     return map[value] || value || "—";
   };
@@ -270,6 +273,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.detail || "Radar request failed");
+      lastPayload = payload;
       const items = Array.isArray(payload.items) ? payload.items : [];
       const failures = Array.isArray(payload.failures) ? payload.failures : [];
       render(items, failures);
@@ -282,6 +286,15 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
     }
   }
 
+  document.addEventListener("cryptoscope:language-changed", () => {
+    button.textContent = copy().run;
+    if (lastPayload) {
+      const items = Array.isArray(lastPayload.items) ? lastPayload.items : [];
+      const failures = Array.isArray(lastPayload.failures) ? lastPayload.failures : [];
+      render(items, failures);
+      status.textContent = copy().done(lastPayload.successful ?? items.length, lastPayload.requested ?? items.length + failures.length, lastPayload.failed ?? failures.length);
+    }
+  });
   button.addEventListener("click", runRadar);
   runRadar();
 })();
