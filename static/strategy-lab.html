@@ -62,7 +62,7 @@ const names={scalping:'المضاربة السريعة',intraday:'التداول
 const labels={trend:'الاتجاه',momentum:'الزخم',structure:'هيكل السعر',volume:'الحجم',volatility:'التذبذب'};
 const directions={Bullish:'صاعد',Bearish:'هابط',Neutral:'محايد',Unknown:'غير محدد'};
 const statuses={watchlist_candidate:'مرشح للمراقبة',not_ready:'غير جاهزة',no_directional_setup:'لا يوجد اتجاه واضح',insufficient_data:'بيانات غير كافية'};
-const inputNames={ema20:'EMA20',ema50:'EMA50',ema200:'EMA200',rsi14:'RSI(14)',macd:'MACD',structure:'هيكل السعر',volume_ratio:'نسبة حجم التداول',atr14:'ATR(14)',price:'السعر'};
+const inputNames={ema20:'EMA20',ema50:'EMA50',ema200:'EMA200',rsi14:'RSI(14)',macd:'MACD',structure:'هيكل السعر',volume_ratio:'نسبة حجم التداول',atr14:'ATR(14)',price:'السعر','ema20/ema50':'EMA20 وEMA50'};
 const blockerNames={
  "Timeframe is outside this strategy's preferred intervals.":'الإطار الزمني خارج النطاق المفضل للاستراتيجية.',
  'Volume confirmation is missing or below the profile threshold.':'تأكيد حجم التداول غير متاح أو أقل من الحد المطلوب.',
@@ -87,7 +87,7 @@ function renderCard(key,x){
  const missing=(x.missing_inputs||[]).map(v=>`<span class="tag">${esc(inputNames[v]||v)}</span>`).join('');
  const bars=Object.entries(components).map(([k,v])=>componentHTML(k,v)).join('');
  return `<article class="card">
-  <div class="cardhead"><b>${names[key]||esc(key)}</b><span class="status">${status}</span></div>
+  <div class="cardhead"><b>${names[key]||esc(key)}</b><span class="status" data-status="${esc(x.status||"unknown")}">${status}</span></div>
   <div class="score">${scoreText}</div><div class="direction">${direction} · درجة أدلة وليست احتمال ربح</div>
   <div class="section">${bars}</div>
   <div class="basis">أساس الدرجة: ${basis.length?basis.join(' · '):'لا توجد أدلة كافية'}</div>
