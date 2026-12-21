@@ -64,9 +64,12 @@ def build_document(slug: str) -> str:
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
-        "<script>Object.defineProperty(window, 'localStorage', {"
-        "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
-        "configurable: true });</script>",
+        "<script>const __store = new Map(); const __storage = {"
+        "getItem: key => __store.has(key) ? __store.get(key) : null,"
+        "setItem: (key, value) => __store.set(key, String(value)),"
+        "removeItem: key => __store.delete(key), clear: () => __store.clear() };"
+        "Object.defineProperty(window, 'localStorage', { value: __storage, configurable: true });"
+        "Object.defineProperty(window, 'sessionStorage', { value: __storage, configurable: true });</script>",
     )
     loader = '<script src="https://cryptoscope.test/static/app.js?v=20261216-modules1"></script>'
     return html.replace("</body>", loader + "\n</body>")
@@ -165,6 +168,62 @@ def main() -> None:
                 raise AssertionError(f"RTL toggle failed: {slug}")
             if page.locator("label:has(#interval) > span").inner_text() != "الإطار الزمني":
                 raise AssertionError(f"Arabic toolbar labels failed: {slug}")
+            if slug == "analysis":
+                for width in (360, 1366):
+                    page.set_viewport_size({"width": width, "height": 900})
+                    layout = page.locator("#asset-analysis-toolbar").evaluate("""toolbar => {
+                        const rect = selector => {
+                            const node = toolbar.querySelector(selector);
+                            const r = node.getBoundingClientRect();
+                            return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};
+                        };
+                        const style = getComputedStyle(toolbar);
+                        return {
+                            display:style.display,
+                            columns:style.gridTemplateColumns.split(" ").length,
+                            columnGap:style.columnGap,
+                            rowGap:style.rowGap,
+                            alignItems:style.alignItems,
+                            symbol:rect(".symbol-field"),
+                            timeframe:rect(".timeframe-field"),
+                            market:rect(".market-field"),
+                            exchange:rect(".exchange-field"),
+                            strategy:rect(".strategy-field"),
+                            search:rect(".pair-search-field"),
+                            button:rect("#go"),
+                            picker:rect("#coin-picker"),
+                            status:rect("#pair-picker-status"),
+                            width:toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+                        };
+                    }""")
+                    if layout["display"] != "grid" or layout["columns"] != 2:
+                        raise AssertionError(f"Analysis filters are not a two-column grid at {width}px: {layout}")
+                    if layout["columnGap"] != "12px" or layout["rowGap"] != "12px" or layout["alignItems"] != "start":
+                        raise AssertionError(f"Analysis filter spacing/alignment changed at {width}px: {layout}")
+                    for first, second in (("symbol","timeframe"),("market","exchange"),("strategy","search")):
+                        if abs(layout[first]["top"] - layout[second]["top"]) > 1:
+                            raise AssertionError(f"Filter row mismatch at {width}px: {first}/{second}: {layout}")
+                        if abs(layout[first]["left"] - layout[second]["left"]) < 1:
+                            raise AssertionError(f"Filter columns overlap at {width}px: {first}/{second}: {layout}")
+                    if layout["button"]["top"] < max(layout["strategy"]["bottom"], layout["search"]["bottom"]) - 1:
+                        raise AssertionError(f"Analyze button is not below all filter fields at {width}px: {layout}")
+                    if layout["button"]["width"] < layout["width"] - 2:
+                        raise AssertionError(f"Analyze button does not span the full row at {width}px: {layout}")
+                    if layout["status"]["top"] < layout["picker"]["bottom"] - 1:
+                        raise AssertionError(f"Pair availability status is not below the Bitcoin selector: {layout}")
+                page.evaluate("loadTradingPairs()")
+                if page.locator("#symbol").input_value() != "BTCUSDT":
+                    raise AssertionError("Bitcoin disappeared after the pair API fallback")
+                cached = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope:pair-options:v1') || '{}')")
+                if not any(item.get("symbol") == "BTCUSDT" for values in cached.values() for item in values):
+                    raise AssertionError(f"Default Bitcoin pair was not cached: {cached}")
+                page.set_viewport_size({"width": 1366, "height": 900})
+                page.evaluate("loadTradingPairs()")
+                if "تعذر تحميل الأزواج" in page.locator("#pair-picker-status").inner_text():
+                    raise AssertionError("Cached pair list showed an API error after switching to desktop width")
+                if page.locator("#symbol").input_value() != "BTCUSDT":
+                    raise AssertionError("Bitcoin disappeared after switching responsive modes")
+                page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "ltr":
                 raise AssertionError(f"LTR toggle failed: {slug}")

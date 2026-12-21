@@ -376,37 +376,40 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 }
 
 
-/* Asset analysis filters: fixed two-column rows with stable semantic placement. */
-.asset-analysis-toolbar {
+/* Analysis filters: identical two-column RTL grid on mobile and desktop. */
+#asset-analysis-toolbar {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  grid-template-areas:
-    "symbol pair-search"
-    "exchange market"
-    "timeframe strategy"
-    "analyze analyze";
-  align-items: start !important;
   gap: 12px !important;
+  align-items: start !important;
   width: 100%;
 }
-.asset-analysis-toolbar > .field {
+#asset-analysis-toolbar > .field {
   min-width: 0;
   width: 100%;
+  grid-column: auto !important;
+  grid-row: auto !important;
 }
-.asset-analysis-toolbar .symbol-field { grid-area: symbol; }
-.asset-analysis-toolbar .pair-search-field { grid-area: pair-search; }
-.asset-analysis-toolbar .exchange-field { grid-area: exchange; }
-.asset-analysis-toolbar .market-field { grid-area: market; }
-.asset-analysis-toolbar .timeframe-field { grid-area: timeframe; }
-.asset-analysis-toolbar .strategy-field { grid-area: strategy; }
-.asset-analysis-toolbar > .primary-button {
-  grid-area: analyze;
+#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }
+#asset-analysis-toolbar > .timeframe-field { grid-column: 2 !important; grid-row: 1 !important; }
+#asset-analysis-toolbar > .market-field { grid-column: 1 !important; grid-row: 2 !important; }
+#asset-analysis-toolbar > .exchange-field { grid-column: 2 !important; grid-row: 2 !important; }
+#asset-analysis-toolbar > .strategy-field { grid-column: 1 !important; grid-row: 3 !important; }
+#asset-analysis-toolbar > .pair-search-field { grid-column: 2 !important; grid-row: 3 !important; }
+#asset-analysis-toolbar > #go {
   grid-column: 1 / -1 !important;
+  grid-row: 4 !important;
   width: 100%;
   min-width: 0;
   align-self: stretch;
 }
-
+#asset-analysis-toolbar #coin-picker-menu[hidden] { display: none !important; }
+#asset-analysis-toolbar .symbol-field .pair-picker-status {
+  position: static !important;
+  display: block;
+  margin-top: 5px;
+}
+ 
 /* Direction-aware partial confluence ring. */
 .confluence-score-ring {
   position: relative;
