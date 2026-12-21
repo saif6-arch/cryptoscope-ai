@@ -670,3 +670,17 @@ def test_multi_timeframe_endpoint_returns_completed_venue_alignment(monkeypatch)
         "aligned_bullish", "aligned_bearish", "conflicted", "neutral", "partial", "unavailable",
     }
 
+
+
+def test_analysis_trade_plan_uses_last_completed_candle(monkeypatch):
+    candles = raw_klines()
+    candles[-1][6] = 9_999_999_999_999
+
+    async def fake_klines(*args, **kwargs):
+        return candles
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
+
+    assert response.status_code == 200
+    assert response.json()["trade_plan"]["last_close"] == float(candles[-2][4])
