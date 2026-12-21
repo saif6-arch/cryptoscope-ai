@@ -1102,3 +1102,10 @@ html[dir="rtl"] .sidebar .nav-link.active {
 #asset-analysis-toolbar .field, #asset-analysis-toolbar .field > span { min-width:0; }
 .data-list dt { min-width:0; overflow-wrap:normal; word-break:keep-all; }
 .data-list dd { direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
+
+
+/* Explicit activation checklist for data-backed trade-plan scenarios. */
+.trade-plan-activation{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-soft,#20232B)}
+.trade-plan-activation>strong{font-size:11px;color:var(--text,#EEEEEE)}
+.trade-plan-activation ul{display:grid;gap:6px;margin:8px 0 0;padding-inline-start:20px;color:var(--muted);font-size:11px;line-height:1.6}
+.trade-plan-activation li{padding-inline-start:2px}
