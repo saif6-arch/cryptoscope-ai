@@ -169,3 +169,34 @@ def test_directional_score_weights_exclude_volume_and_volatility():
     assert abs(sum(result["score_weights"].values()) - 1.0) < 1e-9
     assert "volume" not in result["score_basis"]
     assert "volatility" not in result["score_basis"]
+
+
+def test_strategy_profiles_calculate_independent_volume_and_atr_windows():
+    frame = sample_frame()
+    frame.loc[frame.index[-31:-21], "volume"] = 3000.0
+    frame.loc[frame.index[-21:-11], "volume"] = 2000.0
+    frame.loc[frame.index[-11:-1], "volume"] = 1000.0
+    frame.loc[frame.index[-31:-25], ["high"]] += 19.0
+    frame.loc[frame.index[-31:-25], ["low"]] -= 19.0
+    frame.loc[frame.index[-25:-21], ["high"]] += 0.5
+    frame.loc[frame.index[-25:-21], ["low"]] -= 0.5
+    frame.loc[frame.index[-21:-11], ["high"]] += 1.5
+    frame.loc[frame.index[-21:-11], ["low"]] -= 1.5
+    frame.loc[frame.index[-11:], ["high"]] += 4.5
+    frame.loc[frame.index[-11:], ["low"]] -= 4.5
+
+    result = evaluate_strategies(
+        calculate(frame), frame, "1h", "spot"
+    )["strategies"]
+
+    volume_ratios = {
+        result[key]["risk"]["volume_ratio"]
+        for key in ("scalping", "intraday", "swing")
+    }
+    atr_values = {
+        result[key]["risk"]["atr"]
+        for key in ("scalping", "intraday", "swing")
+    }
+    assert len(volume_ratios) == 3
+    assert len(atr_values) >= 2
+    assert all(result[key]["risk"]["atr"] is not None for key in result)
