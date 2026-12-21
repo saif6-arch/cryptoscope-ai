@@ -234,12 +234,12 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
             true_range = true_range.combine((lows - previous_close).abs(), max)
             profile_atr = float(true_range.tail(profile["atr_lookback"]).mean())
             profile_atr_percent = profile_atr / current_close * 100 if current_close > 0 else None
-            strategy_atr = atr if atr is not None and atr >= 0 else None
-            # Use the more conservative of the profile window and canonical ATR.
+            # Each strategy reports and filters against its own ATR window.
+            # The canonical ATR remains a fallback only when candle-derived ATR
+            # cannot be computed for the selected profile.
             if profile_atr_percent is not None:
-                if profile_atr_percent > (atr_percent or 0.0):
-                    strategy_atr = profile_atr
-                atr_percent = max(atr_percent or 0.0, profile_atr_percent)
+                strategy_atr = profile_atr
+                atr_percent = profile_atr_percent
             components["volatility"] = (
                 20.0 if atr_percent is not None and atr_percent > profile["max_atr_percent"] else 75.0
             ) if atr_percent is not None else None
