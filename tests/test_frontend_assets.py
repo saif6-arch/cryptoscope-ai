@@ -177,7 +177,7 @@ def test_rtl_numeric_news_and_trade_plan_regressions_are_guarded():
     assert 'normalize("NFKC").toLowerCase()' in dashboard
     assert 'id = "dashboard-news-show-all"' in dashboard
     assert "بانتظار إشارة مكتملة" in analysis
-    assert 'plan.support == null ? "" : format(plan.support)' in analysis
+    assert 'set("plan-support",format(plan.support))' in analysis
     assert '"Funding context": "سياق معدل التمويل"' in language
     assert '#bid-depth-bar{background:#22c55e' in css
     assert '#ask-depth-bar{background:#ef4444' in css
@@ -196,7 +196,7 @@ def test_trade_plan_hides_unavailable_values_and_has_waiting_fallback():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     styles = CSS.read_text(encoding="utf-8")
     assert "بانتظار إشارة مكتملة" in analysis
-    assert 'row.hidden = !String(value ?? "").trim()' in analysis
+    assert 'node.closest("div").hidden = missing' in analysis
     assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? ""' in analysis
     assert ".trade-plan-grid > div[hidden]" in styles
 
@@ -277,9 +277,10 @@ def test_market_pulse_counts_are_en_us_and_news_has_original_language_fallback()
 
 def test_trade_plan_no_setup_is_one_status_without_empty_grid_cells():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert 'const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data"' in analysis
-    assert "if (grid) grid.hidden = waiting" in analysis
-    assert 'set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
+    assert 'const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase())' in analysis
+    assert 'set("trade-plan-status", noClearSetup ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
+    assert 'plan.activation_conditions' in analysis
+    assert 'node.closest("div").hidden = missing' in analysis
 
 
 def test_final_technical_evidence_track_contrast_and_root_market_state():
