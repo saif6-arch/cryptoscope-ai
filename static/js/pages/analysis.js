@@ -559,7 +559,7 @@ function renderTradePlan(plan) {
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر.",
     "The setup is not active: wait for the entry area and volume confirmation.":"الإعداد غير نشط بعد؛ انتظر وصول السعر إلى منطقة الدخول وتأكيد حجم التداول."
   };
-  set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || plan.reason || "—") : (plan.reason || "—")));
+  set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",format(plan.last_close));
   set("plan-swing-low",format(plan.swing_low));
@@ -590,7 +590,7 @@ function renderTradePlan(plan) {
     };
     (Array.isArray(plan.activation_conditions) ? plan.activation_conditions : []).forEach((condition) => {
       const item = document.createElement("li");
-      item.textContent = ar ? (arConditions[condition] || condition) : condition;
+      item.textContent = ar ? (arConditions[condition] || "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا.") : condition;
       conditions.append(item);
     });
   }
