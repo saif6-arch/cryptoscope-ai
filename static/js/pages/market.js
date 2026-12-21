@@ -200,7 +200,7 @@ async function expandTradingPairList() {
       option.textContent = item.label;
       nativeSelect.append(option);
     });
-    syncPortfolioPairOptions(pairPickerOptions);
+    if (typeof syncPortfolioPairOptions === "function") syncPortfolioPairOptions(pairPickerOptions);
   } catch (error) {
     const status = byId("pair-picker-status");
     if (status) status.textContent = currentLanguage === "ar"
@@ -265,7 +265,7 @@ async function loadTradingPairs() {
     pairPickerOptions = options;
     pairPickerExpanded = false;
     renderCoinPicker(options, select.value);
-    syncPortfolioPairOptions(options);
+    if (typeof syncPortfolioPairOptions === "function") syncPortfolioPairOptions(options);
     return options;
   }
 
