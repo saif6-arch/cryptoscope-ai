@@ -134,12 +134,16 @@ def test_asset_analysis_filter_grid_and_global_market_default_page_size():
     analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
     market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
-    assert 'class="market-toolbar panel asset-analysis-toolbar"' in analysis_page
+    assert 'id="asset-analysis-toolbar" class="market-toolbar panel asset-analysis-toolbar"' in analysis_page
     assert 'class="field exchange-field"' in analysis_page
     assert 'class="field market-field"' in analysis_page
     assert 'class="field timeframe-field"' in analysis_page
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in styles
-    assert '"exchange market"' in styles and '"timeframe strategy"' in styles
+    assert '"symbol timeframe"' in styles and '"market exchange"' in styles
+    assert '"strategy pair-search"' in styles
+    assert '#asset-analysis-toolbar > #go' in styles
+    assert 'grid-column: 1 / -1 !important' in styles
+    assert 'position: static !important' in styles
     assert "items.slice(0, 20)" in market and "available <= 20" in market
 
 
@@ -279,3 +283,27 @@ def test_final_technical_evidence_track_contrast_and_root_market_state():
     assert ".confluence-track i.neutral-fill { background: rgba(255,255,255,0.55) !important; }" in styles
     assert 'id="market-status"' in root
     assert "بانتظار تحديث السعر المباشر..." in root
+
+
+def test_analysis_filter_grid_is_not_overridden_by_responsive_toolbar_rules():
+    styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    grid = styles[styles.rfind("#asset-analysis-toolbar {"):]
+    assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in grid
+    assert 'gap: 12px !important' in grid
+    assert 'align-items: start !important' in grid
+    assert 'grid-template-areas:' in grid
+    assert 'grid-column: 1 / -1 !important' in grid
+    assert 'id="asset-analysis-toolbar"' in analysis
+    assert "style.css?v=20261221-filters-layout1" in analysis
+    assert "app.js?v=20261221-filters-layout1" in analysis
+
+
+def test_default_trading_pair_cache_preserves_bitcoin_when_market_api_fails():
+    market = (ROOT / "static" / "js" / "pages" / "market.js").read_text(encoding="utf-8")
+    assert 'PAIR_OPTIONS_CACHE_KEY = "cryptoscope:pair-options:v1"' in market
+    assert "readTradingPairCache(cacheKey)" in market
+    assert "writeTradingPairCache(cacheKey, applied)" in market
+    assert 'symbol: currentSymbol || "BTCUSDT"' in market
+    assert "Saved trading pairs and the selected asset were kept available." in market
+    assert "Could not load pairs. Check the connection and retry." not in market
