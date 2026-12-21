@@ -18,13 +18,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090C">
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
-  <title>CryptoScope AI — Technical Analysis</title>
+  <title>CryptoScope AI — التحليل الفني</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261221-engineering6&toolbar=horizontal-v5">
+  <link rel="stylesheet" href="/static/style.css?v=20261222-analysis-refresh1&toolbar=horizontal-v6">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261221-engineering5"></script>
+  <script defer src="/static/app.js?v=20261222-analysis-refresh1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -34,9 +34,9 @@
         <span>CryptoScope <strong>AI</strong></span>
       </a>
 
-      <div class="sidebar-label">WORKSPACE</div>
+      <div class="sidebar-label">مساحة العمل</div>
       <nav class="main-nav" aria-label="Main navigation">
-        <a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a>
+        <a class="nav-link" href="/dashboard"><span>◫</span> نظرة عامة على السوق</a>
         <a class="nav-link active" href="/analysis" aria-current="page"><span>⌁</span> Asset Intelligence</a>
         <a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a>
         <a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a>
@@ -51,11 +51,11 @@
         <a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a>
         <a class="nav-link" href="/portfolio"><span>▤</span> Portfolio</a>
         <a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a>
-        <a class="nav-link professional-nav-link" href="/workspace"><span>✦</span> Professional Workspace</a>
+        <a class="nav-link professional-nav-link" href="/workspace"><span>✦</span> مساحة المحترفين</a>
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="system-status"><span class="status-dot"></span> Analysis engine ready</div>
+        <div class="system-status"><span class="status-dot"></span> محرك التحليل جاهز</div>
         <div class="sidebar-version">CRYPTOSCOPE AI · BETA</div>
       </div>
     </aside>
@@ -64,13 +64,13 @@
 <header class="topbar">
         <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">☰</button>
         <div class="topbar-heading">
-          <p class="eyebrow">MARKET INTELLIGENCE PLATFORM</p>
-          <h1>Technical Analysis</h1>
+          <p class="eyebrow">منصة استخبارات السوق</p>
+          <h1>التحليل الفني</h1>
         </div>
         <div class="topbar-right">
           <button id="language-toggle" type="button">العربية</button>
-          <span class="market-status"><span class="status-dot"></span> Live market data</span>
-          <a class="user-mode" href="/workspace" aria-label="Open Professional Workspace">PRO WORKSPACE</a>
+          <span class="market-status"><span class="status-dot"></span> بيانات السوق المباشرة</span>
+          <a class="user-mode" href="/workspace" aria-label="Open مساحة المحترفين">مساحة المحترفين</a>
         </div>
       </header>
 
@@ -78,11 +78,11 @@
 <div class="page-content" data-page="analysis">
 <section id="asset-analysis-toolbar" class="market-toolbar panel" dir="rtl" aria-label="Analysis settings">
         <label class="field pair-search-field">
-          <span>SEARCH PAIRS</span>
-          <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
+          <span>البحث عن أزواج التداول</span>
+          <input id="pair-search" type="search" placeholder="ابحث عن رمز أو عملة" autocomplete="off" aria-label="Search trading pairs">
         </label>
         <div class="field symbol-field">
-          <span>CHOOSE TRADING PAIR</span>
+          <span>اختر زوج التداول</span>
           <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
             <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
           </select>
@@ -97,7 +97,7 @@
           <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
         </div>
         <label class="field timeframe-field">
-          <span>TIMEFRAME</span>
+          <span>الإطار الزمني</span>
           <select id="interval">
             <option value="1m">1m</option>
             <option value="3m">3m</option>
@@ -117,14 +117,14 @@
           </select>
         </label>
         <label class="field market-field">
-          <span>MARKET TYPE</span>
+          <span>نوع السوق</span>
           <select id="market">
             <option value="spot">Spot</option>
             <option value="futures">Futures</option>
           </select>
         </label>
         <label class="field exchange-field">
-          <span>EXCHANGE</span>
+          <span>البورصة</span>
           <select id="exchange">
             <option value="binance">Binance</option>
             <option value="bybit">Bybit</option>
@@ -132,7 +132,7 @@
           </select>
         </label>
         <label class="field strategy-field">
-          <span>STRATEGY</span>
+          <span>الاستراتيجية</span>
           <select id="strategy" aria-label="Trading strategy">
             <option value="all">All strategies</option>
             <option value="scalping">Scalping</option>
@@ -140,34 +140,34 @@
             <option value="swing">Swing</option>
           </select>
         </label>
-        <button id="go" class="primary-button" type="button">Analyze market</button>
+        <button id="go" class="primary-button" type="button">حلّل السوق</button>
       </section>
 <section class="section-block" aria-label="Market overview">
         <div class="section-title">
           <div>
-            <p class="eyebrow">MARKET SNAPSHOT</p>
-            <h2>Market Overview</h2>
+            <p class="eyebrow">لمحة السوق</p>
+            <h2>نظرة عامة على السوق</h2>
           </div>
-          <span class="section-caption">Selected asset · Live analysis</span>
+          <span class="section-caption">الأصل المحدد · تحليل مباشر</span>
         </div>
 
         <div class="metric-grid">
           <article class="panel metric-card price-card">
-            <p class="eyebrow">LAST PRICE</p>
+            <p class="eyebrow">آخر سعر</p>
             <h3 id="price">—</h3>
             <span id="pair" class="muted">BTCUSDT</span>
-            <span id="price-live-status" class="muted" aria-live="polite">Waiting for live price…</span>
+            <span id="price-live-status" class="muted" aria-live="polite">في انتظار السعر المباشر…</span>
           </article>
 
           <article class="panel metric-card">
-            <p class="eyebrow">TECHNICAL SCORE</p>
+            <p class="eyebrow">التقييم الفني</p>
             <h3 id="score">—</h3>
             <span id="bias" class="score-bias">Awaiting analysis</span>
             <p id="explain" class="muted explanation"></p>
           </article>
 
           <article class="panel metric-card">
-            <p class="eyebrow">RISK CONTEXT</p>
+            <p class="eyebrow">مستوى المخاطر</p>
             <h3 id="risk" class="risk-value">—</h3>
             <span class="muted">Volatility-based context</span>
           </article>
@@ -177,8 +177,8 @@
         <button id="asset-back" class="asset-back-button" type="button">← Back to Global Market</button>
         <div class="section-title">
           <div>
-            <p class="eyebrow">ASSET INTELLIGENCE</p>
-            <h2>Technical Analysis</h2>
+            <p class="eyebrow">تحليل الأصل</p>
+            <h2>التحليل الفني</h2>
           </div>
           <span class="section-caption">Price structure and market behavior</span>
         </div>
@@ -186,33 +186,33 @@
         <article class="panel section-panel chart-panel">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">PRICE STRUCTURE</p>
-              <h3>Price Action</h3>
+              <p class="eyebrow">هيكل السعر</p>
+              <h3>حركة السعر</h3>
             </div>
-            <span id="chart-state" class="muted">Candlestick chart</span>
+            <span id="chart-state" class="muted">مخطط الشموع</span>
           </div>
           <div class="chart-toolbar">
             <div class="chart-indicator-tools">
               <button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button>
               <button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button>
             </div>
-            <button type="button" class="chart-tool" id="chart-fit">Fit chart</button>
+            <button type="button" class="chart-tool" id="chart-fit">ملاءمة المخطط</button>
           </div>
           <div id="chart" role="img" aria-label="Candlestick price chart"></div>
         </article>
 
         <div class="detail-grid">
           <article class="panel section-panel">
-            <p class="eyebrow">MOMENTUM &amp; TREND</p>
-            <h3>Technical Indicators</h3>
+            <p class="eyebrow">الزخم والاتجاه</p>
+            <h3>المؤشرات الفنية</h3>
             <dl id="indicators" class="data-list">
               <div><dt>Waiting for data</dt><dd>—</dd></div>
             </dl>
           </article>
 
           <article class="panel section-panel">
-            <p class="eyebrow">PRICE LEVELS</p>
-            <h3>Key Market Levels</h3>
+            <p class="eyebrow">مستويات السعر</p>
+            <h3>مستويات السوق الرئيسية</h3>
             <dl id="levels" class="data-list">
               <div><dt>Support</dt><dd>—</dd></div>
               <div><dt>Resistance</dt><dd>—</dd></div>
@@ -223,8 +223,8 @@
         <article class="panel section-panel intelligence-breakdown">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">MULTI-FACTOR MODEL</p>
-              <h3>Signal Confluence</h3>
+              <p class="eyebrow">نموذج متعدد العوامل</p>
+              <h3>توافق الإشارات</h3>
             </div>
             <span class="section-caption" id="model-context">Weighted technical context · Not a probability</span>
           </div>
@@ -244,8 +244,8 @@
 
 
         <article class="panel section-panel">
-          <p class="eyebrow">SIGNAL INTELLIGENCE</p>
-          <h3>Why This Score?</h3>
+          <p class="eyebrow">تحليل الإشارات</p>
+          <h3>لماذا هذا التقييم؟</h3>
           <p class="muted section-description">Understand which technical factors contributed to the current assessment.</p>
           <ul id="reasons" class="reason-list">
             <li>Run an analysis to see the contributing signals.</li>
@@ -253,7 +253,7 @@
         </article>
       </section>
 <section class="section-block" id="trade-plan">
-        <div class="section-title"><div><p class="eyebrow">TRADE SETUP</p><h2>Trade Plan</h2></div><span class="section-caption">Entry · Stop · Targets</span></div>
+        <div class="section-title"><div><p class="eyebrow">إعداد التداول</p><h2>خطة التداول</h2></div><span class="section-caption">Entry · Stop · Targets</span></div>
         <article class="panel section-panel trade-plan-panel">
           <div class="trade-plan-status" id="trade-plan-status">Run analysis to calculate a plan.</div>
           <p class="muted section-description" id="trade-plan-reason">Levels are calculated from recent swing points and ATR.</p>
