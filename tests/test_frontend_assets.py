@@ -139,8 +139,12 @@ def test_asset_analysis_filter_grid_and_global_market_default_page_size():
     assert 'class="field market-field"' in analysis_page
     assert 'class="field timeframe-field"' in analysis_page
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in styles
-    assert '"symbol timeframe"' in styles and '"market exchange"' in styles
-    assert '"strategy pair-search"' in styles
+    assert '#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }' in styles
+    assert '#asset-analysis-toolbar > .timeframe-field { grid-column: 2 !important; grid-row: 1 !important; }' in styles
+    assert '#asset-analysis-toolbar > .market-field { grid-column: 1 !important; grid-row: 2 !important; }' in styles
+    assert '#asset-analysis-toolbar > .exchange-field { grid-column: 2 !important; grid-row: 2 !important; }' in styles
+    assert '#asset-analysis-toolbar > .strategy-field { grid-column: 1 !important; grid-row: 3 !important; }' in styles
+    assert '#asset-analysis-toolbar > .pair-search-field { grid-column: 2 !important; grid-row: 3 !important; }' in styles
     assert '#asset-analysis-toolbar > #go' in styles
     assert 'grid-column: 1 / -1 !important' in styles
     assert 'position: static !important' in styles
@@ -296,7 +300,7 @@ def test_analysis_filter_grid_is_not_overridden_by_responsive_toolbar_rules():
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in grid
     assert 'gap: 12px !important' in grid
     assert 'align-items: start !important' in grid
-    assert 'grid-template-areas:' in grid
+    assert '#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }' in grid
     assert 'grid-column: 1 / -1 !important' in grid
     assert 'id="asset-analysis-toolbar"' in analysis
     assert "style.css?v=20261221-filters-layout1" in analysis
