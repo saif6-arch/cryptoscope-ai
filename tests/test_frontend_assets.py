@@ -253,14 +253,19 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261220-light-theme1"
-    module_version = "20261220-pair-universe1"
+    css_versions = set()
+    module_versions = set()
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert f"/static/style.css?v={css_version}" in source
-        assert f"/static/app.js?v={module_version}" in source
+        css = re.search(r"/static/style\\.css\\?v=([^\\"']+)", source)
+        app = re.search(r"/static/app\\.js\\?v=([^\\"']+)", source)
+        assert css and app, page.name
+        css_versions.add(css.group(1))
+        module_versions.add(app.group(1))
+    assert len(css_versions) == 1
+    assert len(module_versions) == 1
     loader = APP.read_text(encoding="utf-8")
-    assert f"?v={module_version}" in loader
+    assert f"?v={next(iter(module_versions))}" in loader
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
@@ -330,4 +335,4 @@ def test_theme_controller_and_chart_palettes_are_wired():
 
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
-    assert "/static/js/shared/theme.js?v=20261220-light-theme1" in standalone
+    assert re.search(r"/static/js/shared/theme\\.js\\?v=[^\\"']+", standalone)
