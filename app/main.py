@@ -245,6 +245,14 @@ async def build_version():
         except (OSError, subprocess.SubprocessError):
             # Some hosts deploy source archives without the .git directory.
             commit = None
+    if not commit:
+        try:
+            candidate = (ROOT_DIR / ".cryptoscope-build-commit").read_text(encoding="utf-8").strip()
+            if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
+                commit = candidate.lower()
+        except OSError:
+            # The marker is written by the SFTP deployment workflow.
+            commit = None
     pages_dir = STATIC_DIR / "pages"
     required_pages = (
         "dashboard.html", "analysis.html", "global-market.html", "scanner.html",

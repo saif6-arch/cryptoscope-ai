@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Dashboard</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261221-rtl-market-final20">
+  <link rel="stylesheet" href="/static/style.css?v=20261221-rtl-market-final21">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261221-rtl-market-final20"></script>
+  <script defer src="/static/app.js?v=20261221-rtl-market-final21"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -69,7 +69,7 @@
         <div class="topbar-right">
           <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">☰</button>
           <button id="language-toggle" type="button">العربية</button>
-          <span class="market-status"><span class="status-dot"></span> Live market data</span>
+          <span id="market-status" class="market-status"><span class="status-dot"></span> Market state: Awaiting analysis</span>
           <span class="user-mode">PRO WORKSPACE</span>
         </div>
       </header>
@@ -175,7 +175,7 @@
             <p class="eyebrow">LAST PRICE</p>
             <h3 id="price">—</h3>
             <span id="pair" class="muted">BTCUSDT</span>
-            <span id="price-live-status" class="muted" aria-live="polite">Waiting for live price…</span>
+            <span id="price-live-status" class="muted" aria-live="polite">بانتظار تحديث السعر المباشر...</span>
           </article>
 
           <article class="panel metric-card">

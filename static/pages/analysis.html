@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Technical Analysis</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261221-rtl-market-final20">
+  <link rel="stylesheet" href="/static/style.css?v=20261221-filters-layout2">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261221-rtl-market-final20"></script>
+  <script defer src="/static/app.js?v=20261221-filters-layout2"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -73,7 +73,7 @@
           <span class="user-mode">PRO WORKSPACE</span>
         </div>
       </header>
-<section class="market-toolbar panel asset-analysis-toolbar" aria-label="Analysis settings">
+<section id="asset-analysis-toolbar" class="market-toolbar panel asset-analysis-toolbar" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
@@ -92,7 +92,7 @@
             <div class="coin-picker-menu" id="coin-picker-menu" role="listbox" aria-label="Available trading pairs" hidden></div>
           </div>
           <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
-        </label>
+        </div>
         <label class="field timeframe-field">
           <span>TIMEFRAME</span>
           <select id="interval">

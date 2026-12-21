@@ -9,22 +9,23 @@ permissions:
 jobs:
   verify-live-site:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Check live build endpoint and page routes
+      - name: Check legacy production build endpoint and page routes
         shell: bash
         run: |
           set -euo pipefail
           BASE="https://cryptoscope-ai.enzonic.dev"
-          echo "===== LIVE BUILD VERSION ====="
-          curl --connect-timeout 15 --max-time 30 -sS -D /tmp/build-headers.txt "$BASE/api/build/version" -o /tmp/build-body.txt
+          echo "===== LIVE BUILD VERSION: $BASE ====="
+          curl --connect-timeout 15 --max-time 30 -fsS -D /tmp/build-headers.txt "$BASE/api/build/version" -o /tmp/build-body.txt
           sed -n '1,12p' /tmp/build-headers.txt
           cat /tmp/build-body.txt
           echo
           echo "===== PAGE ROUTE STATUS AND TITLES ====="
           for path in dashboard analysis global-market scanner opportunities market-breadth signals derivatives alerts portfolio strategy-lab workspace; do
-            code=$(curl --connect-timeout 15 --max-time 30 -sS -L -o "/tmp/page-$path.html" -w '%{http_code}' "$BASE/$path")
+            code=$(curl --connect-timeout 15 --max-time 30 -sS -L -o "/tmp/page-$path.html" -w '%{http_code}' "$BASE/$path") || true
             title=$(python3 -c 'import html,re,sys; s=open(sys.argv[1],errors="replace").read(); m=re.search(r"<title[^>]*>(.*?)</title>",s,re.I|re.S); print(re.sub(r"\\s+"," ",html.unescape(m.group(1))).strip() if m else "NO_TITLE")' "/tmp/page-$path.html")
             printf '%-18s HTTP %s | %s\n' "$path" "$code" "$title"
+            test "$code" = "200"
           done
           echo "===== VERIFICATION COMPLETE ====="

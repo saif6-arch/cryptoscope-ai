@@ -1,4 +1,4 @@
-name: Deploy CryptoScope to Enzonic server
+name: Deploy CryptoScope to legacy Enzonic site
 
 on:
   workflow_dispatch:
@@ -31,27 +31,30 @@ jobs:
 
       - name: Validate required secrets
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in SFTP_HOST SFTP_PORT SFTP_USERNAME SSHPASS; do
+          for name in SFTP_USERNAME SSHPASS; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required repository secret: ${name/SSHPASS/SFTP_PASSWORD}"
               exit 1
             fi
           done
+          echo "Deployment target: ${SFTP_HOST}:${SFTP_PORT}"
 
-      - name: Upload application and static assets to the new server
+      - name: Inspect SFTP destination and upload application and static assets
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
+          printf '%s\n' "$EXPECTED_COMMIT" > .cryptoscope-build-commit
           test -f app/main.py
           test -d static/pages
           sshpass -e sftp \
@@ -61,16 +64,18 @@ jobs:
             -P "$SFTP_PORT" \
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           pwd
+          ls -la
           put -r app
           put -r static
           put requirements.txt
+          put .cryptoscope-build-commit
           bye
           SFTP_COMMANDS
 
       - name: Verify uploaded application entry point
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_HOST: lon-two.enzonic.com
+          SFTP_PORT: '2022'
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
         run: |
@@ -83,6 +88,7 @@ jobs:
             -P "$SFTP_PORT" \
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           get app/main.py /tmp/enzonic-verify/main.py
+          get .cryptoscope-build-commit /tmp/enzonic-verify/.cryptoscope-build-commit
           bye
           SFTP_COMMANDS
           echo "Repository entry point:"
@@ -90,4 +96,36 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
-          echo "Verified: remote app/main.py exactly matches this GitHub commit."
+          cmp -s .cryptoscope-build-commit /tmp/enzonic-verify/.cryptoscope-build-commit
+          echo "Verified: remote app/main.py and build marker match this GitHub commit."
+
+      - name: Check legacy live site after upload
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -u
+          BASE="https://cryptoscope-ai.enzonic.dev"
+          echo "Checking legacy production endpoint: $BASE/api/build/version"
+          code=$(curl --connect-timeout 10 --max-time 25 -sS -L -o /tmp/live-build.json -w '%{http_code}' "$BASE/api/build/version") || code="000"
+          echo "HTTP status: $code"
+          if [ -s /tmp/live-build.json ]; then
+            cat /tmp/live-build.json
+            echo
+            if command -v python3 >/dev/null 2>&1; then
+              LIVE_COMMIT=$(python3 -c 'import json; print((json.load(open("/tmp/live-build.json")) or {}).get("commit") or "")' 2>/dev/null || true)
+              if [ -n "$LIVE_COMMIT" ]; then
+                echo "Live commit: $LIVE_COMMIT"
+                echo "Expected commit: $EXPECTED_COMMIT"
+                if [ "$LIVE_COMMIT" = "$EXPECTED_COMMIT" ]; then
+                  echo "Legacy site is serving the deployed commit."
+                else
+                  echo "::warning::Legacy site responds, but is not serving this commit yet."
+                fi
+              else
+                echo "::warning::Legacy build endpoint did not expose a commit identifier."
+              fi
+            fi
+          else
+            echo "::warning::Could not read the legacy site's build endpoint (HTTP $code). SFTP upload may still have succeeded; inspect domain-to-server routing."
+          fi
