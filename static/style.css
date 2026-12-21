@@ -1113,3 +1113,41 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .strategy-lab-page .status[data-status="watchlist_candidate"]{border-color:#22c55e55;background:#22c55e18;color:#22c55e}
 .strategy-lab-page .status[data-status="not_ready"],.strategy-lab-page .status[data-status="insufficient_data"]{border-color:#ef444455;background:#ef444418;color:#ef4444}
 .strategy-lab-page .status[data-status="no_directional_setup"]{border-color:#9ca3af55;background:#9ca3af18;color:#d1d5db}
+
+
+/* 2026-12-22 analysis toolbar + semantic color corrections */
+#asset-analysis-toolbar.market-toolbar {
+  display:grid !important;
+  grid-template-columns:minmax(190px,1.25fr) minmax(210px,1.4fr) repeat(4,minmax(118px,1fr)) minmax(130px,1fr);
+  align-items:end; gap:10px; width:100%; direction:rtl;
+}
+#asset-analysis-toolbar .field { min-width:0; width:100%; }
+#asset-analysis-toolbar .field select,
+#asset-analysis-toolbar .field input,
+#asset-analysis-toolbar .coin-picker-trigger { width:100%; min-width:0; }
+#asset-analysis-toolbar #go { min-height:44px; width:100%; white-space:nowrap; }
+@media (max-width: 900px) {
+  #asset-analysis-toolbar.market-toolbar {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:9px; align-items:stretch;
+  }
+  #asset-analysis-toolbar .pair-search-field,
+  #asset-analysis-toolbar .symbol-field { grid-column:span 1; }
+}
+@media (max-width: 560px) {
+  #asset-analysis-toolbar.market-toolbar {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:8px; padding:12px;
+  }
+  #asset-analysis-toolbar .field { min-width:0; }
+  #asset-analysis-toolbar .field > span { font-size:10px; }
+  #asset-analysis-toolbar #go { grid-column:1 / -1; }
+}
+.confluence-track { background:rgba(148,163,184,.16) !important; min-height:7px; overflow:hidden; border-radius:99px; }
+.confluence-track > i { display:block; min-width:3px; min-height:7px; border-radius:99px; }
+.positive-fill, .positive, .bullish, .price-up, .change-positive { color:#22c55e !important; }
+.negative-fill, .negative, .bearish, .price-down, .change-negative { color:#ef4444 !important; }
+.neutral-fill, .neutral, .muted-neutral { color:#cbd5e1 !important; }
+.confluence-track > .positive-fill { background:#22c55e !important; }
+.confluence-track > .negative-fill { background:#ef4444 !important; }
+.confluence-track > .neutral-fill { background:#94a3b8 !important; }
