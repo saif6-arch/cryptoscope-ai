@@ -38,8 +38,8 @@ async function loadSignalsPage() {
     renderMarketConfluence(analysis);
     const updated=byId("unified-updated-at");
     if(updated) updated.textContent=currentLanguage==="ar"
-      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("ar-EG")} · المصدر: ${evidence.source}`
-      : `Updated: ${new Date(evidence.as_of).toLocaleString()} · Source: ${evidence.source}`;
+      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("en-US")} · المصدر: ${evidence.source}`
+      : `Updated: ${new Date(evidence.as_of).toLocaleString("en-US")} · Source: ${evidence.source}`;
   } catch (error) {
     const status=byId("unified-quality");
     if(status) status.textContent=currentLanguage==="ar"?"بيانات توافق الإشارات غير متاحة حاليًا.":"Signal confluence data is temporarily unavailable.";
@@ -94,17 +94,17 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
     byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
     byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
-    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
     const total = advancing + declining + Number(data.unchanged || 0);
     byId("market-pulse-summary").textContent = ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
       : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
     const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
-    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString(ar ? "ar-EG" : "en-US", {hour:"2-digit",minute:"2-digit"})}`;
+    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit"})}`;
   } catch (error) {
     byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
     console.warn("Market pulse unavailable:", error);
@@ -138,7 +138,7 @@ function renderDashboardNews(items) {
   });
   list.replaceChildren();
   const ar = currentLanguage === "ar";
-  dashboardNewsItems.forEach((item) => {
+  dashboardNewsItems.slice(0, 6).forEach((item) => {
     if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return;
     const card = document.createElement("article");
     card.className = "market-news-item";
@@ -150,7 +150,7 @@ function renderDashboardNews(items) {
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
-      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source, date);
     const link = document.createElement("a");
@@ -158,12 +158,19 @@ function renderDashboardNews(items) {
     link.href = item.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = (ar ? item.titleAr : item.title) || item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
+    link.textContent = ar
+      ? (item.titleAr || "العنوان متاح باللغة الأصلية")
+      : (item.title || "Untitled headline");
     card.append(meta, link);
-    if (item.summary) {
+    if (item.summary && (!ar || item.summaryAr)) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
-      summary.textContent = (ar ? item.summaryAr : item.summary) || item.summary || "";
+      summary.textContent = ar ? item.summaryAr : item.summary;
+      card.append(summary);
+    } else if (item.summary && ar) {
+      const summary = document.createElement("p");
+      summary.className = "market-news-summary is-collapsed";
+      summary.textContent = "الملخص غير متاح بالعربية؛ افتح المصدر الأصلي.";
       card.append(summary);
     }
     const readMore = document.createElement("a");
@@ -175,6 +182,15 @@ function renderDashboardNews(items) {
     card.append(readMore);
     list.append(card);
   });
+  byId("market-news-show-all")?.remove();
+  if (dashboardNewsItems.length > 6) {
+    const toggle = document.createElement("button"); toggle.id = "market-news-show-all"; toggle.type = "button"; toggle.className = "secondary-button"; toggle.textContent = ar ? "عرض الكل" : "Show all";
+    toggle.addEventListener("click", () => {
+      if (toggle.dataset.expanded !== "true") { toggle.dataset.expanded = "true"; toggle.textContent = ar ? "عرض أقل" : "Show less";
+        dashboardNewsItems.slice(6).forEach((item) => { if (!item || typeof item.url !== "string" || !item.url.startsWith("https://")) return; const card=document.createElement("article"); card.className="market-news-item"; const meta=document.createElement("div"); meta.className="market-news-meta"; const source=document.createElement("span"); source.className="news-source"; source.textContent=item.source||(ar?"مصدر إخباري":"Market news"); const date=document.createElement("time"); if(Number(item.publishedAt)>0){date.dateTime=new Date(Number(item.publishedAt)*1000).toISOString();date.textContent=new Date(Number(item.publishedAt)*1000).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});} meta.append(source,date); const link=document.createElement("a");link.className="market-news-title";link.href=item.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=(ar?item.titleAr:item.title)||item.title||(ar?"عنوان غير متاح":"Untitled headline");card.append(meta,link); if(item.summary){const summary=document.createElement("p");summary.className="market-news-summary is-collapsed";summary.textContent=(ar?item.summaryAr:item.summary)||item.summary||"";card.append(summary);} const more=document.createElement("a");more.className="news-read-more";more.href=item.url;more.target="_blank";more.rel="noopener noreferrer";more.textContent=ar?"اقرأ المزيد":"Read full story";card.append(more);list.append(card); });
+      } else { renderDashboardNews(dashboardNewsItems); }
+    }); list.after(toggle);
+  }
 }
 async function loadDashboardNews() {
   if (!byId("market-news-list")) return;
@@ -184,12 +200,14 @@ async function loadDashboardNews() {
   if (button) button.disabled = true;
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
   try {
-    const data = await fetchJson(apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`));
+    const data = await fetchJson(apiUrl(`/api/news?limit=50&lang=${ar ? "ar" : "en"}`));
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
       status.textContent = count
-        ? (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`)
+        ? (data.stale
+          ? (ar ? "تعذر تحديث المصادر الآن؛ نعرض آخر الأخبار المحفوظة مؤقتًا." : "Publishers are temporarily unavailable; showing the last cached headlines.")
+          : (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`))
         : (ar ? "لا توجد أخبار متاحة حاليًا. حاول التحديث بعد قليل." : "No headlines are available right now. Please try again shortly.");
     }
   } catch (error) {
@@ -204,6 +222,10 @@ let latestMarketRegime = null;
 
 function refreshDashboardLanguage() {
   if (latestMarketRegime) renderMarketRegime(latestMarketRegime);
+  // Re-fetch localized payloads after a language switch so dynamic market
+  // breadth descriptions and publisher headlines never remain in the old language.
+  if (byId("market-pulse")) loadDashboardMarketPulse();
+  if (byId("market-news-list")) loadDashboardNews();
 }
 
 function renderMarketRegime(data) {

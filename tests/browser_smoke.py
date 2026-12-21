@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -48,9 +49,10 @@ PAGE_MODULES = {
 def build_document(slug: str) -> str:
     html = (STATIC / "pages" / f"{slug}.html").read_text(encoding="utf-8")
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    html = html.replace(
-        '<link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">',
+    html = re.sub(
+        r'<link rel="stylesheet" href="/static/style[.]css[?]v=[^"]+">',
         f"<style>{css}</style>",
+        html,
     )
     html = html.replace(
         '<script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>',
@@ -60,7 +62,7 @@ def build_document(slug: str) -> str:
         '<script defer src="/static/config.js?v=20261214-portfolio1"></script>',
         '<script>window.CRYPTOSCOPE_API_BASE = "";</script>',
     )
-    html = html.replace('<script defer src="/static/app.js?v=20261216-modules1"></script>', "")
+    html = re.sub(r'<script defer src="/static/app[.]js[?]v=[^"]+"></script>', "", html)
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
@@ -68,7 +70,7 @@ def build_document(slug: str) -> str:
         "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
         "configurable: true });</script>",
     )
-    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261216-modules1"></script>'
+    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261221-engineering5"></script>'
     return html.replace("</body>", loader + "\n</body>")
 
 
@@ -185,6 +187,32 @@ def main() -> None:
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            if slug == "dashboard":
+                page.wait_for_function(
+                    "document.querySelector('#market-pulse-summary')?.textContent.includes('بيانات اتساع السوق غير متاحة')",
+                    timeout=5000,
+                )
+            header_layout = page.evaluate("""() => {
+                const rect = selector => {
+                    const node = document.querySelector(selector);
+                    if (!node || getComputedStyle(node).display === "none") return null;
+                    const r = node.getBoundingClientRect();
+                    return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};
+                };
+                const toggle = rect("#mobile-nav-toggle");
+                const heading = rect(".topbar-heading");
+                const utilities = rect(".topbar-right");
+                const boxes = [toggle,heading,utilities].filter(Boolean);
+                const overlaps = boxes.some((a,i) => boxes.slice(i+1).some(b =>
+                    a.left < b.right - 1 && a.right > b.left + 1 &&
+                    a.top < b.bottom - 1 && a.bottom > b.top + 1
+                ));
+                return {toggle,heading,utilities,overlaps,rtl:document.documentElement.dir === "rtl"};
+            }""")
+            if header_layout["overlaps"]:
+                raise AssertionError(f"Header controls overlap in RTL: {slug}: {header_layout}")
+            if header_layout["toggle"] and header_layout["heading"] and header_layout["toggle"]["left"] <= header_layout["heading"]["right"]:
+                raise AssertionError(f"RTL menu icon is not at the logical start of the header: {slug}: {header_layout}")
             if slug in ("dashboard", "analysis") and page.locator("label:has(#interval) > span").inner_text() != "الإطار الزمني":
                 raise AssertionError(f"Arabic toolbar labels failed: {slug}")
             page.locator("#language-toggle").click()
@@ -256,6 +284,21 @@ def main() -> None:
                 page.locator("#portfolio-allocation-title").wait_for(timeout=3000)
                 if not page.locator("#portfolio-allocation").inner_text():
                     raise AssertionError("Portfolio allocation did not render")
+            # Verify the professional-workspace route after all page interactions.
+            page.locator("#language-toggle").click()
+            page.set_viewport_size({"width": 1366, "height": 900})
+            workspace_link = page.locator(".topbar-right .user-mode")
+            if workspace_link.evaluate("node => node.tagName") != "A":
+                raise AssertionError(f"Professional workspace entry is not a link: {slug}")
+            if workspace_link.get_attribute("href") != "/workspace" or not workspace_link.is_visible():
+                raise AssertionError(f"Professional workspace route is unavailable: {slug}")
+            page.route(
+                "https://cryptoscope.test/workspace",
+                lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body>workspace route ok</body></html>"),
+            )
+            workspace_link.click()
+            if not page.url.endswith("/workspace"):
+                raise AssertionError(f"Professional workspace navigation failed: {slug}")
             page.wait_for_timeout(100)
             page.close()
 

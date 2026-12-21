@@ -82,19 +82,18 @@ def test_multitimeframe_is_not_claimed_without_data():
 
 
 def test_volume_does_not_change_directional_score():
-    frame = sample_frame()
-    indicators = calculate(frame)
-
-    low_volume = dict(indicators)
-    high_volume = dict(indicators)
-    low_volume["volume_ratio"] = 0.2
-    high_volume["volume_ratio"] = 5.0
+    low_frame = sample_frame()
+    high_frame = sample_frame()
+    low_frame.loc[low_frame.index[-21:-1], "volume"] = 2000.0
+    low_frame.loc[low_frame.index[-1], "volume"] = 1000.0
+    high_frame.loc[high_frame.index[-21:-1], "volume"] = 500.0
+    high_frame.loc[high_frame.index[-1], "volume"] = 1000.0
 
     low = evaluate_strategies(
-        low_volume, frame, "1h", "spot"
+        calculate(low_frame), low_frame, "1h", "spot"
     )["strategies"]["intraday"]
     high = evaluate_strategies(
-        high_volume, frame, "1h", "spot"
+        calculate(high_frame), high_frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert low["score"] == high["score"]
@@ -105,14 +104,13 @@ def test_volume_does_not_change_directional_score():
     assert high["warnings"] == []
 
 
-
 def test_low_volume_is_warning_not_a_hard_directional_blocker():
     frame = sample_frame()
-    indicators = calculate(frame)
-    indicators["volume_ratio"] = 0.2
+    frame.loc[frame.index[-21:-1], "volume"] = 2000.0
+    frame.loc[frame.index[-1], "volume"] = 1000.0
 
     result = evaluate_strategies(
-        indicators, frame, "1h", "spot"
+        calculate(frame), frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert result["status"] == "watchlist_candidate"
@@ -121,25 +119,23 @@ def test_low_volume_is_warning_not_a_hard_directional_blocker():
 
 
 def test_volatility_does_not_change_directional_score():
-    frame = sample_frame()
-    indicators = calculate(frame)
-
-    low_atr = dict(indicators)
-    high_atr = dict(indicators)
-    low_atr["atr14"] = 0.5
-    high_atr["atr14"] = 10.0
+    low_frame = sample_frame()
+    high_frame = sample_frame()
+    high_frame.loc[high_frame.index[-14:], "high"] = high_frame.loc[high_frame.index[-14:], "close"] + 10.0
+    high_frame.loc[high_frame.index[-14:], "low"] = high_frame.loc[high_frame.index[-14:], "close"] - 10.0
 
     low = evaluate_strategies(
-        low_atr, frame, "1h", "spot"
+        calculate(low_frame), low_frame, "1h", "spot"
     )["strategies"]["intraday"]
     high = evaluate_strategies(
-        high_atr, frame, "1h", "spot"
+        calculate(high_frame), high_frame, "1h", "spot"
     )["strategies"]["intraday"]
 
     assert low["score"] == high["score"]
     assert low["direction"] == high["direction"]
     assert low["status"] == "watchlist_candidate"
     assert high["status"] == "not_ready"
+
 
 
 def test_missing_directional_component_blocks_candidate():
@@ -169,3 +165,34 @@ def test_directional_score_weights_exclude_volume_and_volatility():
     assert abs(sum(result["score_weights"].values()) - 1.0) < 1e-9
     assert "volume" not in result["score_basis"]
     assert "volatility" not in result["score_basis"]
+
+
+def test_strategy_profiles_calculate_independent_volume_and_atr_windows():
+    frame = sample_frame()
+    frame.loc[frame.index[-31:-21], "volume"] = 3000.0
+    frame.loc[frame.index[-21:-11], "volume"] = 2000.0
+    frame.loc[frame.index[-11:-1], "volume"] = 1000.0
+    frame.loc[frame.index[-31:-25], ["high"]] += 19.0
+    frame.loc[frame.index[-31:-25], ["low"]] -= 19.0
+    frame.loc[frame.index[-25:-21], ["high"]] += 0.5
+    frame.loc[frame.index[-25:-21], ["low"]] -= 0.5
+    frame.loc[frame.index[-21:-11], ["high"]] += 1.5
+    frame.loc[frame.index[-21:-11], ["low"]] -= 1.5
+    frame.loc[frame.index[-11:], ["high"]] += 4.5
+    frame.loc[frame.index[-11:], ["low"]] -= 4.5
+
+    result = evaluate_strategies(
+        calculate(frame), frame, "1h", "spot"
+    )["strategies"]
+
+    volume_ratios = {
+        result[key]["risk"]["volume_ratio"]
+        for key in ("scalping", "intraday", "swing")
+    }
+    atr_values = {
+        result[key]["risk"]["atr"]
+        for key in ("scalping", "intraday", "swing")
+    }
+    assert len(volume_ratios) == 3
+    assert len(atr_values) == 3
+    assert all(result[key]["risk"]["atr"] is not None for key in result)

@@ -55,7 +55,8 @@ def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
         assert links == expected, (page.name, sorted(expected - links))
         active = source.count('aria-current="page"')
         assert active == 1, (page.name, active)
-        assert 'class="nav-link active"' in source
+        active_link = re.search(r'<a[^>]*class="([^"]*)"[^>]*aria-current="page"', source)
+        assert active_link and "nav-link" in active_link.group(1).split() and "active" in active_link.group(1).split(), page.name
 
 
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
@@ -253,14 +254,19 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261220-light-theme1"
-    module_version = "20261220-pair-universe1"
+    css_versions = set()
+    module_versions = set()
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert f"/static/style.css?v={css_version}" in source
-        assert f"/static/app.js?v={module_version}" in source
+        css = re.search(r"/static/style[.]css[?]v=([A-Za-z0-9_-]+)", source)
+        app = re.search(r"/static/app[.]js[?]v=([A-Za-z0-9_-]+)", source)
+        assert css and app, page.name
+        css_versions.add(css.group(1))
+        module_versions.add(app.group(1))
+    assert len(css_versions) == 1
+    assert len(module_versions) == 1
     loader = APP.read_text(encoding="utf-8")
-    assert f"?v={module_version}" in loader
+    assert f"?v={next(iter(module_versions))}" in loader
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
@@ -330,4 +336,96 @@ def test_theme_controller_and_chart_palettes_are_wired():
 
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
-    assert "/static/js/shared/theme.js?v=20261220-light-theme1" in standalone
+    assert re.search(r"/static/js/shared/theme[.]js[?]v=[A-Za-z0-9_-]+", standalone)
+
+
+def test_professional_workspace_entry_works_as_a_direct_route():
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
+        user_mode = re.search(r'<a[^>]*class="user-mode"[^>]*>', source)
+        assert user_mode and 'href="/workspace"' in user_mode.group(0), page.name
+    workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
+    assert '<a class="nav-link active professional-nav-link" href="/workspace" aria-current="page">' in workspace
+    assert workspace.count('id="mobile-nav-toggle"') == 1
+    assert '".user-mode": "مساحة المحترفين"' in (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+
+
+def test_trade_plan_exposes_market_basis_and_activation_conditions():
+    for name in ("dashboard", "analysis"):
+        page = (ROOT / "static" / "pages" / f"{name}.html").read_text(encoding="utf-8")
+        for element_id in ("plan-last-close", "plan-swing-low", "plan-swing-high", "plan-atr", "trade-plan-conditions"):
+            assert f'id="{element_id}"' in page
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "plan.activation_conditions" in analysis
+    assert 'node.dir = "ltr"' in analysis
+
+
+def test_arabic_analysis_sections_and_news_disclaimer_are_localized():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    for phrase in (
+        "الأصل المحدد · تحليل مباشر",
+        "هيكل السعر",
+        "تفسير الإشارة",
+        "نموذج التوافق",
+        "لماذا يرى النموذج هذا الإعداد؟",
+        "نبض السوق",
+        "العناوين مقدمة من ناشريها",
+    ):
+        assert phrase in language, phrase
+
+
+def test_market_rating_and_orderbook_colors_are_semantic_not_gold():
+    css = CSS.read_text(encoding="utf-8")
+    assert ".score-bias.bullish{color:#22c55e}" in css
+    assert ".score-bias.bearish{color:#ef4444}" in css
+    assert ".score-bias.neutral{color:#9ca3af}" in css
+    assert "#bid-depth-bar{background:#22c55e" in css
+    assert "#ask-depth-bar{background:var(--red)" in css
+    assert ".score-bias.bullish{color:#D6A84B}" not in css
+    assert ".market-positive{color:#26A69A!important}" not in css
+    assert ".market-negative{color:#EF5350!important}" not in css
+    assert ".six-asset-change.positive{color:#D6A84B}" not in css
+    assert "#bid-depth-bar{background:#D6A84B}" not in css
+
+
+def test_strategy_and_news_backends_use_independent_metrics_and_stale_fallback():
+    strategy = (ROOT / "app" / "strategy_engine.py").read_text(encoding="utf-8")
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "profile_volume_ratio" in strategy
+    assert '"atr": round(strategy_atr, 8)' in strategy
+    assert '"fallback": "stale_cache" if stale' in main
+    assert '"stale": stale' in main
+
+
+def test_arabic_news_view_never_falls_back_to_raw_english_headlines():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert "العنوان متاح باللغة الأصلية" in dashboard
+    assert "الملخص غير متاح بالعربية" in dashboard
+    assert "item.titleAr ||" in dashboard
+
+
+def test_strategy_cards_display_profile_specific_atr_and_volume_ratio():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '["atr", t.atrValue, ""]' in analysis
+    assert '["volume_ratio", t.volumeRatio, "x"]' in analysis
+    assert 'value.dir = "ltr"' in analysis
+
+
+def test_dynamic_signal_explanations_have_arabic_rendering():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    for phrase in (
+        "الاتجاه قصير المدى متوافق مع الصعود",
+        "الاتجاه قصير المدى متوافق مع الهبوط",
+        "مؤشر RSI(14)",
+        "مؤشر ADX(14)",
+        "حجم التداول يعادل",
+        "يقع السعر عند",
+        "يبلغ تذبذب ATR نسبة",
+    ):
+        assert phrase in analysis, phrase
+
+
+def test_dynamic_dashboard_sections_refresh_when_language_changes():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert "if (byId(\"market-pulse\")) loadDashboardMarketPulse();" in dashboard
+    assert "if (byId(\"market-news-list\")) loadDashboardNews();" in dashboard
