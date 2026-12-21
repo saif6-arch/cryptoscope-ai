@@ -245,8 +245,8 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
     for page in pages:
         source = page.read_text(encoding="utf-8")
         if page.name == "analysis.html":
-            assert "20261221-filters-layout1" in source, page.name
-            assert "/static/app.js?v=20261221-filters-layout1" in source, page.name
+            assert "20261221-filters-layout2" in source, page.name
+            assert "/static/app.js?v=20261221-filters-layout2" in source, page.name
         else:
             assert "20261221-rtl-market-final21" in source, page.name
             assert "/static/app.js?v=20261221-rtl-market-final21" in source, page.name
@@ -304,8 +304,8 @@ def test_analysis_filter_grid_is_not_overridden_by_responsive_toolbar_rules():
     assert '#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }' in grid
     assert 'grid-column: 1 / -1 !important' in grid
     assert 'id="asset-analysis-toolbar"' in analysis
-    assert "style.css?v=20261221-filters-layout1" in analysis
-    assert "app.js?v=20261221-filters-layout1" in analysis
+    assert "style.css?v=20261221-filters-layout2" in analysis
+    assert "app.js?v=20261221-filters-layout2" in analysis
 
 
 def test_default_trading_pair_cache_preserves_bitcoin_when_market_api_fails():
