@@ -197,6 +197,23 @@ def main() -> None:
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
                 raise AssertionError(f"Mobile drawer did not close: {slug}")
 
+            # The professional-workspace entry must remain a real route link in
+            # Arabic RTL even at desktop width, not a decorative status badge.
+            page.locator("#language-toggle").click()
+            page.set_viewport_size({"width": 1366, "height": 900})
+            workspace_link = page.locator(".topbar-right .user-mode")
+            if workspace_link.evaluate("node => node.tagName") != "A":
+                raise AssertionError(f"Professional workspace entry is not a link: {slug}")
+            if workspace_link.get_attribute("href") != "/workspace" or not workspace_link.is_visible():
+                raise AssertionError(f"Professional workspace route is unavailable: {slug}")
+            page.route(
+                "https://cryptoscope.test/workspace",
+                lambda route: route.fulfill(status=200, content_type="text/html", body="<html><body>workspace route ok</body></html>"),
+            )
+            workspace_link.click()
+            if not page.url.endswith("/workspace"):
+                raise AssertionError(f"Professional workspace navigation failed: {slug}")
+
             actions = {
                 "dashboard": "#six-assets-refresh", "analysis": "#go",
                 "global-market": "#global-market-refresh", "scanner": "#scan",
