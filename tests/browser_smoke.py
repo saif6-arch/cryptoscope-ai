@@ -193,7 +193,7 @@ def main() -> None:
                             button:rect("#go"),
                             picker:rect("#coin-picker"),
                             status:rect("#pair-picker-status"),
-                            width:toolbar.getBoundingClientRect().width
+                            width:toolbar.clientWidth
                         };
                     }""")
                     if layout["display"] != "grid" or layout["columns"] != 2:
