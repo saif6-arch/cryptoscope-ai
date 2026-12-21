@@ -187,6 +187,11 @@ def main() -> None:
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            if slug == "dashboard":
+                page.wait_for_function(
+                    "document.querySelector('#market-pulse-summary')?.textContent.includes('بيانات اتساع السوق غير متاحة')",
+                    timeout=5000,
+                )
             header_layout = page.evaluate("""() => {
                 const rect = selector => {
                     const node = document.querySelector(selector);
