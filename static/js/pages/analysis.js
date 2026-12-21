@@ -549,7 +549,7 @@ function renderTradePlan(plan) {
   set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
   set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
   set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
-  set("plan-risk-reward",plan.risk_reward_1 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
   if (conditions) {
