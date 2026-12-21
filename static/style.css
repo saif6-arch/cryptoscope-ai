@@ -89,8 +89,8 @@ td{color:#E0DDD6;border-color:#302A20}
 tbody tr:hover{background:#211B10}
 .confluence-track,.depth-track,.strategy-lab-page .track{background:#302A20}
 .confluence-track i,.strategy-lab-page .fill{background:linear-gradient(90deg,#8F6828,#E2B957)}
-#bid-depth-bar{background:#D6A84B}
-#ask-depth-bar{background:#F0444F}
+#bid-depth-bar{background:#22c55e}
+#ask-depth-bar{background:#ef4444}
 .strategy-lab-page .tag{border-color:#49402F;color:#E3D5B5}
 .strategy-lab-page .good{background:#302514;color:#F0D18C}
 .strategy-lab-page a{color:#E2B957}
@@ -127,7 +127,7 @@ tbody tr:hover{background:#211B10}
 .six-asset-price{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;color:#F5D48E;font-size:clamp(16px,2vw,20px);font-variant-numeric:tabular-nums;line-height:1.25}
 .six-asset-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:1/-1;min-width:0}
 .six-asset-change{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
-.six-asset-change.positive{color:#D6A84B}.six-asset-change.negative{color:#F0444F}.six-asset-change.flat,.six-asset-change.unavailable{color:#A6A19A}
+.six-asset-change.positive{color:#22c55e}.six-asset-change.negative{color:#ef4444}.six-asset-change.flat,.six-asset-change.unavailable{color:#A6A19A}
 .six-asset-period{color:#99938A;font-size:9px}
 .six-asset-card.is-unavailable{opacity:.7}
 #global-market .table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
@@ -210,8 +210,8 @@ tbody tr:hover{background:#211B10}
 /* Dashboard workstation: market breadth, publisher headlines and chart. */
 .price-card h3,.six-asset-price{color:#FFFFFF!important}
 .market-pulse-grid .metric-card h3{color:#FFFFFF}
-.market-positive{color:#26A69A!important}
-.market-negative{color:#EF5350!important}
+.market-positive{color:#22c55e!important}
+.market-negative{color:#ef4444!important}
 .news-panel{padding:20px}
 .market-news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .market-news-item{display:flex;flex-direction:column;gap:9px;min-width:0;padding:15px;border:1px solid #30343E;border-radius:11px;background:linear-gradient(145deg,#17191F,#111319);transition:border-color .18s,transform .18s}
