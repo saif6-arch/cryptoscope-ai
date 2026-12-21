@@ -330,3 +330,18 @@ def test_trade_plan_exposes_market_basis_and_activation_conditions():
     assert "plan.last_close" in analysis
     assert '"#trade-plan-conditions-title": "شروط التفعيل"' in language
     assert ".trade-plan-activation" in styles
+
+
+def test_market_news_stale_cache_and_strategy_profile_context_are_visible():
+    app = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    engine = (ROOT / "app" / "strategy_engine.py").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '"updated_at": 0.0' in app
+    assert '"fallback": "stale_cache"' in app
+    assert 'data.stale' in dashboard
+    assert '5 * 60 * 1000' in dashboard
+    for key in ("trend_fast", "trend_slow", "momentum_lookback", "structure_lookback", "volume_lookback", "atr_lookback"):
+        assert key in engine
+    assert 'item.risk?.[key]' in analysis
+    assert 'volume_ratio' in analysis
