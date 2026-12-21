@@ -683,4 +683,4 @@ def test_analysis_trade_plan_uses_last_completed_candle(monkeypatch):
     response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
 
     assert response.status_code == 200
-    assert response.json()["trade_plan"]["last_close"] == float(candles[-2][4])
+    assert response.json()["trade_plan"]["last_close"] == round(float(candles[-2][4]), 8)
