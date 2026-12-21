@@ -198,5 +198,5 @@ def test_strategy_profiles_calculate_independent_volume_and_atr_windows():
         for key in ("scalping", "intraday", "swing")
     }
     assert len(volume_ratios) == 3
-    assert len(atr_values) >= 2
+    assert len(atr_values) == 3
     assert all(result[key]["risk"]["atr"] is not None for key in result)
