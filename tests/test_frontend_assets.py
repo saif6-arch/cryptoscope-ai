@@ -138,6 +138,7 @@ def test_asset_analysis_filter_grid_and_global_market_default_page_size():
     assert 'class="field exchange-field"' in analysis_page
     assert 'class="field market-field"' in analysis_page
     assert 'class="field timeframe-field"' in analysis_page
+    assert '</small>\n        </div>\n        <label class="field timeframe-field">' in analysis_page
     assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in styles
     assert '#asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }' in styles
     assert '#asset-analysis-toolbar > .timeframe-field { grid-column: 2 !important; grid-row: 1 !important; }' in styles
