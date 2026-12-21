@@ -80,7 +80,7 @@ button,.secondary-button,.chart-tool,.workspace-quick-nav a{
   border-color:#6A5125;background:#211A0D;color:#E2B957
 }
 .price-card h3,.metric-card h3,.strategy-lab-page .score{color:#E2B957}
-.score-bias.bullish,.score-bias.neutral,.workspace-back-button,.basis{color:#D6A84B}
+.score-bias.bullish{color:#22c55e!important}.score-bias.neutral{color:#9ca3af!important}.workspace-back-button{color:#D6A84B}.basis{color:#9ca3af}
 .score-bias.bearish,.status-message.is-error,#portfolio .portfolio-remove{color:#FF555F}
 .status-message.is-error,.blocker{border-color:#7D252B;background:#2B0D10;color:#FF777F}
 table,.table-wrap{background:#101010;border-color:#383127}
