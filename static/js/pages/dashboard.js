@@ -218,6 +218,16 @@ async function loadDashboardNews() {
   }
 }
 
+// Keep market headlines fresh while the dashboard is open. The API cache is
+// five minutes, so this polling cadence avoids unnecessary publisher requests.
+if (byId("market-news-list") && !window.__cryptoScopeNewsPolling) {
+  window.__cryptoScopeNewsPolling = window.setInterval(() => {
+    if (document.visibilityState === "visible" && !byId("news-refresh")?.disabled) {
+      loadDashboardNews();
+    }
+  }, 5 * 60 * 1000);
+}
+
 let latestMarketRegime = null;
 
 function refreshDashboardLanguage() {
