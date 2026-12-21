@@ -11,6 +11,42 @@ let pairLoadSequence = 0;
 let pairPickerOptions = [];
 let pairPickerExpanded = false;
 let pairPickerLoadingMore = false;
+const PAIR_OPTIONS_CACHE_KEY = "cryptoscope:pair-options:v1";
+const pairOptionsCache = new Map();
+
+function readTradingPairCache(key) {
+  if (pairOptionsCache.has(key)) return pairOptionsCache.get(key).map(item => ({ ...item }));
+  try {
+    const stored = JSON.parse(localStorage.getItem(PAIR_OPTIONS_CACHE_KEY) || "{}");
+    const options = stored && Array.isArray(stored[key]) ? stored[key] : null;
+    if (!options) return null;
+    const safe = options.filter(item => item && /^[A-Z0-9]{3,24}$/.test(String(item.symbol || "")))
+      .map(item => ({
+        symbol: String(item.symbol),
+        baseAsset: String(item.baseAsset || coinBaseSymbol(item.symbol)),
+        quoteAsset: String(item.quoteAsset || "USDT"),
+        label: String(item.label || `${item.baseAsset || coinBaseSymbol(item.symbol)} / ${item.quoteAsset || "USDT"} · ${item.symbol}`)
+      }));
+    pairOptionsCache.set(key, safe);
+    return safe.map(item => ({ ...item }));
+  } catch {
+    return null;
+  }
+}
+
+function writeTradingPairCache(key, options) {
+  const safe = options.slice(0, 500).map(item => ({ ...item }));
+  pairOptionsCache.set(key, safe);
+  try {
+    const stored = JSON.parse(localStorage.getItem(PAIR_OPTIONS_CACHE_KEY) || "{}");
+    stored[key] = safe;
+    const keys = Object.keys(stored);
+    while (keys.length > 24) delete stored[keys.shift()];
+    localStorage.setItem(PAIR_OPTIONS_CACHE_KEY, JSON.stringify(stored));
+  } catch {
+    // The in-memory cache still protects the active page when storage is unavailable.
+  }
+}
 
 const COIN_DISPLAY_NAMES = {
   BTC: "Bitcoin", ETH: "Ethereum", BNB: "BNB", SOL: "Solana", XRP: "XRP",
@@ -185,39 +221,19 @@ async function loadTradingPairs() {
   const requestId = ++pairLoadSequence;
   const currentSymbol = select.value || "BTCUSDT";
   const term = search.value.trim();
+  const exchange = byId("exchange").value;
+  const market = byId("market").value;
+  const cacheKey = [exchange, market, term.toUpperCase()].join("|");
+  const cachedOptions = readTradingPairCache(cacheKey);
   const ar = currentLanguage === "ar";
-  status.textContent = ar ? "جارٍ تحميل أزواج التداول المتاحة…" : "Loading available trading pairs…";
 
-  const params = new URLSearchParams({
-    exchange: byId("exchange").value,
-    market: byId("market").value,
-    search: term,
-    page: "1",
-    page_size: "100",
-    sort: "volume",
-    order: "desc"
-  });
-
-  try {
-    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
-    if (requestId !== pairLoadSequence) return;
-
-    const items = Array.isArray(data.items) ? data.items : [];
-    const options = [];
-    const seen = new Set();
-    items.forEach((item) => {
-      const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
-      if (!symbol || seen.has(symbol)) return;
-      seen.add(symbol);
-      const base = item.baseAsset || symbol.replace(/USDT$/, "");
-      const quote = item.quoteAsset || symbol.slice(base.length);
-      options.push({ symbol, baseAsset: base, quoteAsset: quote, label: `${base} / ${quote} · ${symbol}` });
-    });
-
+  function applyOptions(sourceOptions) {
+    const options = sourceOptions.map(item => ({ ...item }));
+    const seen = new Set(options.map(item => item.symbol));
     if (!term && currentSymbol && !seen.has(currentSymbol)) {
-      options.unshift({ symbol: currentSymbol, label: `${currentSymbol} · ${ar ? "الزوج الحالي" : "current pair"}` });
+      const baseAsset = coinBaseSymbol(currentSymbol);
+      options.unshift({ symbol: currentSymbol, baseAsset, quoteAsset: "USDT", label: `${baseAsset} / USDT · ${currentSymbol}` });
     }
-
     select.replaceChildren();
     if (!options.length) {
       const empty = document.createElement("option");
@@ -225,21 +241,19 @@ async function loadTradingPairs() {
       empty.textContent = ar ? "لا توجد أزواج مطابقة" : "No matching pairs";
       select.append(empty);
       select.value = "";
+      pairPickerOptions = [];
       renderCoinPicker([], "");
-      status.textContent = ar ? "جرّب اسم عملة أو رمزًا آخر." : "Try another coin name or symbol.";
-      return;
+      return options;
     }
-
-    options.forEach(({ symbol, label }) => {
+    options.forEach(item => {
       const option = document.createElement("option");
-      option.value = symbol;
-      option.dataset.baseAsset = options.find(item => item.symbol === symbol)?.baseAsset || coinBaseSymbol(symbol);
-      option.dataset.quoteAsset = options.find(item => item.symbol === symbol)?.quoteAsset || "USDT";
-      option.textContent = label;
+      option.value = item.symbol;
+      option.dataset.baseAsset = item.baseAsset || coinBaseSymbol(item.symbol);
+      option.dataset.quoteAsset = item.quoteAsset || "USDT";
+      option.textContent = item.label;
       select.append(option);
     });
-
-    const preserved = options.some((item) => item.symbol === currentSymbol);
+    const preserved = options.some(item => item.symbol === currentSymbol);
     select.value = preserved ? currentSymbol : (term ? "" : options[0].symbol);
     if (term && !preserved) {
       const placeholder = document.createElement("option");
@@ -252,12 +266,63 @@ async function loadTradingPairs() {
     pairPickerExpanded = false;
     renderCoinPicker(options, select.value);
     syncPortfolioPairOptions(options);
+    return options;
+  }
+
+  if (cachedOptions?.length) {
+    applyOptions(cachedOptions);
+    status.textContent = ar ? "تم عرض قائمة الأزواج المحفوظة؛ جارٍ تحديثها." : "Showing saved trading pairs while refreshing.";
+  } else {
+    status.textContent = ar ? "جارٍ تحميل أزواج التداول المتاحة…" : "Loading available trading pairs…";
+  }
+
+  const params = new URLSearchParams({
+    exchange, market, search: term, page: "1", page_size: "100", sort: "volume", order: "desc"
+  });
+  try {
+    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    if (requestId !== pairLoadSequence) return;
+    const items = Array.isArray(data.items) ? data.items : [];
+    const options = [];
+    const seen = new Set();
+    items.forEach(item => {
+      const symbol = String(item.symbol || "").replace(/[^A-Z0-9]/g, "");
+      if (!symbol || seen.has(symbol)) return;
+      seen.add(symbol);
+      const base = item.baseAsset || symbol.replace(/USDT$/, "");
+      const quote = item.quoteAsset || symbol.slice(base.length) || "USDT";
+      options.push({ symbol, baseAsset: base, quoteAsset: quote, label: `${base} / ${quote} · ${symbol}` });
+    });
+    if (!term && currentSymbol && !seen.has(currentSymbol)) {
+      const baseAsset = coinBaseSymbol(currentSymbol);
+      options.unshift({ symbol: currentSymbol, baseAsset, quoteAsset: "USDT", label: `${baseAsset} / USDT · ${currentSymbol}` });
+    }
+    const applied = applyOptions(options);
+    if (applied.length) writeTradingPairCache(cacheKey, applied);
+    if (!applied.length) {
+      status.textContent = ar ? "جرّب اسم عملة أو رمزًا آخر." : "Try another coin name or symbol.";
+      return;
+    }
     status.textContent = ar
-      ? `تم تحميل ${items.length} زوجًا متاحًا على ${data.exchange.toUpperCase()}.`
-      : `${items.length} available pairs loaded from ${data.exchange.toUpperCase()}.`;
+      ? `تم تحميل ${items.length} زوجًا متاحًا على ${String(data.exchange || exchange).toUpperCase()}.`
+      : `${items.length} available pairs loaded from ${String(data.exchange || exchange).toUpperCase()}.`;
   } catch (error) {
     if (requestId !== pairLoadSequence) return;
-    status.textContent = ar ? "تعذر تحميل الأزواج؛ تحقق من الاتصال وحاول مجددًا." : "Could not load pairs. Check the connection and retry.";
+    const fallback = cachedOptions?.length ? cachedOptions : (!term ? [{
+      symbol: currentSymbol || "BTCUSDT",
+      baseAsset: coinBaseSymbol(currentSymbol || "BTCUSDT"),
+      quoteAsset: "USDT",
+      label: `${coinBaseSymbol(currentSymbol || "BTCUSDT")} / USDT · ${currentSymbol || "BTCUSDT"}`
+    }] : pairPickerOptions);
+    if (fallback.length) {
+      const applied = applyOptions(fallback);
+      writeTradingPairCache(cacheKey, applied);
+      status.textContent = ar
+        ? "تم الاحتفاظ بقائمة الأزواج المحفوظة والزوج المحدد."
+        : "Saved trading pairs and the selected asset were kept available.";
+    } else {
+      status.textContent = ar ? "تعذر تحديث نتائج البحث؛ احتفظنا بالاختيار الحالي." : "Could not refresh pair search; the current selection was kept.";
+    }
   }
 }
 
