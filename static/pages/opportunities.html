@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261222-market-hardening1"></script>
+  <script defer src="/static/app.js?v=20261222-opportunity-radar1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -141,6 +141,42 @@
       </section>
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="opportunities">
+<section class="section-block" id="opportunity-radar">
+  <article class="panel section-panel">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">LIVE MULTI-MODULE MARKET SCAN</p>
+        <h2 id="opportunity-radar-title">Opportunity Radar</h2>
+      </div>
+      <button id="radar-refresh" class="primary-button" type="button">Run radar</button>
+    </div>
+    <p id="radar-status" class="muted" role="status" aria-live="polite">Ranks liquid USDT markets using completed candles, technical strategy fit, derivatives context and verified order-book depth.</p>
+    <div class="market-toolbar radar-toolbar" aria-label="Opportunity radar filters">
+      <label class="field"><span>EXCHANGE</span>
+        <select id="radar-exchange"><option value="binance" selected>Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select>
+      </label>
+      <label class="field"><span>MARKET</span>
+        <select id="radar-market"><option value="futures" selected>Futures</option><option value="spot">Spot</option></select>
+      </label>
+      <label class="field"><span>TIMEFRAME</span>
+        <select id="radar-interval"><option value="15m">15m</option><option value="1h" selected>1h</option><option value="4h">4h</option><option value="1d">1d</option></select>
+      </label>
+      <label class="field"><span>TOP MARKETS</span>
+        <select id="radar-limit"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+      </label>
+      <label class="field"><span>MIN 24H QUOTE VOLUME</span>
+        <select id="radar-min-volume"><option value="1000000" selected>$1M</option><option value="5000000">$5M</option><option value="10000000">$10M</option><option value="50000000">$50M</option></select>
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>PAIR</th><th>24H VOLUME</th><th>TECHNICAL</th><th>ALIGNMENT</th><th>STRATEGY</th><th>DIRECTION</th><th>MODULES</th><th>DATA QUALITY</th></tr></thead>
+        <tbody id="radar-results"><tr><td colspan="8" class="muted">Run the radar to load live market candidates.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="muted data-caveat">Ranking is based on evidence alignment and data coverage, not probability of profit. Missing or unverified modules are excluded rather than treated as neutral votes. Futures leverage and liquidation risk are not modeled.</p>
+  </article>
+</section>
 <section class="section-block" id="live-opportunities">
         <article class="panel section-panel">
           <div class="section-heading">
