@@ -390,3 +390,17 @@ def test_strategy_and_news_backends_use_independent_metrics_and_stale_fallback()
     assert '"atr": round(strategy_atr, 8)' in strategy
     assert '"fallback": "stale_cache" if stale' in main
     assert '"stale": stale' in main
+
+
+def test_arabic_news_view_never_falls_back_to_raw_english_headlines():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert "العنوان متاح باللغة الأصلية" in dashboard
+    assert "الملخص غير متاح بالعربية" in dashboard
+    assert "item.titleAr ||" in dashboard
+
+
+def test_strategy_cards_display_profile_specific_atr_and_volume_ratio():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '["atr", t.atrValue, ""]' in analysis
+    assert '["volume_ratio", t.volumeRatio, "x"]' in analysis
+    assert 'value.dir = "ltr"' in analysis
