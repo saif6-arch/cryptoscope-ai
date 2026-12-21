@@ -316,3 +316,16 @@ def test_default_trading_pair_cache_preserves_bitcoin_when_market_api_fails():
     assert 'symbol: currentSymbol || "BTCUSDT"' in market
     assert "Saved trading pairs and the selected asset were kept available." in market
     assert "Could not load pairs. Check the connection and retry." not in market
+
+
+def test_trade_plan_exposes_market_basis_and_activation_conditions():
+    analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    for token in ("plan-last-close", "plan-swing-low", "plan-swing-high", "plan-atr", "trade-plan-conditions"):
+        assert f'id="{token}"' in analysis_page
+    assert "plan.activation_conditions" in analysis
+    assert "plan.last_close" in analysis
+    assert '"#trade-plan-conditions-title": "شروط التفعيل"' in language
+    assert ".trade-plan-activation" in styles
