@@ -103,3 +103,185 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
   window.setInterval(refreshLiveOpportunities, 60000);
 }
 
+
+
+// Live multi-module opportunity radar. All user-facing text is rendered with textContent.
+(function initOpportunityRadar() {
+  const button = byId("radar-refresh");
+  const root = byId("radar-results");
+  const status = byId("radar-status");
+  if (!button || !root || !status) return;
+
+  const labels = {
+    en: {
+      loading: "Scanning liquid USDT markets using completed candles and available market context…",
+      done: (ok, total, failed) => `Radar complete · ${ok}/${total} analyzed · ${failed} failed`,
+      error: "Radar could not load live data. No estimates or fabricated scores were displayed.",
+      empty: "No markets met the selected liquidity threshold.",
+      run: "Run radar", pair: "PAIR", evidence: "Evidence & risk details",
+      technical: "Technical", volume: "24h quote volume", alignment: "Directional alignment",
+      strategy: "Strategy", direction: "Direction", modules: "Modules", quality: "Data quality",
+      failures: "Unavailable markets", notes: "Notes", conflicts: "Conflicts", risks: "Risk flags",
+      candidate: "Candidate", watch: "Watch", bullish: "Bullish", bearish: "Bearish",
+      neutral: "Neutral", complete: "Complete", partial: "Partial", limited: "Limited",
+      noDetails: "No additional evidence or risk flags were returned.",
+      disclaimer: "Evidence alignment is not a probability of profit or a trade instruction."
+    },
+    ar: {
+      loading: "جارٍ فحص أزواج USDT الأعلى سيولة باستخدام الشموع المكتملة وبيانات السوق المتاحة…",
+      done: (ok, total, failed) => `اكتمل الفحص · ${ok}/${total} تحليل ناجح · ${failed} تعذّر تحليلها`,
+      error: "تعذّر تحميل البيانات الحية. لم نعرض تقديرات أو درجات غير حقيقية.",
+      empty: "لا توجد أسواق تطابق حد السيولة المحدد.",
+      run: "ابدأ الفحص", pair: "الزوج", evidence: "الأدلة والمخاطر",
+      technical: "فني", volume: "حجم التداول خلال 24 ساعة", alignment: "التوافق الاتجاهي",
+      strategy: "الاستراتيجية", direction: "الاتجاه", modules: "الوحدات", quality: "جودة البيانات",
+      failures: "أسواق تعذّر تحليلها", notes: "ملاحظات", conflicts: "تعارضات", risks: "تحذيرات المخاطر",
+      candidate: "مرشح", watch: "مراقبة", bullish: "صاعد", bearish: "هابط",
+      neutral: "محايد", complete: "مكتملة", partial: "جزئية", limited: "محدودة",
+      noDetails: "لم تُرجع مصادر البيانات تفاصيل أو تحذيرات إضافية.",
+      disclaimer: "توافق الأدلة ليس احتمالًا للربح ولا توصية بتنفيذ صفقة."
+    }
+  };
+
+  const copy = () => labels[currentLanguage === "ar" ? "ar" : "en"];
+  const cell = (value) => {
+    const td = document.createElement("td");
+    td.textContent = value == null || value === "" ? "—" : String(value);
+    return td;
+  };
+  const listBlock = (parent, title, values) => {
+    if (!Array.isArray(values) || !values.length) return;
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    parent.append(heading);
+    const list = document.createElement("ul");
+    values.forEach((value) => {
+      const item = document.createElement("li");
+      item.textContent = typeof value === "string" ? value : JSON.stringify(value);
+      list.append(item);
+    });
+    parent.append(list);
+  };
+  const formatVolume = (value) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "—";
+    return new Intl.NumberFormat(currentLanguage === "ar" ? "ar-EG" : "en-US", {
+      notation: "compact", maximumFractionDigits: 2
+    }).format(number) + " USDT";
+  };
+  const translate = (value) => {
+    const c = copy();
+    const map = {
+      Bullish: c.bullish, Bearish: c.bearish, Neutral: c.neutral,
+      Complete: c.complete, Partial: c.partial, Limited: c.limited,
+      candidate: c.candidate, watch: c.watch
+    };
+    return map[value] || value || "—";
+  };
+
+  function render(items, failures) {
+    const c = copy();
+    root.replaceChildren();
+    if (!items.length) {
+      const row = document.createElement("tr");
+      const empty = cell(c.empty);
+      empty.colSpan = 8;
+      empty.className = "muted";
+      row.append(empty);
+      root.append(row);
+    }
+    items.forEach((item) => {
+      const row = document.createElement("tr");
+      row.append(
+        cell(item.symbol),
+        cell(formatVolume(item.quote_volume_24h)),
+        cell(Number.isFinite(Number(item.technical_score)) ? `${Math.round(Number(item.technical_score))}/100 · ${translate(item.technical_bias)}` : "—"),
+        cell(item.directional_alignment_percent == null ? "—" : `${item.directional_alignment_percent}%`),
+        cell(item.strategy ? `${item.strategy} · ${translate(item.strategy_status)}` : "—"),
+        cell(translate(item.overall_assessment)),
+        cell(`${item.available_modules ?? 0}/${item.modules_expected ?? 3}`),
+        cell(translate(item.data_quality))
+      );
+      root.append(row);
+
+      const detailRow = document.createElement("tr");
+      const detailCell = document.createElement("td");
+      detailCell.colSpan = 8;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = c.evidence;
+      details.append(summary);
+      listBlock(details, c.notes, item.notes);
+      listBlock(details, c.conflicts, item.conflicts);
+      listBlock(details, c.risks, item.risk_assessment?.flags);
+      const evidence = Array.isArray(item.evidence) ? item.evidence.map((entry) => {
+        const moduleName = entry.module || "module";
+        const direction = entry.direction ? ` · ${translate(entry.direction)}` : "";
+        return `${moduleName}: ${entry.status || "unknown"}${direction}`;
+      }) : [];
+      listBlock(details, c.technical, evidence);
+      if (!details.querySelector("ul")) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = c.noDetails;
+        details.append(empty);
+      }
+      detailCell.append(details);
+      detailRow.append(detailCell);
+      root.append(detailRow);
+    });
+
+    if (failures.length) {
+      const row = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 8;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = `${c.failures} (${failures.length})`;
+      details.append(summary);
+      const list = document.createElement("ul");
+      failures.forEach((failure) => {
+        const li = document.createElement("li");
+        li.textContent = `${failure.symbol || "—"}: ${failure.error || "Unavailable"}`;
+        list.append(li);
+      });
+      details.append(list);
+      td.append(details);
+      row.append(td);
+      root.append(row);
+    }
+  }
+
+  async function runRadar() {
+    const c = copy();
+    button.disabled = true;
+    button.textContent = currentLanguage === "ar" ? "جارٍ الفحص…" : "Scanning…";
+    status.textContent = c.loading;
+    const params = new URLSearchParams({
+      exchange: byId("radar-exchange")?.value || "binance",
+      market: byId("radar-market")?.value || "futures",
+      interval: byId("radar-interval")?.value || "1h",
+      limit: byId("radar-limit")?.value || "8",
+      min_volume: byId("radar-min-volume")?.value || "1000000"
+    });
+    try {
+      const response = await fetch(apiUrl(`/api/opportunity-radar?${params.toString()}`), {
+        headers: { Accept: "application/json" }
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.detail || "Radar request failed");
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const failures = Array.isArray(payload.failures) ? payload.failures : [];
+      render(items, failures);
+      status.textContent = c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length);
+    } catch (_) {
+      status.textContent = c.error;
+    } finally {
+      button.disabled = false;
+      button.textContent = copy().run;
+    }
+  }
+
+  button.addEventListener("click", runRadar);
+  runRadar();
+})();
