@@ -257,8 +257,8 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     module_versions = set()
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        css = re.search(r"/static/style[.]css[?]v=([^"']+)", source)
-        app = re.search(r"/static/app[.]js[?]v=([^"']+)", source)
+        css = re.search(r"/static/style[.]css[?]v=([A-Za-z0-9_-]+)", source)
+        app = re.search(r"/static/app[.]js[?]v=([A-Za-z0-9_-]+)", source)
         assert css and app, page.name
         css_versions.add(css.group(1))
         module_versions.add(app.group(1))
@@ -335,7 +335,7 @@ def test_theme_controller_and_chart_palettes_are_wired():
 
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
-    assert re.search(r"/static/js/shared/theme[.]js[?]v=[^"']+", standalone)
+    assert re.search(r"/static/js/shared/theme[.]js[?]v=[A-Za-z0-9_-]+", standalone)
 
 
 def test_professional_workspace_entry_works_as_a_direct_route():
