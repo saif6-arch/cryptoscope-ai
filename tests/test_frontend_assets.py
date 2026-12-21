@@ -197,7 +197,7 @@ def test_trade_plan_hides_unavailable_values_and_has_waiting_fallback():
     styles = CSS.read_text(encoding="utf-8")
     assert "بانتظار إشارة مكتملة" in analysis
     assert 'node.closest("div").hidden = missing' in analysis
-    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? ""' in analysis
+    assert 'plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—"' in analysis
     assert ".trade-plan-grid > div[hidden]" in styles
 
 
