@@ -198,7 +198,9 @@ async function loadDashboardNews() {
     const count = dashboardNewsItems.length;
     if (status) {
       status.textContent = count
-        ? (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`)
+        ? (data.stale
+          ? (ar ? "تعذر تحديث المصادر الآن؛ نعرض آخر الأخبار المحفوظة مؤقتًا." : "Publishers are temporarily unavailable; showing the last cached headlines.")
+          : (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`))
         : (ar ? "لا توجد أخبار متاحة حاليًا. حاول التحديث بعد قليل." : "No headlines are available right now. Please try again shortly.");
     }
   } catch (error) {
