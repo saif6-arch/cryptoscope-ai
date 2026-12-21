@@ -339,7 +339,17 @@ async def api_analyze(
             raw = await klines(normalized_symbol, interval, limit, market)
         else:
             raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
+        raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
+        # Base analytical signals and the trade plan on completed candles only.
+        # If a provider omits close timestamps, retain its validated frame rather
+        # than guessing whether the final candle has closed.
+        completed = frame[
+            frame["close_time"].notna()
+            & (frame["close_time"] < int(time.time() * 1000))
+        ]
+        if len(completed) >= 50:
+            frame = completed.reset_index(drop=True)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
         if _request_entitlements(cs_session)["features"].get("market_regime", False):
