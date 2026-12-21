@@ -222,6 +222,10 @@ let latestMarketRegime = null;
 
 function refreshDashboardLanguage() {
   if (latestMarketRegime) renderMarketRegime(latestMarketRegime);
+  // Re-fetch localized payloads after a language switch so dynamic market
+  // breadth descriptions and publisher headlines never remain in the old language.
+  if (byId("market-pulse")) loadDashboardMarketPulse();
+  if (byId("market-news-list")) loadDashboardNews();
 }
 
 function renderMarketRegime(data) {
