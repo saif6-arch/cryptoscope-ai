@@ -185,6 +185,27 @@ def main() -> None:
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            header_layout = page.evaluate("""() => {
+                const rect = selector => {
+                    const node = document.querySelector(selector);
+                    if (!node || getComputedStyle(node).display === "none") return null;
+                    const r = node.getBoundingClientRect();
+                    return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};
+                };
+                const toggle = rect("#mobile-nav-toggle");
+                const heading = rect(".topbar-heading");
+                const utilities = rect(".topbar-right");
+                const boxes = [toggle,heading,utilities].filter(Boolean);
+                const overlaps = boxes.some((a,i) => boxes.slice(i+1).some(b =>
+                    a.left < b.right - 1 && a.right > b.left + 1 &&
+                    a.top < b.bottom - 1 && a.bottom > b.top + 1
+                ));
+                return {toggle,heading,utilities,overlaps,rtl:document.documentElement.dir === "rtl"};
+            }""")
+            if header_layout["overlaps"]:
+                raise AssertionError(f"Header controls overlap in RTL: {slug}: {header_layout}")
+            if header_layout["toggle"] and header_layout["heading"] and header_layout["toggle"]["left"] <= header_layout["heading"]["right"]:
+                raise AssertionError(f"RTL menu icon is not at the logical start of the header: {slug}: {header_layout}")
             if slug in ("dashboard", "analysis") and page.locator("label:has(#interval) > span").inner_text() != "الإطار الزمني":
                 raise AssertionError(f"Arabic toolbar labels failed: {slug}")
             page.locator("#language-toggle").click()
