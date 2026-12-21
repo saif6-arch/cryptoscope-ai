@@ -50,3 +50,27 @@ def test_market_news_returns_explicit_empty_state_when_no_cache_or_sources(monke
     assert payload["fallback"] == "empty"
     assert payload["stale"] is False
     assert payload["unavailableSources"]
+
+
+def test_market_news_merges_multiple_publisher_feeds_and_deduplicates(monkeypatch):
+    main._NEWS_CACHE.update({"items": [], "expires": 0.0, "updated_at": 0.0})
+
+    def feed(source, _url):
+        if source == "CoinDesk":
+            return [
+                {"title": "Headline A", "summary": "", "url": "https://publisher.example/a", "source": source, "publishedAt": 2},
+                {"title": "Duplicate", "summary": "", "url": "https://publisher.example/shared", "source": source, "publishedAt": 1},
+            ]
+        return [
+            {"title": "Headline B", "summary": "", "url": "https://publisher.example/b", "source": source, "publishedAt": 3},
+            {"title": "Duplicate", "summary": "", "url": "https://publisher.example/shared", "source": source, "publishedAt": 1},
+        ]
+
+    monkeypatch.setattr(main, "_read_news_feed", feed)
+    response = client.get("/api/news?limit=10&lang=en")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert {item["source"] for item in payload["items"]} == {"CoinDesk", "Cointelegraph"}
+    assert len(payload["items"]) == 3
+    assert payload["stale"] is False
