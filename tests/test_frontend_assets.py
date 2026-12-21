@@ -425,6 +425,13 @@ def test_dynamic_signal_explanations_have_arabic_rendering():
         assert phrase in analysis, phrase
 
 
+def test_dashboard_market_news_refreshes_automatically_without_background_publisher_polling():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert 'window.__cryptoScopeNewsPolling = window.setInterval' in dashboard
+    assert 'document.visibilityState === "visible"' in dashboard
+    assert '}, 5 * 60 * 1000);' in dashboard
+
+
 def test_dynamic_dashboard_sections_refresh_when_language_changes():
     dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
     assert "if (byId(\"market-pulse\")) loadDashboardMarketPulse();" in dashboard
