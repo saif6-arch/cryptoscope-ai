@@ -203,6 +203,10 @@ def main() -> None:
                     for first, second in (("symbol","timeframe"),("market","exchange"),("strategy","search")):
                         if abs(layout[first]["top"] - layout[second]["top"]) > 1:
                             raise AssertionError(f"Filter row mismatch at {width}px: {first}/{second}: {layout}")
+                        if abs(layout[first]["left"] - layout[second]["left"]) < 1:
+                            raise AssertionError(f"Filter columns overlap at {width}px: {first}/{second}: {layout}")
+                    if layout["button"]["top"] < max(layout["strategy"]["bottom"], layout["search"]["bottom"]) - 1:
+                        raise AssertionError(f"Analyze button is not below all filter fields at {width}px: {layout}")
                     if layout["button"]["width"] < layout["width"] - 2:
                         raise AssertionError(f"Analyze button does not span the full row at {width}px: {layout}")
                     if layout["status"]["top"] < layout["picker"]["bottom"] - 1:
