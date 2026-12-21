@@ -1,6 +1,6 @@
 
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
   <script>
@@ -35,22 +35,22 @@
       </a>
 
       <div class="sidebar-label">مساحة العمل</div>
-      <nav class="main-nav" aria-label="Main navigation">
+      <nav class="main-nav" aria-label="التنقل الرئيسي">
         <a class="nav-link" href="/dashboard"><span>◫</span> نظرة عامة على السوق</a>
         <a class="nav-link active" href="/analysis" aria-current="page"><span>⌁</span> Asset Intelligence</a>
-        <a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a>
-        <a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a>
-        <a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a>
+        <a class="nav-link" href="/global-market"><span>◎</span> السوق العالمي للعملات</a>
+        <a class="nav-link" href="/scanner"><span>⌕</span> الماسح الذكي</a>
+        <a class="nav-link" href="/opportunities"><span>↗</span> الفرص المباشرة</a>
         <a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a>
       </nav>
 
-      <div class="sidebar-label">INTELLIGENCE</div>
-      <nav class="main-nav" aria-label="Signal navigation"><a class="nav-link" href="/signals"><span>✧</span> Signals &amp; Confluence</a></nav>
-      <nav class="main-nav" aria-label="Intelligence navigation">
-        <a class="nav-link" href="/derivatives"><span>◈</span> Derivatives</a>
-        <a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a>
-        <a class="nav-link" href="/portfolio"><span>▤</span> Portfolio</a>
-        <a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a>
+      <div class="sidebar-label">التحليلات المتقدمة</div>
+      <nav class="main-nav" aria-label="التنقل بين الإشارات"><a class="nav-link" href="/signals"><span>✧</span> الإشارات وتوافق الأدلة</a></nav>
+      <nav class="main-nav" aria-label="التنقل بين أدوات التحليل">
+        <a class="nav-link" href="/derivatives"><span>◈</span> المشتقات</a>
+        <a class="nav-link" href="/alerts"><span>♧</span> التنبيهات الذكية</a>
+        <a class="nav-link" href="/portfolio"><span>▤</span> المحفظة</a>
+        <a class="nav-link" href="/strategy-lab"><span>⌁</span> مختبر الاستراتيجيات</a>
         <a class="nav-link professional-nav-link" href="/workspace"><span>✦</span> مساحة المحترفين</a>
       </nav>
 
@@ -76,14 +76,14 @@
 
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="analysis">
-<section id="asset-analysis-toolbar" class="market-toolbar panel" dir="rtl" aria-label="Analysis settings">
+<section id="asset-analysis-toolbar" class="market-toolbar panel" dir="rtl" aria-label="إعدادات التحليل">
         <label class="field pair-search-field">
           <span>البحث عن أزواج التداول</span>
-          <input id="pair-search" type="search" placeholder="ابحث عن رمز أو عملة" autocomplete="off" aria-label="Search trading pairs">
+          <input id="pair-search" type="search" placeholder="ابحث عن رمز أو عملة" autocomplete="off" aria-label="البحث عن أزواج التداول">
         </label>
         <div class="field symbol-field">
           <span>اختر زوج التداول</span>
-          <select id="symbol" class="native-pair-select" aria-label="Choose trading pair" aria-hidden="true" tabindex="-1">
+          <select id="symbol" class="native-pair-select" aria-label="اختيار زوج التداول" aria-hidden="true" tabindex="-1">
             <option value="BTCUSDT" selected>BTC / USDT · BTCUSDT</option>
           </select>
           <div class="coin-picker" id="coin-picker">
@@ -94,7 +94,7 @@
             </button>
             <div class="coin-picker-menu" id="coin-picker-menu" role="listbox" aria-label="Available trading pairs" hidden></div>
           </div>
-          <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">Loading available pairs…</small>
+          <small id="pair-picker-status" class="pair-picker-status" role="status" aria-live="polite">جارٍ تحميل أزواج التداول المتاحة…</small>
         </div>
         <label class="field timeframe-field">
           <span>الإطار الزمني</span>
@@ -119,8 +119,8 @@
         <label class="field market-field">
           <span>نوع السوق</span>
           <select id="market">
-            <option value="spot">Spot</option>
-            <option value="futures">Futures</option>
+            <option value="spot">فوري</option>
+            <option value="futures">عقود آجلة</option>
           </select>
         </label>
         <label class="field exchange-field">
@@ -133,11 +133,11 @@
         </label>
         <label class="field strategy-field">
           <span>الاستراتيجية</span>
-          <select id="strategy" aria-label="Trading strategy">
-            <option value="all">All strategies</option>
-            <option value="scalping">Scalping</option>
-            <option value="intraday">Intraday</option>
-            <option value="swing">Swing</option>
+          <select id="strategy" aria-label="استراتيجية التداول">
+            <option value="all">كل الاستراتيجيات</option>
+            <option value="scalping">مضاربة سريعة</option>
+            <option value="intraday">تداول يومي</option>
+            <option value="swing">متوسط المدى</option>
           </select>
         </label>
         <button id="go" class="primary-button" type="button">حلّل السوق</button>
