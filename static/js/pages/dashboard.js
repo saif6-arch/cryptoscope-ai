@@ -158,12 +158,19 @@ function renderDashboardNews(items) {
     link.href = item.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = (ar ? item.titleAr : item.title) || item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
+    link.textContent = ar
+      ? (item.titleAr || "العنوان متاح باللغة الأصلية")
+      : (item.title || "Untitled headline");
     card.append(meta, link);
-    if (item.summary) {
+    if (item.summary && (!ar || item.summaryAr)) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
-      summary.textContent = (ar ? item.summaryAr : item.summary) || item.summary || "";
+      summary.textContent = ar ? item.summaryAr : item.summary;
+      card.append(summary);
+    } else if (item.summary && ar) {
+      const summary = document.createElement("p");
+      summary.className = "market-news-summary is-collapsed";
+      summary.textContent = "الملخص غير متاح بالعربية؛ افتح المصدر الأصلي.";
       card.append(summary);
     }
     const readMore = document.createElement("a");
