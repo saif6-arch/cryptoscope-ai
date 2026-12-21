@@ -423,3 +423,9 @@ def test_dynamic_signal_explanations_have_arabic_rendering():
         "يبلغ تذبذب ATR نسبة",
     ):
         assert phrase in analysis, phrase
+
+
+def test_dynamic_dashboard_sections_refresh_when_language_changes():
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert "if (byId(\"market-pulse\")) loadDashboardMarketPulse();" in dashboard
+    assert "if (byId(\"market-news-list\")) loadDashboardNews();" in dashboard
