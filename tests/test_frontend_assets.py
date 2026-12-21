@@ -235,8 +235,8 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
     pages = [INDEX, *PAGES]
     for page in pages:
         source = page.read_text(encoding="utf-8")
-        assert "20261221-rtl-market-final20" in source, page.name
-        assert "/static/app.js?v=20261221-rtl-market-final20" in source, page.name
+        assert "20261221-rtl-market-final21" in source, page.name
+        assert "/static/app.js?v=20261221-rtl-market-final21" in source, page.name
 
 
 def test_market_status_tracks_live_analysis_and_arabic_initial_price_state():
@@ -267,3 +267,15 @@ def test_trade_plan_no_setup_is_one_status_without_empty_grid_cells():
     assert 'const waiting = !plan || plan.status === "no_setup" || plan.status === "insufficient_data"' in analysis
     assert "if (grid) grid.hidden = waiting" in analysis
     assert 'set("trade-plan-status", ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal")' in analysis
+
+
+def test_final_technical_evidence_track_contrast_and_root_market_state():
+    styles = CSS.read_text(encoding="utf-8")
+    root = INDEX.read_text(encoding="utf-8")
+    assert ".confluence-track { background: rgba(255,255,255,0.08) !important; }" in styles
+    assert ".confluence-track i { min-width: 4px; }" in styles
+    assert ".confluence-track i.positive-fill { background: #22c55e !important; }" in styles
+    assert ".confluence-track i.negative-fill { background: #ef4444 !important; }" in styles
+    assert ".confluence-track i.neutral-fill { background: rgba(255,255,255,0.55) !important; }" in styles
+    assert 'id="market-status"' in root
+    assert "بانتظار تحديث السعر المباشر..." in root

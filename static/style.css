@@ -464,3 +464,11 @@ html[dir="rtl"] .sidebar .nav-link{flex-direction:row}
 .strategy-preferred-timeframes { display: inline-block; margin-top: 3px; color: #9aa1ad; }
 .trade-plan-status[data-state="watchlist_candidate"] { color: #22c55e; }
 .trade-plan-status[data-state="not_ready"], .trade-plan-status[data-state="no_setup"] { color: #cbd5e1; }
+
+
+/* Final technical-evidence contrast and minimum visible progress. */
+.confluence-track { background: rgba(255,255,255,0.08) !important; }
+.confluence-track i { min-width: 4px; }
+.confluence-track i.positive-fill { background: #22c55e !important; }
+.confluence-track i.negative-fill { background: #ef4444 !important; }
+.confluence-track i.neutral-fill { background: rgba(255,255,255,0.55) !important; }
