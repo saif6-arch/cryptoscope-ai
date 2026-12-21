@@ -7,7 +7,7 @@ def _raw_candles(count=60):
     rows = []
     for index in range(count):
         opened = index * 60_000
-        close_time = 999_999 if index == count - 1 else 999_000
+        close_time = 1_000_001 if index == count - 1 else 999_000
         price = 100.0 + index
         rows.append([
             opened, price, price + 1, price - 1, price + 0.5, 1000.0,
