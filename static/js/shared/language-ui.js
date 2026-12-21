@@ -137,8 +137,36 @@ function applyIntelligenceLanguage(lang) {
     derivatives.querySelector(".orderbook-block h3").textContent = ar ? "اختلال دفتر الأوامر" : "Order Book Imbalance";
     derivatives.querySelector(".data-caveat").textContent = ar ? "لقطات عامة فقط. لا تتضمن هذه البيانات أحداث التصفية أو مراكز حسابات المتداولين." : "Public snapshots only. Liquidation events and account-level positioning are not included in this feed.";
   }
-}
 
+  const radar = byId("opportunity-radar");
+  if (radar) {
+    radar.querySelector(".eyebrow").textContent = ar ? "فحص مباشر متعدد مصادر السوق" : "LIVE MULTI-MODULE MARKET SCAN";
+    radar.querySelector("h2").textContent = ar ? "رادار الفرص" : "Opportunity Radar";
+    const radarButton = byId("radar-refresh");
+    if (radarButton && !radarButton.disabled) radarButton.textContent = ar ? "ابدأ الفحص" : "Run radar";
+    const radarStatus = byId("radar-status");
+    if (radarStatus && !radar.querySelector("#radar-results tr details")) {
+      radarStatus.textContent = ar
+        ? "يرتب أزواج USDT الأعلى سيولة باستخدام الشموع المكتملة وملاءمة الاستراتيجية والسياق المشتق وعمق دفتر الأوامر الموثوق."
+        : "Ranks liquid USDT markets using completed candles, technical strategy fit, derivatives context and verified order-book depth.";
+    }
+    const filterLabels = ar
+      ? ["المنصة", "السوق", "الإطار الزمني", "عدد الأسواق", "الحد الأدنى لحجم التداول خلال 24 ساعة"]
+      : ["EXCHANGE", "MARKET", "TIMEFRAME", "TOP MARKETS", "MIN 24H QUOTE VOLUME"];
+    radar.querySelectorAll(".radar-toolbar .field span").forEach((node, i) => { node.textContent = filterLabels[i] || node.textContent; });
+    const marketOptions = radar.querySelector("#radar-market");
+    if (marketOptions) Array.from(marketOptions.options).forEach(option => { option.textContent = ar ? ({futures:"العقود الآجلة",spot:"السوق الفوري"}[option.value] || option.value) : ({futures:"Futures",spot:"Spot"}[option.value] || option.value); });
+    const headers = ar
+      ? ["الزوج", "حجم 24 ساعة", "التقييم الفني", "التوافق الاتجاهي", "الاستراتيجية", "الاتجاه", "الوحدات", "جودة البيانات"]
+      : ["PAIR", "24H VOLUME", "TECHNICAL", "ALIGNMENT", "STRATEGY", "DIRECTION", "MODULES", "DATA QUALITY"];
+    radar.querySelectorAll("thead th").forEach((node, i) => { node.textContent = headers[i] || node.textContent; });
+    const caveat = radar.querySelector(".data-caveat");
+    if (caveat) caveat.textContent = ar
+      ? "يعتمد الترتيب على توافق الأدلة وتغطية البيانات، وليس احتمال الربح. تُستبعد الوحدات غير المتاحة أو غير الموثقة بدل اعتبارها محايدة. لا تُحتسب مخاطر الرافعة المالية والتصفية في العقود الآجلة."
+      : "Ranking is based on evidence alignment and data coverage, not probability of profit. Missing or unverified modules are excluded rather than treated as neutral votes. Futures leverage and liquidation risk are not modeled.";
+  }
+  document.dispatchEvent(new CustomEvent("cryptoscope:language-changed", { detail: { lang } }));
+}
 
 function applyPlatformLanguage(lang) {
   const ar = lang === "ar";
