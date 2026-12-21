@@ -382,6 +382,10 @@ def test_market_rating_and_orderbook_colors_are_semantic_not_gold():
     assert "#bid-depth-bar{background:#22c55e" in css
     assert "#ask-depth-bar{background:var(--red)" in css
     assert ".score-bias.bullish{color:#D6A84B}" not in css
+    assert ".market-positive{color:#26A69A!important}" not in css
+    assert ".market-negative{color:#EF5350!important}" not in css
+    assert ".six-asset-change.positive{color:#D6A84B}" not in css
+    assert "#bid-depth-bar{background:#D6A84B}" not in css
 
 
 def test_strategy_and_news_backends_use_independent_metrics_and_stale_fallback():
