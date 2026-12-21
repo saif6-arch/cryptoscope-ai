@@ -1109,3 +1109,7 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .trade-plan-activation>strong{font-size:11px;color:var(--text,#EEEEEE)}
 .trade-plan-activation ul{display:grid;gap:6px;margin:8px 0 0;padding-inline-start:20px;color:var(--muted);font-size:11px;line-height:1.6}
 .trade-plan-activation li{padding-inline-start:2px}
+
+.strategy-lab-page .status[data-status="watchlist_candidate"]{border-color:#22c55e55;background:#22c55e18;color:#22c55e}
+.strategy-lab-page .status[data-status="not_ready"],.strategy-lab-page .status[data-status="insufficient_data"]{border-color:#ef444455;background:#ef444418;color:#ef4444}
+.strategy-lab-page .status[data-status="no_directional_setup"]{border-color:#9ca3af55;background:#9ca3af18;color:#d1d5db}
