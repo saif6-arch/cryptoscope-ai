@@ -239,8 +239,12 @@ def test_all_application_pages_use_the_same_fresh_asset_version():
     pages = [INDEX, *PAGES]
     for page in pages:
         source = page.read_text(encoding="utf-8")
-        assert "20261221-rtl-market-final21" in source, page.name
-        assert "/static/app.js?v=20261221-rtl-market-final21" in source, page.name
+        if page.name == "analysis.html":
+            assert "20261221-filters-layout1" in source, page.name
+            assert "/static/app.js?v=20261221-filters-layout1" in source, page.name
+        else:
+            assert "20261221-rtl-market-final21" in source, page.name
+            assert "/static/app.js?v=20261221-rtl-market-final21" in source, page.name
 
 
 def test_market_status_tracks_live_analysis_and_arabic_initial_price_state():
