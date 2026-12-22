@@ -1591,8 +1591,8 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     inset-inline-start: auto !important;
     inset-inline-end: auto !important;
     transform: translateX(-50%) !important;
-    width: min(640px, calc(100vw - 24px)) !important;
-    max-width: calc(100vw - 24px) !important;
+    width: min(440px, calc(100vw - 24px)) !important;
+    max-width: min(440px, calc(100vw - 24px)) !important;
     max-height: min(70dvh, 560px) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
