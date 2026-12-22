@@ -183,7 +183,9 @@ function renderStrategyAnalysis(analysis) {
     Bullish: "صعودي", Bearish: "هبوطي", Neutral: "محايد",
     trend: "الاتجاه", momentum: "الزخم", volume: "الحجم",
     structure: "هيكل السعر", volatility: "التذبذب",
-    atr: "تذبذب ATR"
+    atr: "تذبذب ATR",
+    atrValue: "قيمة ATR",
+    volumeRatio: "نسبة حجم التداول"
   } : {
     empty: "Run an analysis to evaluate the strategies.",
     score: "Evidence score",
@@ -204,7 +206,9 @@ function renderStrategyAnalysis(analysis) {
     Bullish: "Bullish", Bearish: "Bearish", Neutral: "Neutral",
     trend: "Trend", momentum: "Momentum", volume: "Volume",
     structure: "Price structure", volatility: "Volatility",
-    atr: "ATR volatility"
+    atr: "ATR volatility",
+    atrValue: "ATR value",
+    volumeRatio: "Volume ratio"
   };
 
   byId("strategy-disclaimer").textContent =
@@ -352,6 +356,18 @@ function renderStrategyAnalysis(analysis) {
     if (item.risk?.atr_percent != null) {
       const p = document.createElement("p");
       p.textContent = `${t.atr}: ${item.risk.atr_percent}%`;
+      card.append(p);
+    }
+    for (const [key, label, suffix] of [
+      ["atr", t.atrValue, ""],
+      ["volume_ratio", t.volumeRatio, "x"]
+    ]) {
+      if (item.risk?.[key] == null) continue;
+      const p = document.createElement("p");
+      const value = document.createElement("b");
+      value.dir = "ltr";
+      value.textContent = `${item.risk[key]}${suffix}`;
+      p.append(`${label}: `, value);
       card.append(p);
     }
     addList(t.risks, item.risk?.flags);
