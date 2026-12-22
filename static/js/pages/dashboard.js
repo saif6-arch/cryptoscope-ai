@@ -16,6 +16,8 @@ async function loadDashboardSnapshot() {
     };
     Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
+    const riskNode=byId("risk");
+    if(riskNode){const riskText=String(data.risk||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";}
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
     renderMarketRegime(data.market_regime);
@@ -96,11 +98,11 @@ async function loadDashboardMarketPulse() {
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
-    byId("pulse-advancing").textContent = advancing.toLocaleString(ar ? "ar-EG" : "en-US");
-    byId("pulse-declining").textContent = declining.toLocaleString(ar ? "ar-EG" : "en-US");
+    byId("pulse-advancing").textContent = advancing.toLocaleString("en-US");
+    byId("pulse-declining").textContent = declining.toLocaleString("en-US");
     byId("pulse-average").textContent = `${average > 0 ? "+" : ""}${average.toFixed(2)}%`;
     byId("pulse-average").className = average > 0 ? "market-positive" : average < 0 ? "market-negative" : "";
-    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString(ar ? "ar-EG" : "en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
+    byId("pulse-volume").textContent = `${Number(data.universeSize || 0).toLocaleString("en-US")} ${ar ? "زوج تداول" : "listed USDT pairs"}`;
     const total = advancing + declining + Number(data.unchanged || 0);
     byId("market-pulse-summary").textContent = ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
@@ -152,9 +154,19 @@ function renderDashboardNews(items) {
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
-      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString(ar ? "ar-EG" : "en-US", {dateStyle:"medium",timeStyle:"short"});
+      date.dir = "ltr";
+      date.style.unicodeBidi = "isolate";
+      date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
-    meta.append(source, date);
+    meta.append(source);
+    if (ar && (!item.titleAr || item.language === "en" || /^[\\x00-\\x7F]+$/.test(String(item.title || "")))) {
+      const languageBadge=document.createElement("span");
+      languageBadge.className="news-language-badge";
+      languageBadge.textContent="EN";
+      languageBadge.setAttribute("aria-label","English-language source");
+      meta.append(languageBadge);
+    }
+    meta.append(date);
     const link = document.createElement("a");
     link.className = "market-news-title";
     link.href = item.url;
@@ -247,6 +259,8 @@ function renderMarketRegime(data) {
     title.textContent = labels[regime] || labels.insufficient_data;
     title.classList.toggle("bullish", regime === "bullish_trend");
     title.classList.toggle("bearish", regime === "bearish_trend");
+    title.classList.toggle("neutral", regime === "ranging" || regime === "transition");
+    title.classList.toggle("warning", regime === "high_volatility");
   }
   if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
   if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
@@ -257,7 +271,17 @@ function renderMarketRegime(data) {
     reasons.replaceChildren();
     (Array.isArray(data?.reasons) ? data.reasons : []).forEach((reason) => {
       const item = document.createElement("li");
-      item.textContent = reason;
+      const translations = {
+        "Price and EMA20/50/200 are aligned upward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه صاعد.",
+        "Price and EMA20/50/200 are aligned downward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه هابط.",
+        "EMA structure is not aligned in one direction.":"ترتيب المتوسطات المتحركة لا يؤكد اتجاهًا واحدًا.",
+        "Trend strength or moving-average alignment is not decisive.":"قوة الاتجاه أو ترتيب المتوسطات لا يحسم الاتجاه.",
+        "ADX(14) is low, indicating limited directional trend strength.":"مؤشر ADX(14) منخفض، ما يعني ضعف قوة الاتجاه."
+      };
+      const adxMatch=String(reason).match(/^ADX\\(14\\) is ([\\d.]+), indicating an established trend\\.$/);
+      const atrMatch=String(reason).match(/^Current ATR is in the ([\\d.]+)th percentile of its recent 100-candle history\\.$/);
+      item.textContent = ar ? (translations[reason] || (adxMatch ? `مؤشر ADX(14) عند ${adxMatch[1]} ويشير إلى اتجاه راسخ.` : atrMatch ? `يقع تذبذب ATR الحالي عند المئين ${atrMatch[1]} من آخر 100 شمعة.` : reason)) : reason;
+      item.dir = "auto";
       reasons.append(item);
     });
     if (!reasons.childElementCount) {

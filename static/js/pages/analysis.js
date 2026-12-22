@@ -75,7 +75,18 @@ function translateAnalysisReason(value) {
     "Short-term trend is aligned bullish.": "الاتجاه قصير الأجل متوافق مع الصعود.",
     "Short-term trend is aligned bearish.": "الاتجاه قصير الأجل متوافق مع الهبوط.",
     "Price is above the long-term EMA200.": "السعر أعلى المتوسط المتحرك طويل الأجل EMA200.",
-    "Price is below the long-term EMA200.": "السعر أسفل المتوسط المتحرك طويل الأجل EMA200."
+    "Price is below the long-term EMA200.": "السعر أسفل المتوسط المتحرك طويل الأجل EMA200.",
+    "MACD histogram is positive.": "أعمدة MACD موجبة وتدعم الزخم الصاعد.",
+    "MACD histogram is negative.": "أعمدة MACD سالبة وتشير إلى زخم هابط.",
+    "RSI(14) is overbought.": "مؤشر RSI(14) في منطقة تشبع شرائي.",
+    "RSI(14) is oversold.": "مؤشر RSI(14) في منطقة تشبع بيعي.",
+    "Price is above EMA20.": "السعر أعلى المتوسط المتحرك EMA20.",
+    "Price is below EMA20.": "السعر أسفل المتوسط المتحرك EMA20.",
+    "EMA20 is above EMA50.": "المتوسط EMA20 أعلى من EMA50.",
+    "EMA20 is below EMA50.": "المتوسط EMA20 أسفل من EMA50.",
+    "Volume is above its 20-candle average.": "حجم التداول أعلى من متوسط آخر 20 شمعة.",
+    "Volume is below its 20-candle average.": "حجم التداول أقل من متوسط آخر 20 شمعة.",
+    "No indicator signals were available for this candle set.": "لا تتوفر إشارات من المؤشرات لمجموعة الشموع الحالية."
   };
   if (exact[text]) return exact[text];
   let match = text.match(/^RSI\\(14\\) is ([\\d.]+); momentum is (strong|weak|mixed)\\.$/);
@@ -88,6 +99,7 @@ function translateAnalysisReason(value) {
   if (match) return `السعر عند ${match[1]}٪ من نطاق آخر 50 شمعة.`;
   match = text.match(/^ATR volatility is ([\\d.]+)% of price\\.$/);
   if (match) return `تذبذب ATR يعادل ${match[1]}٪ من السعر.`;
+  if (/^Short-term trend is mixed around EMA20\\/EMA50\\.$/.test(text)) return "الاتجاه قصير الأجل متذبذب حول المتوسطين EMA20 وEMA50.";
   return text;
 }
 function translateConfluenceTerm(value) {
@@ -404,7 +416,7 @@ let liveTickerInFlight = false;
 function formatMarketTimestamp(timestamp) {
   const date = new Date(Number(timestamp) * 1000);
   if (!Number.isFinite(date.getTime())) return "—";
-  return date.toLocaleTimeString(currentLanguage === "ar" ? "ar-EG" : undefined, {
+  return date.toLocaleTimeString("en-US", {
     hour: "2-digit", minute: "2-digit", second: "2-digit"
   });
 }
@@ -482,9 +494,11 @@ function renderSixAssetCards(items = []) {
     labels.append(name, pair);
     identity.append(symbol, labels);
 
+    const changeValueForArrow = Number(item?.change24h);
+    const arrowDirection = !Number.isFinite(changeValueForArrow) || Math.abs(changeValueForArrow) < 0.000001 ? "flat" : changeValueForArrow > 0 ? "positive" : "negative";
     const arrow = document.createElement("span");
-    arrow.className = "six-asset-arrow";
-    arrow.textContent = "↗";
+    arrow.className = "six-asset-arrow " + arrowDirection;
+    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
     arrow.setAttribute("aria-hidden", "true");
     heading.append(identity, arrow);
 
@@ -656,15 +670,20 @@ async function analyzeMarket() {
     byId("bias").textContent = translated(data.bias);
     byId("bias").className = `score-bias ${data.bias.toLowerCase()}`;
     byId("risk").textContent = translated(data.risk);
+    const riskNode=byId("risk");
+    if(riskNode){const riskText=String(data.risk||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";}
     byId("explain").textContent = currentLanguage === "ar" ? `${data.symbol} لديه تقييم فني ${translated(data.bias)} (${data.score}/100). هذا التقييم ليس احتمالًا للربح.` : data.explanation;
 
     const indicators = byId("indicators");
     indicators.replaceChildren();
     Object.entries(data.indicators).forEach(([key, value]) => {
-      addDefinitionRow(indicators, indicatorLabel(key), value);
+      const indicatorNamesAr={volume:"حجم التداول",volume_avg20:"متوسط حجم التداول 20",volume_sma20:"متوسط حجم التداول 20",volume_avg_20:"متوسط حجم التداول 20"};
+      addDefinitionRow(indicators, currentLanguage==="ar"?(indicatorNamesAr[key]||indicatorLabel(key)):indicatorLabel(key), value);
       const valueNode=indicators.lastElementChild?.querySelector("dd");
       if(!valueNode)return;
       valueNode.classList.add("indicator-badge");
+      valueNode.dir="ltr";
+      valueNode.style.unicodeBidi="isolate";
       const numeric=Number(value);
       if(!Number.isFinite(numeric))return;
       if(key==="rsi14")valueNode.dataset.tone=numeric>=70?"negative":numeric<=30?"positive":"neutral";
