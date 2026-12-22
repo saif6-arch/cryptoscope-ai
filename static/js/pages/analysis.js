@@ -596,7 +596,9 @@ function renderTradePlan(plan) {
     "A valid risk distance could not be calculated.":"تعذر حساب مسافة مخاطرة صالحة.",
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر.",
-    "The setup is not active: wait for the entry area and volume confirmation.":"الإعداد غير نشط بعد؛ انتظر وصول السعر إلى منطقة الدخول وتأكيد حجم التداول."
+    "The setup is not active: wait for the entry area and volume confirmation.":"الإعداد غير نشط بعد؛ انتظر وصول السعر إلى منطقة الدخول وتأكيد حجم التداول.",
+     "Watchlist setup: levels are estimated from current swings and ATR; wait for the listed confirmation.":"إعداد للمراقبة: المستويات تقديرية من القمم والقيعان وATR؛ انتظر شروط التأكيد الموضحة.",
+     "All strict trend, momentum, volatility, volume and completed-candle conditions are aligned.":"اكتملت شروط الاتجاه والزخم والتذبذب والحجم وإغلاق الشمعة."
   };
   set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
@@ -615,6 +617,11 @@ function renderTradePlan(plan) {
     conditions.replaceChildren();
     const arConditions = {
       "At least 30 valid candles are required.": "يلزم توفر 30 شمعة صحيحة على الأقل.",
+       "A completed candle must confirm the proposed direction.": "يجب أن تؤكد شمعة مكتملة الاتجاه المقترح.",
+       "EMA20/EMA50 trend alignment and EMA200 context must support the direction.": "يجب أن يدعم توافق EMA20 وEMA50 وسياق EMA200 الاتجاه المقترح.",
+       "RSI must be between 48 and 68 for a long, or 32 and 52 for a short.": "يجب أن يكون RSI بين 48 و68 للشراء، أو بين 32 و52 للبيع.",
+       "ADX must be at least 18 and volume ratio must be at least 0.8.": "يجب ألا يقل ADX عن 18 ونسبة الحجم عن 0.8.",
+       "Price must trade inside the estimated entry zone; do not chase price.": "يجب أن يتحرك السعر داخل منطقة الدخول التقديرية؛ لا تطارد السعر.",
       "A positive last close and ATR value are required.": "يلزم توفر آخر إغلاق صالح وقيمة موجبة لمتوسط المدى الحقيقي.",
       "Wait for a completed candle before reassessing the setup.": "انتظر إغلاق شمعة مكتملة قبل إعادة تقييم الإعداد.",
       "For Spot, wait until price is above EMA20 and EMA20 is above EMA50.": "في السوق الفوري، انتظر أن يكون السعر أعلى EMA20 وأن يكون EMA20 أعلى EMA50.",
