@@ -499,7 +499,7 @@ async function loadGlobalMarket() {
     updateGlobalMarketMoreButton();
 
     status.textContent = ar
-      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("ar-EG")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
+      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
       : `${Number(data.total || 0).toLocaleString()} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
 
     byId("global-market-page").textContent = ar
