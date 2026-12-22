@@ -264,9 +264,10 @@ function renderMarketRegime(data) {
   }
   if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
   if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
-  if (volatility) volatility.textContent = data?.volatility_percentile == null
-    ? (ar ? "مئين التقلبات: —" : "Volatility percentile: —")
-    : `${ar ? "مئين التقلبات" : "Volatility percentile"}: ${Number(data.volatility_percentile).toFixed(0)}%`;
+  if (volatility) volatility.textContent = data?.volatility_percentile != null
+    ? `${ar ? "مئين التقلبات" : "Volatility percentile"}: ${Number(data.volatility_percentile).toFixed(0)}%`
+    : data?.volatility != null ? `${ar ? "التذبذب ATR/السعر" : "ATR / Price"}: ${Number(data.volatility).toFixed(2)}%`
+    : (ar ? "مئين التقلبات: —" : "Volatility percentile: —");
   if (reasons) {
     reasons.replaceChildren();
     (Array.isArray(data?.reasons) ? data.reasons : []).forEach((reason) => {

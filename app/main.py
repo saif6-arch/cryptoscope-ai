@@ -355,9 +355,8 @@ async def api_analyze(
         frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
-        # Descriptive market regime uses the same candle snapshot as the
-        # technical analysis and remains available as baseline market context.
-        result["market_regime"] = classify_market_regime(indicators, frame)
+        if _request_entitlements(cs_session)["features"].get("market_regime", False):
+            result["market_regime"] = classify_market_regime(indicators, frame)
         result["exchange"] = exchange
 
         strategy_result = evaluate_strategies(indicators, frame, interval, market)

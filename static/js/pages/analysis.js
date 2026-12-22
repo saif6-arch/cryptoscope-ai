@@ -658,7 +658,19 @@ async function analyzeMarket() {
     localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
-    if (typeof renderMarketRegime === "function") renderMarketRegime(data.market_regime);
+    if (typeof renderMarketRegime === "function") {
+      const regime = data.market_regime;
+      const fallback = data.regime_analysis || {};
+      const fallbackKind = String(fallback.regime || "").toLowerCase();
+      const bias = String(data.bias || "").toLowerCase();
+      const fallbackRegime = fallbackKind.includes("high volatility") ? "high_volatility" : fallbackKind.includes("range") ? "ranging" : fallbackKind === "trending" ? (bias === "bullish" ? "bullish_trend" : bias === "bearish" ? "bearish_trend" : "transition") : "transition";
+      const view = regime && regime.regime !== "insufficient_data" ? regime : {
+        regime: fallbackRegime, direction: bias === "bullish" ? "bullish" : bias === "bearish" ? "bearish" : "mixed",
+        trend_strength: fallback.adx14, volatility: fallback.atr_percent, volatility_percentile: null,
+        reasons: (data.reasons || []).slice(0, 3)
+      };
+      renderMarketRegime(view);
+    }
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
