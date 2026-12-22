@@ -17,10 +17,10 @@ async function loadDashboardSnapshot() {
     Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     const riskNode=byId("risk");
-    if(riskNode){const riskText=String(data.risk||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";}
-    renderStrategyAnalysis(data.strategy_analysis);
+    if(riskNode){const riskText=String(data.risk||"").toLowerCase(),bias=String(data.bias||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";riskNode.dataset.direction=bias.includes("bear")?"bearish":bias.includes("bull")?"bullish":"neutral";const note=byId("risk-context-note");if(note)note.textContent=currentLanguage==="ar"?(bias.includes("bear")?"الأحمر يوضح الاتجاه الهابط؛ مستوى المخاطر مصنف منفصلًا.":bias.includes("bull")?"الأخضر يوضح الاتجاه الصاعد؛ مستوى المخاطر مصنف منفصلًا.":"اللون يوضح اتجاه السوق وليس مستوى المخاطر وحده."):(bias.includes("bear")?"Red reflects bearish direction; risk level is stated separately.":bias.includes("bull")?"Green reflects bullish direction; risk level is stated separately.":"Color reflects market direction, not risk severity alone.");}
+    renderStrategyAnalysis({...data.strategy_analysis,data_source:String(data.exchange||"").toUpperCase()+" "+(data.market||"spot")+" public completed candles",candle_count:data.candles?.length||0});
     renderTradePlan(data.trade_plan);
-    renderMarketRegime(data.market_regime);
+    renderMarketRegime(buildMarketRegimeView(data));
   } catch (error) {
     setStatus(error.message || message("Market data is temporarily unavailable."), true);
   }
@@ -55,18 +55,7 @@ function initializePageData() {
   if (byId("pair-picker-status")) loadTradingPairs();
   if (byId("chart")) {
     initChart();
-    byId("ema20-toggle")?.addEventListener("click", () => {
-      const button = byId("ema20-toggle");
-      const visible = !button.classList.contains("active");
-      button.classList.toggle("active", visible);
-      ema20Series?.applyOptions({ visible });
-    });
-    byId("ema50-toggle")?.addEventListener("click", () => {
-      const button = byId("ema50-toggle");
-      const visible = !button.classList.contains("active");
-      button.classList.toggle("active", visible);
-      ema50Series?.applyOptions({ visible });
-    });
+    initIndicatorControls();
     byId("chart-fit")?.addEventListener("click", () => chart?.timeScale().fitContent());
     analyzeMarket();
     startLiveMarketRefresh();
@@ -159,7 +148,7 @@ function renderDashboardNews(items) {
       date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source);
-    if (ar && (!item.titleAr || item.language === "en" || !item.titleAr)) {
+    if (ar && (item.language === "en" || item.titleAr)) {
       const languageBadge=document.createElement("span");
       languageBadge.className="news-language-badge";
       languageBadge.textContent="EN";
@@ -174,11 +163,13 @@ function renderDashboardNews(items) {
     link.rel = "noopener noreferrer";
     link.textContent = (ar ? item.titleAr : item.title) || item.title || (ar ? "عنوان غير متاح" : "Untitled headline");
     card.append(meta, link);
+    if(ar && item.language==="en" && !item.titleAr){const warning=document.createElement("p");warning.className="news-translation-warning";warning.textContent="تعذرت ترجمة العنوان؛ يُعرض النص الأصلي.";card.append(warning);}
     if (item.summary) {
       const summary = document.createElement("p");
       summary.className = "market-news-summary is-collapsed";
       summary.textContent = (ar ? item.summaryAr : item.summary) || item.summary || "";
       card.append(summary);
+      if(ar && item.language==="en" && item.summary && !item.summaryAr){const warning=document.createElement("small");warning.className="news-translation-warning";warning.textContent="تعذرت ترجمة الملخص؛ يُعرض النص الأصلي.";card.append(warning);}
     }
     const readMore = document.createElement("a");
     readMore.className = "news-read-more";
@@ -230,65 +221,27 @@ function refreshDashboardLanguage() {
   if (latestMarketRegime) renderMarketRegime(latestMarketRegime);
 }
 
+function buildMarketRegimeView(snapshot){
+ const i=snapshot?.indicators||{},bias=String(snapshot?.bias||"").toLowerCase(),adx=Number(i.adx14),atr=Number(i.atr14),price=Number(i.price),atrPct=price>0?atr/price*100:null,volume=Number(i.volume_ratio),rsi=Number(i.rsi14);
+ let regime=snapshot?.market_regime?.regime;
+ if(!regime||regime==="insufficient_data")regime=Number.isFinite(adx)&&adx>=25?(bias.includes("bull")?"bullish_trend":bias.includes("bear")?"bearish_trend":"transition"):Number.isFinite(adx)&&adx<=18?"ranging":Number.isFinite(atrPct)&&atrPct>=4?"high_volatility":"transition";
+ return {...(snapshot?.market_regime||{}),regime,direction:snapshot?.market_regime?.direction||(bias.includes("bull")?"bullish":bias.includes("bear")?"bearish":"neutral"),trend_strength:snapshot?.market_regime?.trend_strength??(Number.isFinite(adx)?adx:null),volatility:snapshot?.market_regime?.volatility??atrPct,volatility_percentile:snapshot?.market_regime?.volatility_percentile??null,liquidity:Number.isFinite(volume)?volume:null,momentum:Number.isFinite(rsi)?rsi:null,interval:snapshot?.interval||byId("interval")?.value||"—",exchange:snapshot?.exchange||byId("exchange")?.value||"—",market:snapshot?.market||byId("market")?.value||"spot",candle_count:snapshot?.candles?.length||0,reasons:snapshot?.market_regime?.reasons||snapshot?.reasons||[]};
+}
 function renderMarketRegime(data) {
-  latestMarketRegime = data || null;
-  const card = byId("market-regime");
-  if (!card) return;
-  const ar = currentLanguage === "ar";
-  const labels = {
-    bullish_trend: ar ? "اتجاه صاعد" : "Bullish trend",
-    bearish_trend: ar ? "اتجاه هابط" : "Bearish trend",
-    ranging: ar ? "سوق عرضي" : "Range-bound",
-    high_volatility: ar ? "تقلبات مرتفعة" : "High volatility",
-    transition: ar ? "مرحلة انتقالية / مختلطة" : "Transition / mixed",
-    insufficient_data: ar ? "بيانات غير كافية" : "Insufficient data"
-  };
-  const regime = data?.regime || "insufficient_data";
-  const eyebrow = card.querySelector(".eyebrow");
-  const heading = card.querySelector("h2");
-  const disclaimer = card.querySelector(".market-regime-disclaimer");
-  if (eyebrow) eyebrow.textContent = ar ? "رصد حالة السوق" : "MARKET REGIME DETECTION";
-  if (heading) heading.textContent = ar ? "حالة السوق" : "Market Regime";
-  if (disclaimer) disclaimer.textContent = ar ? "سياق وصفي فقط. قد تتغير حالة السوق سريعًا؛ وهذا ليس توجيهًا للتداول." : "Descriptive context only. Regimes can change quickly; this is not a trading instruction.";
-  const title = byId("market-regime-label");
-  const direction = byId("market-regime-direction");
-  const strength = byId("market-regime-strength");
-  const volatility = byId("market-regime-volatility");
-  const reasons = byId("market-regime-reasons");
-  if (title) {
-    title.textContent = labels[regime] || labels.insufficient_data;
-    title.classList.toggle("bullish", regime === "bullish_trend");
-    title.classList.toggle("bearish", regime === "bearish_trend");
-    title.classList.toggle("neutral", regime === "ranging" || regime === "transition");
-    title.classList.toggle("warning", regime === "high_volatility");
-  }
-  if (direction) direction.textContent = `${ar ? "الاتجاه" : "Direction"}: ${ar ? (translated(data?.direction) || "—") : (data?.direction || "—")}`;
-  if (strength) strength.textContent = data?.trend_strength == null ? "—" : `${ar ? "قوة الاتجاه" : "ADX strength"}: ${Number(data.trend_strength).toFixed(1)}`;
-  if (volatility) volatility.textContent = data?.volatility_percentile != null
-    ? `${ar ? "مئين التقلبات" : "Volatility percentile"}: ${Number(data.volatility_percentile).toFixed(0)}%`
-    : data?.volatility != null ? `${ar ? "التذبذب ATR/السعر" : "ATR / Price"}: ${Number(data.volatility).toFixed(2)}%`
-    : (ar ? "مئين التقلبات: —" : "Volatility percentile: —");
-  if (reasons) {
-    reasons.replaceChildren();
-    (Array.isArray(data?.reasons) ? data.reasons : []).forEach((reason) => {
-      const item = document.createElement("li");
-      const translations = {
-        "Price and EMA20/50/200 are aligned upward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه صاعد.",
-        "Price and EMA20/50/200 are aligned downward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه هابط.",
-        "EMA structure is not aligned in one direction.":"ترتيب المتوسطات المتحركة لا يؤكد اتجاهًا واحدًا.",
-        "Trend strength or moving-average alignment is not decisive.":"قوة الاتجاه أو ترتيب المتوسطات لا يحسم الاتجاه.",
-        "ADX(14) is low, indicating limited directional trend strength.":"مؤشر ADX(14) منخفض، ما يعني ضعف قوة الاتجاه."
-      };
-      const adxMatch=String(reason).match(/^ADX\(14\) is ([\d.]+), indicating an established trend\.$/);
-      const atrMatch=String(reason).match(/^Current ATR is in the ([\d.]+)th percentile of its recent 100-candle history\.$/);
-      item.textContent = ar ? (translations[reason] || (adxMatch ? `مؤشر ADX(14) عند ${adxMatch[1]} ويشير إلى اتجاه راسخ.` : atrMatch ? `يقع تذبذب ATR الحالي عند المئين ${atrMatch[1]} من آخر 100 شمعة.` : reason)) : reason;
-      item.dir = "auto";
-      reasons.append(item);
-    });
-    if (!reasons.childElementCount) {
-      const item = document.createElement("li");
-      item.textContent = ar ? "شغّل التحليل لعرض حالة السوق." : "Run analysis to view the current market regime.";
-      reasons.append(item);
-    }
-  }
+ latestMarketRegime=data||null;const card=byId("market-regime");if(!card)return;const ar=currentLanguage==="ar",regime=data?.regime||"insufficient_data";
+ const labels={bullish_trend:ar?"اتجاه صاعد":"Bullish trend",bearish_trend:ar?"اتجاه هابط":"Bearish trend",ranging:ar?"سوق عرضي":"Range-bound",high_volatility:ar?"تقلبات مرتفعة":"High volatility",transition:ar?"مرحلة انتقالية / مختلطة":"Transition / mixed",insufficient_data:ar?"بيانات غير كافية":"Insufficient data"};
+ const dirs={bullish:ar?"صاعد":"Bullish",bearish:ar?"هابط":"Bearish",neutral:ar?"محايد":"Neutral",mixed:ar?"مختلط":"Mixed"};
+ const eyebrow=card.querySelector(".eyebrow"),heading=card.querySelector("h2"),disclaimer=card.querySelector(".market-regime-disclaimer");
+ if(eyebrow)eyebrow.textContent=ar?"رصد حالة السوق":"MARKET REGIME DETECTION";if(heading)heading.textContent=ar?"حالة السوق":"Market Regime";
+ if(disclaimer)disclaimer.textContent=ar?"سياق وصفي مبني على الشموع المكتملة؛ قد تتغير الحالة سريعًا ولا يمثل توصية تداول.":"Descriptive context from completed candles; regimes can change quickly and are not trading instructions.";
+ const title=byId("market-regime-label");if(title){title.textContent=labels[regime]||labels.insufficient_data;title.className="market-regime-badge "+(regime==="bullish_trend"?"bullish":regime==="bearish_trend"?"bearish":regime==="high_volatility"?"warning":"neutral");}
+ const set=(id,value)=>{const n=byId(id);if(n)n.textContent=value==null?"—":String(value);};
+ set("market-regime-direction",dirs[String(data?.direction||"").toLowerCase()]||(ar?"غير محدد":"Unknown"));
+ set("market-regime-strength",data?.trend_strength==null?"—":Number(data.trend_strength).toFixed(1));
+ set("market-regime-volatility",data?.volatility_percentile!=null?Number(data.volatility_percentile).toFixed(0)+"% · ATR percentile":data?.volatility!=null?Number(data.volatility).toFixed(2)+"%":"—");
+ set("market-regime-liquidity",data?.liquidity==null?"—":Number(data.liquidity).toFixed(2)+"x · "+(Number(data.liquidity)>=1?(ar?"أعلى من المتوسط":"Above average"):(ar?"أقل من المتوسط":"Below average")));
+ set("market-regime-momentum",data?.momentum==null?"—":"RSI "+Number(data.momentum).toFixed(1)+" · "+(Number(data.momentum)>=55?(ar?"إيجابي":"Positive"):Number(data.momentum)<=45?(ar?"سلبي":"Negative"):(ar?"محايد":"Neutral")));
+ set("market-regime-source",String(data?.exchange||"").toUpperCase()+" · "+String(data?.market||"spot").toUpperCase()+" · "+(data?.interval||"—")+" · "+(data?.candle_count||0)+" "+(ar?"شمعة":"candles"));
+ [["market-regime-direction-label",ar?"الاتجاه":"Direction"],["market-regime-volatility-label",ar?"التذبذب / السعر":"ATR / Price"],["market-regime-liquidity-label",ar?"السيولة النسبية":"Relative liquidity"],["market-regime-momentum-label",ar?"الزخم":"Momentum"],["market-regime-source-label",ar?"مصدر البيانات / الإطار":"Data source / timeframe"]].forEach(x=>set(x[0],x[1]));
+ const reasons=byId("market-regime-reasons");if(reasons){reasons.replaceChildren();const translations={"Price and EMA20/50/200 are aligned upward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه صاعد.","Price and EMA20/50/200 are aligned downward.":"السعر والمتوسطات EMA20/50/200 مصطفّة في اتجاه هابط.","EMA structure is not aligned in one direction.":"ترتيب المتوسطات المتحركة لا يؤكد اتجاهًا واحدًا.","Trend strength or moving-average alignment is not decisive.":"قوة الاتجاه أو ترتيب المتوسطات لا يحسم الاتجاه.","ADX(14) is low, indicating limited directional trend strength.":"مؤشر ADX(14) منخفض، ما يعني ضعف قوة الاتجاه."};(Array.isArray(data?.reasons)?data.reasons:[]).forEach(reason=>{const li=document.createElement("li"),s=String(reason),m=s.match(/^ADX\(14\) is ([\d.]+), indicating an established trend\.$/),v=s.match(/^Current ATR is in the ([\d.]+)th percentile of its recent 100-candle history\.$/);li.textContent=ar?(translations[s]||(m?"مؤشر ADX(14) عند "+m[1]+" ويشير إلى اتجاه راسخ.":v?"يقع تذبذب ATR عند المئين "+v[1]+" من آخر 100 شمعة.":s)):s;reasons.append(li);});if(!reasons.childElementCount){const li=document.createElement("li");li.textContent=ar?"تم اشتقاق الحالة من بيانات المؤشرات الحالية؛ لا تتوفر تفاصيل تفسيرية إضافية.":"Regime derived from current indicator data; no additional explanation is available.";reasons.append(li);}}
 }
