@@ -218,6 +218,7 @@ def main() -> None:
             if slug == "analysis":
                 page.locator("#interval").select_option("4h")
             if slug == "analysis":
+                page.locator(".chart-indicator-menu summary").click()
                 page.locator("#ema20-toggle").click()
                 page.locator("#ema50-toggle").click()
                 page.locator("#chart-fit").click()
