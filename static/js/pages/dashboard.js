@@ -7,8 +7,10 @@ async function loadDashboardSnapshot() {
   });
   try {
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    const lastCompleted=Array.isArray(data.candles)&&data.candles.length?data.candles[data.candles.length-1]:null;
+    const canonicalPrice=Number(lastCompleted?.close ?? data.indicators.price);
     const values = {
-      pair: data.symbol, price: format(data.indicators.price),
+      pair: data.symbol, price: format(Number.isFinite(canonicalPrice)&&canonicalPrice>0?canonicalPrice:data.indicators.price),
       score: `${data.score}/100`, bias: translated(data.bias),
       risk: translated(data.risk), explain: data.explanation
     };

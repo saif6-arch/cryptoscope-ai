@@ -123,6 +123,7 @@
         </label>
         <button id="go" class="primary-button" type="button">Analyze market</button>
       </section>
+<nav class="dashboard-section-tabs" aria-label="Dashboard sections"><a href="#overview">نظرة عامة</a><a href="#dashboard-chart">التحليل الفني</a><a href="#strategy-intelligence">الاستراتيجيات</a><a href="#market-news">الأخبار</a></nav>
 <section class="hero-banner" id="overview">
         <div class="hero-content">
           <p class="eyebrow">DATA-DRIVEN MARKET CONTEXT</p>
@@ -157,7 +158,7 @@
             <p class="eyebrow">LAST PRICE</p>
             <h3 id="price">—</h3>
             <span id="pair" class="muted">BTCUSDT</span>
-            <span id="price-live-status" class="muted" aria-live="polite">Waiting for live price…</span>
+            <span id="price-live-status" class="muted" aria-live="polite">Latest completed candle close</span>
           </article>
 
           <article class="panel metric-card">
@@ -179,8 +180,8 @@
         <div class="section-title"><div><p class="eyebrow">PRICE STRUCTURE</p><h2>Market Chart</h2></div><span class="section-caption">Selected pair · Current timeframe</span></div>
         <article class="panel section-panel chart-panel">
           <div class="section-heading"><div><p class="eyebrow">CANDLESTICK ANALYSIS</p><h3>Price Action</h3></div><span id="chart-state" class="muted">Candlestick chart</span></div>
-          <div class="chart-toolbar"><div class="chart-indicator-tools"><button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button><button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button></div><button type="button" class="chart-tool" id="chart-fit">Fit chart</button></div>
-          <div id="chart" role="img" aria-label="Candlestick price chart"></div>
+          <div class="chart-toolbar chart-toolbar-expanded"><div class="chart-timeframes" role="group" aria-label="Chart timeframe"><button type="button" class="chart-tool" data-timeframe="15m">15m</button><button type="button" class="chart-tool active" data-timeframe="1h">1h</button><button type="button" class="chart-tool" data-timeframe="4h">4h</button><button type="button" class="chart-tool" data-timeframe="1d">1d</button></div><div class="chart-indicator-tools" role="group" aria-label="Chart indicators"><button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button><button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button><button type="button" class="chart-tool" id="ema200-toggle">EMA 200</button><button type="button" class="chart-tool" id="bb-toggle">Bollinger Bands</button><button type="button" class="chart-tool" id="rsi-toggle">RSI</button></div><button type="button" class="chart-tool" id="chart-fit">Fit chart</button></div>
+          <div id="chart" role="img" aria-label="Candlestick price chart"></div><div id="rsi-chart" class="rsi-chart" aria-label="RSI 14 indicator chart" hidden></div>
         </article>
         <div class="detail-grid">
           <article class="panel section-panel"><p class="eyebrow">MOMENTUM &amp; TREND</p><h3>Technical Indicators</h3><dl id="indicators" class="data-list"><div><dt>Waiting for data</dt><dd>—</dd></div></dl></article>

@@ -10,6 +10,8 @@ let chart;
 let candleSeries;
 let ema20Series;
 let ema50Series;
+let ema200Series, bbUpperSeries, bbMiddleSeries, bbLowerSeries;
+let rsiChart, rsiSeries;
 let resizeObserver;
 let fallbackCanvas, fallbackCandles = [], fallbackEMA20 = [], fallbackEMA50 = [];
 let fallbackEMA20Visible = true, fallbackEMA50Visible = true;
@@ -79,6 +81,8 @@ function initChart() {
     candleSeries={setData(data){fallbackCandles=Array.isArray(data)?data:[];drawFallbackChart();}};
     ema20Series={setData(data){fallbackEMA20=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA20Visible=o.visible;drawFallbackChart();}};
     ema50Series={setData(data){fallbackEMA50=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA50Visible=o.visible;drawFallbackChart();}};
+    const noOpSeries={setData(){},applyOptions(){}};ema200Series=bbUpperSeries=bbMiddleSeries=bbLowerSeries=rsiSeries=noOpSeries;
+    if(byId("rsi-chart"))byId("rsi-chart").hidden=true;
     chart={timeScale(){return{setVisibleLogicalRange(){drawFallbackChart();},fitContent(){drawFallbackChart();}};},applyOptions(){drawFallbackChart();}};
     byId("chart-state").textContent=message("Built-in chart mode");
     if("ResizeObserver" in window){resizeObserver=new ResizeObserver(drawFallbackChart);resizeObserver.observe(element);}else window.addEventListener("resize",drawFallbackChart);
@@ -104,13 +108,12 @@ function initChart() {
     lastValueVisible: true,
     priceLineVisible: false,
   });
-  ema50Series = chart.addLineSeries({
-    color: "#FF6D00",
-    lineWidth: 2,
-    crosshairMarkerVisible: false,
-    lastValueVisible: true,
-    priceLineVisible: false,
-  });
+  ema50Series = chart.addLineSeries({color:"#FF6D00",lineWidth:2,crosshairMarkerVisible:false,lastValueVisible:true,priceLineVisible:false});
+  ema200Series = chart.addLineSeries({color:"#D6A84B",lineWidth:2,crosshairMarkerVisible:false,lastValueVisible:true,priceLineVisible:false,visible:false});
+  bbUpperSeries = chart.addLineSeries({color:"#8B9CF6",lineWidth:1,lineStyle:2,crosshairMarkerVisible:false,lastValueVisible:false,priceLineVisible:false,visible:false});
+  bbMiddleSeries = chart.addLineSeries({color:"#8B9CF6",lineWidth:1,lineStyle:2,crosshairMarkerVisible:false,lastValueVisible:false,priceLineVisible:false,visible:false});
+  bbLowerSeries = chart.addLineSeries({color:"#8B9CF6",lineWidth:1,lineStyle:2,crosshairMarkerVisible:false,lastValueVisible:false,priceLineVisible:false,visible:false});
+  const rsiElement=byId("rsi-chart");if(rsiElement){rsiChart=window.LightweightCharts.createChart(rsiElement,{width:rsiElement.clientWidth,height:130,layout:{background:{color:"#101010"},textColor:"#D0CCC4"},grid:{vertLines:{color:"#28231A"},horzLines:{color:"#28231A"}},rightPriceScale:{borderColor:"#574526"},timeScale:{visible:false,borderColor:"#574526"}});rsiSeries=rsiChart.addLineSeries({color:"#A78BFA",lineWidth:2,priceLineVisible:false,lastValueVisible:true});rsiElement.hidden=true;}
   applyChartTheme();
   if ("ResizeObserver" in window) {
     resizeObserver = new ResizeObserver(() => chart.applyOptions({ width: element.clientWidth }));
@@ -135,17 +138,9 @@ function calculateEMA(candles, period) {
   return result;
 }
 
-function updateChartIndicators(candles) {
-  if (!ema20Series || !ema50Series) return;
-  ema20Series.setData(calculateEMA(candles, 20));
-  ema50Series.setData(calculateEMA(candles, 50));
-  ema20Series.applyOptions({
-    visible: byId("ema20-toggle").classList.contains("active"),
-  });
-  ema50Series.applyOptions({
-    visible: byId("ema50-toggle").classList.contains("active"),
-  });
-}
+function calculateBollinger(candles,period=20,multiplier=2){const upper=[],middle=[],lower=[];for(let i=period-1;i<candles.length;i++){const values=candles.slice(i-period+1,i+1).map(c=>Number(c.close)),mean=values.reduce((a,b)=>a+b,0)/period,variance=values.reduce((a,b)=>a+(b-mean)**2,0)/period,deviation=Math.sqrt(variance),time=candles[i].time;middle.push({time,value:mean});upper.push({time,value:mean+multiplier*deviation});lower.push({time,value:mean-multiplier*deviation});}return{upper,middle,lower};}
+function calculateRSI(candles,period=14){if(!Array.isArray(candles)||candles.length<=period)return[];let gains=0,losses=0;for(let i=1;i<=period;i++){const d=Number(candles[i].close)-Number(candles[i-1].close);gains+=Math.max(0,d);losses+=Math.max(0,-d);}let avgGain=gains/period,avgLoss=losses/period;const value=()=>avgLoss===0?100:100-100/(1+avgGain/avgLoss),result=[{time:candles[period].time,value:value()}];for(let i=period+1;i<candles.length;i++){const d=Number(candles[i].close)-Number(candles[i-1].close);avgGain=(avgGain*(period-1)+Math.max(0,d))/period;avgLoss=(avgLoss*(period-1)+Math.max(0,-d))/period;result.push({time:candles[i].time,value:value()});}return result;}
+function updateChartIndicators(candles){if(!ema20Series||!ema50Series)return;ema20Series.setData(calculateEMA(candles,20));ema50Series.setData(calculateEMA(candles,50));ema200Series?.setData(calculateEMA(candles,200));const bands=calculateBollinger(candles);bbUpperSeries?.setData(bands.upper);bbMiddleSeries?.setData(bands.middle);bbLowerSeries?.setData(bands.lower);rsiSeries?.setData(calculateRSI(candles,14));[["ema20-toggle",ema20Series],["ema50-toggle",ema50Series],["ema200-toggle",ema200Series],["bb-toggle",[bbUpperSeries,bbMiddleSeries,bbLowerSeries]]].forEach(([id,series])=>{const visible=!!byId(id)?.classList.contains("active");(Array.isArray(series)?series:[series]).forEach(item=>item?.applyOptions({visible}));});const rsiVisible=!!byId("rsi-toggle")?.classList.contains("active");if(byId("rsi-chart"))byId("rsi-chart").hidden=!rsiVisible;if(rsiVisible&&rsiChart){rsiChart.applyOptions({width:byId("rsi-chart").clientWidth});rsiChart.timeScale().fitContent();}}
 
 async function fetchJson(url) {
   const retryableStatuses = new Set([502, 503, 520, 521, 522, 523, 524]);

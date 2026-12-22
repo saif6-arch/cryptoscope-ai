@@ -191,14 +191,8 @@
             </div>
             <span id="chart-state" class="muted">Candlestick chart</span>
           </div>
-          <div class="chart-toolbar">
-            <div class="chart-indicator-tools">
-              <button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button>
-              <button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button>
-            </div>
-            <button type="button" class="chart-tool" id="chart-fit">Fit chart</button>
-          </div>
-          <div id="chart" role="img" aria-label="Candlestick price chart"></div>
+          <div class="chart-toolbar chart-toolbar-expanded"><div class="chart-timeframes" role="group" aria-label="Chart timeframe"><button type="button" class="chart-tool" data-timeframe="15m">15m</button><button type="button" class="chart-tool active" data-timeframe="1h">1h</button><button type="button" class="chart-tool" data-timeframe="4h">4h</button><button type="button" class="chart-tool" data-timeframe="1d">1d</button></div><div class="chart-indicator-tools" role="group" aria-label="Chart indicators"><button type="button" class="chart-tool active" id="ema20-toggle">EMA 20</button><button type="button" class="chart-tool active" id="ema50-toggle">EMA 50</button><button type="button" class="chart-tool" id="ema200-toggle">EMA 200</button><button type="button" class="chart-tool" id="bb-toggle">Bollinger Bands</button><button type="button" class="chart-tool" id="rsi-toggle">RSI</button></div><button type="button" class="chart-tool" id="chart-fit">Fit chart</button></div>
+          <div id="chart" role="img" aria-label="Candlestick price chart"></div><div id="rsi-chart" class="rsi-chart" aria-label="RSI 14 indicator chart" hidden></div>
         </article>
 
         <div class="detail-grid">

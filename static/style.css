@@ -1098,3 +1098,14 @@ html[dir="rtl"] .sidebar .nav-link.active {
 .trade-plan-activation ul{display:grid;gap:6px;margin:8px 0 0;padding-inline-start:20px;color:var(--muted);font-size:11px;line-height:1.6}
 .trade-plan-activation li{padding-inline-start:2px}
 :root[data-theme="light"] .trade-plan-activation{background:var(--surface2);border-color:var(--line)}
+
+
+/* Bidirectional numeric isolation and compact responsive analysis workspace. */
+.metric-card h3,.data-list dd,.context-strip strong,.trade-plan-grid strong,.strategy-score-row strong,.six-asset-price,.six-asset-change,.market-positive,.market-negative,.radar-price,.radar-change,.confluence-heading strong,.unified-metrics strong,[data-numeric="true"]{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .context-strip strong,html[dir="rtl"] .trade-plan-grid strong,html[dir="rtl"] .strategy-score-row strong{text-align:left}
+.dashboard-section-tabs{position:sticky;top:8px;z-index:12;display:flex;gap:8px;overflow-x:auto;margin:0 0 18px;padding:9px;border:1px solid var(--line);border-radius:12px;background:#111319ee;backdrop-filter:blur(14px);scrollbar-width:thin}.dashboard-section-tabs a{flex:0 0 auto;padding:8px 13px;border:1px solid #30343E;border-radius:8px;color:#D9DDE5;font-size:11px;font-weight:750;white-space:nowrap}.dashboard-section-tabs a:hover,.dashboard-section-tabs a:focus-visible{border-color:var(--accent);color:#F0D18C}
+.chart-toolbar-expanded{align-items:flex-start;flex-wrap:wrap}.chart-timeframes{display:flex;gap:6px;flex-wrap:wrap}.rsi-chart{width:100%;height:130px;margin-top:9px;border:1px solid #30343E;border-radius:10px;background:#101010}.strategy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.page-content.is-analysis-loading #price,.page-content.is-analysis-loading #score,.page-content.is-analysis-loading #risk{color:transparent!important;min-width:5rem;min-height:1.35em;border-radius:6px;background:linear-gradient(90deg,#20232B 20%,#343943 38%,#20232B 60%);background-size:220% 100%;animation:cryptoscope-skeleton 1.25s ease-in-out infinite}@keyframes cryptoscope-skeleton{to{background-position-x:-220%}}
+.footer-links{display:flex;flex-wrap:wrap;gap:9px 18px;margin:0 0 12px}.footer-links a{color:#D6A84B;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){.dashboard-section-tabs{top:4px;margin-inline:-2px}.strategy-grid{grid-template-columns:1fr!important}.chart-toolbar-expanded{display:grid;grid-template-columns:1fr;justify-items:stretch}.chart-timeframes,.chart-indicator-tools{width:100%}.chart-tool{min-height:36px}}
+@media(max-width:420px){.dashboard-section-tabs a{padding:7px 10px;font-size:10px}.chart-indicator-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.chart-indicator-tools .chart-tool{padding-inline:6px;font-size:9px}}

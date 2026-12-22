@@ -648,11 +648,11 @@ byId("ema20-toggle")?.addEventListener("click", () => {
   if (ema20Series) ema20Series.applyOptions({ visible: button.classList.contains("active") });
 });
 
-byId("ema50-toggle")?.addEventListener("click", () => {
-  const button = byId("ema50-toggle");
-  button.classList.toggle("active");
-  if (ema50Series) ema50Series.applyOptions({ visible: button.classList.contains("active") });
-});
+byId("ema50-toggle")?.addEventListener("click",()=>{const button=byId("ema50-toggle");button.classList.toggle("active");ema50Series?.applyOptions({visible:button.classList.contains("active")});});
+byId("ema200-toggle")?.addEventListener("click",()=>{const button=byId("ema200-toggle");button.classList.toggle("active");ema200Series?.applyOptions({visible:button.classList.contains("active")});});
+byId("bb-toggle")?.addEventListener("click",()=>{const button=byId("bb-toggle");button.classList.toggle("active");[bbUpperSeries,bbMiddleSeries,bbLowerSeries].forEach(series=>series?.applyOptions({visible:button.classList.contains("active")}));});
+byId("rsi-toggle")?.addEventListener("click",()=>{const button=byId("rsi-toggle");button.classList.toggle("active");if(byId("rsi-chart"))byId("rsi-chart").hidden=!button.classList.contains("active");if(button.classList.contains("active")&&rsiChart){rsiChart.applyOptions({width:byId("rsi-chart").clientWidth});rsiChart.timeScale().fitContent();}});
+document.querySelectorAll("[data-timeframe]").forEach(button=>button.addEventListener("click",()=>{const select=byId("interval");if(!select)return;select.value=button.dataset.timeframe;document.querySelectorAll("[data-timeframe]").forEach(item=>item.classList.toggle("active",item===button));select.dispatchEvent(new Event("change",{bubbles:true}));}));
 
 byId("chart-fit")?.addEventListener("click", () => {
   if (chart) chart.timeScale().fitContent();

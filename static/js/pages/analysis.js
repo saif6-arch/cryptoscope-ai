@@ -627,6 +627,7 @@ async function analyzeMarket() {
     return;
   }
   setLoading(button, true, "Analyze market");
+  const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.add("is-analysis-loading");pageRoot.setAttribute("aria-busy","true");}
   setStatus(message("Loading market data…"));
   const chartStateLoading=byId("chart-state");
   if(chartStateLoading) chartStateLoading.textContent=currentLanguage==="ar"?"جارٍ تحميل بيانات الشموع والرسم البياني…":"Loading candle data and chart…";
@@ -639,7 +640,11 @@ async function analyzeMarket() {
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
+    const completedCandle=Array.isArray(data.candles)&&data.candles.length?data.candles[data.candles.length-1]:null;
+    const canonicalPrice=Number(completedCandle?.close ?? data.indicators.price);
+    if(Number.isFinite(canonicalPrice)&&canonicalPrice>0)data.indicators.price=canonicalPrice;
     byId("price").textContent = format(data.indicators.price);
+    const priceStatus=byId("price-live-status");if(priceStatus)priceStatus.textContent=currentLanguage==="ar"?`إغلاق آخر شمعة مكتملة · ${byId("interval").value}`:`Latest completed candle close · ${byId("interval").value}`;
     byId("score").textContent = `${data.score}/100`;
     byId("bias").textContent = translated(data.bias);
     byId("bias").className = `score-bias ${data.bias.toLowerCase()}`;
@@ -719,6 +724,7 @@ async function analyzeMarket() {
       : "Chart could not load. Check the data connection and retry.";
     setStatus(message(error.message || "Unable to analyze this market."), true);
   } finally {
+    const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.remove("is-analysis-loading");pageRoot.removeAttribute("aria-busy");}
     setLoading(button, false, "Analyze market");
   }
 }
