@@ -279,8 +279,8 @@ function renderMarketRegime(data) {
         "Trend strength or moving-average alignment is not decisive.":"قوة الاتجاه أو ترتيب المتوسطات لا يحسم الاتجاه.",
         "ADX(14) is low, indicating limited directional trend strength.":"مؤشر ADX(14) منخفض، ما يعني ضعف قوة الاتجاه."
       };
-      const adxMatch=String(reason).match(/^ADX\\(14\\) is ([\\d.]+), indicating an established trend\\.$/);
-      const atrMatch=String(reason).match(/^Current ATR is in the ([\\d.]+)th percentile of its recent 100-candle history\\.$/);
+      const adxMatch=String(reason).match(/^ADX\(14\) is ([\d.]+), indicating an established trend\.$/);
+      const atrMatch=String(reason).match(/^Current ATR is in the ([\d.]+)th percentile of its recent 100-candle history\.$/);
       item.textContent = ar ? (translations[reason] || (adxMatch ? `مؤشر ADX(14) عند ${adxMatch[1]} ويشير إلى اتجاه راسخ.` : atrMatch ? `يقع تذبذب ATR الحالي عند المئين ${atrMatch[1]} من آخر 100 شمعة.` : reason)) : reason;
       item.dir = "auto";
       reasons.append(item);

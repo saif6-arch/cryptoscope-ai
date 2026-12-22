@@ -89,17 +89,17 @@ function translateAnalysisReason(value) {
     "No indicator signals were available for this candle set.": "لا تتوفر إشارات من المؤشرات لمجموعة الشموع الحالية."
   };
   if (exact[text]) return exact[text];
-  let match = text.match(/^RSI\\(14\\) is ([\\d.]+); momentum is (strong|weak|mixed)\\.$/);
+  let match = text.match(/^RSI\(14\) is ([\d.]+); momentum is (strong|weak|mixed)\.$/);
   if (match) return `مؤشر RSI(14) عند ${match[1]}؛ الزخم ${{strong:"قوي",weak:"ضعيف",mixed:"متوسط"}[match[2]]}.`;
-  match = text.match(/^ADX\\(14\\) is ([\\d.]+); trend strength is (strong|weak or developing)\\.$/);
+  match = text.match(/^ADX\(14\) is ([\d.]+); trend strength is (strong|weak or developing)\.$/);
   if (match) return `مؤشر ADX(14) عند ${match[1]}؛ قوة الاتجاه ${match[2] === "strong" ? "قوي" : "ضعيف أو في طور التكوّن"}.`;
-  match = text.match(/^Volume is ([\\d.]+)x its 20-candle average\\.$/);
+  match = text.match(/^Volume is ([\d.]+)x its 20-candle average\.$/);
   if (match) return `حجم التداول يعادل ${match[1]} مرة متوسط آخر 20 شمعة.`;
-  match = text.match(/^Price is ([\\d.]+)% through the recent 50-candle range\\.$/);
+  match = text.match(/^Price is ([\d.]+)% through the recent 50-candle range\.$/);
   if (match) return `السعر عند ${match[1]}٪ من نطاق آخر 50 شمعة.`;
-  match = text.match(/^ATR volatility is ([\\d.]+)% of price\\.$/);
+  match = text.match(/^ATR volatility is ([\d.]+)% of price\.$/);
   if (match) return `تذبذب ATR يعادل ${match[1]}٪ من السعر.`;
-  if (/^Short-term trend is mixed around EMA20\\/EMA50\\.$/.test(text)) return "الاتجاه قصير الأجل متذبذب حول المتوسطين EMA20 وEMA50.";
+  if (/^Short-term trend is mixed around EMA20\/EMA50\.$/.test(text)) return "الاتجاه قصير الأجل متذبذب حول المتوسطين EMA20 وEMA50.";
   return text;
 }
 function translateConfluenceTerm(value) {
@@ -353,7 +353,7 @@ function renderStrategyAnalysis(analysis) {
         "Price is below the recent range midpoint.": "السعر أدنى منتصف النطاق السعري الأخير."
       };
       if (exact[String(value)]) return exact[String(value)];
-      const directional = String(value).match(/^Directional evidence is incomplete: (.+)\\.$/);
+      const directional = String(value).match(/^Directional evidence is incomplete: (.+)\.$/);
       if (directional) {
         const names = {trend:"الاتجاه", momentum:"الزخم", structure:"هيكل السعر"};
         const missing = directional[1].split(", ").map(name => names[name] || name);
@@ -667,7 +667,7 @@ async function analyzeMarket() {
       const view = regime && regime.regime !== "insufficient_data" ? regime : {
         regime: fallbackRegime, direction: bias === "bullish" ? "bullish" : bias === "bearish" ? "bearish" : "mixed",
         trend_strength: fallback.adx14, volatility: fallback.atr_percent, volatility_percentile: null,
-        reasons: (data.reasons || []).slice(0, 3)
+        reasons: (data.reasons || []).slice(0, 3).map(reason => currentLanguage==="ar" ? translateAnalysisReason(reason) : reason)
       };
       renderMarketRegime(view);
     }
