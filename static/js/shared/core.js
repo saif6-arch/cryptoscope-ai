@@ -74,6 +74,7 @@ function addDefinitionRow(list, label, value) {
   const detail = document.createElement("dd");
   term.textContent = label;
   detail.textContent = formatIndicatorValue(value);
+  detail.dir = "ltr"; detail.style.unicodeBidi = "isolate";
   row.append(term, detail);
   list.append(row);
 }

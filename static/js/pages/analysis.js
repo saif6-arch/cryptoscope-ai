@@ -744,7 +744,7 @@ async function analyzeMarket() {
           to: Math.max(300, candleCount + 8),
         });
         byId("chart-state").textContent = currentLanguage === "ar"
-          ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("ar-EG")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
+          ? `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString("en-US")} شمعة · ${(data.exchange || "binance").toUpperCase()}`
           : `${data.symbol} · ${data.interval} · ${candleCount.toLocaleString()} candles · ${(data.exchange || "binance").toUpperCase()}`;
       } else {
         byId("chart-state").textContent = currentLanguage === "ar"
@@ -760,7 +760,7 @@ async function analyzeMarket() {
           renderMarketConfluence(data);
           const updated = byId("unified-updated-at");
           if (updated) updated.textContent = currentLanguage === "ar"
-            ? `آخر تحديث: ${new Date(evidenceData.as_of).toLocaleString("ar-EG")} · المصدر: ${evidenceData.source}`
+            ? `آخر تحديث: ${new Date(evidenceData.as_of).toLocaleString("en-US")} · المصدر: ${evidenceData.source}`
             : `Updated: ${new Date(evidenceData.as_of).toLocaleString()} · Source: ${evidenceData.source}`;
           const v = evidenceData.indicators || {};
           const method = byId("unified-method");
