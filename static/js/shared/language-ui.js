@@ -1,5 +1,7 @@
 function applyIntelligenceLanguage(lang) {
   const ar = lang === "ar";
+  const indicatorClose = document.querySelector("[data-indicator-menu-close]");
+  if (indicatorClose) indicatorClose.textContent = ar ? "إلغاء" : "Cancel";
   const mtfTitle = byId("mtf-title");
   if (mtfTitle) mtfTitle.textContent = ar ? "تأكيد الاتجاه عبر الأطر الزمنية" : "Multi-timeframe confirmation";
   const mtfButton = byId("mtf-refresh");
