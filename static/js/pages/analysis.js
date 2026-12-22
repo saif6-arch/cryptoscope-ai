@@ -248,7 +248,7 @@ function renderStrategyAnalysis(analysis) {
   byId("strategy-disclaimer").textContent =
     ar ? t.disclaimer : (analysis?.disclaimer || t.disclaimer);
   root.replaceChildren();
-  if(analysis?.data_source){const meta=document.createElement("p");meta.className="strategy-source-meta";meta.textContent=(ar?"مصدر البيانات: ":"Data source: ")+analysis.data_source+" · "+(ar?"الإطار: ":"Timeframe: ")+(analysis.interval||byId("interval")?.value||"—")+" · "+(analysis.candle_count||0)+" "+(ar?"شمعة مكتملة":"completed candles");root.append(meta);}
+  if(analysis?.data_source){const meta=document.createElement("p");meta.className="strategy-source-meta";let source=analysis.data_source;if(ar){source=String(source).replace(" public spot completed candles"," · شموع مكتملة من السوق الفوري").replace(" public futures completed candles"," · شموع مكتملة من سوق العقود الآجلة");}meta.textContent=(ar?"مصدر البيانات: ":"Data source: ")+source+" · "+(ar?"الإطار الزمني: ":"Timeframe: ")+(analysis.interval||byId("interval")?.value||"—")+" · "+(analysis.candle_count||0)+" "+(ar?"شمعة مكتملة":"completed candles");root.append(meta);}
 
   let entries = [];
   if (analysis?.strategies) {
