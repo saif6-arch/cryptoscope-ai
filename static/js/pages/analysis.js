@@ -656,11 +656,13 @@ function renderTradePlan(plan) {
      "Watchlist setup: levels are estimated from current swings and ATR; wait for the listed confirmation.":"إعداد للمراقبة: المستويات تقديرية من القمم والقيعان وATR؛ انتظر شروط التأكيد الموضحة.",
      "All strict trend, momentum, volatility, volume and completed-candle conditions are aligned.":"اكتملت شروط الاتجاه والزخم والتذبذب والحجم وإغلاق الشمعة."
   };
-  set("trade-plan-reason", noClearSetup
-    ? (hasLevels
-      ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
-      : (ar ? "البيانات الحالية لا تكفي لحساب جميع المستويات؛ ستظل الخطة السابقة محفوظة حتى وصول تحديث صالح." : "Current data is insufficient to calculate all levels; the last valid plan is retained until a valid update arrives."))
-    : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
+  set("trade-plan-reason", displayStatus === "expired_setup"
+    ? (ar ? "أغلقت شمعة مكتملة بعد مستوى وقف الخسارة؛ انتهى الإعداد مع الاحتفاظ بجميع المستويات المرجعية." : "A completed candle closed beyond the stop-loss; the setup expired while all reference levels remain visible.")
+    : noClearSetup
+      ? (hasLevels
+        ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
+        : (ar ? "البيانات الحالية لا تكفي لحساب جميع المستويات؛ ستظل الخطة السابقة محفوظة حتى وصول تحديث صالح." : "Current data is insufficient to calculate all levels; the last valid plan is retained until a valid update arrives."))
+      : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",formatPlanPrice(plan.last_close));
   set("plan-swing-low",formatPlanPrice(plan.swing_low));
