@@ -248,6 +248,7 @@ function renderStrategyAnalysis(analysis) {
   byId("strategy-disclaimer").textContent =
     ar ? t.disclaimer : (analysis?.disclaimer || t.disclaimer);
   root.replaceChildren();
+  if(analysis?.data_source){const meta=document.createElement("p");meta.className="strategy-source-meta";meta.textContent=(ar?"مصدر البيانات: ":"Data source: ")+analysis.data_source+" · "+(ar?"الإطار: ":"Timeframe: ")+(analysis.interval||byId("interval")?.value||"—")+" · "+(analysis.candle_count||0)+" "+(ar?"شمعة مكتملة":"completed candles");root.append(meta);}
 
   let entries = [];
   if (analysis?.strategies) {
@@ -267,6 +268,7 @@ function renderStrategyAnalysis(analysis) {
   for (const [key, item] of entries) {
     const card = document.createElement("article");
     card.className = "panel strategy-card";
+    card.dataset.readiness=item.status||"unknown";
 
     const heading = document.createElement("div");
     heading.className = "strategy-card-heading";
@@ -281,6 +283,7 @@ function renderStrategyAnalysis(analysis) {
     status.textContent = t[item.status] || item.status || "—";
     heading.append(status);
     card.append(heading);
+    const readiness=document.createElement("p");readiness.className="strategy-readiness-note";readiness.textContent=ar?(item.status==="ready"?"جاهزة وفق شروط النموذج":item.status==="watchlist_candidate"?"مرشح للمراقبة؛ يحتاج تأكيدًا":"غير جاهزة؛ راجع العوائق والتأكيدات"):(item.status==="ready"?"Ready under model conditions":item.status==="watchlist_candidate"?"Watchlist candidate; confirmation required":"Not ready; review blockers and confirmations");card.append(readiness);
 
     if (item.score != null) {
       const row = document.createElement("div");
@@ -669,7 +672,7 @@ async function analyzeMarket() {
         trend_strength: fallback.adx14, volatility: fallback.atr_percent, volatility_percentile: null,
         reasons: (data.reasons || []).slice(0, 3).map(reason => currentLanguage==="ar" ? translateAnalysisReason(reason) : reason)
       };
-      renderMarketRegime(view);
+      renderMarketRegime(buildMarketRegimeView({...data,market_regime:view,interval:data.interval||byId("interval").value,market:byId("market").value}));
     }
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
@@ -684,7 +687,7 @@ async function analyzeMarket() {
     byId("bias").className = `score-bias ${data.bias.toLowerCase()}`;
     byId("risk").textContent = translated(data.risk);
     const riskNode=byId("risk");
-    if(riskNode){const riskText=String(data.risk||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";}
+    if(riskNode){const riskText=String(data.risk||"").toLowerCase(),bias=String(data.bias||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";riskNode.dataset.direction=bias.includes("bear")?"bearish":bias.includes("bull")?"bullish":"neutral";const note=byId("risk-context-note");if(note)note.textContent=currentLanguage==="ar"?(bias.includes("bear")?"الأحمر يوضح الاتجاه الهابط؛ مستوى المخاطر مصنف منفصلًا.":bias.includes("bull")?"الأخضر يوضح الاتجاه الصاعد؛ مستوى المخاطر مصنف منفصلًا.":"اللون يوضح اتجاه السوق وليس مستوى المخاطر وحده."):(bias.includes("bear")?"Red reflects bearish direction; risk level is stated separately.":bias.includes("bull")?"Green reflects bullish direction; risk level is stated separately.":"Color reflects market direction, not risk severity alone.");}
     byId("explain").textContent = currentLanguage === "ar" ? `${data.symbol} لديه تقييم فني ${translated(data.bias)} (${data.score}/100). هذا التقييم ليس احتمالًا للربح.` : data.explanation;
 
     const indicators = byId("indicators");
@@ -711,6 +714,7 @@ async function analyzeMarket() {
     addDefinitionRow(levels, translated("Resistance"), data.resistance);
     addDefinitionRow(levels, translated("Upside reference"), data.scenarios.upside_reference);
     addDefinitionRow(levels, translated("Downside reference"), data.scenarios.downside_reference);
+    [...levels.children].forEach((row,index)=>{const value=row.querySelector("dd");if(value){value.classList.add("level-badge");value.dataset.tone=index===0?"positive":index===1?"negative":"neutral";value.dir="ltr";value.style.unicodeBidi="isolate";}});
 
     renderConfluence(data);
 
@@ -779,7 +783,7 @@ async function analyzeMarket() {
   }
 }
 
-async function refreshScanner(){const button=byId("scan"),status=byId("scanner-status"),body=byId("scanner");if(!button||!status||!body)return;setLoading(button,true,"Refreshing…");status.classList.remove("is-error");status.textContent=currentLanguage==="ar"?"جارٍ جلب الأسعار والشموع الحقيقية من المنصة…":"Loading live venue tickers and candles…";try{const market=byId("scanner-market")?.value||"spot",exchange=byId("scanner-exchange")?.value||"okx",interval=byId("scanner-interval")?.value||"1h",q=new URLSearchParams({interval,market,limit:"10",min_volume:"1000000",exchange}),data=await fetchJson(apiUrl(`/api/opportunity-radar?${q}`)),items=Array.isArray(data.items)?data.items:[];body.replaceChildren();const ar=currentLanguage==="ar",cell=(row,v,c="")=>{const td=document.createElement("td");td.textContent=v==null?"—":String(v);if(c)td.className=c;row.append(td);};items.forEach(item=>{const row=document.createElement("tr");cell(row,item.symbol);cell(row,market==="spot"?(ar?"فوري":"Spot"):(ar?"عقود دائمة":"Perpetual"));cell(row,interval);const d=item.strategy_direction||item.technical_bias||"Neutral";cell(row,ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[d]||d):d,d==="Bullish"?"bullish":d==="Bearish"?"bearish":"");cell(row,format(item.price),"radar-price");const ch=Number(item.change24h);cell(row,Number.isFinite(ch)?`${ch>0?"+":""}${ch.toFixed(2)}%`:"—",`radar-change ${ch>0?"positive":ch<0?"negative":""}`);const vol=Number(item.quote_volume_24h);cell(row,Number.isFinite(vol)?new Intl.NumberFormat(ar?"ar-EG":"en-US",{notation:"compact",maximumFractionDigits:2}).format(vol):"—");cell(row,item.funding_rate==null?"—":`${(Number(item.funding_rate)*100).toFixed(4)}%`);const al=Number(item.directional_alignment_percent);cell(row,Number.isFinite(al)?`${Math.round(al)}%`:"—");cell(row,radarEvidenceText(item.evidence_summary||"—"),"radar-evidence");body.append(row);});if(!items.length){const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.textContent=ar?"لم تُرجع المنصة أزواجًا قابلة للتحليل.":"The venue returned no analyzable markets.";row.append(td);body.append(row);}status.textContent=ar?`تم تحليل ${data.successful??items.length} زوجًا · ${exchange.toUpperCase()} · ${market==="spot"?"فوري":"عقود دائمة"} · ${data.failed??0} تعذر تحليلها · مصدر عام مباشر.`:`${data.successful??items.length} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${data.failed??0} failed · Live public venue data.`;}catch(error){console.warn("Market scanner request failed:",error);status.classList.add("is-error");status.textContent=currentLanguage==="ar"?"تعذر إكمال الفحص: انتهت مهلة الطلب أو لم يستجب مصدر البيانات. اضغط تحديث الماسح للمحاولة مجددًا.":"Live scanner data could not be loaded; request timed out or venue did not respond. Refresh to retry.";}finally{setLoading(button,false,"Refresh scanner");}}
+async function refreshScanner(){const button=byId("scan"),status=byId("scanner-status"),body=byId("scanner");if(!button||!status||!body)return;setLoading(button,true,"Refreshing…");status.classList.remove("is-error");status.textContent=currentLanguage==="ar"?"جارٍ جلب الأسعار والشموع الحقيقية من المنصة…":"Loading live venue tickers and candles…";try{const market=byId("scanner-market")?.value||"spot",exchange=byId("scanner-exchange")?.value||"okx",interval=byId("scanner-interval")?.value||"1h",q=new URLSearchParams({interval,market,limit:"10",min_volume:"1000000",exchange}),data=await fetchJson(apiUrl(`/api/opportunity-radar?${q}`)),items=Array.isArray(data.items)?data.items:[];body.replaceChildren();const ar=currentLanguage==="ar",cell=(row,v,c="")=>{const td=document.createElement("td");td.textContent=v==null?"—":String(v);if(c)td.className=c;row.append(td);};items.forEach(item=>{const row=document.createElement("tr");cell(row,item.symbol);cell(row,market==="spot"?(ar?"فوري":"Spot"):(ar?"عقود دائمة":"Perpetual"));cell(row,interval);const d=item.strategy_direction||item.technical_bias||"Neutral";cell(row,ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[d]||d):d,d==="Bullish"?"bullish":d==="Bearish"?"bearish":"");cell(row,format(item.price),"radar-price");const ch=Number(item.change24h);cell(row,Number.isFinite(ch)?`${ch>0?"+":""}${ch.toFixed(2)}%`:"—",`radar-change ${ch>0?"positive":ch<0?"negative":""}`);const vol=Number(item.quote_volume_24h);cell(row,Number.isFinite(vol)?new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(vol):"—");cell(row,item.funding_rate==null?"—":`${(Number(item.funding_rate)*100).toFixed(4)}%`);const al=Number(item.directional_alignment_percent);cell(row,Number.isFinite(al)?`${Math.round(al)}%`:"—");cell(row,radarEvidenceText(item.evidence_summary||"—"),"radar-evidence");body.append(row);});if(!items.length){const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.textContent=ar?"لم تُرجع المنصة أزواجًا قابلة للتحليل.":"The venue returned no analyzable markets.";row.append(td);body.append(row);}status.textContent=ar?`تم تحليل ${data.successful??items.length} زوجًا · ${exchange.toUpperCase()} · ${market==="spot"?"فوري":"عقود دائمة"} · ${data.failed??0} تعذر تحليلها · مصدر عام مباشر.`:`${data.successful??items.length} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${data.failed??0} failed · Live public venue data.`;}catch(error){console.warn("Market scanner request failed:",error);status.classList.add("is-error");status.textContent=currentLanguage==="ar"?"تعذر إكمال الفحص: انتهت مهلة الطلب أو لم يستجب مصدر البيانات. اضغط تحديث الماسح للمحاولة مجددًا.":"Live scanner data could not be loaded; request timed out or venue did not respond. Refresh to retry.";}finally{setLoading(button,false,"Refresh scanner");}}
 byId("scan")?.addEventListener("click",refreshScanner);["scanner-market","scanner-exchange","scanner-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshScanner));
 if(byId("scanner")) refreshScanner();
 async function runMultiTimeframeCheck() {
