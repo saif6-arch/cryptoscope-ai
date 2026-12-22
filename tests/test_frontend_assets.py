@@ -383,3 +383,19 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "20261222-mobile-dashboard-fix2" in dashboard
     assert "20261222-dashboard-mobile-fix2" in dashboard
+
+
+def test_indicator_settings_close_on_outside_click_escape_and_cancel():
+    dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
+    analysis_page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    for page in (dashboard, analysis_page):
+        assert 'data-indicator-menu-close' in page
+        assert 'Cancel / إلغاء' in page
+    assert 'menu.open&&!menu.contains(event.target)' in core
+    assert 'event.key==="Escape"&&menu.open' in core
+    assert 'menu.open=false' in core
+    assert 'indicatorClose.textContent = ar ? "إلغاء" : "Cancel"' in language
+    assert '.indicator-settings-actions{display:flex;justify-content:flex-end;' in css
