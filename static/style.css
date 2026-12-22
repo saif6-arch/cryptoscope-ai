@@ -1498,106 +1498,28 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .indicator-settings-close{min-width:88px;justify-content:center}
 
 
-/* Mobile indicator drawer: keep the complete settings panel within the phone viewport. */
-@media (max-width: 767px) {
-  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
-  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
-    position: fixed !important;
-    inset: max(12px, env(safe-area-inset-top)) 12px auto 12px !important;
-    width: auto !important;
-    max-width: none !important;
-    max-height: min(70dvh, 560px) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    box-sizing: border-box !important;
-  }
-  .page-content[data-page="dashboard"] .indicator-setting-row,
-  .page-content[data-page="analysis"] .indicator-setting-row {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  .page-content[data-page="dashboard"] .indicator-setting-row > .indicator-name,
-  .page-content[data-page="analysis"] .indicator-setting-row > .indicator-name {
-    flex: initial !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-  }
-  .page-content[data-page="dashboard"] .indicator-setting-row label,
-  .page-content[data-page="analysis"] .indicator-setting-row label {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    flex-wrap: wrap !important;
-    box-sizing: border-box !important;
-  }
-}
-
-
-/* Touch-first devices may request a desktop-width layout (Android desktop site).
-   Keep the indicator drawer compact and centered even when the CSS viewport is wide. */
-@media (pointer: coarse) and (hover: none) {
-  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
-  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
-    position: fixed !important;
-    top: max(12px, env(safe-area-inset-top)) !important;
-    left: 50% !important;
-    right: auto !important;
-    inset-inline: auto !important;
-    transform: translateX(-50%) !important;
-    width: min(420px, calc(100vw - 24px)) !important;
-    max-width: calc(100vw - 24px) !important;
-    max-height: min(70dvh, 560px) !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    box-sizing: border-box !important;
-  }
-  .page-content[data-page="dashboard"] .indicator-setting-row,
-  .page-content[data-page="analysis"] .indicator-setting-row {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  .page-content[data-page="dashboard"] .indicator-setting-row > .indicator-name,
-  .page-content[data-page="analysis"] .indicator-setting-row > .indicator-name {
-    flex: initial !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-  }
-}
-
-
-/* Touch devices may request desktop-site layout and report a wide CSS viewport.
-   Anchor the indicator drawer to the visual viewport instead of the chart toolbar. */
+/* Indicator dropdown stays attached to its toolbar; never pin it to a transformed chart ancestor. */
 @media (pointer: coarse) {
+  .page-content[data-page="dashboard"] .chart-indicator-menu,
+  .page-content[data-page="analysis"] .chart-indicator-menu {
+    position: relative !important;
+    z-index: 10000 !important;
+  }
   .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
   .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
-    position: fixed !important;
-    top: max(12px, env(safe-area-inset-top)) !important;
-    left: 50% !important;
-    right: auto !important;
-    inset-inline-start: auto !important;
-    inset-inline-end: auto !important;
-    transform: translateX(-50%) !important;
-    width: min(440px, calc(100vw - 24px)) !important;
-    max-width: min(440px, calc(100vw - 24px)) !important;
-    max-height: min(70dvh, 560px) !important;
+    position: absolute !important;
+    top: calc(100% + 8px) !important;
+    right: 0 !important;
+    left: auto !important;
+    inset: auto 0 auto auto !important;
+    transform: none !important;
+    width: min(420px, calc(100vw - 24px)) !important;
+    max-width: min(420px, calc(100vw - 24px)) !important;
+    max-height: min(65vh, 560px) !important;
     overflow-x: hidden !important;
     overflow-y: auto !important;
     box-sizing: border-box !important;
-    z-index: 10000 !important;
+    z-index: 10001 !important;
   }
   .page-content[data-page="dashboard"] .indicator-setting-row,
   .page-content[data-page="analysis"] .indicator-setting-row {
