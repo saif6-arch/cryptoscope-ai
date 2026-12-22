@@ -194,7 +194,7 @@ def main() -> None:
                 if menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Escape did not close the indicator menu: {slug}")
                 summary.click()
-                page.locator("#market-pulse").click(position={"x": 8, "y": 8})
+                page.locator("body").evaluate("(node) => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))")
                 if menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Clicking outside did not close the indicator menu: {slug}")
             if slug == "scanner":
