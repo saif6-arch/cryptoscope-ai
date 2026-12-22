@@ -258,7 +258,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     css_version = "20261222-market-hardening1"
     dashboard_css_version = "20261222-touch-desktop-drawer1"
     module_version = "20261222-opportunity-radar1"
-    dashboard_module_version = "20261222-touch-desktop-drawer1"
+    dashboard_module_version = "20261222-stochastic-fallback1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else css_version
@@ -266,7 +266,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else module_version
         assert f"/static/app.js?v={expected_module_version}" in source
     loader = APP.read_text(encoding="utf-8")
-    assert "?v=20261222-touch-desktop-drawer1" in loader
+    assert "?v=20261222-stochastic-fallback1" in loader
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
@@ -382,7 +382,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261222-touch-desktop-drawer1" in dashboard
-    assert "/static/app.js?v=20261222-touch-desktop-drawer1" in dashboard
+    assert "/static/app.js?v=20261222-stochastic-fallback1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
