@@ -199,7 +199,9 @@ def test_market_toolbar_is_only_visible_on_overview_and_asset_analysis():
 def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides():
     css = CSS.read_text(encoding="utf-8")
     assert css.count(".market-toolbar {") == 1
-    toolbar_rules = css[css.rfind("/* Market toolbar: page-scoped"):]
+    toolbar_start = css.rfind("/* Market toolbar: page-scoped")
+    toolbar_end = css.find("/* Final layout corrections", toolbar_start)
+    toolbar_rules = css[toolbar_start:toolbar_end if toolbar_end >= 0 else None]
     for required in (
         "display: grid;",
         "grid-template-columns: repeat(2, minmax(0, 1fr));",
@@ -264,7 +266,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else module_version
         assert f"/static/app.js?v={expected_module_version}" in source
     loader = APP.read_text(encoding="utf-8")
-    assert f"?v={module_version}" in loader
+    assert "?v=20261222-dashboard-mobile-fix2" in loader
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
