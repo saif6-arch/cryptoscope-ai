@@ -1,3 +1,21 @@
+const deferredDashboardSections = new Map();
+function deferDashboardSection(selector, callback) {
+  const target = document.querySelector(selector);
+  if (!target || !("IntersectionObserver" in window)) { callback(); return; }
+  deferredDashboardSections.set(selector, callback);
+  if (target.dataset.deferObserved === "true") return;
+  target.dataset.deferObserved = "true";
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    target.dataset.deferObserved = "false";
+    const pending = deferredDashboardSections.get(selector);
+    deferredDashboardSections.delete(selector);
+    if (pending) pending();
+  }, { rootMargin: "480px 0px" });
+  observer.observe(target);
+}
+
 async function loadDashboardSnapshot() {
   const symbol = byId("symbol")?.value?.trim().toUpperCase();
   if (!symbol || !byId("overview")) return;
@@ -80,10 +98,15 @@ function initializePageData() {
   }
   // Main analysis also updates the overview; avoid a duplicate large-candle request.
   if (byId("market-news-list")) {
-    loadDashboardNews(); loadDashboardMarketPulse();
-    if (byId("news-refresh")) byId("news-refresh").addEventListener("click", loadDashboardNews);
-    window.setInterval(loadDashboardNews, 300000);
-    window.setInterval(loadDashboardMarketPulse, 60000);
+    deferDashboardSection("#market-news", () => loadDashboardNews());
+    deferDashboardSection("#market-pulse", () => loadDashboardMarketPulse());
+    if (byId("news-refresh")) byId("news-refresh").addEventListener("click", () => loadDashboardNews({ force: true }));
+    window.setInterval(() => {
+      if (document.visibilityState === "visible" && document.querySelector("#market-news")?.dataset.loaded === "true") loadDashboardNews();
+    }, 300000);
+    window.setInterval(() => {
+      if (document.visibilityState === "visible" && document.querySelector("#market-pulse")?.dataset.loaded === "true") loadDashboardMarketPulse();
+    }, 60000);
   }
   if (byId("unified-intelligence")) loadSignalsPage();
   if (byId("global-market-list")) loadGlobalMarket();
@@ -101,7 +124,7 @@ async function loadDashboardMarketPulse() {
   const ar = currentLanguage === "ar";
   try {
     const exchange = byId("exchange")?.value || "okx";
-    const data = await fetchJson(apiUrl(`/api/market-intelligence?market=spot&exchange=${encodeURIComponent(exchange)}`));
+    const data = await fetchJsonCached(apiUrl(`/api/market-intelligence?market=spot&exchange=${encodeURIComponent(exchange)}`), 20000);
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
     const average = Number(data.averageChange24h || 0);
@@ -199,15 +222,23 @@ function renderDashboardNews(items) {
     list.append(card);
   });
 }
-async function loadDashboardNews() {
+async function loadDashboardNews(options = {}) {
   if (!byId("market-news-list")) return;
   const status = byId("news-status");
   const button = byId("news-refresh");
   const ar = currentLanguage === "ar";
   if (button) button.disabled = true;
   if (status) status.textContent = ar ? "جارٍ تحميل آخر أخبار السوق…" : "Loading the latest market headlines…";
+  const newsRoot = byId("market-news-list");
+  const section = byId("market-news");
+  if (section) section.dataset.loaded = "true";
+  if (newsRoot && !dashboardNewsItems.length) {
+    newsRoot.replaceChildren();
+    for (let i = 0; i < 3; i++) { const skeleton = document.createElement("div"); skeleton.className = "news-skeleton"; skeleton.setAttribute("aria-hidden", "true"); newsRoot.append(skeleton); }
+  }
   try {
-    const data = await fetchJson(apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`));
+    const newsUrl = apiUrl(`/api/news?limit=12&lang=${ar ? "ar" : "en"}`);
+    const data = await fetchJsonCached(newsUrl, 60000, { force: Boolean(options.force) });
     renderDashboardNews(data.items || []);
     const count = dashboardNewsItems.length;
     if (status) {
@@ -219,6 +250,7 @@ async function loadDashboardNews() {
     }
   } catch (error) {
     if (status) status.textContent = ar ? "تعذر تحميل الأخبار حاليًا. حاول التحديث مرة أخرى." : "Market news could not be loaded. Please try again.";
+    if (newsRoot?.querySelector(".news-skeleton")) newsRoot.replaceChildren();
     console.warn("Market news unavailable:", error);
   } finally {
     if (button) button.disabled = false;
@@ -226,12 +258,7 @@ async function loadDashboardNews() {
 }
 
 
-if (byId("market-news-list") && !window.__CRYPTOSCOPE_NEWS_REFRESH_TIMER) {
-  window.__CRYPTOSCOPE_NEWS_REFRESH_TIMER = window.setInterval(() => {
-    const button = byId("news-refresh");
-    if (document.visibilityState === "visible" && !button?.disabled) loadDashboardNews();
-  }, 5 * 60 * 1000);
-}
+
 
 let latestMarketRegime = null;
 

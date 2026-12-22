@@ -661,7 +661,13 @@ function renderTradePlan(plan) {
   const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
 }
 
+let activeMarketAnalysisController = null;
+
 async function analyzeMarket() {
+  activeMarketAnalysisController?.abort();
+  const requestController = new AbortController();
+  activeMarketAnalysisController = requestController;
+  const requestSignal = requestController.signal;
   const button = byId("go");
   const symbol = byId("symbol").value.trim().toUpperCase();
   if (!symbol) {
@@ -674,10 +680,29 @@ async function analyzeMarket() {
   const chartStateLoading=byId("chart-state");
   if(chartStateLoading) chartStateLoading.textContent=currentLanguage==="ar"?"جارٍ تحميل بيانات الشموع والرسم البياني…":"Loading candle data and chart…";
   try {
-    const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500" });
-    const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    const interval = byId("interval").value;
+    const market = byId("market").value;
+    const exchange = byId("exchange").value;
+    const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: byId("strategy").value, limit: "500" });
+    const tickerQuery = new URLSearchParams({ symbol, market, exchange, _ts: String(Date.now()) });
+    const analysisPromise = fetchJson(apiUrl(`/api/analyze?${query}`), { signal: requestSignal });
+    const tickerPromise = fetchJson(apiUrl(`/api/ticker?${tickerQuery}`), { signal: requestSignal }).then(tickerData => {
+      if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return tickerData;
+      const livePrice = Number(tickerData.price);
+      if (Number.isFinite(livePrice) && livePrice > 0) byId("price").textContent = format(livePrice);
+      const liveStatus = byId("price-live-status");
+      if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
+      return tickerData;
+    });
+    const [analysisResult, tickerResult] = await Promise.allSettled([analysisPromise, tickerPromise]);
+    if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return;
+    if (analysisResult.status === "rejected") throw analysisResult.reason;
+    const data = analysisResult.value;
+    const tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
     localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
-    renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+byId("market").value+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
+    const strategyView = {...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+byId("market").value+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0};
+    if (typeof deferDashboardSection === "function") deferDashboardSection("#strategy-intelligence", () => renderStrategyAnalysis(strategyView));
+    else renderStrategyAnalysis(strategyView);
     renderTradePlan(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
       const regime = data.market_regime;
@@ -698,8 +723,9 @@ async function analyzeMarket() {
     const completedCandle=Array.isArray(data.candles)&&data.candles.length?data.candles[data.candles.length-1]:null;
     const canonicalPrice=Number(completedCandle?.close ?? data.indicators.price);
     if(Number.isFinite(canonicalPrice)&&canonicalPrice>0)data.indicators.price=canonicalPrice;
-    byId("price").textContent = format(data.indicators.price);
-    const priceStatus=byId("price-live-status");if(priceStatus)priceStatus.textContent=currentLanguage==="ar"?`إغلاق آخر شمعة مكتملة · ${byId("interval").value}`:`Latest completed candle close · ${byId("interval").value}`;
+    byId("price").textContent = tickerData && Number(tickerData.price) > 0 ? format(Number(tickerData.price)) : format(data.indicators.price);
+    const priceStatus=byId("price-live-status");if(priceStatus)priceStatus.textContent=tickerData?(currentLanguage==="ar"?`لحظي · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`:`LIVE · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`):(currentLanguage==="ar"?"السعر اللحظي غير متاح؛ المعروض إغلاق آخر شمعة مكتملة":"Live ticker unavailable; showing last completed candle close");
+    const closeStatus=byId("price-candle-close");if(closeStatus)closeStatus.textContent=currentLanguage==="ar"?`إغلاق آخر شمعة مكتملة · ${data.interval||interval}: ${format(data.indicators.price)}`:`Last completed candle close · ${data.interval||interval}: ${format(data.indicators.price)}`;
     byId("score").textContent = `${data.score}/100`;
     byId("bias").textContent = translated(data.bias);
     byId("bias").className = `score-bias ${data.bias.toLowerCase()}`;
@@ -790,14 +816,18 @@ async function analyzeMarket() {
     }
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
+    if (requestSignal.aborted || activeMarketAnalysisController !== requestController || error?.name === "AbortError") return;
     const chartState = byId("chart-state");
     if (chartState) chartState.textContent = currentLanguage === "ar"
       ? "تعذر تحميل الرسم البياني؛ تحقق من اتصال البيانات ثم أعد المحاولة."
       : "Chart could not load. Check the data connection and retry.";
     setStatus(message(error.message || "Unable to analyze this market."), true);
   } finally {
-    const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.remove("is-analysis-loading");pageRoot.removeAttribute("aria-busy");}
-    setLoading(button, false, "Analyze market");
+    if (activeMarketAnalysisController === requestController) {
+      activeMarketAnalysisController = null;
+      const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.remove("is-analysis-loading");pageRoot.removeAttribute("aria-busy");}
+      setLoading(button, false, "Analyze market");
+    }
   }
 }
 

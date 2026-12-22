@@ -180,52 +180,69 @@ function calculateStochastic(candles,kPeriod=14,dPeriod=3){const k=[];for(let i=
 function calculateADX(candles,period=14){if(candles.length<period*2)return[];const tr=[],plus=[],minus=[];for(let i=1;i<candles.length;i++){const c=candles[i],p=candles[i-1],up=+c.high-(+p.high),down=(+p.low)-(+c.low);tr.push(Math.max(+c.high-(+c.low),Math.abs(+c.high-(+p.close)),Math.abs(+c.low-(+p.close))));plus.push(up>down&&up>0?up:0);minus.push(down>up&&down>0?down:0);}let st=tr.slice(0,period).reduce((a,b)=>a+b,0),sp=plus.slice(0,period).reduce((a,b)=>a+b,0),sm=minus.slice(0,period).reduce((a,b)=>a+b,0);const dx=[];for(let i=period;i<tr.length;i++){if(i>period){st=st-st/period+tr[i];sp=sp-sp/period+plus[i];sm=sm-sm/period+minus[i];}const pdi=st?100*sp/st:0,mdi=st?100*sm/st:0;dx.push({time:candles[i+1].time,value:pdi+mdi?100*Math.abs(pdi-mdi)/(pdi+mdi):0});}if(dx.length<period)return[];let adx=dx.slice(0,period).reduce((a,b)=>a+b.value,0)/period;const out=[{time:dx[period-1].time,value:adx}];for(let i=period;i<dx.length;i++){adx=(adx*(period-1)+dx[i].value)/period;out.push({time:dx[i].time,value:adx});}return out;}
 function updateChartIndicators(candles){if(!Array.isArray(candles)||!candles.length)return;indicatorCandles=candles;const set=(s,d)=>s?.setData(d);set(ema20Series,calculateEMA(candles,indicatorPeriod("ema20")));set(ema50Series,calculateEMA(candles,indicatorPeriod("ema50")));set(ema200Series,calculateEMA(candles,indicatorPeriod("ema200")));set(indicatorSeries.sma,calculateSMA(candles,indicatorPeriod("sma")));const bb=calculateBollinger(candles,indicatorPeriod("bb"),indicatorParam("bb-multiplier",2));set(bbUpperSeries,bb.upper);set(bbMiddleSeries,bb.middle);set(bbLowerSeries,bb.lower);set(rsiSeries,calculateRSI(candles,indicatorPeriod("rsi")));const macd=calculateMACD(candles,indicatorParam("macd-fast",12),indicatorParam("macd-slow",26),indicatorParam("macd-signal",9));set(indicatorPaneSeries.macd?.[0],macd.macd);set(indicatorPaneSeries.macd?.[1],macd.signal);set(indicatorPaneSeries.atr?.[0],calculateATR(candles,indicatorPeriod("atr")));const st=calculateStochastic(candles,indicatorParam("stoch-k",14),indicatorParam("stoch-d",3));set(indicatorPaneSeries.stochastic?.[0],st.k);set(indicatorPaneSeries.stochastic?.[1],st.d);set(indicatorPaneSeries.adx?.[0],calculateADX(candles,indicatorPeriod("adx")));applyIndicatorVisibility();}
 
-async function fetchJson(url) {
+async function fetchJson(url, options = {}) {
   const retryableStatuses = new Set([502, 503, 520, 521, 522, 523, 524]);
   for (let attempt = 0; attempt < 2; attempt++) {
     let response;
     const controller = new AbortController();
+    const externalSignal = options.signal;
+    if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
+    const abortFromCaller = () => controller.abort();
+    externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
     const timeoutMs = url.includes("/api/market-universe") ? 30000 : 12000;
     const requestTimeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
       response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
-    } catch {
+    } catch (error) {
       window.clearTimeout(requestTimeout);
+      externalSignal?.removeEventListener("abort", abortFromCaller);
+      if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
       if (attempt === 0) {
         await new Promise(resolve => window.setTimeout(resolve, 700));
+        if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
         continue;
       }
       throw new Error(message("Market data service is temporarily unavailable. Please try again."));
     }
+    externalSignal?.removeEventListener("abort", abortFromCaller);
     let payload = null;
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
       try { payload = await response.json(); } catch { payload = null; }
     }
     window.clearTimeout(requestTimeout);
+    if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
     if (response.ok && payload !== null) return payload;
     if (attempt === 0 && retryableStatuses.has(response.status)) {
       await new Promise(resolve => window.setTimeout(resolve, 900));
+      if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
       continue;
     }
     if (payload?.detail && response.status < 500) throw new Error(payload.detail);
-    if (retryableStatuses.has(response.status) || !payload) {
-      throw new Error(message("Market data service is temporarily unavailable. Please try again."));
-    }
+    if (retryableStatuses.has(response.status) || !payload) throw new Error(message("Market data service is temporarily unavailable. Please try again."));
     throw new Error(message("The server could not complete this request. Please try again."));
   }
   throw new Error(message("Market data service is temporarily unavailable. Please try again."));
 }
 
-
-// Share concurrent requests for the same endpoint; failed requests remain retryable.
+// Deduplicate shared GETs; requests tied to a changing market selection remain independently abortable.
 const fetchJsonOriginal = fetchJson;
 const fetchJsonInFlight = new Map();
-fetchJson = async function(url) {
+const fetchJsonCache = new Map();
+fetchJson = async function(url, options = {}) {
   const key = String(url);
+  if (options.signal) return fetchJsonOriginal(url, options);
   if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
-  const pending = fetchJsonOriginal(url);
+  const pending = fetchJsonOriginal(url, options);
   fetchJsonInFlight.set(key, pending);
   try { return await pending; }
   finally { if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key); }
 };
+async function fetchJsonCached(url, ttlMs = 15000, options = {}) {
+  const key = String(url);
+  const cached = fetchJsonCache.get(key);
+  if (!options.force && cached && cached.expiresAt > Date.now()) return cached.value;
+  const value = await fetchJson(url, options);
+  if (!options.signal?.aborted) fetchJsonCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+  return value;
+}
