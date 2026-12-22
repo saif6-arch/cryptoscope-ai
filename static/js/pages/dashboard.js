@@ -10,6 +10,7 @@ async function loadDashboardSnapshot() {
     const lastCompleted=Array.isArray(data.candles)&&data.candles.length?data.candles[data.candles.length-1]:null;
     const canonicalPrice=Number(lastCompleted?.close ?? data.indicators.price);
     const closedPriceText = format(Number.isFinite(canonicalPrice)&&canonicalPrice>0?canonicalPrice:data.indicators.price);
+    let liveTickerPrice = null;
     const closeNode = byId("price-candle-close");
     if (closeNode) closeNode.textContent = currentLanguage === "ar" ? `إغلاق آخر شمعة مكتملة · ${data.interval || byId("interval")?.value || "1h"}: ${closedPriceText}` : `Last completed candle close · ${data.interval || byId("interval")?.value || "1h"}: ${closedPriceText}`;
     const priceStatus = byId("price-live-status");
@@ -20,7 +21,7 @@ async function loadDashboardSnapshot() {
       const tickerQuery = new URLSearchParams({symbol, market: byId("market").value, exchange: byId("exchange").value, _ts: String(Date.now())});
       const tickerData = await fetchJson(apiUrl(`/api/ticker?${tickerQuery}`));
       const livePrice = Number(tickerData.price);
-      if (Number.isFinite(livePrice) && livePrice > 0) byId("price").textContent = format(livePrice);
+      if (Number.isFinite(livePrice) && livePrice > 0) liveTickerPrice = livePrice;
       if (priceStatus) priceStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || byId("exchange").value).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || byId("exchange").value).toUpperCase()}`;
     } catch (tickerError) {
       if (priceStatus) priceStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن؛ المعروض إغلاق آخر شمعة مكتملة" : "Live ticker unavailable; showing last completed candle close";
@@ -31,6 +32,7 @@ async function loadDashboardSnapshot() {
       risk: translated(data.risk), explain: data.explanation
     };
     Object.entries(values).forEach(([id, value]) => { const node=byId(id); if(node) node.textContent=value??"—"; });
+    if (Number.isFinite(liveTickerPrice) && liveTickerPrice > 0) byId("price").textContent = format(liveTickerPrice);
     const bias=byId("bias"); if(bias) bias.className=`score-bias ${String(data.bias||"").toLowerCase()}`;
     const riskNode=byId("risk");
     if(riskNode){const riskText=String(data.risk||"").toLowerCase(),bias=String(data.bias||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";riskNode.dataset.direction=bias.includes("bear")?"bearish":bias.includes("bull")?"bullish":"neutral";const note=byId("risk-context-note");if(note)note.textContent=currentLanguage==="ar"?(bias.includes("bear")?"الأحمر يوضح الاتجاه الهابط؛ مستوى المخاطر مصنف منفصلًا.":bias.includes("bull")?"الأخضر يوضح الاتجاه الصاعد؛ مستوى المخاطر مصنف منفصلًا.":"اللون يوضح اتجاه السوق وليس مستوى المخاطر وحده."):(bias.includes("bear")?"Red reflects bearish direction; risk level is stated separately.":bias.includes("bull")?"Green reflects bullish direction; risk level is stated separately.":"Color reflects market direction, not risk severity alone.");}
