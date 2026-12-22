@@ -256,7 +256,7 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     css_version = "20261222-market-hardening1"
-    dashboard_css_version = "20261222-touch-desktop-drawer1"
+    dashboard_css_version = "20261222-touch-desktop-drawer2"
     module_version = "20261222-opportunity-radar1"
     dashboard_module_version = "20261222-stochastic-fallback1"
     for page in PAGES:
@@ -381,7 +381,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261222-touch-desktop-drawer1" in dashboard
+    assert "/static/style.css?v=20261222-touch-desktop-drawer2" in dashboard
     assert "/static/app.js?v=20261222-stochastic-fallback1" in dashboard
 
 
