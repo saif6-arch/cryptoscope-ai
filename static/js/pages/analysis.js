@@ -683,7 +683,9 @@ async function analyzeMarket() {
     const interval = byId("interval").value;
     const market = byId("market").value;
     const exchange = byId("exchange").value;
-    const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: byId("strategy").value, limit: "500" });
+    const hasDeferredStrategyPanel = Boolean(byId("strategy-intelligence"));
+    const selectedStrategy = byId("strategy").value;
+    const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: selectedStrategy, include_strategy: hasDeferredStrategyPanel ? "false" : "true", limit: "500" });
     const tickerQuery = new URLSearchParams({ symbol, market, exchange, _ts: String(Date.now()) });
     const analysisPromise = fetchJson(apiUrl(`/api/analyze?${query}`), { signal: requestSignal });
     const tickerPromise = fetchJson(apiUrl(`/api/ticker?${tickerQuery}`), { signal: requestSignal }).then(tickerData => {
@@ -700,9 +702,11 @@ async function analyzeMarket() {
     const data = analysisResult.value;
     const tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
     localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
-    const strategyView = {...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+byId("market").value+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0};
-    if (typeof deferDashboardSection === "function") deferDashboardSection("#strategy-intelligence", () => renderStrategyAnalysis(strategyView));
-    else renderStrategyAnalysis(strategyView);
+    if (hasDeferredStrategyPanel && typeof deferDashboardSection === "function" && typeof loadDashboardStrategyAnalysis === "function") {
+      deferDashboardSection("#strategy-intelligence", () => loadDashboardStrategyAnalysis({ symbol, interval, market, exchange, strategy: selectedStrategy }));
+    } else if (data.strategy_analysis) {
+      renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+market+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
+    }
     renderTradePlan(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
       const regime = data.market_regime;

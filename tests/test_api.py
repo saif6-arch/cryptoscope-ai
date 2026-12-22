@@ -676,3 +676,40 @@ def test_static_assets_are_gzip_compressed_when_supported():
     response = client.get("/static/style.css", headers={"Accept-Encoding": "gzip"})
     assert response.status_code == 200
     assert response.headers.get("content-encoding") == "gzip"
+
+
+def test_analyze_can_skip_noncritical_strategy_computation(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    def unexpected_strategy_call(*args, **kwargs):
+        raise AssertionError("non-critical strategy calculation should be deferred")
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "evaluate_strategies", unexpected_strategy_call)
+    response = client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h", "limit": 500, "include_strategy": "false"},
+    )
+    assert response.status_code == 200
+    assert "candles" in response.json()
+    assert "strategy_analysis" not in response.json()
+
+
+def test_strategy_analysis_endpoint_returns_deferred_assessment(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "evaluate_strategies", lambda *args: {
+        "strategies": {"scalping": {"status": "watchlist_candidate"}, "intraday": {}, "swing": {}},
+        "disclaimer": "Evidence only",
+    })
+    response = client.get(
+        "/api/strategy-analysis",
+        params={"symbol": "BTCUSDT", "interval": "1h", "limit": 500, "exchange": "binance"},
+    )
+    assert response.status_code == 200
+    assert response.json()["symbol"] == "BTCUSDT"
+    assert response.json()["candle_count"] == 260
+    assert "strategies" in response.json()

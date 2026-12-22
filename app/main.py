@@ -342,6 +342,7 @@ async def api_analyze(
     limit: int = Query(default=2200, ge=100, le=3000),
     exchange: str = "binance",
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
+    include_strategy: bool = Query(default=True),
     include_context: bool = Query(default=False),
     cs_session: str | None = Cookie(default=None),
 ):
@@ -361,23 +362,24 @@ async def api_analyze(
             result["market_regime"] = classify_market_regime(indicators, frame)
         result["exchange"] = exchange
 
-        strategy_result = evaluate_strategies(indicators, frame, interval, market)
-        strategy_result["symbol"] = normalized_symbol
-        strategy_result["data_source"] = f"{exchange.upper()} public {market} completed candles"
-        strategy_result["candle_count"] = len(frame)
-        strategy_result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
+        if include_strategy:
+            strategy_result = evaluate_strategies(indicators, frame, interval, market)
+            strategy_result["symbol"] = normalized_symbol
+            strategy_result["data_source"] = f"{exchange.upper()} public {market} completed candles"
+            strategy_result["candle_count"] = len(frame)
+            strategy_result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
 
-        if strategy == "all":
-            result["strategy_analysis"] = strategy_result
-        else:
-            result["strategy_analysis"] = {
-                "symbol": normalized_symbol,
-                "interval": interval,
-                "market": market,
-                "selected": strategy,
-                "result": strategy_result["strategies"][strategy],
-                "disclaimer": strategy_result["disclaimer"],
-            }
+            if strategy == "all":
+                result["strategy_analysis"] = strategy_result
+            else:
+                result["strategy_analysis"] = {
+                    "symbol": normalized_symbol,
+                    "interval": interval,
+                    "market": market,
+                    "selected": strategy,
+                    "result": strategy_result["strategies"][strategy],
+                    "disclaimer": strategy_result["disclaimer"],
+                }
 
         # Optional futures context must never break the technical analysis response.
         if include_context:
@@ -405,6 +407,44 @@ async def api_analyze(
                 },
             }
         return result
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/strategy-analysis", tags=["analysis"])
+async def api_strategy_analysis(
+    symbol: str = "BTCUSDT",
+    interval: str = "1h",
+    market: str = "spot",
+    limit: int = Query(default=500, ge=100, le=3000),
+    exchange: str = "binance",
+    strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
+):
+    """Load the non-critical strategy assessment independently when its panel is needed."""
+    exchange = exchange.strip().lower()
+    normalized_symbol = validate_request(symbol, interval, market, exchange)
+    try:
+        raw = await klines(normalized_symbol, interval, limit, market) if exchange == "binance" else await klines(normalized_symbol, interval, limit, market, exchange=exchange)
+        frame = completed_candles_frame(raw, interval, exchange)
+        indicators = calculate(frame)
+        result = evaluate_strategies(indicators, frame, interval, market)
+        result["symbol"] = normalized_symbol
+        result["data_source"] = f"{exchange.upper()} public {market} completed candles"
+        result["candle_count"] = len(frame)
+        result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
+        if strategy == "all":
+            return result
+        return {
+            "symbol": normalized_symbol,
+            "interval": interval,
+            "market": market,
+            "selected": strategy,
+            "result": result["strategies"][strategy],
+            "disclaimer": result["disclaimer"],
+            "data_source": result["data_source"],
+            "candle_count": result["candle_count"],
+            "as_of": result["as_of"],
+        }
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

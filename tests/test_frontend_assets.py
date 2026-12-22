@@ -408,3 +408,12 @@ def test_stochastic_works_in_builtin_chart_fallback_and_uses_visible_oscillator_
     assert "function drawFallbackStochasticPane()" in core
     assert "stochastic:[stochasticSeries(0),stochasticSeries(1)]" in core
     assert "rsiChart.priceScale(key).applyOptions({visible,scaleMargins:{top:0.08,bottom:0.08}})" in core
+
+
+def test_strategy_assessment_is_requested_only_when_its_panel_is_near_viewport():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert 'include_strategy: hasDeferredStrategyPanel ? "false" : "true"' in analysis
+    assert '"/api/strategy-analysis?' in dashboard or '`/api/strategy-analysis?${query}`' in dashboard
+    assert "loadDashboardStrategyAnalysis" in analysis
+    assert "new IntersectionObserver" in dashboard

@@ -1556,3 +1556,6 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 @keyframes cryptoscope-skeleton{to{background-position-x:-220%}}
 .page-content[aria-busy="true"] #chart{background-color:#17191f}
 @media(prefers-reduced-motion:reduce){.news-skeleton{animation:none}}
+
+.strategy-skeleton{min-height:150px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(100deg,#17191f 20%,#242833 38%,#17191f 56%);background-size:220% 100%;animation:cryptoscope-skeleton 1.25s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.strategy-skeleton{animation:none}}

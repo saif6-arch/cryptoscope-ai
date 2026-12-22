@@ -1,3 +1,43 @@
+let activeStrategyAnalysisController = null;
+let loadedStrategyAnalysisKey = "";
+async function loadDashboardStrategyAnalysis(context) {
+  const root = byId("strategy-cards");
+  if (!root || !context) return;
+  const key = [context.symbol, context.interval, context.market, context.exchange, context.strategy].join("|");
+  if (root.dataset.loaded === "true" && loadedStrategyAnalysisKey === key) return;
+  activeStrategyAnalysisController?.abort();
+  const controller = new AbortController();
+  activeStrategyAnalysisController = controller;
+  root.setAttribute("aria-busy", "true");
+  root.replaceChildren();
+  for (let i = 0; i < 3; i++) {
+    const skeleton = document.createElement("div");
+    skeleton.className = "strategy-skeleton";
+    skeleton.setAttribute("aria-hidden", "true");
+    root.append(skeleton);
+  }
+  const query = new URLSearchParams({ ...context, limit: "500" });
+  try {
+    const data = await fetchJsonCached(apiUrl(`/api/strategy-analysis?${query}`), 15000, { signal: controller.signal });
+    if (controller.signal.aborted || activeStrategyAnalysisController !== controller) return;
+    renderStrategyAnalysis(data);
+    loadedStrategyAnalysisKey = key;
+    root.dataset.loaded = "true";
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") return;
+    root.replaceChildren();
+    const messageNode = document.createElement("p");
+    messageNode.className = "muted";
+    messageNode.textContent = currentLanguage === "ar" ? "تعذر تحميل تحليل الاستراتيجيات حاليًا." : "Strategy analysis is temporarily unavailable.";
+    root.append(messageNode);
+  } finally {
+    if (activeStrategyAnalysisController === controller) {
+      activeStrategyAnalysisController = null;
+      root.removeAttribute("aria-busy");
+    }
+  }
+}
+
 const deferredDashboardSections = new Map();
 function deferDashboardSection(selector, callback) {
   const target = document.querySelector(selector);
