@@ -151,19 +151,43 @@
             <button id="scan" class="secondary-button" type="button">Refresh scanner</button>
           </div>
           <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
-          <div class="radar-controls" aria-label="Scanner market filters"><label class="field"><span>MARKET</span><select id="scanner-market"><option value="spot" selected>Spot</option><option value="futures">Perpetual futures</option></select></label><label class="field"><span>EXCHANGE</span><select id="scanner-exchange"><option value="okx" selected>OKX</option><option value="binance">Binance</option><option value="bybit">Bybit</option></select></label><label class="field"><span>TIMEFRAME</span><select id="scanner-interval"><option>15m</option><option>1h</option><option selected>4h</option><option>1d</option></select></label></div>
-          <p class="radar-source-note">Source: active USDT markets, public 24h tickers, venue candles and perpetual funding snapshots.</p>
-          <p id="scanner-status" class="muted" role="status"></p>
-          <div class="table-wrap">
-            <table>
+          <div class="radar-controls" aria-label="Scanner market controls">
+            <label class="field"><span id="scanner-market-label">MARKET</span><select id="scanner-market"><option value="spot" selected>Spot</option><option value="futures">Perpetual futures</option></select></label>
+            <label class="field"><span id="scanner-exchange-label">EXCHANGE</span><select id="scanner-exchange"><option value="okx" selected>OKX</option><option value="binance">Binance</option><option value="bybit">Bybit</option></select></label>
+            <label class="field"><span id="scanner-interval-label">TIMEFRAME</span><select id="scanner-interval"><option>15m</option><option>1h</option><option selected>4h</option><option>1d</option></select></label>
+            <label class="field"><span id="scanner-limit-label">PAIRS TO SCAN</span><select id="scanner-limit"><option value="10" selected>10 pairs</option><option value="25">25 pairs</option><option value="50">50 pairs</option></select></label>
+            <label class="field scanner-search-field"><span id="scanner-search-label">SEARCH SYMBOL</span><input id="scanner-search" type="search" placeholder="BTC, ETH, SOL…" autocomplete="off"></label>
+          </div>
+          <div class="scanner-toolbar">
+            <div class="scanner-filters" role="group" aria-label="Quick scanner filters">
+              <button type="button" class="scanner-filter is-active" data-filter="all">All</button>
+              <button type="button" class="scanner-filter" data-filter="volume_breakout">Volume breakout</button>
+              <button type="button" class="scanner-filter" data-filter="rsi_extreme">RSI extreme</button>
+              <button type="button" class="scanner-filter" data-filter="strong_bullish">Strong bullish</button>
+            </div>
+            <div class="scanner-view-toggle" role="group" aria-label="Scanner layout">
+              <button type="button" class="scanner-view is-active" data-view="table" aria-pressed="true">Table</button>
+              <button type="button" class="scanner-view" data-view="cards" aria-pressed="false">Cards</button>
+            </div>
+          </div>
+          <p id="scanner-source" class="radar-source-note">Source: OKX live USDT markets · completed candles · public perpetual funding (Perpetual only).</p>
+          <p id="scanner-status" class="muted" role="status" aria-live="polite"></p>
+          <div id="scanner-table-view" class="scanner-table-scroll">
+            <table class="scanner-table">
               <thead>
-                <tr><th>PAIR</th><th>MARKET</th><th>TIMEFRAME</th><th>DIRECTION</th><th>PRICE</th><th>24H CHANGE</th><th>24H VOLUME</th><th>FUNDING</th><th>ALIGNMENT</th><th>TECHNICAL EVIDENCE</th></tr>
+                <tr>
+                  <th data-sort="symbol">PAIR</th><th>MARKET</th><th>TIMEFRAME</th><th data-sort="direction">DIRECTION</th>
+                  <th data-sort="price">PRICE</th><th data-sort="change24h">24H CHANGE</th><th data-sort="quote_volume_24h">24H VOLUME</th>
+                  <th>FUNDING</th><th data-sort="directional_alignment_percent">ALIGNMENT</th><th data-sort="ema20_distance_pct">EMA20 DIST.</th>
+                  <th data-sort="support_distance_pct">SUPPORT DIST.</th><th data-sort="rsi14">RSI</th><th data-sort="quality_score">QUALITY</th><th>TECHNICAL EVIDENCE</th>
+                </tr>
               </thead>
               <tbody id="scanner">
-                <tr><td colspan="10" class="muted">Scanner has not run yet.</td></tr>
+                <tr><td colspan="14" class="muted">Scanner has not run yet.</td></tr>
               </tbody>
             </table>
           </div>
+          <div id="scanner-cards" class="scanner-cards" hidden></div>
         </article>
       </section>
 </div>
