@@ -28,7 +28,7 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
 
     plan = build_trade_plan(indicators, frame, "spot", "1h")
 
-    assert plan["status"] == "wait_for_entry"
+    assert plan["status"] == "watchlist_candidate"
     assert plan["last_close"] == 160.0
     assert plan["swing_low"] == plan["support"]
     assert plan["swing_high"] == plan["resistance"]
@@ -36,6 +36,11 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["risk_distance"] > 0
     assert plan["risk_reward_1"] == 1.5
     assert plan["risk_reward_2"] == 2.5
+    assert 0 <= plan["confidence"] <= 100
+    assert plan["entry"] is not None
+    assert plan["stop_loss"] is not None
+    assert plan["take_profit_1"] is not None
+    assert plan["take_profit_2"] is not None
     assert plan["activation_conditions"]
     assert "not a recommendation" in plan["disclaimer"].lower()
 
