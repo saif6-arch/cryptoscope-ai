@@ -1547,3 +1547,6 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     box-sizing: border-box !important;
   }
 }
+
+
+.market-regime-rsi-status { display: inline-flex; width: fit-content; margin-inline-start: 6px; font-style: normal; font-size: 0.72rem; line-height: 1.4; vertical-align: middle; }

@@ -67,7 +67,10 @@ def classify_market_regime(indicators: dict, frame: pd.DataFrame) -> dict:
     else:
         regime,label = "transition","Transition / mixed"
         direction = "bullish" if bullish else "bearish" if bearish else "mixed"
-        reasons = ["Trend strength or moving-average alignment is not decisive.",f"ADX(14) is {adx:.1f}."]
+        if bullish and adx < 25:
+            reasons = ["Early bullish alignment; ADX(14) is below 25, so trend strength is not yet confirmed.",f"ADX(14) is {adx:.1f}."]
+        else:
+            reasons = ["Trend strength or moving-average alignment is not decisive.",f"ADX(14) is {adx:.1f}."]
     return {"regime":regime,"label":label,"direction":direction,
             "trend_strength":round(adx,2),"volatility":round(current_volatility,3),
             "volatility_percentile":round(percentile,1),"reasons":reasons,

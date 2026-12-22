@@ -48,3 +48,13 @@ def test_flat_market_is_not_misclassified_as_high_volatility():
     )
     assert result["regime"] == "ranging"
     assert result["volatility_percentile"] == 50.0
+
+
+def test_bullish_transition_explains_weak_adx():
+    result = classify_market_regime(
+        {"price":139,"ema20":137,"ema50":133,"ema200":115,"adx14":22,"atr14":1},
+        make_frame(),
+    )
+    assert result["regime"] == "transition"
+    assert result["direction"] == "bullish"
+    assert any("Early bullish alignment" in reason and "below 25" in reason for reason in result["reasons"])

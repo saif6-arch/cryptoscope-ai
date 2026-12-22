@@ -89,7 +89,8 @@ async def _get(
     now = time.monotonic()
     cached = _cache.get(key)
 
-    if cached and now - cached[0] < CACHE_TTL_SECONDS:
+    fresh_okx_market_data = exchange == "okx" and path in {"/api/v5/market/ticker", "/api/v5/market/candles", "/api/v5/market/history-candles"}
+    if not fresh_okx_market_data and cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
 
     try:
@@ -109,7 +110,7 @@ async def _get(
         oldest_key = min(_cache, key=lambda item: _cache[item][0])
         _cache.pop(oldest_key, None)
 
-    if CACHE_TTL_SECONDS:
+    if CACHE_TTL_SECONDS and not fresh_okx_market_data:
         _cache[key] = (now, data)
 
     return data
