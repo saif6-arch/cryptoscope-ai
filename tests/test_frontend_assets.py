@@ -399,3 +399,12 @@ def test_indicator_settings_close_on_outside_click_escape_and_cancel():
     assert 'menu.open=false' in core
     assert 'indicatorClose.textContent = ar ? "إلغاء" : "Cancel"' in language
     assert '.indicator-settings-actions{display:flex;justify-content:flex-end;' in css
+
+
+def test_stochastic_works_in_builtin_chart_fallback_and_uses_visible_oscillator_scale():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    assert "function calculateStochastic(candles,kPeriod=14,dPeriod=3)" in core
+    assert "fallbackStochasticK" in core and "fallbackStochasticD" in core
+    assert "function drawFallbackStochasticPane()" in core
+    assert "stochastic:[stochasticSeries(0),stochasticSeries(1)]" in core
+    assert "rsiChart.priceScale(key).applyOptions({visible,scaleMargins:{top:0.08,bottom:0.08}})" in core
