@@ -409,10 +409,10 @@ def main() -> None:
         touch_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
         touch_page.locator(".chart-indicator-menu summary").click()
         touch_bounds = touch_page.locator(".chart-indicator-settings").evaluate(
-            "node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width,viewport:innerWidth,pointer:matchMedia('(pointer: coarse)').matches}; }"
+            "node => { const r = node.getBoundingClientRect(); const p = node.closest('.chart-indicator-menu').getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width,viewport:innerWidth,parentRight:p.right,position:getComputedStyle(node).position,pointer:matchMedia('(pointer: coarse)').matches}; }"
         )
-        if not touch_bounds["pointer"] or touch_bounds["left"] < 11 or touch_bounds["right"] > 969 or touch_bounds["width"] > 440:
-            raise AssertionError(f"Touch desktop-mode indicator drawer is not compact and centered: {touch_bounds}")
+        if not touch_bounds["pointer"] or touch_bounds["position"] != "absolute" or touch_bounds["left"] < 0 or touch_bounds["right"] > touch_bounds["viewport"] or touch_bounds["width"] > 420 or touch_bounds["right"] > touch_bounds["parentRight"] + 1:
+            raise AssertionError(f"Touch desktop-mode indicator drawer is not anchored inside the chart toolbar: {touch_bounds}")
         touch_context.close()
         browser.close()
 
