@@ -164,9 +164,12 @@ def main() -> None:
                     page.screenshot(path=str(screen_dir / f"{slug}-{width}.png"), full_page=False)
 
             if slug in ("dashboard", "analysis"):
+                # The chart CDN may be reachable in CI or blocked in isolated runs.
+                # Accept either a rendered Lightweight Charts canvas or its explicit
+                # unavailable state instead of requiring a network failure.
                 page.wait_for_function(
-                    "document.querySelector('#chart-state')?.textContent.includes('Chart could not load')",
-                    timeout=8000,
+                    "() => !!document.querySelector('#chart canvas') || /Chart could not load/i.test(document.querySelector('#chart-state')?.textContent || '')",
+                    timeout=15000,
                 )
             if slug == "scanner":
                 page.wait_for_function(
