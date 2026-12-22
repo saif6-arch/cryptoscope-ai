@@ -331,3 +331,14 @@ def test_theme_controller_and_chart_palettes_are_wired():
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
     assert "/static/js/shared/theme.js?v=20261222-market-hardening1" in standalone
+
+
+def test_trade_plan_renders_active_and_watchlist_confidence_states():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    assert 'active_signal:"إشارة نشطة"' in analysis
+    assert 'watchlist_candidate:"إشارة مرشحة / مراقبة"' in analysis
+    assert 'set("plan-confidence"' in analysis
+    assert 'id="plan-confidence"' in page
+    assert '.trade-plan-status[data-state="watchlist_candidate"]' in styles
