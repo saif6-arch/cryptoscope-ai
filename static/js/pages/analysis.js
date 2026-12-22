@@ -1,4 +1,5 @@
-const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
+const analysisQuery = new URLSearchParams(window.location.search);
+const requestedAnalysisSymbol = analysisQuery.get("symbol");
 if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol)) {
   const requestedSelect = byId("symbol");
   if (requestedSelect) {
@@ -10,6 +11,16 @@ if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol))
     }
     requestedSelect.value = requestedAnalysisSymbol;
   }
+}
+const requestedAnalysisExchange = analysisQuery.get("exchange");
+if (["binance", "bybit", "okx"].includes(requestedAnalysisExchange)) {
+  const exchangeSelect = byId("exchange");
+  if (exchangeSelect) exchangeSelect.value = requestedAnalysisExchange;
+}
+const requestedAnalysisMarket = analysisQuery.get("market");
+if (["spot", "futures"].includes(requestedAnalysisMarket)) {
+  const marketSelect = byId("market");
+  if (marketSelect) marketSelect.value = requestedAnalysisMarket;
 }
 
 function renderConfluence(data) {

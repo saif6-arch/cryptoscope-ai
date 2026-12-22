@@ -916,14 +916,6 @@ async def opportunity_radar(
                 support_distance_pct = ((price - float(support)) / float(support) * 100) if support is not None and float(support) > 0 else None
                 rsi_value = float(rsi14) if rsi14 is not None else None
                 rsi_state = ("overbought" if rsi_value is not None and rsi_value >= 70 else "oversold" if rsi_value is not None and rsi_value <= 30 else "neutral" if rsi_value is not None else "unavailable")
-                technical_score = intelligence.get("technical_score")
-                alignment_score = intelligence.get("directional_alignment_percent")
-                strategy_score = best_profile.get("score")
-                expected_modules = max(1, int(intelligence.get("modules_expected") or 1))
-                module_coverage = min(100.0, max(0.0, float(intelligence.get("available_modules") or 0) / expected_modules * 100))
-                quality_components = [(float(value), weight) for value, weight in ((technical_score, 0.35), (alignment_score, 0.30), (strategy_score, 0.20), (module_coverage, 0.15)) if value is not None and math.isfinite(float(value))]
-                quality_weight = sum(weight for _, weight in quality_components)
-                quality_score = round(sum(value * weight for value, weight in quality_components) / quality_weight) if quality_weight else None
                 evidence_parts = []
                 if ema20 is not None and ema50 is not None: evidence_parts.append("EMA20 > EMA50" if ema20 > ema50 else "EMA20 < EMA50" if ema20 < ema50 else "EMA20 = EMA50")
                 if rsi14 is not None: evidence_parts.append(f"RSI14 {float(rsi14):.1f}")
@@ -935,6 +927,14 @@ async def opportunity_radar(
                     candidates or timeframe_profiles or profiles,
                     key=lambda profile: profile.get("score") if profile.get("score") is not None else -1,
                 )
+                technical_score = intelligence.get("technical_score")
+                alignment_score = intelligence.get("directional_alignment_percent")
+                strategy_score = best_profile.get("score")
+                expected_modules = max(1, int(intelligence.get("modules_expected") or 1))
+                module_coverage = min(100.0, max(0.0, float(intelligence.get("available_modules") or 0) / expected_modules * 100))
+                quality_components = [(float(value), weight) for value, weight in ((technical_score, 0.35), (alignment_score, 0.30), (strategy_score, 0.20), (module_coverage, 0.15)) if value is not None and math.isfinite(float(value))]
+                quality_weight = sum(weight for _, weight in quality_components)
+                quality_score = round(sum(value * weight for value, weight in quality_components) / quality_weight) if quality_weight else None
                 source_status = {
                     "technical": "available",
                     "derivatives": "available" if derivatives_data else "unavailable",
