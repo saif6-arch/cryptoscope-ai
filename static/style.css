@@ -1196,3 +1196,9 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 @media(max-width:767px){.market-regime-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-indicator-settings{inset-inline:0;width:min(100%,calc(100vw - 24px));max-height:60vh}.indicator-setting-row>.chart-tool{min-width:94px}.strategy-grid{grid-template-columns:1fr!important}}
 @media(max-width:390px){.market-regime-metrics{grid-template-columns:1fr}.market-regime-badge{font-size:9px;padding:6px 8px}.indicator-setting-row input{width:58px}}
 :root[data-theme="light"] .market-regime-metrics>span,:root[data-theme="light"] .strategy-source-meta{background:var(--surface2)}
+
+/* Per-factor evidence polarity wins over the overall market-direction tint. */
+.confluence-grid[data-direction] .confluence-track i.positive-fill{background:linear-gradient(90deg,#15803d,#4ade80)!important}
+.confluence-grid[data-direction] .confluence-track i.negative-fill{background:linear-gradient(90deg,#991b1b,#f87171)!important}
+.confluence-grid[data-direction] .confluence-track i.neutral-fill{background:#D6DCE5!important}
+:root[data-theme="light"] .confluence-grid[data-direction] .confluence-track i.neutral-fill{background:#AAB4C2!important}
