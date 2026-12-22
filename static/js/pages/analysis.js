@@ -587,21 +587,31 @@ let tradePlanAutoRefreshStarted = false;
 
 function hasTradePlanLevels(plan) {
   if (!plan || typeof plan !== "object") return false;
-  return ["support", "resistance", "entry_low", "entry_high", "stop_loss", "take_profit_1", "take_profit_2"]
+  return ["support", "resistance", "entry_low", "entry_high", "stop_loss", "take_profit_1", "take_profit_2", "risk_reward_1", "risk_reward_2"]
     .every(key => plan[key] != null && Number.isFinite(Number(plan[key])));
 }
+let tradePlanUsingPreviousData = false;
 function syncTradePlanLivebarLanguage() {
   const button = byId("trade-plan-refresh");
   if (button) button.textContent = currentLanguage === "ar" ? "تحديث الآن" : "Refresh now";
 }
 function renderTradePlan(plan) {
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
-  const keepCurrentValidPlan = plan && plan.status !== "expired_setup"
-    && tradePlanContextKey === currentKey && hasTradePlanLevels(latestTradePlan) && !hasTradePlanLevels(plan);
-  if (keepCurrentValidPlan) plan = latestTradePlan;
-  else if (plan) {
+  const sameContext = tradePlanContextKey === currentKey;
+  const previousPlanIsValid = sameContext && hasTradePlanLevels(latestTradePlan);
+  const confirmedStopBreak = plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
+  const incomingPlanIsValid = hasTradePlanLevels(plan);
+  if (plan && !incomingPlanIsValid && !confirmedStopBreak && previousPlanIsValid) {
+    plan = latestTradePlan;
+    tradePlanUsingPreviousData = true;
+  } else if (plan && (incomingPlanIsValid || confirmedStopBreak)) {
     latestTradePlan = plan;
-    if (currentKey !== "||spot") tradePlanContextKey = currentKey;
+    tradePlanContextKey = currentKey;
+    tradePlanUsingPreviousData = false;
+  } else if (plan && !previousPlanIsValid) {
+    latestTradePlan = plan;
+    tradePlanContextKey = currentKey;
+    tradePlanUsingPreviousData = false;
   }
   syncTradePlanLivebarLanguage();
   const ar = currentLanguage === "ar";
@@ -621,6 +631,11 @@ function renderTradePlan(plan) {
     if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
     if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
   };
+  const staleBadge = byId("trade-plan-stale-badge");
+  if (staleBadge) {
+    staleBadge.hidden = !tradePlanUsingPreviousData;
+    staleBadge.textContent = ar ? "بيانات سابقة مؤقتة" : "Previous data · temporary";
+  }
   if (!plan) return;
   const rawStatus = String(plan.status || "").toLowerCase();
   const hasLevels = hasTradePlanLevels(plan);
@@ -652,7 +667,7 @@ function renderTradePlan(plan) {
   set("plan-swing-high",formatPlanPrice(plan.swing_high));
   set("plan-atr",formatPlanPrice(plan.atr));
   set("plan-support",formatPlanPrice(plan.support)); set("plan-resistance",formatPlanPrice(plan.resistance));
-  set("plan-entry",plan.entry == null ? "—" : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
+  set("plan-entry",plan.entry_low == null || plan.entry_high == null ? "—" : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
   set("plan-stop",formatPlanPrice(plan.stop_loss)); set("plan-target-1",formatPlanPrice(plan.take_profit_1)); set("plan-target-2",formatPlanPrice(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
    set("plan-confidence",plan.confidence == null ? "—" : `${plan.confidence}/100`);
@@ -778,24 +793,6 @@ function updateTradePlanCountdown() {
   const label = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
   node.textContent = (ar ? "التحديث التالي: " : "Next refresh: ") + label;
 }
-function expireTradePlanFromLivePrice(price) {
-  const plan = latestTradePlan;
-  if (!plan || plan.status === "expired_setup" || !Number.isFinite(price) || price <= 0) return;
-  const stop = Number(plan.stop_loss), atr = Number(plan.atr), low = Number(plan.entry_low), high = Number(plan.entry_high);
-  if (![stop, atr, low, high].every(Number.isFinite) || atr <= 0) return;
-  const direction = String(plan.direction || "").toLowerCase();
-  const stopBroken = direction === "bullish" ? price <= stop : direction === "bearish" ? price >= stop : false;
-  if (!stopBroken && Math.max(low - price, price - high, 0) <= atr) return;
-  const expired = {...plan, status:"expired_setup", confidence:0, live_price:price,
-    last_close:null, support:null, resistance:null, swing_low:null, swing_high:null,
-    entry_low:null, entry_high:null, entry:null, stop_loss:null, take_profit_1:null,
-    take_profit_2:null, risk_distance:null, risk_reward_1:null, risk_reward_2:null};
-  latestTradePlan = expired; renderTradePlan(expired);
-  const reason = byId("trade-plan-reason");
-  if (reason) reason.textContent = currentLanguage === "ar"
-    ? "السعر اللحظي كسر وقف الخسارة أو ابتعد أكثر من ATR عن منطقة الدخول. انتهى الإعداد وأُخفيت مستوياته القديمة حتى إعادة الحساب."
-    : "Live price broke the stop or moved more than one ATR beyond entry. The setup expired and stale levels were cleared pending recalculation.";
-}
 async function refreshTradePlan() {
   if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return false;
   activeTradePlanController?.abort();
@@ -810,22 +807,18 @@ async function refreshTradePlan() {
     if (controller.signal.aborted || activeTradePlanController !== controller || key !== current || !data?.plan) return false;
 
     const incoming = data.plan;
-    const sameContext = tradePlanContextKey === key;
-    const existingValid = sameContext && hasTradePlanLevels(latestTradePlan) && latestTradePlan.status !== "expired_setup";
     const incomingValid = hasTradePlanLevels(incoming);
-    if (!incomingValid && existingValid && incoming.status !== "expired_setup") {
-      console.warn("Trade-plan response was incomplete; retaining the last valid levels.");
-    } else {
-      latestTradePlan = incoming;
-      tradePlanContextKey = key;
-      renderTradePlan(incoming);
+    const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
+    renderTradePlan(incoming);
+    if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
+      console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
 
     const sourceNode = byId("trade-plan-source");
-    if (sourceNode && (incomingValid || !existingValid)) {
+    if (sourceNode && (incomingValid || confirmedExpired || !hasTradePlanLevels(latestTradePlan))) {
       sourceNode.textContent = currentLanguage === "ar" ? "المصدر: " + (data.source || "—") : "Source: " + (data.source || "—");
     }
-    if (incomingValid || !existingValid) {
+    if (incomingValid || confirmedExpired) {
       const updated = byId("trade-plan-updated");
       if (updated) updated.textContent = (currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: ") + new Date(data.as_of * 1000).toLocaleTimeString();
     }
@@ -861,6 +854,7 @@ function startTradePlanAutoRefresh() {
     activeTradePlanController?.abort(); activeTradePlanPriceController?.abort();
     tradePlanContextKey = "";
     latestTradePlan = null;
+    tradePlanUsingPreviousData = false;
     renderTradePlan({status:"insufficient_data", direction:"Unknown", activation_conditions:[]});
     refreshTradePlan();
     scheduleTradePlanRefresh();
@@ -882,7 +876,6 @@ async function refreshTradePlanLivePrice() {
   try {
     const data = await fetchJson(apiUrl("/api/trade-plan-price?" + new URLSearchParams({symbol, market})), {signal:controller.signal});
     if (controller.signal.aborted || activeTradePlanPriceController !== controller || symbol !== byId("symbol")?.value?.trim().toUpperCase()) return;
-    expireTradePlanFromLivePrice(Number(data.price));
     const source = byId("trade-plan-source");
     if (source && latestTradePlan?.status !== "expired_setup") source.textContent = currentLanguage === "ar"
       ? "المصدر: " + (latestTradePlan?.source || "—") + " · السعر اللحظي: " + data.source

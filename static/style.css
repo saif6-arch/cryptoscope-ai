@@ -1559,3 +1559,12 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 
 .strategy-skeleton{min-height:150px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(100deg,#17191f 20%,#242833 38%,#17191f 56%);background-size:220% 100%;animation:cryptoscope-skeleton 1.25s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.strategy-skeleton{animation:none}}
+
+
+/* Trade-plan stale-data badge and clearly separated refresh metadata. */
+.trade-plan-stale-badge{display:inline-flex;align-items:center;margin:0 0 8px;padding:3px 8px;border:1px solid #d6a84b66;border-radius:999px;background:#d6a84b12;color:#d6a84b;font-size:9px;font-weight:700}
+.trade-plan-stale-badge[hidden]{display:none!important}
+.trade-plan-livebar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;color:var(--muted);font-size:10px}
+.trade-plan-livebar>span{white-space:nowrap}
+.trade-plan-livebar .trade-plan-separator{color:var(--accent);font-weight:900}
+.trade-plan-livebar #trade-plan-refresh{margin-inline-start:auto}

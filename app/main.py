@@ -426,7 +426,8 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str)
             frame = completed_candles_frame(raw, interval, frame_exchange)
             plan = build_trade_plan(calculate(frame), frame, provider_market, interval)
             live_price = float(live["lastPrice"])
-            plan = invalidate_trade_plan_for_live_price(plan, live_price)
+            completed_close = float(frame.iloc[-1]["close"])
+            plan = invalidate_trade_plan_for_live_price(plan, completed_close)
             plan["source"], plan["live_price"] = label, live_price
             return {"symbol": symbol, "interval": interval, "market": provider_market, "source": label,
                     "source_exchange": provider, "price": live_price,

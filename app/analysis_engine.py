@@ -133,26 +133,28 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     }
 
 
-def invalidate_trade_plan_for_live_price(plan: dict, live_price: float) -> dict:
-    """Expire a plan if live price breaks its stop or moves >1 ATR beyond entry."""
+def invalidate_trade_plan_for_live_price(plan: dict, completed_close: float) -> dict:
+    """Expire a plan only after a completed candle closes beyond its stop; preserve every reference level."""
     if not isinstance(plan, dict) or plan.get("status") in {"expired_setup", "insufficient_data", "no_setup"}:
         return plan
     try:
-        price, stop, atr = float(live_price), float(plan["stop_loss"]), float(plan["atr"])
-        low, high = float(plan["entry_low"]), float(plan["entry_high"])
+        close, stop = float(completed_close), float(plan["stop_loss"])
     except (KeyError, TypeError, ValueError):
         return plan
-    if not all(value > 0 for value in (price, stop, atr, low, high)):
+    if not all(value > 0 for value in (close, stop)):
         return plan
     direction = str(plan.get("direction", "")).lower()
-    stop_broken = price <= stop if direction == "bullish" else price >= stop if direction == "bearish" else False
-    far_from_entry = max(low - price, price - high, 0.0) > atr
-    if not stop_broken and not far_from_entry:
+    stop_broken = close <= stop if direction == "bullish" else close >= stop if direction == "bearish" else False
+    if not stop_broken:
         return plan
     expired = dict(plan)
-    expired.update({"status": "expired_setup", "reason": "Live price invalidated the stop or moved more than one ATR beyond the entry zone; waiting for recalculation.", "live_price": round(price, 8), "confidence": 0})
-    for key in ("last_close", "support", "resistance", "swing_low", "swing_high", "entry_low", "entry_high", "entry", "stop_loss", "take_profit_1", "take_profit_2", "risk_distance", "risk_reward_1", "risk_reward_2"):
-        expired[key] = None
+    expired.update({
+        "status": "expired_setup",
+        "reason": "A completed candle closed beyond the stop-loss level; reference levels are retained pending recalculation.",
+        "completed_close": round(close, 8),
+        "stop_loss_broken_on_close": True,
+        "confidence": 0,
+    })
     return expired
 
 

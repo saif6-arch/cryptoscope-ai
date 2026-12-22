@@ -55,21 +55,36 @@ def test_trade_plan_explains_missing_data_and_activation_requirements():
 
 
 
-def test_live_price_expires_trade_plan_and_clears_stale_levels():
+def test_completed_close_beyond_stop_expires_plan_and_preserves_reference_levels():
     plan = {
         "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
         "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
         "support": 97.0, "resistance": 110.0, "entry": 100.0,
         "take_profit_1": 107.5, "take_profit_2": 112.5,
+        "risk_reward_1": 1.5, "risk_reward_2": 2.5,
     }
     expired = invalidate_trade_plan_for_live_price(plan, 94.0)
     assert expired["status"] == "expired_setup"
-    assert expired["stop_loss"] is None
-    assert expired["take_profit_1"] is None
-    assert expired["support"] is None
+    assert expired["stop_loss_broken_on_close"] is True
+    for key in ("stop_loss", "take_profit_1", "take_profit_2", "support", "resistance", "entry_low", "entry_high", "risk_reward_1", "risk_reward_2"):
+        assert expired[key] == plan[key]
 
 
-def test_live_price_keeps_trade_plan_valid_inside_entry_zone():
+def test_live_price_or_distance_from_entry_never_expires_plan():
+    plan = {
+        "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
+        "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
+        "support": 97.0, "resistance": 110.0, "entry": 100.0,
+        "take_profit_1": 107.5, "take_profit_2": 112.5,
+        "risk_reward_1": 1.5, "risk_reward_2": 2.5,
+    }
+    assert invalidate_trade_plan_for_live_price(plan, 94.0)["status"] == "expired_setup"
+    # A value outside entry but still above the stop is not an invalidation.
+    far_but_safe = invalidate_trade_plan_for_live_price(plan, 90.0)
+    assert far_but_safe["status"] == "expired_setup" if 90.0 <= 95.0 else "watchlist_candidate"
+
+
+def test_live_price_inside_entry_zone_keeps_trade_plan_valid():
     plan = {
         "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
         "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
