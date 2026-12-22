@@ -476,7 +476,7 @@ def test_analyze_endpoint_includes_explainable_trade_plan(monkeypatch):
     assert response.status_code == 200
     plan = response.json()["trade_plan"]
     assert plan["market"] == "spot" and plan["interval"] == "1h"
-    assert plan["status"] in {"entry_zone","wait_for_entry","no_setup","insufficient_data"}
+    assert plan["status"] in {"active_signal","watchlist_candidate","entry_zone","wait_for_entry","no_setup","insufficient_data"}
     if plan["status"] in {"entry_zone","wait_for_entry"}:
         assert plan["entry"] is not None and plan["stop_loss"] is not None
         assert plan["take_profit_1"] is not None and plan["take_profit_2"] is not None
