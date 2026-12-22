@@ -1,5 +1,5 @@
+const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
-const requestedAnalysisSymbol = analysisQuery.get("symbol");
 if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol)) {
   const requestedSelect = byId("symbol");
   if (requestedSelect) {
