@@ -670,3 +670,9 @@ def test_multi_timeframe_endpoint_returns_completed_venue_alignment(monkeypatch)
         "aligned_bullish", "aligned_bearish", "conflicted", "neutral", "partial", "unavailable",
     }
 
+
+
+def test_static_assets_are_gzip_compressed_when_supported():
+    response = client.get("/static/style.css", headers={"Accept-Encoding": "gzip"})
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"

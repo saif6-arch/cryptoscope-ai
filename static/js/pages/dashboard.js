@@ -121,6 +121,7 @@ document.addEventListener("cryptoscope:modules-ready", initializePageData, { onc
 
 async function loadDashboardMarketPulse() {
   if (!byId("market-pulse")) return;
+  byId("market-pulse").dataset.loaded = "true";
   const ar = currentLanguage === "ar";
   try {
     const exchange = byId("exchange")?.value || "okx";

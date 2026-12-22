@@ -17,6 +17,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import Cookie, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -86,6 +87,7 @@ app.add_middleware(
     same_site="none",
     https_only=True,
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv("CRYPTOSCOPE_ALLOWED_ORIGINS", "https://saif6-arch.github.io,https://cryptoscope-ai.enzonic.dev").split(",") if origin.strip()],
