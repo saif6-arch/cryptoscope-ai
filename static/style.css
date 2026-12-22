@@ -1331,3 +1331,73 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 }
 
 /* Targeted indicator drawer and mobile strategy grid verified on Enzonic. */
+
+
+/* Dashboard mobile regression: keep the indicator drawer inside the viewport and
+   keep source metadata out of the strategy-card grid. */
+.page-content[data-page="dashboard"] .strategy-grid > .strategy-source-meta,
+.page-content[data-page="analysis"] .strategy-grid > .strategy-source-meta {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 8px;
+}
+@media (max-width: 900px) {
+  .page-content[data-page="dashboard"] .strategy-grid,
+  .page-content[data-page="analysis"] .strategy-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row;
+    grid-auto-rows: auto;
+    align-items: stretch;
+  }
+  .page-content[data-page="dashboard"] .strategy-grid > .strategy-card,
+  .page-content[data-page="analysis"] .strategy-grid > .strategy-card {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+  }
+  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
+  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
+    position: fixed;
+    z-index: 1000;
+    top: max(12px, env(safe-area-inset-top));
+    inset-inline-start: 12px;
+    inset-inline-end: 12px;
+    width: auto;
+    max-width: none;
+    max-height: min(70dvh, 560px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row,
+  .page-content[data-page="analysis"] .indicator-setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row > *,
+  .page-content[data-page="analysis"] .indicator-setting-row > * {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row label,
+  .page-content[data-page="analysis"] .indicator-setting-row label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row input,
+  .page-content[data-page="analysis"] .indicator-setting-row input {
+    flex: 0 0 76px;
+    width: 76px;
+    min-width: 76px;
+    max-width: 76px;
+  }
+}
