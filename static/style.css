@@ -1202,3 +1202,26 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .confluence-grid[data-direction] .confluence-track i.negative-fill{background:linear-gradient(90deg,#991b1b,#f87171)!important}
 .confluence-grid[data-direction] .confluence-track i.neutral-fill{background:#D6DCE5!important}
 :root[data-theme="light"] .confluence-grid[data-direction] .confluence-track i.neutral-fill{background:#AAB4C2!important}
+
+
+/* Indicator menu: full labels and resilient controls at every viewport. */
+.chart-indicator-settings{box-sizing:border-box;overflow-x:hidden;overscroll-behavior:contain}
+.indicator-setting-row{display:grid;grid-template-columns:minmax(132px,1fr) repeat(auto-fit,minmax(92px,max-content));align-items:center;gap:8px;min-width:0;width:100%;box-sizing:border-box}
+.indicator-setting-row>.chart-tool{min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
+.indicator-setting-row label{min-width:0;max-width:100%;white-space:nowrap}
+.indicator-setting-row input{max-width:100%;box-sizing:border-box}
+.indicator-setting-row .indicator-name{font-weight:750;color:var(--text);text-align:start}
+.strategy-grid{align-items:stretch;grid-auto-rows:1fr}
+.strategy-grid>.strategy-card{display:flex;flex-direction:column;min-width:0;height:100%;box-sizing:border-box}
+.strategy-card .strategy-readiness-note{margin-top:auto;padding-top:8px}
+@media(max-width:767px){
+ .chart-indicator-settings{inset-inline:0;width:min(100%,calc(100vw - 24px));overflow-x:hidden}
+ .indicator-setting-row{grid-template-columns:minmax(0,1fr) minmax(100px,max-content);gap:7px}
+ .indicator-setting-row>.chart-tool{min-width:0}
+ .indicator-setting-row label{justify-content:space-between}
+ .strategy-grid{grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:auto}
+ .strategy-grid>.strategy-card{height:auto;min-height:0}
+}
+@media(min-width:768px){
+ .strategy-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
+}
