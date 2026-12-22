@@ -338,7 +338,7 @@ def test_trade_plan_renders_active_and_watchlist_confidence_states():
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     styles = CSS.read_text(encoding="utf-8")
     assert 'active_signal:"إشارة نشطة"' in analysis
-    assert 'watchlist_candidate:"إشارة مرشحة / مراقبة"' in analysis
+    assert 'watchlist_candidate:"إعداد مرشح للمراقبة"' in analysis
     assert 'set("plan-confidence"' in analysis
     assert 'id="plan-confidence"' in page
     assert '.trade-plan-status[data-state="watchlist_candidate"]' in styles
