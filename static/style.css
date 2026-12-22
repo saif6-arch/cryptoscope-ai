@@ -1577,3 +1577,51 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     overflow-wrap: anywhere !important;
   }
 }
+
+
+/* Touch devices may request desktop-site layout and report a wide CSS viewport.
+   Anchor the indicator drawer to the visual viewport instead of the chart toolbar. */
+@media (pointer: coarse) {
+  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
+  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
+    position: fixed !important;
+    top: max(12px, env(safe-area-inset-top)) !important;
+    left: 50% !important;
+    right: auto !important;
+    inset-inline-start: auto !important;
+    inset-inline-end: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(640px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: min(70dvh, 560px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+    z-index: 10000 !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row,
+  .page-content[data-page="analysis"] .indicator-setting-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row > .indicator-name,
+  .page-content[data-page="analysis"] .indicator-setting-row > .indicator-name {
+    flex: initial !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row label,
+  .page-content[data-page="analysis"] .indicator-setting-row label {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+  }
+}
