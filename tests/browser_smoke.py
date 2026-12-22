@@ -221,6 +221,7 @@ def main() -> None:
                 page.locator(".chart-indicator-menu summary").click()
                 page.locator("#ema20-toggle").click()
                 page.locator("#ema50-toggle").click()
+                page.locator(".chart-indicator-menu summary").click()
                 page.locator("#chart-fit").click()
             if slug == "alerts":
                 page.locator("#alert-type").select_option("price_above")
