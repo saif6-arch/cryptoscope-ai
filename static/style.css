@@ -1538,3 +1538,42 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     box-sizing: border-box !important;
   }
 }
+
+
+/* Touch-first devices may request a desktop-width layout (Android desktop site).
+   Keep the indicator drawer compact and centered even when the CSS viewport is wide. */
+@media (pointer: coarse) and (hover: none) {
+  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
+  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
+    position: fixed !important;
+    top: max(12px, env(safe-area-inset-top)) !important;
+    left: 50% !important;
+    right: auto !important;
+    inset-inline: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(420px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: min(70dvh, 560px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row,
+  .page-content[data-page="analysis"] .indicator-setting-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row > .indicator-name,
+  .page-content[data-page="analysis"] .indicator-setting-row > .indicator-name {
+    flex: initial !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+}
