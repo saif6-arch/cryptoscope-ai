@@ -931,13 +931,24 @@ async def opportunity_radar(
                 alignment_score = intelligence.get("directional_alignment_percent")
                 strategy_score = best_profile.get("score")
                 expected_modules = max(1, int(intelligence.get("modules_expected") or 1))
-                module_coverage = min(100.0, max(0.0, float(intelligence.get("available_modules") or 0) / expected_modules * 100))
+                available_modules = int(intelligence.get("available_modules") or 0)
+                if market == "spot":
+                    expected_modules = max(1, expected_modules - 1)
+                    available_modules += 1  # Derivatives are not part of a Spot scan.
+                module_coverage = min(100.0, max(0.0, available_modules / expected_modules * 100))
+                previous_high = float(frame.iloc[-21:-1]["high"].max()) if len(frame) >= 21 else None
+                completed_close = float(frame.iloc[-1]["close"]) if len(frame) else None
+                volume_breakout = bool(
+                    volume_ratio is not None and float(volume_ratio) >= 1.5
+                    and previous_high is not None and completed_close is not None
+                    and completed_close > previous_high
+                )
                 quality_components = [(float(value), weight) for value, weight in ((technical_score, 0.35), (alignment_score, 0.30), (strategy_score, 0.20), (module_coverage, 0.15)) if value is not None and math.isfinite(float(value))]
                 quality_weight = sum(weight for _, weight in quality_components)
                 quality_score = round(sum(value * weight for value, weight in quality_components) / quality_weight) if quality_weight else None
                 source_status = {
                     "technical": "available",
-                    "derivatives": "available" if derivatives_data else "unavailable",
+                    "derivatives": ("not_applicable" if market == "spot" else "available" if derivatives_data else "unavailable"),
                     "order_book": "available" if book_data and book_data.get("depthNormalization") in {"price_times_base_quantity", "contract_value"} else "unverified_or_unavailable",
                 }
                 return {
@@ -952,7 +963,7 @@ async def opportunity_radar(
                     "support": support,
                     "resistance": resistance,
                     "rsi_state": rsi_state,
-                    "volume_breakout": bool(volume_ratio is not None and float(volume_ratio) >= 1.5),
+                    "volume_breakout": volume_breakout,
                     "quality_score": quality_score,
                     "evidence_summary": evidence_summary,
                     "evidence_indicators": {"ema20": ema20, "ema50": ema50, "rsi14": rsi14, "volume_ratio": volume_ratio},
