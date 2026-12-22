@@ -844,7 +844,7 @@ async def opportunity_radar(
     interval: str = "1h",
     market: str = "futures",
     exchange: str = "binance",
-    limit: int = Query(default=8, ge=1, le=12),
+    limit: int = Query(default=10, ge=1, le=50),
     min_volume: float = Query(default=1_000_000, ge=0),
 ):
     """Rank live markets by explainable cross-module alignment, never by win probability.
@@ -859,10 +859,16 @@ async def opportunity_radar(
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
 
+    stablecoin_bases = {
+        "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDE",
+        "USDS", "PYUSD", "USDP", "USD1", "USDD", "USTC", "EURC",
+        "EURT", "EURI", "AEUR", "FRAX", "LUSD", "GUSD", "USDK",
+    }
     eligible = [
         item for item in universe
         if float(item.get("volume") or 0) >= min_volume
         and str(item.get("symbol", "")).endswith("USDT")
+        and str(item.get("baseAsset") or str(item.get("symbol", ""))[:-4]).upper() not in stablecoin_bases
     ]
     eligible.sort(key=lambda item: float(item.get("volume") or 0), reverse=True)
     symbols = [item["symbol"] for item in eligible[:limit]]
@@ -882,9 +888,14 @@ async def opportunity_radar(
 
             try:
                 candles_task = klines(symbol, interval, 300, market) if exchange == "binance" else klines(symbol, interval, 300, market, exchange=exchange)
+                derivatives_task = (
+                    optional(derivatives_snapshot(symbol, exchange))
+                    if market == "futures"
+                    else asyncio.sleep(0, result=(None, None))
+                )
                 raw, (derivatives_data, derivatives_error), (book_data, book_error) = await asyncio.gather(
                     candles_task,
-                    optional(derivatives_snapshot(symbol, exchange)),
+                    derivatives_task,
                     optional(order_book(symbol, market, exchange, 20)),
                 )
                 frame = completed_candles_frame(raw, interval, exchange)
@@ -898,6 +909,20 @@ async def opportunity_radar(
                 price = float(ticker_data.get("price") or indicators.get("price") or 0)
                 ema20, ema50 = indicators.get("ema20"), indicators.get("ema50")
                 rsi14, volume_ratio = indicators.get("rsi14"), indicators.get("volume_ratio")
+                support = technical.get("support")
+                resistance = technical.get("resistance")
+                ema20_distance_pct = ((price - float(ema20)) / float(ema20) * 100) if ema20 is not None and float(ema20) > 0 else None
+                support_distance_pct = ((price - float(support)) / float(support) * 100) if support is not None and float(support) > 0 else None
+                rsi_value = float(rsi14) if rsi14 is not None else None
+                rsi_state = ("overbought" if rsi_value is not None and rsi_value >= 70 else "oversold" if rsi_value is not None and rsi_value <= 30 else "neutral" if rsi_value is not None else "unavailable")
+                technical_score = intelligence.get("technical_score")
+                alignment_score = intelligence.get("directional_alignment_percent")
+                strategy_score = best_profile.get("score")
+                expected_modules = max(1, int(intelligence.get("modules_expected") or 1))
+                module_coverage = min(100.0, max(0.0, float(intelligence.get("available_modules") or 0) / expected_modules * 100))
+                quality_components = [(float(value), weight) for value, weight in ((technical_score, 0.35), (alignment_score, 0.30), (strategy_score, 0.20), (module_coverage, 0.15)) if value is not None and math.isfinite(float(value))]
+                quality_weight = sum(weight for _, weight in quality_components)
+                quality_score = round(sum(value * weight for value, weight in quality_components) / quality_weight) if quality_weight else None
                 evidence_parts = []
                 if ema20 is not None and ema50 is not None: evidence_parts.append("EMA20 > EMA50" if ema20 > ema50 else "EMA20 < EMA50" if ema20 < ema50 else "EMA20 = EMA50")
                 if rsi14 is not None: evidence_parts.append(f"RSI14 {float(rsi14):.1f}")
@@ -920,6 +945,14 @@ async def opportunity_radar(
                     "change24h": float(ticker_data.get("change24h") or 0),
                     "quote_volume_24h": float(ticker_data.get("volume") or 0),
                     "funding_rate": (derivatives_data or {}).get("fundingRate") if market == "futures" else None,
+                    "funding_status": "available" if market == "futures" and derivatives_data and (derivatives_data or {}).get("fundingRate") is not None else ("unavailable" if market == "futures" else "not_applicable"),
+                    "ema20_distance_pct": round(ema20_distance_pct, 3) if ema20_distance_pct is not None else None,
+                    "support_distance_pct": round(support_distance_pct, 3) if support_distance_pct is not None else None,
+                    "support": support,
+                    "resistance": resistance,
+                    "rsi_state": rsi_state,
+                    "volume_breakout": bool(volume_ratio is not None and float(volume_ratio) >= 1.5),
+                    "quality_score": quality_score,
                     "evidence_summary": evidence_summary,
                     "evidence_indicators": {"ema20": ema20, "ema50": ema50, "rsi14": rsi14, "volume_ratio": volume_ratio},
                     "technical_score": intelligence["technical_score"],

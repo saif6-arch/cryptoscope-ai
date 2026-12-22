@@ -490,12 +490,15 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
 
     async def fake_universe(market, exchange):
         return [
-            {"symbol": "BTCUSDT", "volume": 2_000_000.0},
-            {"symbol": "ETHUSDT", "volume": 1_500_000.0},
+            {"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 2_000_000.0},
+            {"symbol": "ETHUSDT", "baseAsset": "ETH", "volume": 1_500_000.0},
+            {"symbol": "USDCUSDT", "baseAsset": "USDC", "volume": 9_000_000.0},
         ]
 
+    derivatives_calls = []
     async def fake_derivatives(*args, **kwargs):
-        return {"available": True}
+        derivatives_calls.append(args)
+        return {"available": True, "fundingRate": 0.0001}
 
     async def fake_book(*args, **kwargs):
         return {"depthNormalization": "price_times_base_quantity"}
@@ -553,6 +556,12 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert data["successful"] == 2
+    assert {item["symbol"] for item in data["items"]} == {"BTCUSDT", "ETHUSDT"}
+    assert derivatives_calls == []
+    assert all(item["funding_rate"] is None for item in data["items"])
+    assert all(item["funding_status"] == "not_applicable" for item in data["items"])
+    assert all(item["quality_score"] is not None for item in data["items"])
+    assert all("ema20_distance_pct" in item and "support_distance_pct" in item for item in data["items"])
     assert data["items"][0]["opportunity_status"] == "candidate"
     assert data["items"][0]["strategy"] == "intraday"
     assert data["items"][0]["strategy_score"] == 78
