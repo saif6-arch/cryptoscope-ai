@@ -342,3 +342,22 @@ def test_trade_plan_renders_active_and_watchlist_confidence_states():
     assert 'set("plan-confidence"' in analysis
     assert 'id="plan-confidence"' in page
     assert '.trade-plan-status[data-state="watchlist_candidate"]' in styles
+
+
+def test_indicator_settings_have_complete_labels_and_balanced_rows():
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    styles = CSS.read_text(encoding="utf-8")
+    for label in ("EMA 20", "EMA 50", "EMA 200", "SMA", "RSI", "Bollinger", "ATR", "MACD", "Stochastic"):
+        assert label in page
+    assert 'data-param="stoch-k"' in page and 'id="stochastic-toggle"' in page
+    assert ".indicator-setting-row>.indicator-name{flex:0 0 132px" in styles
+    assert ".chart-indicator-settings{display:flex;flex-direction:column" in styles
+
+
+def test_trade_plan_uses_readable_prices_and_specific_arabic_statuses():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'watchlist_candidate:"إعداد مرشح للمراقبة"' in analysis
+    assert "formatPlanPrice(plan.entry_low)" in analysis
+    assert "formatPlanPrice(plan.stop_loss)" in analysis
+    assert "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا" not in analysis
+    assert "At least 30 completed candles, a positive close and a valid ATR are required." in analysis
