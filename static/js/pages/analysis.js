@@ -68,6 +68,28 @@ function renderConfluence(data) {
     : "Weighted technical context · Not a probability";
 }
 
+function translateAnalysisReason(value) {
+  const text = String(value ?? "");
+  if (currentLanguage !== "ar") return text;
+  const exact = {
+    "Short-term trend is aligned bullish.": "الاتجاه قصير الأجل متوافق مع الصعود.",
+    "Short-term trend is aligned bearish.": "الاتجاه قصير الأجل متوافق مع الهبوط.",
+    "Price is above the long-term EMA200.": "السعر أعلى المتوسط المتحرك طويل الأجل EMA200.",
+    "Price is below the long-term EMA200.": "السعر أسفل المتوسط المتحرك طويل الأجل EMA200."
+  };
+  if (exact[text]) return exact[text];
+  let match = text.match(/^RSI\\(14\\) is ([\\d.]+); momentum is (strong|weak|mixed)\\.$/);
+  if (match) return `مؤشر RSI(14) عند ${match[1]}؛ الزخم ${{strong:"قوي",weak:"ضعيف",mixed:"متوسط"}[match[2]]}.`;
+  match = text.match(/^ADX\\(14\\) is ([\\d.]+); trend strength is (strong|weak or developing)\\.$/);
+  if (match) return `مؤشر ADX(14) عند ${match[1]}؛ قوة الاتجاه ${match[2] === "strong" ? "قوي" : "ضعيف أو في طور التكوّن"}.`;
+  match = text.match(/^Volume is ([\\d.]+)x its 20-candle average\\.$/);
+  if (match) return `حجم التداول يعادل ${match[1]} مرة متوسط آخر 20 شمعة.`;
+  match = text.match(/^Price is ([\\d.]+)% through the recent 50-candle range\\.$/);
+  if (match) return `السعر عند ${match[1]}٪ من نطاق آخر 50 شمعة.`;
+  match = text.match(/^ATR volatility is ([\\d.]+)% of price\\.$/);
+  if (match) return `تذبذب ATR يعادل ${match[1]}٪ من السعر.`;
+  return text;
+}
 function translateConfluenceTerm(value) {
   if (currentLanguage !== "ar" || value == null) return value;
   const key = String(value).trim().toLowerCase();
