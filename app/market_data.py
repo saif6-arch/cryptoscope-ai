@@ -20,6 +20,7 @@ from .config import (
 
 _cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
 STALE_MARKET_CACHE_SECONDS = 600
+COINBASE_BASE_URL = "https://api.exchange.coinbase.com"
 _REQUEST_SEMAPHORE = asyncio.Semaphore(8)
 
 
@@ -406,6 +407,93 @@ async def ticker(
         else "/api/v3/ticker/24hr"
     )
     return await _get(path, {"symbol": symbol}, market)
+
+
+def _coinbase_product_id(symbol: str) -> str:
+    normalized = symbol.upper()
+    if not normalized.endswith("USDT") or len(normalized) <= 4:
+        raise MarketDataError("Coinbase fallback supports USDT-quoted crypto pairs only")
+    return f"{normalized[:-4]}-USD"
+
+
+async def coinbase_klines(symbol: str, interval: str, limit: int = 500) -> list[list[Any]]:
+    """Fetch and normalize completed Coinbase Exchange candles."""
+    granularities = {"15m": 900, "1h": 3600, "4h": 3600, "1d": 86400}
+    granularity = granularities.get(interval)
+    if granularity is None:
+        raise MarketDataError(f"Coinbase does not support fallback timeframe: {interval}")
+    aggregate = 4 if interval == "4h" else 1
+    requested = min(MAX_CANDLES, max(100, int(limit)))
+    target = requested * aggregate
+    product = _coinbase_product_id(symbol)
+    rows_by_time: dict[int, list[Any]] = {}
+    end = int(time.time())
+    while len(rows_by_time) < target:
+        start = max(0, end - 300 * granularity)
+        try:
+            async with _REQUEST_SEMAPHORE:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0))) as client:
+                    response = await client.get(
+                        f"{COINBASE_BASE_URL}/products/{product}/candles",
+                        params={"start": start, "end": end, "granularity": granularity},
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise MarketDataError("Unable to retrieve valid market data from Coinbase Exchange") from exc
+        if not isinstance(payload, list) or not payload:
+            break
+        stamps = []
+        for candle in payload:
+            if not isinstance(candle, (list, tuple)) or len(candle) < 6:
+                continue
+            stamp = int(candle[0])
+            stamps.append(stamp)
+            rows_by_time[stamp] = [
+                stamp * 1000, candle[3], candle[2], candle[1], candle[4], candle[5],
+                (stamp + granularity) * 1000 - 1, None, None, None, None, None,
+            ]
+        if not stamps:
+            break
+        oldest = min(stamps)
+        if oldest >= end or len(payload) < 300:
+            break
+        end = oldest
+    rows = [rows_by_time[key] for key in sorted(rows_by_time)]
+    if aggregate == 4:
+        grouped: dict[int, list[list[Any]]] = {}
+        for row in rows:
+            bucket = (int(row[0]) // 14_400_000) * 14_400_000
+            grouped.setdefault(bucket, []).append(row)
+        rows = []
+        for bucket, group in sorted(grouped.items()):
+            if len(group) != 4:
+                continue
+            rows.append([
+                bucket, group[0][1], max(float(item[2]) for item in group),
+                min(float(item[3]) for item in group), group[-1][4],
+                sum(float(item[5]) for item in group), bucket + 14_400_000 - 1,
+                None, None, None, None, None,
+            ])
+    return rows[-requested:]
+
+
+async def coinbase_ticker(symbol: str) -> dict[str, Any]:
+    """Return Coinbase Exchange 24-hour ticker statistics."""
+    product = _coinbase_product_id(symbol)
+    try:
+        async with _REQUEST_SEMAPHORE:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0))) as client:
+                response = await client.get(f"{COINBASE_BASE_URL}/products/{product}/stats")
+                response.raise_for_status()
+                data = response.json()
+        last, opened = float(data["last"]), float(data["open"])
+        volume = float(data.get("volume", 0))
+        if last <= 0 or opened <= 0:
+            raise ValueError("Invalid Coinbase ticker values")
+        return {"lastPrice": last, "priceChangePercent": (last - opened) / opened * 100, "quoteVolume": volume * last}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise MarketDataError("Unable to retrieve valid market data from Coinbase Exchange") from exc
 
 
 async def market_instruments(

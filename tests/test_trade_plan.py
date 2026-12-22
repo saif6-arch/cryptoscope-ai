@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.analysis_engine import build_trade_plan
+from app.analysis_engine import build_trade_plan, invalidate_trade_plan_for_live_price
 
 
 def sample_frame(length=140):
@@ -52,3 +52,26 @@ def test_trade_plan_explains_missing_data_and_activation_requirements():
     assert plan["entry"] is None
     assert plan["activation_conditions"]
     assert plan["last_close"] is None
+
+
+
+def test_live_price_expires_trade_plan_and_clears_stale_levels():
+    plan = {
+        "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
+        "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
+        "support": 97.0, "resistance": 110.0, "entry": 100.0,
+        "take_profit_1": 107.5, "take_profit_2": 112.5,
+    }
+    expired = invalidate_trade_plan_for_live_price(plan, 94.0)
+    assert expired["status"] == "expired_setup"
+    assert expired["stop_loss"] is None
+    assert expired["take_profit_1"] is None
+    assert expired["support"] is None
+
+
+def test_live_price_keeps_trade_plan_valid_inside_entry_zone():
+    plan = {
+        "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
+        "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
+    }
+    assert invalidate_trade_plan_for_live_price(plan, 100.0)["status"] == "watchlist_candidate"

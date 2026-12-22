@@ -575,11 +575,20 @@ if (byId("six-assets-grid")) {
   byId("market")?.addEventListener("change", refreshSixAssetWatchlist);
 }
 
+let latestTradePlan = null;
+let activeTradePlanController = null;
+let activeTradePlanPriceController = null;
+let tradePlanRefreshTimer = null;
+let tradePlanPriceTimer = null;
+let tradePlanCountdownTimer = null;
+let tradePlanNextRefreshAt = 0;
+
 function renderTradePlan(plan) {
+  if (plan) latestTradePlan = plan;
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",active_signal:"إشارة نشطة",watchlist_candidate:"إعداد مرشح للمراقبة",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"إعداد مرشح للمراقبة",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const formatPlanPrice = (value) => {
      if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
      const n = Number(value);
@@ -594,7 +603,7 @@ function renderTradePlan(plan) {
     if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
   };
   if (!plan) return;
-  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal"].includes(String(plan.status || "").toLowerCase());
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup"].includes(String(plan.status || "").toLowerCase());
   set("trade-plan-status", noClearSetup ? (ar ? "بانتظار إشارة مكتملة" : "Waiting for a complete signal") : (labels[plan.status] || plan.status || "—"));
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
@@ -722,6 +731,102 @@ async function loadOlderChartCandles() {
     }
   }
 }
+
+
+function tradePlanRefreshInterval(interval) {
+  return interval === "15m" ? 120000 : interval === "1h" ? 300000 : (interval === "4h" || interval === "1d") ? 900000 : 300000;
+}
+function updateTradePlanCountdown() {
+  const node = byId("trade-plan-countdown");
+  if (!node || !tradePlanNextRefreshAt) return;
+  const remaining = Math.max(0, Math.ceil((tradePlanNextRefreshAt - Date.now()) / 1000));
+  const label = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+  node.textContent = currentLanguage === "ar" ? "التحديث التالي خلال: " + label : "Next refresh: " + label;
+}
+function expireTradePlanFromLivePrice(price) {
+  const plan = latestTradePlan;
+  if (!plan || plan.status === "expired_setup" || !Number.isFinite(price) || price <= 0) return;
+  const stop = Number(plan.stop_loss), atr = Number(plan.atr), low = Number(plan.entry_low), high = Number(plan.entry_high);
+  if (![stop, atr, low, high].every(Number.isFinite) || atr <= 0) return;
+  const direction = String(plan.direction || "").toLowerCase();
+  const stopBroken = direction === "bullish" ? price <= stop : direction === "bearish" ? price >= stop : false;
+  if (!stopBroken && Math.max(low - price, price - high, 0) <= atr) return;
+  const expired = {...plan, status:"expired_setup", confidence:0, live_price:price,
+    last_close:null, support:null, resistance:null, swing_low:null, swing_high:null,
+    entry_low:null, entry_high:null, entry:null, stop_loss:null, take_profit_1:null,
+    take_profit_2:null, risk_distance:null, risk_reward_1:null, risk_reward_2:null};
+  latestTradePlan = expired; renderTradePlan(expired);
+  const reason = byId("trade-plan-reason");
+  if (reason) reason.textContent = currentLanguage === "ar"
+    ? "السعر اللحظي كسر وقف الخسارة أو ابتعد أكثر من ATR عن منطقة الدخول. انتهى الإعداد وأُخفيت مستوياته القديمة حتى إعادة الحساب."
+    : "Live price broke the stop or moved more than one ATR beyond entry. The setup expired and stale levels were cleared pending recalculation.";
+}
+async function refreshTradePlan() {
+  if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return;
+  activeTradePlanController?.abort();
+  const controller = new AbortController(); activeTradePlanController = controller;
+  const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
+  const key = [symbol, interval, market].join("|");
+  const sourceNode = byId("trade-plan-source");
+  if (sourceNode) sourceNode.textContent = currentLanguage === "ar" ? "المصدر: جارٍ الاتصال…" : "Source: connecting…";
+  try {
+    const query = new URLSearchParams({symbol, interval, market});
+    const data = await fetchJson(apiUrl("/api/trade-plan?" + query), {signal:controller.signal});
+    const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot"].join("|");
+    if (controller.signal.aborted || activeTradePlanController !== controller || key !== current) return;
+    latestTradePlan = data.plan; renderTradePlan(data.plan);
+    if (sourceNode) sourceNode.textContent = currentLanguage === "ar" ? "مصدر الشموع والسعر: " + data.source : "Candles & price source: " + data.source;
+    const updated = byId("trade-plan-updated");
+    if (updated) updated.textContent = (currentLanguage === "ar" ? "آخر تحديث: " : "Updated: ") + new Date(data.as_of * 1000).toLocaleTimeString();
+    const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
+    tradePlanNextRefreshAt = Date.now() + tradePlanRefreshInterval(interval); updateTradePlanCountdown();
+  } catch (error) {
+    if (controller.signal.aborted || error?.name === "AbortError") return;
+    if (sourceNode) sourceNode.textContent = currentLanguage === "ar" ? "تعذر الاتصال بمصادر الخطة" : "Trade-plan sources unavailable";
+    const status = byId("trade-plan-status");
+    if (status) { status.textContent = currentLanguage === "ar" ? "البيانات غير متاحة — لا تعتمد على المستويات السابقة" : "Data unavailable — do not rely on previous levels"; status.dataset.state = "insufficient_data"; }
+    console.warn("Trade plan refresh failed:", error);
+  } finally { if (activeTradePlanController === controller) activeTradePlanController = null; }
+}
+async function refreshTradePlanLivePrice() {
+  if (!latestTradePlan || latestTradePlan.status === "expired_setup" || document.hidden) return;
+  activeTradePlanPriceController?.abort();
+  const controller = new AbortController(); activeTradePlanPriceController = controller;
+  const symbol = byId("symbol")?.value?.trim().toUpperCase(), market = byId("market")?.value || "spot";
+  try {
+    const data = await fetchJson(apiUrl("/api/trade-plan-price?" + new URLSearchParams({symbol, market})), {signal:controller.signal});
+    if (controller.signal.aborted || activeTradePlanPriceController !== controller || symbol !== byId("symbol")?.value?.trim().toUpperCase()) return;
+    expireTradePlanFromLivePrice(Number(data.price));
+    const source = byId("trade-plan-source");
+    if (source && latestTradePlan?.status !== "expired_setup") source.textContent = currentLanguage === "ar"
+      ? "مصدر الشموع: " + (latestTradePlan?.source || "—") + " · السعر اللحظي: " + data.source
+      : "Candles: " + (latestTradePlan?.source || "—") + " · Live price: " + data.source;
+    const updated = byId("trade-plan-updated");
+    if (updated) updated.textContent = (currentLanguage === "ar" ? "آخر سعر: " : "Live price: ") + new Date(data.as_of * 1000).toLocaleTimeString();
+  } catch (error) { if (error?.name !== "AbortError") console.warn("Trade plan price refresh failed:", error); }
+  finally { if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null; }
+}
+function startTradePlanAutoRefresh() {
+  if (!byId("trade-plan")) return;
+  if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
+  if (tradePlanPriceTimer) clearInterval(tradePlanPriceTimer);
+  if (tradePlanCountdownTimer) clearInterval(tradePlanCountdownTimer);
+  const run = async () => {
+    await refreshTradePlan();
+    tradePlanRefreshTimer = window.setTimeout(run, tradePlanRefreshInterval(byId("interval")?.value || "1h"));
+  };
+  run();
+  tradePlanPriceTimer = window.setInterval(refreshTradePlanLivePrice, 10000);
+  tradePlanCountdownTimer = window.setInterval(updateTradePlanCountdown, 1000);
+  ["symbol", "interval", "market", "exchange"].forEach(id => byId(id)?.addEventListener("change", () => {
+    activeTradePlanController?.abort(); activeTradePlanPriceController?.abort();
+    if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
+    tradePlanNextRefreshAt = 0; run();
+  }));
+  byId("trade-plan-refresh")?.addEventListener("click", () => { if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer); run(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshTradePlan(); refreshTradePlanLivePrice(); } });
+}
+
 
 async function analyzeMarket() {
   activeMarketAnalysisController?.abort();

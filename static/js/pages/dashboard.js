@@ -136,6 +136,7 @@ function initializePageData() {
     byId("chart-fit")?.addEventListener("click", () => chart?.timeScale().fitContent());
     analyzeMarket();
     startLiveMarketRefresh();
+    startTradePlanAutoRefresh?.();
   }
   // Main analysis also updates the overview; avoid a duplicate large-candle request.
   if (byId("market-news-list")) {

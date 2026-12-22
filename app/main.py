@@ -22,11 +22,11 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .analysis_engine import analyze
+from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest
 from .indicators import calculate
-from .market_data import MarketDataError, klines, klines_before, ticker, market_instruments, derivatives_snapshot, order_book
+from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import _current_user, router as auth_router
 from .entitlements import resolve_entitlements
@@ -409,6 +409,55 @@ async def api_analyze(
         return result
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str):
+    """Fail over from OKX to Binance Spot and Coinbase Exchange on errors/timeouts."""
+    attempts = (("okx", "OKX", market), ("binance", "Binance Spot", "spot"), ("coinbase", "Coinbase Exchange", "spot"))
+    errors = []
+    for provider, label, provider_market in attempts:
+        try:
+            if provider == "coinbase":
+                request = asyncio.gather(coinbase_klines(symbol, interval, 500), coinbase_ticker(symbol))
+            else:
+                request = asyncio.gather(klines(symbol, interval, 500, provider_market, exchange=provider), ticker(symbol, provider_market, exchange=provider))
+            raw, live = await asyncio.wait_for(request, timeout=8.0)
+            frame_exchange = "binance" if provider in {"binance", "coinbase"} else "okx"
+            frame = completed_candles_frame(raw, interval, frame_exchange)
+            plan = build_trade_plan(calculate(frame), frame, provider_market, interval)
+            live_price = float(live["lastPrice"])
+            plan = invalidate_trade_plan_for_live_price(plan, live_price)
+            plan["source"], plan["live_price"] = label, live_price
+            return {"symbol": symbol, "interval": interval, "market": provider_market, "source": label,
+                    "source_exchange": provider, "price": live_price,
+                    "change24h": float(live.get("priceChangePercent", 0)), "as_of": time.time(),
+                    "candle_count": len(frame), "plan": plan}
+        except Exception as exc:
+            errors.append(label + ": " + str(exc)[:180])
+    raise HTTPException(status_code=502, detail="All trade-plan data sources are unavailable: " + " | ".join(errors))
+
+
+@app.get("/api/trade-plan", tags=["analysis"])
+async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot"):
+    normalized = validate_request(symbol, interval, market, "okx")
+    if interval not in {"15m", "1h", "4h", "1d"}:
+        raise HTTPException(status_code=400, detail="Trade-plan auto-refresh supports 15m, 1h, 4h and 1d")
+    return await _trade_plan_provider_snapshot(normalized, interval, market)
+
+
+@app.get("/api/trade-plan-price", tags=["market data"])
+async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot"):
+    normalized = validate_request(symbol, "1h", market, "okx")
+    providers = (("okx", "OKX", market), ("binance", "Binance Spot", "spot"), ("coinbase", "Coinbase Exchange", "spot"))
+    for provider, label, provider_market in providers:
+        try:
+            request = coinbase_ticker(normalized) if provider == "coinbase" else ticker(normalized, provider_market, exchange=provider)
+            live = await asyncio.wait_for(request, timeout=5.0)
+            return {"symbol": normalized, "price": float(live["lastPrice"]), "source": label, "as_of": time.time()}
+        except Exception:
+            continue
+    raise HTTPException(status_code=502, detail="All live price sources are unavailable")
+
 
 
 @app.get("/api/candle-history", tags=["analysis"])
