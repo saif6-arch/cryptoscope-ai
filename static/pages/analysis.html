@@ -20,11 +20,11 @@
   <meta name="description" content="CryptoScope AI — Cryptocurrency market intelligence, technical analysis and market scanning.">
   <title>CryptoScope AI — Technical Analysis</title>
 
-  <link rel="stylesheet" href="/static/style.css?v=20261220-light-theme1&toolbar=horizontal-v5">
+  <link rel="stylesheet" href="/static/style.css?v=20261222-market-hardening1">
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261220-pair-universe1"></script>
+  <script defer src="/static/app.js?v=20261222-opportunity-radar1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -258,10 +258,22 @@
           <div class="trade-plan-status" id="trade-plan-status">Run analysis to calculate a plan.</div>
           <p class="muted section-description" id="trade-plan-reason">Levels are calculated from recent swing points and ATR.</p>
           <div class="trade-plan-grid">
-            <div><span>Trend</span><strong id="plan-direction">—</strong></div><div><span>Support</span><strong id="plan-support">—</strong></div>
-            <div><span>Resistance</span><strong id="plan-resistance">—</strong></div><div><span>Entry area</span><strong id="plan-entry">—</strong></div>
-            <div><span>Stop loss</span><strong id="plan-stop">—</strong></div><div><span>Target 1</span><strong id="plan-target-1">—</strong></div>
-            <div><span>Target 2</span><strong id="plan-target-2">—</strong></div><div><span>Risk / reward</span><strong id="plan-risk-reward">—</strong></div>
+            <div><span>Trend</span><strong id="plan-direction">—</strong></div>
+            <div><span>Last close</span><strong id="plan-last-close">—</strong></div>
+            <div><span>Swing low</span><strong id="plan-swing-low">—</strong></div>
+            <div><span>Swing high</span><strong id="plan-swing-high">—</strong></div>
+            <div><span>ATR</span><strong id="plan-atr">—</strong></div>
+            <div><span>Support</span><strong id="plan-support">—</strong></div>
+            <div><span>Resistance</span><strong id="plan-resistance">—</strong></div>
+            <div><span>Entry area</span><strong id="plan-entry">—</strong></div>
+            <div><span>Stop loss</span><strong id="plan-stop">—</strong></div>
+            <div><span>Target 1</span><strong id="plan-target-1">—</strong></div>
+            <div><span>Target 2</span><strong id="plan-target-2">—</strong></div>
+            <div><span>Risk / reward</span><strong id="plan-risk-reward">—</strong></div>
+          </div>
+          <div class="trade-plan-activation">
+            <strong id="trade-plan-conditions-title">Activation conditions</strong>
+            <ul id="trade-plan-conditions"></ul>
           </div>
           <p class="muted trade-plan-disclaimer" id="trade-plan-disclaimer">Scenario only. No orders are executed.</p>
         </article>

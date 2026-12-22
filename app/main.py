@@ -179,6 +179,19 @@ def candles_to_frame(raw) -> pd.DataFrame:
     return frame
 
 
+def completed_candles_frame(raw: list, interval: str, exchange: str) -> pd.DataFrame:
+    """Build a frame containing only venue candles whose close time has passed."""
+    normalized = _with_confirmed_candle_close_times(raw, interval, exchange)
+    frame = candles_to_frame(normalized)
+    now_ms = int(time.time() * 1000)
+    if "close_time" not in frame:
+        raise HTTPException(status_code=502, detail="Candle close timestamps are unavailable")
+    frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
+    if len(frame) < 50:
+        raise HTTPException(status_code=502, detail="Not enough completed candles to calculate indicators")
+    return frame
+
+
 @app.get("/", include_in_schema=False)
 async def home():
     return RedirectResponse(url="/dashboard", status_code=307)
@@ -339,7 +352,7 @@ async def api_analyze(
             raw = await klines(normalized_symbol, interval, limit, market)
         else:
             raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
-        frame = candles_to_frame(raw)
+        frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
         if _request_entitlements(cs_session)["features"].get("market_regime", False):
@@ -505,7 +518,7 @@ async def unified_intelligence(
     normalized = validate_request(symbol, interval, market, exchange)
     try:
         raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
-        frame = candles_to_frame(raw)
+        frame = completed_candles_frame(raw, interval, exchange)
         technical = analyze(calculate(frame), frame, normalized, interval, market)
         technical["exchange"] = exchange
     except MarketDataError as exc:
@@ -751,7 +764,7 @@ async def opportunity_radar(
                     optional(derivatives_snapshot(symbol, exchange)),
                     optional(order_book(symbol, market, exchange, 20)),
                 )
-                frame = candles_to_frame(raw)
+                frame = completed_candles_frame(raw, interval, exchange)
                 indicators = calculate(frame)
                 technical = analyze(indicators, frame, symbol, interval, market)
                 technical["exchange"] = exchange
@@ -1039,7 +1052,7 @@ async def scan(
     }
 
 
-_NEWS_CACHE = {"expires": 0.0, "items": []}
+_NEWS_CACHE = {"expires": 0.0, "items": [], "updated_at": 0.0}
 _NEWS_FEEDS = (
     ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
     ("Cointelegraph", "https://cointelegraph.com/rss"),
@@ -1117,17 +1130,31 @@ def _read_news_feed(source: str, feed_url: str) -> list[dict]:
 
 @app.get("/api/news", tags=["market news"])
 async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Query(default="en", pattern="^(en|ar)$")):
-    """Return recent public crypto headlines from publisher RSS feeds; no generated headlines."""
+    """Return publisher RSS headlines with a short cache and stale-cache fallback."""
     now = time.time()
-    if _NEWS_CACHE["expires"] > now:
-        cached_items = _NEWS_CACHE["items"][:limit]
-        if lang == "ar":
-            semaphore = asyncio.Semaphore(4)
-            async def translate_cached(item):
-                async with semaphore:
-                    return await asyncio.to_thread(_translate_news_item, item)
-            cached_items = await asyncio.gather(*(translate_cached(item) for item in cached_items))
-        return {"items": cached_items, "asOf": now, "cached": True, "sources": [name for name, _ in _NEWS_FEEDS]}
+
+    async def localized(items):
+        if lang != "ar" or not items:
+            return items
+        semaphore = asyncio.Semaphore(4)
+
+        async def translate_item(item):
+            async with semaphore:
+                return await asyncio.to_thread(_translate_news_item, item)
+
+        return await asyncio.gather(*(translate_item(item) for item in items))
+
+    if _NEWS_CACHE["expires"] > now and _NEWS_CACHE["items"]:
+        cached_items = await localized(_NEWS_CACHE["items"][:limit])
+        return {
+            "items": cached_items,
+            "asOf": _NEWS_CACHE.get("updated_at") or now,
+            "cached": True,
+            "stale": False,
+            "sources": [name for name, _ in _NEWS_FEEDS],
+            "unavailableSources": [],
+        }
+
     tasks = [
         asyncio.to_thread(_read_news_feed, source, url)
         for source, url in _NEWS_FEEDS
@@ -1140,29 +1167,42 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
             errors.append(source)
         else:
             items.extend(response)
+
     items.sort(key=lambda item: item.get("publishedAt", 0), reverse=True)
     unique = []
     seen = set()
     for item in items:
-        key = item["url"]
-        if key not in seen:
-            seen.add(key)
+        url = item.get("url")
+        if not isinstance(url, str) or not url.startswith("https://") or not item.get("title"):
+            continue
+        if url not in seen:
+            seen.add(url)
             unique.append(item)
     if unique:
-        _NEWS_CACHE.update({"items": unique[:30], "expires": now + 300})
-    response_items = unique[:limit]
-    if lang == "ar":
-        semaphore = asyncio.Semaphore(4)
-        async def translate_item(item):
-            async with semaphore:
-                return await asyncio.to_thread(_translate_news_item, item)
-        response_items = await asyncio.gather(*(translate_item(item) for item in response_items))
+        _NEWS_CACHE.update({
+            "items": unique[:30],
+            "expires": now + 300,
+            "updated_at": now,
+        })
+        response_items = unique[:limit]
+        stale = False
+        as_of = now
+    else:
+        # If every publisher is temporarily unavailable, keep the last verified
+        # headlines visible instead of replacing the dashboard with an empty state.
+        response_items = _NEWS_CACHE["items"][:limit]
+        stale = bool(response_items)
+        as_of = _NEWS_CACHE.get("updated_at") or now
+
+    response_items = await localized(response_items)
     return {
         "items": response_items,
-        "asOf": now,
-        "cached": False,
+        "asOf": as_of,
+        "cached": stale,
+        "stale": stale,
         "sources": [name for name, _ in _NEWS_FEEDS],
         "unavailableSources": errors,
+        "fallback": "stale_cache" if stale else ("empty" if not response_items else None),
     }
 
 
