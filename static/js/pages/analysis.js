@@ -704,7 +704,7 @@ async function loadOlderChartCandles() {
     const existingTimes = new Set(chartHistoryCandles.map(c => Number(c.time)));
     const uniqueOlder = older.filter(c => !existingTimes.has(Number(c.time)));
     if (!uniqueOlder.length) { chartHistoryExhausted = true; return; }
-    chartHistoryCandles = [...uniqueOlder, ...chartHistoryCandles].sort((a,b) => Number(a.time) - Number(b.time));
+    chartHistoryCandles = [...uniqueOlder, ...chartHistoryCandles].sort((a,b) => Number(a.time) - Number(b.time)).slice(-3000);
     candleSeries?.setData(chartHistoryCandles);
     updateChartIndicators(chartHistoryCandles);
     if (visibleRange) chart.timeScale().setVisibleLogicalRange({from: visibleRange.from + uniqueOlder.length, to: visibleRange.to + uniqueOlder.length});
@@ -755,9 +755,9 @@ async function analyzeMarket() {
       lastMarketAnalysisSignature = "";
     }
     const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: selectedStrategy, include_strategy: hasDeferredStrategyPanel ? "false" : "true", limit: "500" });
-    const tickerQuery = new URLSearchParams({ symbol, market, exchange, _ts: String(Date.now()) });
-    const analysisPromise = fetchJson(apiUrl(`/api/analyze?${query}`), { signal: requestSignal });
-    const tickerPromise = fetchJson(apiUrl(`/api/ticker?${tickerQuery}`), { signal: requestSignal }).then(tickerData => {
+    const tickerQuery = new URLSearchParams({ symbol, market, exchange });
+    const analysisPromise = fetchJsonCached(apiUrl(`/api/analyze?${query}`), 5000, { signal: requestSignal });
+    const tickerPromise = fetchJsonCached(apiUrl(`/api/ticker?${tickerQuery}`), 2500, { signal: requestSignal }).then(tickerData => {
       if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return tickerData;
       const livePrice = Number(tickerData.price);
       if (Number.isFinite(livePrice) && livePrice > 0) byId("price").textContent = format(livePrice);
@@ -781,7 +781,7 @@ async function analyzeMarket() {
         const liveStatus = byId("price-live-status");
         if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
       }
-      setStatus(message(`Analysis is current for ${symbol}.`));
+      setStatus(message(`Analysis updated for ${symbol}; latest completed candle unchanged.`));
       return;
     }
     lastMarketAnalysisSignature = analysisSignature;
