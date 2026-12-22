@@ -361,6 +361,9 @@ async def api_analyze(
 
         strategy_result = evaluate_strategies(indicators, frame, interval, market)
         strategy_result["symbol"] = normalized_symbol
+        strategy_result["data_source"] = f"{exchange.upper()} public {market} completed candles"
+        strategy_result["candle_count"] = len(frame)
+        strategy_result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
 
         if strategy == "all":
             result["strategy_analysis"] = strategy_result
@@ -1084,9 +1087,11 @@ def _translate_news_item(item: dict) -> dict:
     try:
         translated["titleAr"] = _translate_news_field(item.get("title", ""))
         translated["summaryAr"] = _translate_news_field(item.get("summary", ""))
+        translated["translationStatus"] = "translated" if translated["titleAr"] else "unavailable"
     except (OSError, ValueError, TypeError, IndexError, KeyError):
         translated["titleAr"] = ""
         translated["summaryAr"] = ""
+        translated["translationStatus"] = "unavailable"
     return translated
 
 
@@ -1121,9 +1126,11 @@ def _read_news_feed(source: str, feed_url: str) -> list[dict]:
             published_at = parsed.timestamp()
         except (TypeError, ValueError, OverflowError):
             published_at = 0
+        language = "en" if re.search(r"[A-Za-z]", title) else "unknown"
         results.append({
             "title": title, "summary": summary, "url": link,
             "source": source, "published": published, "publishedAt": published_at,
+            "language": language,
         })
     return results
 
