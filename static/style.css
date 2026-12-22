@@ -1109,3 +1109,9 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .footer-links{display:flex;flex-wrap:wrap;gap:9px 18px;margin:0 0 12px}.footer-links a{color:#D6A84B;font-size:11px;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){.dashboard-section-tabs{top:4px;margin-inline:-2px}.strategy-grid{grid-template-columns:1fr!important}.chart-toolbar-expanded{display:grid;grid-template-columns:1fr;justify-items:stretch}.chart-timeframes,.chart-indicator-tools{width:100%}.chart-tool{min-height:36px}}
 @media(max-width:420px){.dashboard-section-tabs a{padding:7px 10px;font-size:10px}.chart-indicator-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.chart-indicator-tools .chart-tool{padding-inline:6px;font-size:9px}}
+
+/* Subtle technical indicator status badges. */
+.data-list dd.indicator-badge{display:inline-flex;align-items:center;min-height:24px;padding:3px 8px;border:1px solid #39404B;border-radius:7px;background:#20232B;color:#E6E8ED;unicode-bidi:isolate;direction:ltr}
+.data-list dd.indicator-badge[data-tone="positive"]{border-color:#285B48;background:#14271F;color:#8DD6A1}
+.data-list dd.indicator-badge[data-tone="negative"]{border-color:#63343A;background:#2A171A;color:#F19AA1}
+.data-list dd.indicator-badge[data-tone="neutral"]{border-color:#51452E;background:#241F16;color:#DCC58D}

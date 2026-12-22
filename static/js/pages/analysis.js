@@ -610,9 +610,16 @@ function renderTradePlan(plan) {
       "Reassess using a completed candle; do not chase price.": "أعد التقييم بعد إغلاق شمعة مكتملة، ولا تطارد السعر.",
       "Wait until a valid swing level and positive ATR produce a non-zero stop distance.": "انتظر توفر مستوى تأرجح صالح ومتوسط مدى حقيقي موجب لحساب مسافة وقف خسارة غير صفرية."
     };
-    (Array.isArray(plan.activation_conditions) ? plan.activation_conditions : []).forEach((condition) => {
+    const activationConditions=Array.isArray(plan.activation_conditions)?plan.activation_conditions.slice():[];
+    if(noClearSetup&&!activationConditions.length){
+      const support=Number(plan.support),resistance=Number(plan.resistance);
+      if(plan.direction==="Bullish"&&Number.isFinite(resistance))activationConditions.push(ar?`انتظر إغلاق شمعة مكتملة أعلى المقاومة ${format(resistance)} مع نسبة حجم تداول لا تقل عن 0.8.`:`Wait for a completed candle to close above resistance ${format(resistance)} with a volume ratio of at least 0.8.`);
+      else if(plan.direction==="Bearish"&&Number.isFinite(support))activationConditions.push(ar?`انتظر إغلاق شمعة مكتملة أسفل الدعم ${format(support)} مع نسبة حجم تداول لا تقل عن 0.8.`:`Wait for a completed candle to close below support ${format(support)} with a volume ratio of at least 0.8.`);
+      else activationConditions.push(ar?`لا يوجد اتجاه مؤكد بعد: انتظر إغلاقًا مكتملًا أعلى المقاومة ${Number.isFinite(resistance)?format(resistance):"—"} لتأكيد سيناريو صاعد، أو أسفل الدعم ${Number.isFinite(support)?format(support):"—"} لتأكيد سيناريو هابط، مع حجم تداول لا يقل عن 0.8.`:`No confirmed direction yet: wait for a completed close above resistance ${Number.isFinite(resistance)?format(resistance):"—"} for a bullish scenario, or below support ${Number.isFinite(support)?format(support):"—"} for a bearish scenario, with volume ratio at least 0.8.`);
+    }
+    activationConditions.forEach((condition) => {
       const item = document.createElement("li");
-      item.textContent = ar ? (arConditions[condition] || "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا.") : condition;
+      item.textContent = ar ? (arConditions[condition] || (condition.startsWith("انتظر")||condition.startsWith("لا يوجد")?condition:"تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا.")) : condition;
       conditions.append(item);
     });
   }
@@ -653,7 +660,18 @@ async function analyzeMarket() {
 
     const indicators = byId("indicators");
     indicators.replaceChildren();
-    Object.entries(data.indicators).forEach(([key, value]) => addDefinitionRow(indicators, indicatorLabel(key), value));
+    Object.entries(data.indicators).forEach(([key, value]) => {
+      addDefinitionRow(indicators, indicatorLabel(key), value);
+      const valueNode=indicators.lastElementChild?.querySelector("dd");
+      if(!valueNode)return;
+      valueNode.classList.add("indicator-badge");
+      const numeric=Number(value);
+      if(!Number.isFinite(numeric))return;
+      if(key==="rsi14")valueNode.dataset.tone=numeric>=70?"negative":numeric<=30?"positive":"neutral";
+      else if(key==="adx14")valueNode.dataset.tone=numeric>=25?"positive":"neutral";
+      else if(key==="macd_histogram")valueNode.dataset.tone=numeric>0?"positive":numeric<0?"negative":"neutral";
+      else if(key==="volume_ratio")valueNode.dataset.tone=numeric>=1.5?"positive":numeric<0.7?"negative":"neutral";
+    });
 
     const levels = byId("levels");
     levels.replaceChildren();

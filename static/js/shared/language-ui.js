@@ -338,6 +338,13 @@ function applyLanguage(lang) {
     if (element) element.innerHTML = value;
   });
   languageButton.textContent = lang === "ar" ? "English" : "العربية";
+  const dashboardTabs=document.querySelectorAll(".dashboard-section-tabs a");
+  const tabLabels=lang==="ar"?["نظرة عامة","التحليل الفني","الاستراتيجيات","الأخبار"]:["Overview","Technical","Strategies","News"];
+  dashboardTabs.forEach((node,index)=>{if(tabLabels[index])node.textContent=tabLabels[index];});
+  const chartButtons={"ema20-toggle":["المتوسط EMA 20","EMA 20"],"ema50-toggle":["المتوسط EMA 50","EMA 50"],"ema200-toggle":["المتوسط EMA 200","EMA 200"],"bb-toggle":["نطاقات بولينجر","Bollinger Bands"],"rsi-toggle":["مؤشر RSI","RSI"],"chart-fit":["ملاءمة الرسم","Fit chart"]};
+  Object.entries(chartButtons).forEach(([id,labels])=>{const node=byId(id);if(node)node.textContent=labels[lang==="ar"?0:1];});
+  document.querySelectorAll(".chart-timeframes").forEach(node=>node.setAttribute("aria-label",lang==="ar"?"الإطار الزمني للرسم":"Chart timeframe"));
+  document.querySelectorAll(".chart-indicator-tools").forEach(node=>node.setAttribute("aria-label",lang==="ar"?"مؤشرات الرسم":"Chart indicators"));
   if (byId("alerts") && typeof applyAlertLanguage === "function") applyAlertLanguage(lang);
   if (typeof applyGlobalMarketLanguage === "function") applyGlobalMarketLanguage(lang);
   if (typeof applyIntelligenceLanguage === "function") applyIntelligenceLanguage(lang);
