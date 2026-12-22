@@ -16,14 +16,39 @@ const indicatorDefaults = {ema20:20,ema50:50,ema200:200,sma:20,rsi:14,bb:20,atr:
 function indicatorPeriod(key){const input=document.querySelector(`[data-period-for="${key}"]`);return Math.max(2,Math.min(500,Math.round(Number(input?.value)||indicatorDefaults[key]||14)));}
 function indicatorParam(key,fallback){const n=Number(document.querySelector(`[data-param="${key}"]`)?.value);return Number.isFinite(n)&&n>0?n:fallback;}
 function indicatorEnabled(key){return !!byId(`${key}-toggle`)?.classList.contains("active");}
-function applyIndicatorVisibility(){const map={ema20:ema20Series,ema50:ema50Series,ema200:ema200Series,sma:indicatorSeries.sma,bb:[bbUpperSeries,bbMiddleSeries,bbLowerSeries]};Object.entries(map).forEach(([key,series])=>(Array.isArray(series)?series:[series]).forEach(s=>s?.applyOptions({visible:indicatorEnabled(key)})));let paneOn=false;for(const key of ["rsi","macd","atr","stochastic","adx"]){const visible=indicatorEnabled(key);(indicatorPaneSeries[key]||[]).forEach(s=>s?.applyOptions({visible}));paneOn ||= visible;}if(byId("rsi-chart")){byId("rsi-chart").hidden=!paneOn;if(paneOn&&rsiChart){rsiChart.applyOptions({width:byId("rsi-chart").clientWidth});rsiChart.timeScale().fitContent();}}}
+function applyIndicatorVisibility(){const map={ema20:ema20Series,ema50:ema50Series,ema200:ema200Series,sma:indicatorSeries.sma,bb:[bbUpperSeries,bbMiddleSeries,bbLowerSeries]};Object.entries(map).forEach(([key,series])=>(Array.isArray(series)?series:[series]).forEach(s=>s?.applyOptions({visible:indicatorEnabled(key)})));let paneOn=false;for(const key of ["rsi","macd","atr","stochastic","adx"]){const visible=indicatorEnabled(key);(indicatorPaneSeries[key]||[]).forEach(s=>s?.applyOptions({visible}));paneOn ||= visible;}if(byId("rsi-chart")){byId("rsi-chart").hidden=!paneOn;if(paneOn&&rsiChart){rsiChart.applyOptions({width:byId("rsi-chart").clientWidth});rsiChart.timeScale().fitContent();}}if(fallbackCanvas)drawFallbackStochasticPane();}
 function initIndicatorControls(){const root=byId("chart-indicator-settings");if(!root||root.dataset.ready)return;root.dataset.ready="true";const menu=root.closest("details.chart-indicator-menu");if(menu&&!menu.dataset.dismissReady){menu.dataset.dismissReady="true";document.addEventListener("click",event=>{if(menu.open&&!menu.contains(event.target))menu.open=false;});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&menu.open){menu.open=false;menu.querySelector("summary")?.focus();}});}root.addEventListener("click",event=>{if(event.target.closest("[data-indicator-menu-close]")){if(menu)menu.open=false;return;}const button=event.target.closest("[data-indicator-toggle]");if(!button)return;button.classList.toggle("active");applyIndicatorVisibility();updateChartIndicators(indicatorCandles);});root.addEventListener("change",event=>{if(event.target.matches("input"))updateChartIndicators(indicatorCandles);});applyIndicatorVisibility();}
 let resizeObserver;
 let fallbackCanvas, fallbackCandles = [], fallbackEMA20 = [], fallbackEMA50 = [];
 let fallbackEMA20Visible = true, fallbackEMA50Visible = true;
+let fallbackStochasticCanvas, fallbackStochasticK = [], fallbackStochasticD = [], fallbackStochasticVisible = false;
 function chartThemePalette(){const s=getComputedStyle(document.documentElement),r=(k,d)=>s.getPropertyValue(k).trim()||d;return{bg:r("--chart-bg","#050505"),text:r("--chart-text","#D0CCC4"),grid:r("--chart-grid","#34302A"),border:r("--chart-border","#574526"),up:r("--chart-up","#22c55e"),down:r("--chart-down","#ef4444"),ema20:r("--chart-ema20","#2962FF"),ema50:r("--chart-ema50","#FF6D00")};}
 function applyChartTheme(){if(!chart)return;const p=chartThemePalette();if(fallbackCanvas){drawFallbackChart();return;}chart.applyOptions({layout:{background:{color:p.bg},textColor:p.text},grid:{vertLines:{color:p.grid},horzLines:{color:p.grid}},rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border}});candleSeries?.applyOptions({upColor:p.up,downColor:p.down,wickUpColor:p.up,wickDownColor:p.down});ema20Series?.applyOptions({color:p.ema20});ema50Series?.applyOptions({color:p.ema50});}
 document.addEventListener("cryptoscope:theme-change",applyChartTheme);
+function drawFallbackStochasticPane() {
+  const pane=byId("rsi-chart");
+  if(!pane||pane.hidden||!fallbackCanvas||!fallbackStochasticVisible)return;
+  if(!fallbackStochasticCanvas){
+    fallbackStochasticCanvas=document.createElement("canvas");
+    fallbackStochasticCanvas.className="chart-fallback-stochastic";
+    fallbackStochasticCanvas.setAttribute("role","img");
+    fallbackStochasticCanvas.setAttribute("aria-label","Stochastic oscillator with %K and %D lines");
+    pane.replaceChildren(fallbackStochasticCanvas);
+  }
+  const w=Math.max(280,pane.clientWidth||280),h=Math.max(110,pane.clientHeight||130),dpr=Math.max(1,window.devicePixelRatio||1);
+  fallbackStochasticCanvas.width=Math.round(w*dpr);fallbackStochasticCanvas.height=Math.round(h*dpr);
+  fallbackStochasticCanvas.style.width=w+"px";fallbackStochasticCanvas.style.height=h+"px";
+  const ctx=fallbackStochasticCanvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const palette=chartThemePalette();ctx.fillStyle=palette.bg;ctx.fillRect(0,0,w,h);
+  const candles=fallbackCandles.slice(-100),left=34,right=w-12,top=12,bottom=h-20;
+  const y=v=>bottom-(Math.max(0,Math.min(100,+v))/100)*(bottom-top);
+  ctx.font="10px sans-serif";ctx.textAlign="right";ctx.lineWidth=1;
+  [20,50,80].forEach(v=>{const py=y(v);ctx.strokeStyle=palette.grid;ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();ctx.fillStyle=palette.text;ctx.fillText(String(v),left-7,py+3);});
+  const draw=(points,color)=>{if(!points.length||!candles.length)return;const values=new Map(points.map(p=>[String(p.time),+p.value]));const slot=(right-left)/candles.length;ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.beginPath();let started=false;candles.forEach((c,i)=>{const value=values.get(String(c.time));if(!Number.isFinite(value))return;const px=left+slot*(i+.5),py=y(value);if(!started){ctx.moveTo(px,py);started=true;}else ctx.lineTo(px,py);});if(started)ctx.stroke();};
+  draw(fallbackStochasticK,"#60A5FA");draw(fallbackStochasticD,"#F472B6");
+  ctx.textAlign="left";ctx.fillStyle="#60A5FA";ctx.fillText("K",left+5,10);ctx.fillStyle="#F472B6";ctx.fillText("D",left+20,10);
+}
+
 function drawFallbackChart() {
   if (!fallbackCanvas) return;
   const el=byId("chart"), w=Math.max(320,el.clientWidth||320), h=Math.max(240,el.clientHeight||370);
@@ -88,11 +113,11 @@ function initChart() {
     candleSeries={setData(data){fallbackCandles=Array.isArray(data)?data:[];drawFallbackChart();}};
     ema20Series={setData(data){fallbackEMA20=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA20Visible=o.visible;drawFallbackChart();}};
     ema50Series={setData(data){fallbackEMA50=Array.isArray(data)?data:[];drawFallbackChart();},applyOptions(o){if(typeof o.visible==="boolean")fallbackEMA50Visible=o.visible;drawFallbackChart();}};
-    const noOpSeries={setData(){},applyOptions(){}};ema200Series=bbUpperSeries=bbMiddleSeries=bbLowerSeries=rsiSeries=noOpSeries;indicatorSeries={sma:noOpSeries};indicatorPaneSeries={rsi:[noOpSeries],macd:[noOpSeries,noOpSeries],atr:[noOpSeries],stochastic:[noOpSeries,noOpSeries],adx:[noOpSeries]};
+    const noOpSeries={setData(){},applyOptions(){}};const stochasticSeries=(slot)=>({setData(data){if(slot===0)fallbackStochasticK=Array.isArray(data)?data:[];else fallbackStochasticD=Array.isArray(data)?data:[];drawFallbackStochasticPane();},applyOptions(options){if(typeof options.visible==="boolean")fallbackStochasticVisible=options.visible;drawFallbackStochasticPane();}});ema200Series=bbUpperSeries=bbMiddleSeries=bbLowerSeries=rsiSeries=noOpSeries;indicatorSeries={sma:noOpSeries};indicatorPaneSeries={rsi:[noOpSeries],macd:[noOpSeries,noOpSeries],atr:[noOpSeries],stochastic:[stochasticSeries(0),stochasticSeries(1)],adx:[noOpSeries]};
     if(byId("rsi-chart"))byId("rsi-chart").hidden=true;
     chart={timeScale(){return{setVisibleLogicalRange(){drawFallbackChart();},fitContent(){drawFallbackChart();}};},applyOptions(){drawFallbackChart();}};
     byId("chart-state").textContent=message("Built-in chart mode");
-    if("ResizeObserver" in window){resizeObserver=new ResizeObserver(drawFallbackChart);resizeObserver.observe(element);}else window.addEventListener("resize",drawFallbackChart);
+    if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{drawFallbackChart();drawFallbackStochasticPane();});resizeObserver.observe(element);}else window.addEventListener("resize",()=>{drawFallbackChart();drawFallbackStochasticPane();});
     applyChartTheme();drawFallbackChart();return;
   }
   chart = window.LightweightCharts.createChart(element, {
