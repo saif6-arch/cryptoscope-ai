@@ -578,9 +578,15 @@ if (byId("six-assets-grid")) {
 function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",active_signal:"إشارة نشطة",watchlist_candidate:"إشارة مرشحة / مراقبة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
-  const set = (id,value) => {
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",active_signal:"إشارة نشطة",watchlist_candidate:"إعداد مرشح للمراقبة",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+  const formatPlanPrice = (value) => {
+     if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
+     const n = Number(value);
+     const decimals = n >= 1 ? 2 : Math.min(8, Math.max(2, Math.ceil(-Math.log10(Math.abs(n))) + 2));
+     return n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:decimals});
+   };
+   const set = (id,value) => {
     const node=byId(id); if(!node) return;
     const missing = value == null || value === "" || value === "—" || value === "-";
     node.textContent = missing ? "" : String(value);
@@ -602,13 +608,13 @@ function renderTradePlan(plan) {
   };
   set("trade-plan-reason", noClearSetup ? (ar ? "لا توجد فرصة مكتملة الشروط حاليًا." : "No setup currently meets the required conditions.") : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
-  set("plan-last-close",format(plan.last_close));
-  set("plan-swing-low",format(plan.swing_low));
-  set("plan-swing-high",format(plan.swing_high));
-  set("plan-atr",format(plan.atr));
-  set("plan-support",format(plan.support)); set("plan-resistance",format(plan.resistance));
-  set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
-  set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
+  set("plan-last-close",formatPlanPrice(plan.last_close));
+  set("plan-swing-low",formatPlanPrice(plan.swing_low));
+  set("plan-swing-high",formatPlanPrice(plan.swing_high));
+  set("plan-atr",formatPlanPrice(plan.atr));
+  set("plan-support",formatPlanPrice(plan.support)); set("plan-resistance",formatPlanPrice(plan.resistance));
+  set("plan-entry",plan.entry == null ? "—" : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
+  set("plan-stop",formatPlanPrice(plan.stop_loss)); set("plan-target-1",formatPlanPrice(plan.take_profit_1)); set("plan-target-2",formatPlanPrice(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
    set("plan-confidence",plan.confidence == null ? "—" : `${plan.confidence}/100`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
@@ -633,7 +639,11 @@ function renderTradePlan(plan) {
       "Volume ratio must be at least 0.8.": "يجب ألا تقل نسبة حجم التداول عن 0.8.",
       "EMA direction must remain aligned on the selected timeframe.": "يجب أن يظل اتجاه المتوسطات متوافقًا على الإطار الزمني المحدد.",
       "Reassess using a completed candle; do not chase price.": "أعد التقييم بعد إغلاق شمعة مكتملة، ولا تطارد السعر.",
-      "Wait until a valid swing level and positive ATR produce a non-zero stop distance.": "انتظر توفر مستوى تأرجح صالح ومتوسط مدى حقيقي موجب لحساب مسافة وقف خسارة غير صفرية."
+      "Wait until a valid swing level and positive ATR produce a non-zero stop distance.": "انتظر توفر مستوى تأرجح صالح ومتوسط مدى حقيقي موجب لحساب مسافة وقف خسارة غير صفرية.",
+       "At least 30 completed candles, a positive close and a valid ATR are required.": "يلزم توفر 30 شمعة مكتملة على الأقل، وإغلاق موجب، وقيمة ATR صالحة.",
+       "Wait for the next completed candle before reassessing the setup.": "أعد تقييم الإعداد بعد إغلاق الشمعة التالية.",
+       "A valid risk distance could not be calculated.": "تعذر حساب مسافة مخاطرة صالحة؛ راجع مستوى التأرجح ووقف الخسارة.",
+       "Not enough valid price, completed candles or volatility data to build a trade plan.": "بيانات السعر أو الشموع المكتملة أو التذبذب غير كافية لبناء خطة تداول."
     };
     const activationConditions=Array.isArray(plan.activation_conditions)?plan.activation_conditions.slice():[];
     if(noClearSetup&&!activationConditions.length){
@@ -644,7 +654,7 @@ function renderTradePlan(plan) {
     }
     activationConditions.forEach((condition) => {
       const item = document.createElement("li");
-      item.textContent = ar ? (arConditions[condition] || (condition.startsWith("انتظر")||condition.startsWith("لا يوجد")?condition:"تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا.")) : condition;
+      item.textContent = ar ? (arConditions[condition] || condition) : condition;
       conditions.append(item);
     });
   }
