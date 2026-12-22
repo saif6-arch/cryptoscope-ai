@@ -7,169 +7,129 @@ def _number(value):
 
 
 def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dict:
-    """Build a market-data-backed scenario from the last close, swing levels and ATR."""
+    """Build an explainable active signal or a scored watchlist scenario from completed market data."""
     price = _number(indicators.get("price"))
     atr = _number(indicators.get("atr14"))
     ema20 = _number(indicators.get("ema20"))
     ema50 = _number(indicators.get("ema50"))
     ema200 = _number(indicators.get("ema200"))
+    rsi = _number(indicators.get("rsi14"))
+    adx = _number(indicators.get("adx14"))
     volume_ratio = _number(indicators.get("volume_ratio"))
 
-    def empty_plan(status, direction, reason, support=None, resistance=None, swing_low=None, swing_high=None):
+    def empty_plan(status, direction, reason, support=None, resistance=None):
         return {
-            "status": status,
-            "direction": direction,
-            "reason": reason,
+            "status": status, "direction": direction, "reason": reason,
             "last_close": round(price, 8) if price is not None else None,
             "support": round(support, 8) if support is not None else None,
             "resistance": round(resistance, 8) if resistance is not None else None,
-            "swing_low": round(swing_low, 8) if swing_low is not None else None,
-            "swing_high": round(swing_high, 8) if swing_high is not None else None,
+            "swing_low": round(support, 8) if support is not None else None,
+            "swing_high": round(resistance, 8) if resistance is not None else None,
             "atr": round(atr, 8) if atr is not None else None,
-            "entry_low": None,
-            "entry_high": None,
-            "entry": None,
-            "stop_loss": None,
-            "take_profit_1": None,
-            "take_profit_2": None,
-            "risk_distance": None,
-            "risk_reward_1": None,
-            "risk_reward_2": None,
+            "entry_low": None, "entry_high": None, "entry": None,
+            "stop_loss": None, "take_profit_1": None, "take_profit_2": None,
+            "risk_distance": None, "risk_reward_1": None, "risk_reward_2": None,
             "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
-            "activation_conditions": [],
-            "market": market,
-            "interval": interval,
+            "confidence": 0, "activation_conditions": [],
+            "market": market, "interval": interval,
             "disclaimer": "Analytical scenario only; not a recommendation or instruction. No orders are executed.",
         }
 
     if price is None or price <= 0 or atr is None or atr <= 0 or frame is None or len(frame) < 30:
-        plan = empty_plan(
-            "insufficient_data",
-            "Unknown",
-            "Not enough valid price, completed candles or volatility data to build a trade plan.",
-        )
+        plan = empty_plan("insufficient_data", "Unknown",
+            "Not enough valid price, completed candles or volatility data to build a trade plan.")
         plan["activation_conditions"] = [
-            "At least 30 valid candles are required.",
-            "A positive last close and ATR value are required.",
-            "Wait for a completed candle before reassessing the setup.",
+            "At least 30 completed candles, a positive close and a valid ATR are required.",
+            "Wait for the next completed candle before reassessing the setup.",
         ]
         return plan
 
     recent = frame.tail(120).reset_index(drop=True)
     lows, highs = [], []
     for i in range(2, len(recent) - 2):
-        low = float(recent.iloc[i].low)
-        high = float(recent.iloc[i].high)
-        if (
-            low <= float(recent.iloc[i - 1].low)
-            and low <= float(recent.iloc[i - 2].low)
-            and low < float(recent.iloc[i + 1].low)
-            and low < float(recent.iloc[i + 2].low)
-            and low < price
-        ):
+        low, high = float(recent.iloc[i].low), float(recent.iloc[i].high)
+        if low <= float(recent.iloc[i-1].low) and low <= float(recent.iloc[i-2].low) and low < float(recent.iloc[i+1].low) and low < float(recent.iloc[i+2].low) and low < price:
             lows.append(low)
-        if (
-            high >= float(recent.iloc[i - 1].high)
-            and high >= float(recent.iloc[i - 2].high)
-            and high > float(recent.iloc[i + 1].high)
-            and high > float(recent.iloc[i + 2].high)
-            and high > price
-        ):
+        if high >= float(recent.iloc[i-1].high) and high >= float(recent.iloc[i-2].high) and high > float(recent.iloc[i+1].high) and high > float(recent.iloc[i+2].high) and high > price:
             highs.append(high)
+    support = max(lows) if lows else float(recent["low"].min())
+    resistance = min(highs) if highs else float(recent["high"].max())
+    last = recent.iloc[-1]
+    previous = recent.iloc[-2]
+    candle_bull = float(last.close) > float(last.open) and float(last.close) >= float(previous.close)
+    candle_bear = float(last.close) < float(last.open) and float(last.close) <= float(previous.close)
 
-    swing_low = max(lows) if lows else float(recent["low"].min())
-    swing_high = min(highs) if highs else float(recent["high"].max())
-    support = swing_low
-    resistance = swing_high
-
-    bullish = ema20 is not None and ema50 is not None and price > ema20 > ema50
-    bearish = ema20 is not None and ema50 is not None and price < ema20 < ema50
+    trend_up = ema20 is not None and ema50 is not None and ema20 > ema50
+    trend_down = ema20 is not None and ema50 is not None and ema20 < ema50
     if ema200 is not None:
-        bullish = bullish and price > ema200
-        bearish = bearish and price < ema200
-    direction = "Bullish" if bullish else "Bearish" if bearish else "Neutral"
+        trend_up = trend_up and price > ema200
+        trend_down = trend_down and price < ema200
+    if trend_up:
+        direction, is_long = "Bullish", True
+    elif trend_down and market == "futures":
+        direction, is_long = "Bearish", False
+    else:
+        # A directional watchlist hypothesis is still useful while the strict trend is unconfirmed.
+        is_long = (ema20 is not None and price >= ema20) or (ema20 is None and price >= (support + resistance) / 2)
+        direction = "Bullish" if is_long else "Bearish"
+        if not is_long and market != "futures":
+            is_long, direction = True, "Bullish"
 
-    if direction == "Neutral" or (direction == "Bearish" and market != "futures"):
-        reason = (
-            "Bearish conditions are present, but this plan does not create short entries for Spot."
-            if direction == "Bearish"
-            else "Directional trend is not sufficiently aligned for a complete setup."
-        )
-        plan = empty_plan("no_setup", direction, reason, support, resistance, swing_low, swing_high)
-        plan["activation_conditions"] = (
-            [
-                "For Spot, wait until price is above EMA20 and EMA20 is above EMA50.",
-                "If EMA200 is available, price must also remain above EMA200.",
-                "Wait for a completed candle and volume confirmation.",
-            ]
-            if market == "spot"
-            else [
-                "Wait for EMA20/EMA50 alignment in one direction.",
-                "If EMA200 is available, price must confirm the same direction.",
-                "Wait for a completed candle and volume confirmation.",
-            ]
-        )
-        return plan
-
-    is_long = direction == "Bullish"
     level = support if is_long else resistance
-    entry = level + (0.15 * atr if is_long else -0.15 * atr)
-    stop = level - (0.85 * atr if is_long else -0.85 * atr)
+    entry = level + (0.12 * atr if is_long else -0.12 * atr)
+    stop = (min(support, entry - 1.0 * atr) if is_long else max(resistance, entry + 1.0 * atr))
     risk = abs(entry - stop)
     if not risk or risk <= 0:
-        plan = empty_plan(
-            "no_setup", direction, "A valid risk distance could not be calculated.",
-            support, resistance, swing_low, swing_high,
-        )
-        plan["activation_conditions"] = [
-            "Wait until a valid swing level and positive ATR produce a non-zero stop distance."
-        ]
+        plan = empty_plan("no_setup", direction, "A valid risk distance could not be calculated.", support, resistance)
+        plan["activation_conditions"] = ["Wait for a valid swing level and ATR-based stop distance."]
         return plan
 
     sign = 1 if is_long else -1
-    target1 = entry + sign * risk * 1.5
-    target2 = entry + sign * risk * 2.5
+    target1, target2 = entry + sign * risk * 1.5, entry + sign * risk * 2.5
     entry_low, entry_high = sorted((entry - 0.2 * atr, entry + 0.2 * atr))
     near_entry = entry_low <= price <= entry_high or abs(price - entry) <= 0.5 * atr
+    ema_aligned = trend_up if is_long else trend_down
+    rsi_ok = rsi is not None and (48 <= rsi <= 68 if is_long else 32 <= rsi <= 52)
     volume_ok = volume_ratio is not None and volume_ratio >= 0.8
-    ready = near_entry and volume_ok
-    status = "entry_zone" if ready else "wait_for_entry"
-    reason = (
-        "Price is inside the calculated entry area and volume confirmation is present."
-        if ready
-        else "The setup is not active: wait for the entry area and volume confirmation."
-    )
-    activation_conditions = [
-        f"Price must enter the calculated entry area.",
-        "Volume ratio must be at least 0.8.",
-        "EMA direction must remain aligned on the selected timeframe.",
-        "Reassess using a completed candle; do not chase price.",
+    adx_ok = adx is not None and adx >= 18
+    candle_ok = candle_bull if is_long else candle_bear
+    confidence = 0
+    confidence += 30 if ema_aligned else (15 if (ema20 is not None and ((price >= ema20) if is_long else (price <= ema20))) else 0)
+    confidence += 15 if ema200 is not None and ((price > ema200) if is_long else (price < ema200)) else (7 if ema200 is None else 0)
+    confidence += 15 if rsi_ok else (7 if rsi is not None and (40 <= rsi <= 72 if is_long else 28 <= rsi <= 60) else 0)
+    confidence += 15 if near_entry else max(0, 10 - int(min(abs(price-entry) / atr, 10)))
+    confidence += 10 if adx_ok else (5 if adx is not None and adx >= 14 else 0)
+    confidence += 10 if volume_ok else (4 if volume_ratio is not None and volume_ratio >= 0.5 else 0)
+    confidence += 5 if candle_ok else 0
+    confidence = min(100, confidence)
+
+    active = bool(ema_aligned and rsi_ok and volume_ok and adx_ok and candle_ok and near_entry)
+    status = "active_signal" if active else "watchlist_candidate"
+    reason = ("All strict trend, momentum, volatility, volume and completed-candle conditions are aligned."
+              if active else "Watchlist setup: levels are estimated from current swings and ATR; wait for the listed confirmation.")
+    conditions = [
+        "A completed candle must confirm the proposed direction.",
+        "EMA20/EMA50 trend alignment and EMA200 context must support the direction.",
+        "RSI must be between 48 and 68 for a long, or 32 and 52 for a short.",
+        "ADX must be at least 18 and volume ratio must be at least 0.8.",
+        "Price must trade inside the estimated entry zone; do not chase price.",
     ]
     return {
-        "status": status,
-        "direction": direction,
-        "reason": reason,
-        "last_close": round(price, 8),
-        "support": round(support, 8),
-        "resistance": round(resistance, 8),
-        "swing_low": round(swing_low, 8),
-        "swing_high": round(swing_high, 8),
-        "atr": round(atr, 8),
-        "entry_low": round(entry_low, 8),
-        "entry_high": round(entry_high, 8),
-        "entry": round(entry, 8),
-        "stop_loss": round(stop, 8),
-        "take_profit_1": round(target1, 8),
-        "take_profit_2": round(target2, 8),
+        "status": status, "direction": direction, "reason": reason,
+        "last_close": round(price, 8), "support": round(support, 8),
+        "resistance": round(resistance, 8), "swing_low": round(support, 8),
+        "swing_high": round(resistance, 8), "atr": round(atr, 8),
+        "entry_low": round(entry_low, 8), "entry_high": round(entry_high, 8),
+        "entry": round(entry, 8), "stop_loss": round(stop, 8),
+        "take_profit_1": round(target1, 8), "take_profit_2": round(target2, 8),
         "risk_distance": round(risk, 8),
-        "risk_reward_1": round(abs(target1 - entry) / risk, 3),
-        "risk_reward_2": round(abs(target2 - entry) / risk, 3),
+        "risk_reward_1": round(abs(target1-entry)/risk, 3),
+        "risk_reward_2": round(abs(target2-entry)/risk, 3),
         "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
-        "activation_conditions": activation_conditions,
-        "market": market,
-        "interval": interval,
-        "method": "Last candle close, nearest confirmed swing levels and ATR-based risk distance.",
-        "disclaimer": "Analytical scenario only; not a recommendation or instruction. No orders are executed.",
+        "confidence": confidence, "activation_conditions": conditions,
+        "market": market, "interval": interval,
+        "method": "Completed candles, EMA trend, RSI, ADX, volume, confirmed swing support/resistance and ATR.",
+        "disclaimer": "Analytical scenario only; not a recommendation or instruction. Levels are estimates, not guaranteed. No orders are executed.",
     }
 
 
