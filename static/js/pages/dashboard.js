@@ -159,7 +159,7 @@ function renderDashboardNews(items) {
       date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source);
-    if (ar && (!item.titleAr || item.language === "en" || /^[\\x00-\\x7F]+$/.test(String(item.title || "")))) {
+    if (ar && (!item.titleAr || item.language === "en" || !item.titleAr)) {
       const languageBadge=document.createElement("span");
       languageBadge.className="news-language-badge";
       languageBadge.textContent="EN";

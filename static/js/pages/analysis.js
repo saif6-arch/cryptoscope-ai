@@ -658,6 +658,7 @@ async function analyzeMarket() {
     localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
     renderStrategyAnalysis(data.strategy_analysis);
     renderTradePlan(data.trade_plan);
+    if (typeof renderMarketRegime === "function") renderMarketRegime(data.market_regime);
     if (typeof checkSmartAlerts === "function") checkSmartAlerts(data);
     if (byId("derivatives")) loadDerivativesAndBook();
     byId("pair").textContent = data.symbol;
