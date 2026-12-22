@@ -70,7 +70,7 @@ def test_completed_close_beyond_stop_expires_plan_and_preserves_reference_levels
         assert expired[key] == plan[key]
 
 
-def test_live_price_or_distance_from_entry_never_expires_plan():
+def test_completed_close_outside_entry_but_above_stop_does_not_expire_plan():
     plan = {
         "status": "watchlist_candidate", "direction": "Bullish", "atr": 2.0,
         "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
@@ -78,10 +78,10 @@ def test_live_price_or_distance_from_entry_never_expires_plan():
         "take_profit_1": 107.5, "take_profit_2": 112.5,
         "risk_reward_1": 1.5, "risk_reward_2": 2.5,
     }
-    assert invalidate_trade_plan_for_live_price(plan, 94.0)["status"] == "expired_setup"
-    # A value outside entry but still above the stop is not an invalidation.
-    far_but_safe = invalidate_trade_plan_for_live_price(plan, 90.0)
-    assert far_but_safe["status"] == "expired_setup" if 90.0 <= 95.0 else "watchlist_candidate"
+    # Being outside the entry area alone is not an invalidation while the close holds above the stop.
+    far_but_safe = invalidate_trade_plan_for_live_price(plan, 96.0)
+    assert far_but_safe["status"] == "watchlist_candidate"
+    assert far_but_safe["stop_loss"] == plan["stop_loss"]
 
 
 def test_live_price_inside_entry_zone_keeps_trade_plan_valid():

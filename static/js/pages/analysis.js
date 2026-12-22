@@ -876,10 +876,6 @@ async function refreshTradePlanLivePrice() {
   try {
     const data = await fetchJson(apiUrl("/api/trade-plan-price?" + new URLSearchParams({symbol, market})), {signal:controller.signal});
     if (controller.signal.aborted || activeTradePlanPriceController !== controller || symbol !== byId("symbol")?.value?.trim().toUpperCase()) return;
-    const source = byId("trade-plan-source");
-    if (source && latestTradePlan?.status !== "expired_setup") source.textContent = currentLanguage === "ar"
-      ? "المصدر: " + (latestTradePlan?.source || "—") + " · السعر اللحظي: " + data.source
-      : "Source: " + (latestTradePlan?.source || "—") + " · Live price: " + data.source;
   } catch (error) { if (error?.name !== "AbortError") console.warn("Trade plan price refresh failed:", error); }
   finally { if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null; }
 }
