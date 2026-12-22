@@ -1496,3 +1496,45 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 /* Keep indicator menu dismissal obvious and easy to reach. */
 .indicator-settings-actions{display:flex;justify-content:flex-end;align-items:center;padding-top:4px;margin-top:4px;border-top:1px solid var(--line)}
 .indicator-settings-close{min-width:88px;justify-content:center}
+
+
+/* Mobile indicator drawer: keep the complete settings panel within the phone viewport. */
+@media (max-width: 767px) {
+  .page-content[data-page="dashboard"] .chart-indicator-menu[open] .chart-indicator-settings,
+  .page-content[data-page="analysis"] .chart-indicator-menu[open] .chart-indicator-settings {
+    position: fixed !important;
+    inset: max(12px, env(safe-area-inset-top)) 12px auto 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: min(70dvh, 560px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row,
+  .page-content[data-page="analysis"] .indicator-setting-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row > .indicator-name,
+  .page-content[data-page="analysis"] .indicator-setting-row > .indicator-name {
+    flex: initial !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  .page-content[data-page="dashboard"] .indicator-setting-row label,
+  .page-content[data-page="analysis"] .indicator-setting-row label {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+  }
+}
