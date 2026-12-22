@@ -1401,4 +1401,93 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 
 /* Targeted indicator drawer and mobile strategy grid verified on Enzonic. */
 
-
+/* Dashboard-specific mobile corrections: keep the indicator drawer in the viewport
+   and stack strategy cards before the grid becomes cramped. */
+.page-content[data-page="dashboard"] .chart-panel {
+  overflow: visible !important;
+}
+.page-content[data-page="dashboard"] .chart-indicator-menu {
+  position: relative;
+  z-index: 60;
+}
+.page-content[data-page="dashboard"] .chart-indicator-settings {
+  box-sizing: border-box;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(640px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(62vh, 520px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.page-content[data-page="dashboard"] .indicator-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.page-content[data-page="dashboard"] .indicator-setting-row > .chart-tool {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.page-content[data-page="dashboard"] .indicator-setting-row label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  box-sizing: border-box;
+}
+.page-content[data-page="dashboard"] .indicator-setting-row input {
+  flex: 0 0 76px;
+  width: 76px;
+  min-width: 76px;
+  max-width: 76px;
+  box-sizing: border-box;
+}
+.strategy-source-meta {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .page-content[data-page="dashboard"] .strategy-grid,
+  .page-content[data-page="analysis"] .strategy-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row;
+    grid-auto-rows: auto;
+    align-items: stretch;
+  }
+  .page-content[data-page="dashboard"] .strategy-grid > .strategy-card,
+  .page-content[data-page="analysis"] .strategy-grid > .strategy-card {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+  }
+}
+@media (max-width: 767px) {
+  .page-content[data-page="dashboard"] .chart-indicator-settings {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    width: min(640px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    max-height: 58vh;
+  }
+}
