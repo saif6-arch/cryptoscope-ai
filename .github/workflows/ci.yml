@@ -41,6 +41,9 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q app tests
 
+      - name: Build minified frontend assets
+        run: bash scripts/build_assets.sh
+
       - name: Install Chromium for browser tests
         run: python -m playwright install --with-deps chromium
 

@@ -696,6 +696,25 @@ def test_analyze_can_skip_noncritical_strategy_computation(monkeypatch):
     assert "strategy_analysis" not in response.json()
 
 
+def test_candle_history_endpoint_returns_older_completed_candles(monkeypatch):
+    async def fake_klines_before(symbol, interval, limit, market, exchange, before_ms):
+        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 500, "spot", "okx")
+        assert before_ms == 10**15
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines_before", fake_klines_before)
+    response = client.get("/api/candle-history", params={
+        "symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "okx", "before": 10**15,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["exchange"] == "okx"
+    assert len(payload["candles"]) == 260
+    assert payload["candles"][0]["time"] == 0
+    assert payload["candles"][-1]["close"] > 0
+    assert payload["has_more"] is False
+
+
 def test_strategy_analysis_endpoint_returns_deferred_assessment(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()

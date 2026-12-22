@@ -132,6 +132,7 @@ function initializePageData() {
   if (byId("chart")) {
     initChart();
     initIndicatorControls();
+    attachChartHistoryLoader?.();
     byId("chart-fit")?.addEventListener("click", () => chart?.timeScale().fitContent());
     analyzeMarket();
     startLiveMarketRefresh();

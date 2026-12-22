@@ -23,6 +23,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Set up Node.js for frontend asset minification
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build minified frontend assets
+        run: bash scripts/build_assets.sh
+
       - name: Install SFTP client
         run: |
           sudo apt-get update
@@ -88,6 +96,8 @@ jobs:
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           get app/main.py /tmp/enzonic-verify/main.py
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
+          get static/style.css /tmp/enzonic-verify/style.css
+          get static/app.js /tmp/enzonic-verify/app.js
           bye
           SFTP_COMMANDS
           echo "Repository entry point:"
@@ -95,5 +105,7 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
+          cmp -s static/style.css /tmp/enzonic-verify/style.css
+          cmp -s static/app.js /tmp/enzonic-verify/app.js
           test "$(cat /tmp/enzonic-verify/build_commit.txt)" = "$GITHUB_SHA"
-          echo "Verified: remote app/main.py and runtime build marker match this GitHub commit."
+          echo "Verified: remote entry point, minified CSS/JS, and runtime build marker match this GitHub commit."

@@ -662,6 +662,66 @@ function renderTradePlan(plan) {
 }
 
 let activeMarketAnalysisController = null;
+let activeChartHistoryController = null;
+let chartHistoryContextKey = "";
+let chartHistoryCandles = [];
+let chartHistoryLoading = false;
+let chartHistoryExhausted = false;
+let chartHistoryListenerAttached = false;
+let lastMarketAnalysisSignature = "";
+
+function attachChartHistoryLoader() {
+  const timeScale = chart?.timeScale?.();
+  if (!timeScale || typeof timeScale.subscribeVisibleLogicalRangeChange !== "function" || chartHistoryListenerAttached) return;
+  chartHistoryListenerAttached = true;
+  timeScale.subscribeVisibleLogicalRangeChange(range => {
+    if (range && range.from < 35) loadOlderChartCandles();
+  });
+}
+
+async function loadOlderChartCandles() {
+  if (chartHistoryLoading || chartHistoryExhausted || chartHistoryCandles.length >= 3000 || !chartHistoryCandles.length) return;
+  const context = chartHistoryContextKey.split("|");
+  if (context.length !== 4) return;
+  const [symbol, interval, market, exchange] = context;
+  const oldestTime = Number(chartHistoryCandles[0]?.time);
+  if (!Number.isFinite(oldestTime) || oldestTime <= 0) { chartHistoryExhausted = true; return; }
+  activeChartHistoryController?.abort();
+  const controller = new AbortController();
+  activeChartHistoryController = controller;
+  chartHistoryLoading = true;
+  const chartState = byId("chart-state");
+  const previousState = chartState?.textContent || "";
+  const previousCount = chartHistoryCandles.length;
+  if (chartState) chartState.textContent = currentLanguage === "ar" ? "جارٍ تحميل الشموع الأقدم…" : "Loading older candles…";
+  try {
+    const query = new URLSearchParams({symbol, interval, market, exchange, before: String(oldestTime * 1000), limit: "500"});
+    const data = await fetchJson(apiUrl(`/api/candle-history?${query}`), {signal: controller.signal});
+    if (controller.signal.aborted || activeChartHistoryController !== controller || chartHistoryContextKey !== context.join("|")) return;
+    const older = Array.isArray(data.candles) ? data.candles.filter(c => Number(c.time) < oldestTime) : [];
+    if (!older.length) { chartHistoryExhausted = true; return; }
+    const visibleRange = chart.timeScale().getVisibleLogicalRange?.();
+    const existingTimes = new Set(chartHistoryCandles.map(c => Number(c.time)));
+    const uniqueOlder = older.filter(c => !existingTimes.has(Number(c.time)));
+    if (!uniqueOlder.length) { chartHistoryExhausted = true; return; }
+    chartHistoryCandles = [...uniqueOlder, ...chartHistoryCandles].sort((a,b) => Number(a.time) - Number(b.time));
+    candleSeries?.setData(chartHistoryCandles);
+    updateChartIndicators(chartHistoryCandles);
+    if (visibleRange) chart.timeScale().setVisibleLogicalRange({from: visibleRange.from + uniqueOlder.length, to: visibleRange.to + uniqueOlder.length});
+    chartHistoryExhausted = data.has_more === false || chartHistoryCandles.length >= 3000;
+    if (chartState) chartState.textContent = currentLanguage === "ar"
+      ? `${symbol} · ${interval} · ${chartHistoryCandles.length.toLocaleString("en-US")} شمعة · تحميل تاريخي تدريجي`
+      : `${symbol} · ${interval} · ${chartHistoryCandles.length.toLocaleString()} candles · lazy history`;
+  } catch (error) {
+    if (error?.name !== "AbortError") console.warn("Older chart history unavailable:", error);
+  } finally {
+    if (activeChartHistoryController === controller) {
+      activeChartHistoryController = null;
+      chartHistoryLoading = false;
+      if (chartState && chartHistoryCandles.length === previousCount) chartState.textContent = previousState;
+    }
+  }
+}
 
 async function analyzeMarket() {
   activeMarketAnalysisController?.abort();
@@ -685,6 +745,15 @@ async function analyzeMarket() {
     const exchange = byId("exchange").value;
     const hasDeferredStrategyPanel = Boolean(byId("strategy-intelligence"));
     const selectedStrategy = byId("strategy").value;
+    const contextKey = [symbol, interval, market, exchange].join("|");
+    if (chartHistoryContextKey !== contextKey) {
+      activeChartHistoryController?.abort();
+      chartHistoryContextKey = contextKey;
+      chartHistoryCandles = [];
+      chartHistoryExhausted = false;
+      chartHistoryLoading = false;
+      lastMarketAnalysisSignature = "";
+    }
     const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: selectedStrategy, include_strategy: hasDeferredStrategyPanel ? "false" : "true", limit: "500" });
     const tickerQuery = new URLSearchParams({ symbol, market, exchange, _ts: String(Date.now()) });
     const analysisPromise = fetchJson(apiUrl(`/api/analyze?${query}`), { signal: requestSignal });
@@ -701,7 +770,22 @@ async function analyzeMarket() {
     if (analysisResult.status === "rejected") throw analysisResult.reason;
     const data = analysisResult.value;
     const tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
-    localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
+    const latestCandle = Array.isArray(data.candles) && data.candles.length ? data.candles[data.candles.length - 1] : null;
+    const analysisSignature = [contextKey, selectedStrategy, latestCandle?.time, latestCandle?.close].join("|");
+    if (analysisSignature === lastMarketAnalysisSignature) {
+      if (tickerData && Number(tickerData.price) > 0) {
+        byId("price").textContent = format(Number(tickerData.price));
+        const liveStatus = byId("price-live-status");
+        if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
+      } else {
+        const liveStatus = byId("price-live-status");
+        if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
+      }
+      setStatus(message(`Analysis is current for ${symbol}.`));
+      return;
+    }
+    lastMarketAnalysisSignature = analysisSignature;
+    localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval, market, exchange}));
     if (hasDeferredStrategyPanel && typeof deferDashboardSection === "function" && typeof loadDashboardStrategyAnalysis === "function") {
       deferDashboardSection("#strategy-intelligence", () => loadDashboardStrategyAnalysis({ symbol, interval, market, exchange, strategy: selectedStrategy }));
     } else if (data.strategy_analysis) {
@@ -782,12 +866,18 @@ async function analyzeMarket() {
     }
 
     if (candleSeries) {
-      const candles = Array.isArray(data.candles) ? data.candles : [];
+      const incomingCandles = Array.isArray(data.candles) ? data.candles : [];
+      const priorCandles = chartHistoryContextKey === contextKey ? chartHistoryCandles : [];
+      const mergedByTime = new Map(priorCandles.map(candle => [Number(candle.time), candle]));
+      incomingCandles.forEach(candle => mergedByTime.set(Number(candle.time), candle));
+      chartHistoryCandles = [...mergedByTime.values()].sort((a,b) => Number(a.time) - Number(b.time)).slice(-3000);
+      const candles = chartHistoryCandles;
+      attachChartHistoryLoader();
       candleSeries.setData(candles);
       updateChartIndicators(candles);
       if (candles.length) {
         const candleCount = candles.length;
-        chart.timeScale().setVisibleLogicalRange({
+        if (!priorCandles.length) chart.timeScale().setVisibleLogicalRange({
           from: Math.max(0, candleCount - 300),
           to: Math.max(300, candleCount + 8),
         });

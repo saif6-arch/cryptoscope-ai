@@ -121,6 +121,7 @@ async def _bybit_klines(
     interval: str,
     limit: int,
     market: str,
+    end_time: int | None = None,
 ) -> Any:
     bybit_interval = _BYBIT_INTERVALS.get(interval)
     if bybit_interval is None:
@@ -128,7 +129,6 @@ async def _bybit_klines(
 
     category = "linear" if market == "futures" else "spot"
     rows_by_time = {}
-    end_time = None
 
     while len(rows_by_time) < limit:
         request_limit = min(1000, limit - len(rows_by_time))
@@ -182,6 +182,7 @@ async def _okx_klines(
     interval: str,
     limit: int,
     market: str,
+    before: int | None = None,
 ) -> Any:
     okx_interval = _OKX_INTERVALS.get(interval)
     if okx_interval is None:
@@ -193,7 +194,7 @@ async def _okx_klines(
 
     target = min(limit, MAX_CANDLES)
     rows_by_time = {}
-    cursor = None
+    cursor = str(before) if before is not None else None
 
     while len(rows_by_time) < target:
         request_limit = min(100 if cursor is not None else 300, target - len(rows_by_time))
@@ -296,6 +297,44 @@ async def klines(
         if len(data) < request_limit:
             break
 
+    return [rows_by_time[key] for key in sorted(rows_by_time)][-safe_limit:]
+
+
+async def klines_before(symbol: str, interval: str, limit: int, market: str, exchange: str, before_ms: int) -> Any:
+    """Return bounded market-history candles strictly older than a timestamp."""
+    safe_limit = min(MAX_CANDLES, max(100, int(limit)))
+    cursor = max(1, int(before_ms)) - 1
+    if exchange == "bybit":
+        return await _bybit_klines(symbol, interval, safe_limit, market, end_time=cursor)
+    if exchange == "okx":
+        return await _okx_klines(symbol, interval, safe_limit, market, before=cursor)
+    if exchange != "binance":
+        raise MarketDataError(f"Unsupported exchange: {exchange}")
+    path = "/fapi/v1/klines" if market == "futures" else "/api/v3/klines"
+    rows_by_time = {}
+    end_time = cursor
+    while len(rows_by_time) < safe_limit:
+        request_limit = min(1000, safe_limit - len(rows_by_time))
+        data = await _get(path, {"symbol": symbol, "interval": interval, "limit": request_limit, "endTime": end_time}, market)
+        if not isinstance(data, list):
+            raise MarketDataError("Invalid Binance historical kline response")
+        if not data:
+            break
+        try:
+            timestamps = [int(row[0]) for row in data if len(row) >= 6]
+            if not timestamps:
+                break
+            oldest = min(timestamps)
+            if oldest >= end_time:
+                break
+            for row in data:
+                if len(row) >= 6 and int(row[0]) < int(before_ms):
+                    rows_by_time[int(row[0])] = row
+            end_time = oldest - 1
+        except (TypeError, ValueError, IndexError) as exc:
+            raise MarketDataError("Invalid Binance historical kline data") from exc
+        if len(data) < request_limit:
+            break
     return [rows_by_time[key] for key in sorted(rows_by_time)][-safe_limit:]
 
 

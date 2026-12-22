@@ -26,7 +26,7 @@ from .analysis_engine import analyze
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest
 from .indicators import calculate
-from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
+from .market_data import MarketDataError, klines, klines_before, ticker, market_instruments, derivatives_snapshot, order_book
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import _current_user, router as auth_router
 from .entitlements import resolve_entitlements
@@ -407,6 +407,34 @@ async def api_analyze(
                 },
             }
         return result
+    except MarketDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/candle-history", tags=["analysis"])
+async def api_candle_history(
+    symbol: str = "BTCUSDT",
+    interval: str = "1h",
+    market: str = "spot",
+    before: int = Query(..., ge=1, description="Oldest loaded candle open time in milliseconds"),
+    limit: int = Query(default=500, ge=100, le=500),
+    exchange: str = "binance",
+):
+    """Load a bounded page of older completed candles for chart scroll-back."""
+    exchange = exchange.strip().lower()
+    normalized_symbol = validate_request(symbol, interval, market, exchange)
+    try:
+        raw = await klines_before(normalized_symbol, interval, limit, market, exchange, before)
+        if not isinstance(raw, list) or len(raw) < 50:
+            return {"symbol": normalized_symbol, "interval": interval, "exchange": exchange, "candles": [], "has_more": False}
+        frame = completed_candles_frame(raw, interval, exchange)
+        candles = [
+            {"time": int(row.open_time // 1000), "open": float(row.open), "high": float(row.high),
+             "low": float(row.low), "close": float(row.close), "volume": float(row.volume)}
+            for row in frame.itertuples(index=False) if int(row.open_time) < before
+        ]
+        return {"symbol": normalized_symbol, "interval": interval, "exchange": exchange,
+                "candles": candles, "has_more": len(candles) >= limit}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
