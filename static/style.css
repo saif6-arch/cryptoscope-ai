@@ -1491,3 +1491,8 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     max-height: 58vh;
   }
 }
+
+
+/* Keep indicator menu dismissal obvious and easy to reach. */
+.indicator-settings-actions{display:flex;justify-content:flex-end;align-items:center;padding-top:4px;margin-top:4px;border-top:1px solid var(--line)}
+.indicator-settings-close{min-width:88px;justify-content:center}
