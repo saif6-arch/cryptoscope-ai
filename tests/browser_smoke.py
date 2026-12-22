@@ -172,9 +172,15 @@ def main() -> None:
                     timeout=15000,
                 )
             if slug in ("dashboard", "analysis"):
+                page.set_viewport_size({"width": 360, "height": 800})
                 menu = page.locator(".chart-indicator-menu")
                 summary = menu.locator("summary")
                 summary.click()
+                drawer_bounds = menu.locator(".chart-indicator-settings").evaluate(
+                    "node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width,viewport:innerWidth}; }"
+                )
+                if drawer_bounds["left"] < -1 or drawer_bounds["right"] > drawer_bounds["viewport"] + 1 or drawer_bounds["width"] > drawer_bounds["viewport"]:
+                    raise AssertionError(f"Mobile indicator drawer exceeds viewport: {slug}: {drawer_bounds}")
                 if not menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Indicator menu did not open: {slug}")
                 page.locator("#ema20-toggle").click()
