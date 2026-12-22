@@ -254,11 +254,12 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     css_version = "20261222-market-hardening1"
+    dashboard_css_version = "20261222-mobile-dashboard-fix1"
     analysis_css_version = "20261222-indicator-drawer-mobile-grid1"
     module_version = "20261222-opportunity-radar1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_css_version = analysis_css_version if page.name == "analysis.html" else css_version
+        expected_css_version = analysis_css_version if page.name == "analysis.html" else dashboard_css_version if page.name == "dashboard.html" else css_version
         assert f"/static/style.css?v={expected_css_version}" in source
         assert f"/static/app.js?v={module_version}" in source
     loader = APP.read_text(encoding="utf-8")
