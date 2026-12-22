@@ -189,7 +189,9 @@ async function loadDashboardNews() {
     const count = dashboardNewsItems.length;
     if (status) {
       status.textContent = count
-        ? (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`)
+        ? (data.stale
+          ? (ar ? `تعذر تحديث المصادر؛ نعرض آخر ${count} عنوانًا محفوظًا.` : `Publishers are temporarily unavailable; showing ${count} cached headlines.`)
+          : (ar ? `تم تحميل ${count} خبرًا من مصادر إخبارية عامة.` : `Showing ${count} headlines from public news publishers.`))
         : (ar ? "لا توجد أخبار متاحة حاليًا. حاول التحديث بعد قليل." : "No headlines are available right now. Please try again shortly.");
     }
   } catch (error) {
@@ -198,6 +200,14 @@ async function loadDashboardNews() {
   } finally {
     if (button) button.disabled = false;
   }
+}
+
+
+if (byId("market-news-list") && !window.__CRYPTOSCOPE_NEWS_REFRESH_TIMER) {
+  window.__CRYPTOSCOPE_NEWS_REFRESH_TIMER = window.setInterval(() => {
+    const button = byId("news-refresh");
+    if (document.visibilityState === "visible" && !button?.disabled) loadDashboardNews();
+  }, 5 * 60 * 1000);
 }
 
 let latestMarketRegime = null;

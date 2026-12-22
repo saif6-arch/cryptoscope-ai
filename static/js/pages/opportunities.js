@@ -109,6 +109,201 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
 
 
 
+// Live multi-module opportunity radar. All user-facing text is rendered with textContent.
+(function initOpportunityRadar() {
+  const button = byId("radar-refresh");
+  const root = byId("radar-results");
+  const status = byId("radar-status");
+  if (!button || !root || !status) return;
+
+  const labels = {
+    en: {
+      loading: "Scanning liquid USDT markets using completed candles and available market context…",
+      done: (ok, total, failed) => `Radar complete · ${ok}/${total} analyzed · ${failed} failed`,
+      error: "Radar could not load live data. No estimates or fabricated scores were displayed.",
+      empty: "No markets met the selected liquidity threshold.",
+      run: "Run radar", pair: "PAIR", evidence: "Evidence & risk details",
+      technical: "Technical", volume: "24h quote volume", alignment: "Directional alignment",
+      strategy: "Strategy", direction: "Direction", modules: "Modules", quality: "Data quality",
+      failures: "Unavailable markets", notes: "Notes", conflicts: "Conflicts", risks: "Risk flags",
+      candidate: "Candidate", watch: "Watch", bullish: "Bullish", bearish: "Bearish",
+      neutral: "Neutral", complete: "Complete", partial: "Partial", limited: "Limited",
+      noDetails: "No additional evidence or risk flags were returned.",
+      disclaimer: "Evidence alignment is not a probability of profit or a trade instruction."
+    },
+    ar: {
+      loading: "جارٍ فحص أزواج USDT الأعلى سيولة باستخدام الشموع المكتملة وبيانات السوق المتاحة…",
+      done: (ok, total, failed) => `اكتمل الفحص · ${ok}/${total} تحليل ناجح · ${failed} تعذّر تحليلها`,
+      error: "تعذّر تحميل البيانات الحية. لم نعرض تقديرات أو درجات غير حقيقية.",
+      empty: "لا توجد أسواق تطابق حد السيولة المحدد.",
+      run: "ابدأ الفحص", pair: "الزوج", evidence: "الأدلة والمخاطر",
+      technical: "فني", volume: "حجم التداول خلال 24 ساعة", alignment: "التوافق الاتجاهي",
+      strategy: "الاستراتيجية", direction: "الاتجاه", modules: "الوحدات", quality: "جودة البيانات",
+      failures: "أسواق تعذّر تحليلها", notes: "ملاحظات", conflicts: "تعارضات", risks: "تحذيرات المخاطر",
+      candidate: "مرشح", watch: "مراقبة", bullish: "صاعد", bearish: "هابط",
+      neutral: "محايد", complete: "مكتملة", partial: "جزئية", limited: "محدودة",
+      noDetails: "لم تُرجع مصادر البيانات تفاصيل أو تحذيرات إضافية.",
+      disclaimer: "توافق الأدلة ليس احتمالًا للربح ولا توصية بتنفيذ صفقة."
+    }
+  };
+
+  const copy = () => labels[currentLanguage === "ar" ? "ar" : "en"];
+  let lastPayload = null;
+  const cell = (value) => {
+    const td = document.createElement("td");
+    td.textContent = value == null || value === "" ? "—" : String(value);
+    return td;
+  };
+  const listBlock = (parent, title, values) => {
+    if (!Array.isArray(values) || !values.length) return;
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    parent.append(heading);
+    const list = document.createElement("ul");
+    values.forEach((value) => {
+      const item = document.createElement("li");
+      item.textContent = typeof value === "string" ? value : JSON.stringify(value);
+      list.append(item);
+    });
+    parent.append(list);
+  };
+  const formatVolume = (value) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "—";
+    return new Intl.NumberFormat("en-US", {
+      notation: "compact", maximumFractionDigits: 2
+    }).format(number) + " USDT";
+  };
+  const translate = (value) => {
+    const c = copy();
+    const map = {
+      Bullish: c.bullish, Bearish: c.bearish, Neutral: c.neutral,
+      Complete: c.complete, Partial: c.partial, Limited: c.limited,
+      candidate: c.candidate, watch: c.watch,
+      "Mixed / Neutral": c.neutral,
+      watchlist_candidate: c.candidate
+    };
+    return map[value] || value || "—";
+  };
+
+  function render(items, failures) {
+    const c = copy();
+    root.replaceChildren();
+    if (!items.length) {
+      const row = document.createElement("tr");
+      const empty = cell(c.empty);
+      empty.colSpan = 8;
+      empty.className = "muted";
+      row.append(empty);
+      root.append(row);
+    }
+    items.forEach((item) => {
+      const row = document.createElement("tr");
+      row.append(
+        cell(item.symbol),
+        cell(formatVolume(item.quote_volume_24h)),
+        cell(Number.isFinite(Number(item.technical_score)) ? `${Math.round(Number(item.technical_score))}/100 · ${translate(item.technical_bias)}` : "—"),
+        cell(item.directional_alignment_percent == null ? "—" : `${item.directional_alignment_percent}%`),
+        cell(item.strategy ? `${item.strategy} · ${translate(item.strategy_status)}` : "—"),
+        cell(translate(item.overall_assessment)),
+        cell(`${item.available_modules ?? 0}/${item.modules_expected ?? 3}`),
+        cell(translate(item.data_quality))
+      );
+      root.append(row);
+
+      const detailRow = document.createElement("tr");
+      const detailCell = document.createElement("td");
+      detailCell.colSpan = 8;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = c.evidence;
+      details.append(summary);
+      listBlock(details, c.notes, item.notes);
+      listBlock(details, c.conflicts, item.conflicts);
+      listBlock(details, c.risks, item.risk_assessment?.flags);
+      const evidence = Array.isArray(item.evidence) ? item.evidence.map((entry) => {
+        const moduleName = entry.module || "module";
+        const direction = entry.direction ? ` · ${translate(entry.direction)}` : "";
+        return `${moduleName}: ${entry.status || "unknown"}${direction}`;
+      }) : [];
+      listBlock(details, c.technical, evidence);
+      if (!details.querySelector("ul")) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = c.noDetails;
+        details.append(empty);
+      }
+      detailCell.append(details);
+      detailRow.append(detailCell);
+      root.append(detailRow);
+    });
+
+    if (failures.length) {
+      const row = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 8;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = `${c.failures} (${failures.length})`;
+      details.append(summary);
+      const list = document.createElement("ul");
+      failures.forEach((failure) => {
+        const li = document.createElement("li");
+        li.textContent = `${failure.symbol || "—"}: ${failure.error || "Unavailable"}`;
+        list.append(li);
+      });
+      details.append(list);
+      td.append(details);
+      row.append(td);
+      root.append(row);
+    }
+  }
+
+  async function runRadar() {
+    const c = copy();
+    button.disabled = true;
+    button.textContent = currentLanguage === "ar" ? "جارٍ الفحص…" : "Scanning…";
+    status.textContent = c.loading;
+    const params = new URLSearchParams({
+      exchange: byId("radar-exchange")?.value || "binance",
+      market: byId("radar-market")?.value || "futures",
+      interval: byId("radar-interval")?.value || "1h",
+      limit: byId("radar-limit")?.value || "8",
+      min_volume: byId("radar-min-volume")?.value || "1000000"
+    });
+    try {
+      const response = await fetch(apiUrl(`/api/opportunity-radar?${params.toString()}`), {
+        headers: { Accept: "application/json" }
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.detail || "Radar request failed");
+      lastPayload = payload;
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const failures = Array.isArray(payload.failures) ? payload.failures : [];
+      render(items, failures);
+      status.textContent = c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length);
+    } catch (_) {
+      status.textContent = c.error;
+    } finally {
+      button.disabled = false;
+      button.textContent = copy().run;
+    }
+  }
+
+  document.addEventListener("cryptoscope:language-changed", () => {
+    button.textContent = copy().run;
+    if (lastPayload) {
+      const items = Array.isArray(lastPayload.items) ? lastPayload.items : [];
+      const failures = Array.isArray(lastPayload.failures) ? lastPayload.failures : [];
+      render(items, failures);
+      status.textContent = copy().done(lastPayload.successful ?? items.length, lastPayload.requested ?? items.length + failures.length, lastPayload.failed ?? failures.length);
+    }
+  });
+  button.addEventListener("click", runRadar);
+  runRadar();
+})();
+
+
 async function refreshOpportunityRadar(){const root=byId("opportunity-radar-list"),status=byId("opportunity-radar-status");if(!root||!status)return;const ar=currentLanguage==="ar",market=byId("opportunity-market")?.value||"spot",exchange=byId("opportunity-exchange")?.value||"okx",interval=byId("opportunity-interval")?.value||"1h";status.classList.remove("is-error");status.textContent=ar?"جارٍ جلب الأسعار والسيولة والمؤشرات من المنصة…":"Loading live prices, liquidity and technical evidence from the venue…";try{const q=new URLSearchParams({market,exchange,interval,limit:"8",min_volume:"1000000"}),data=await fetchJson(apiUrl(`/api/opportunity-radar?${q}`));root.replaceChildren();const add=(row,v,c="")=>{const td=document.createElement("td");td.textContent=v==null?"—":String(v);if(c)td.className=c;row.append(td);};(Array.isArray(data.items)?data.items:[]).forEach(item=>{const row=document.createElement("tr");add(row,item.symbol);add(row,market==="spot"?(ar?"فوري":"Spot"):(ar?"عقود دائمة":"Perpetual"));add(row,interval);const d=item.strategy_direction||item.technical_bias||"Neutral";add(row,ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[d]||d):d,d==="Bullish"?"bullish":d==="Bearish"?"bearish":"");add(row,format(item.price),"radar-price");const ch=Number(item.change24h);add(row,Number.isFinite(ch)?`${ch>0?"+":""}${ch.toFixed(2)}%`:"—",`radar-change ${ch>0?"positive":ch<0?"negative":""}`);const vol=Number(item.quote_volume_24h);add(row,Number.isFinite(vol)?new Intl.NumberFormat(ar?"ar-EG":"en-US",{notation:"compact",maximumFractionDigits:2}).format(vol):"—");add(row,item.funding_rate==null?"—":`${(Number(item.funding_rate)*100).toFixed(4)}%`);add(row,radarEvidenceText(item.evidence_summary||(ar?"لا تتوفر أدلة فنية كافية":"Technical evidence unavailable")),"radar-evidence");root.append(row);});if(!root.children.length){const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent=ar?"لا توجد أزواج قابلة للتحليل وفق شروط السيولة الحالية.":"No analyzable pairs met the current liquidity filter.";row.append(td);root.append(row);}status.textContent=ar?`بيانات ${data.successful??data.items?.length??0} زوج · ${exchange.toUpperCase()} · ${market==="spot"?"فوري":"عقود دائمة"} · ${interval} · تحديث ${new Date(Number(data.as_of)*1000).toLocaleTimeString("ar-EG")} · مصدر عام مباشر.`:`${data.successful??data.items?.length??0} pairs · ${exchange.toUpperCase()} · ${market} · ${interval} · Updated ${new Date(Number(data.as_of)*1000).toLocaleTimeString()} · Live public venue source.`;}catch(error){status.classList.add("is-error");status.textContent=ar?"تعذر تحميل الفرص الحية من المنصة؛ تحقق من الاتصال ثم أعد المحاولة.":"Live opportunities could not be loaded from the venue; check connectivity and retry.";console.warn("Live opportunity radar unavailable:",error);}}
 ["opportunity-market","opportunity-exchange","opportunity-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshOpportunityRadar));refreshOpportunityRadar();
 

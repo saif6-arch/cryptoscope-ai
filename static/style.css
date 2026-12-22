@@ -1091,3 +1091,10 @@ html[dir="rtl"] .sidebar .nav-link.active {
 :root[data-theme="light"] .confluence-track i.neutral-fill {
   background: #AAB4C2 !important;
 }
+
+
+.trade-plan-activation{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-soft,#20232B)}
+.trade-plan-activation>strong{font-size:11px;color:var(--text,#EEEEEE)}
+.trade-plan-activation ul{display:grid;gap:6px;margin:8px 0 0;padding-inline-start:20px;color:var(--muted);font-size:11px;line-height:1.6}
+.trade-plan-activation li{padding-inline-start:2px}
+:root[data-theme="light"] .trade-plan-activation{background:var(--surface2);border-color:var(--line)}
