@@ -180,6 +180,12 @@ def main() -> None:
                 page.locator("#ema20-toggle").click()
                 if not menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Changing an indicator unexpectedly closed the menu: {slug}")
+                page.locator("#stochastic-toggle").click()
+                page.wait_for_function(
+                    "() => { const pane = document.querySelector('#rsi-chart'); return !!pane && !pane.hidden && !!pane.querySelector('canvas'); }",
+                    timeout=8000,
+                )
+                page.locator("#stochastic-toggle").click()
                 menu.locator("[data-indicator-menu-close]").click()
                 if menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Indicator cancel control did not close the menu: {slug}")
