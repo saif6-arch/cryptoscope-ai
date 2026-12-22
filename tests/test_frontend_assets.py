@@ -363,3 +363,19 @@ def test_trade_plan_uses_readable_prices_and_specific_arabic_statuses():
     assert "formatPlanPrice(plan.stop_loss)" in analysis
     assert "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا" not in analysis
     assert "At least 30 completed candles, a positive close and a valid ATR are required." in analysis
+
+
+def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports():
+    dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
+    assert 'id="strategy-cards" class="strategy-grid"' in dashboard
+    assert 'id="chart-indicator-settings"' in dashboard
+    assert "strategy-source-meta" in (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert ".page-content[data-page=\"dashboard\"] .strategy-grid > .strategy-source-meta" in css
+    assert "@media (max-width: 900px)" in css
+    assert ".page-content[data-page=\"dashboard\"] .strategy-grid" in css
+    assert ".page-content[data-page=\"dashboard\"] .chart-indicator-menu[open] .chart-indicator-settings" in css
+    assert "position: fixed;" in css and "inset-inline-start: 12px;" in css and "inset-inline-end: 12px;" in css
+    assert "20261222-mobile-dashboard-fix1" in dashboard
+    assert "20261222-mobile-dashboard-fix1" in analysis
