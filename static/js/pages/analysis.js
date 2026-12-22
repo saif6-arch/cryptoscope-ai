@@ -659,7 +659,7 @@ async function analyzeMarket() {
     const query = new URLSearchParams({ symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value, strategy: byId("strategy").value, limit: "500" });
     const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
     localStorage.setItem("cryptoscope-last-analysis-context", JSON.stringify({symbol, interval:byId("interval").value, market:byId("market").value, exchange:byId("exchange").value}));
-    renderStrategyAnalysis(data.strategy_analysis);
+    renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+byId("market").value+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
     renderTradePlan(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
       const regime = data.market_regime;
