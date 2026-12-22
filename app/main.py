@@ -1,6 +1,7 @@
 """FastAPI application and HTTP endpoints for CryptoScope AI."""
 
 import asyncio
+import math
 import email.utils
 import html
 import json

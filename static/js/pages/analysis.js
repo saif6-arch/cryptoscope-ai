@@ -1162,6 +1162,14 @@ function syncScannerLanguage() {
     button.textContent = ar ? (button.dataset.view === "table" ? "جدول" : "بطاقات") : (button.dataset.view === "table" ? "Table" : "Cards");
   });
   const exchange = (byId("scanner-exchange")?.value || "okx").toUpperCase();
+  const marketSelect = byId("scanner-market");
+  if (marketSelect) { marketSelect.options[0].textContent = ar ? "فوري" : "Spot"; marketSelect.options[1].textContent = ar ? "عقود دائمة" : "Perpetual futures"; }
+  const limitSelect = byId("scanner-limit");
+  if (limitSelect) Array.from(limitSelect.options).forEach(option => { option.textContent = ar ? option.value + " زوجًا" : option.value + " pairs"; });
+  const headers = ar
+    ? ["الزوج","السوق","الإطار","الاتجاه","السعر","تغير 24س","الحجم 24س","التمويل","التوافق","البعد عن EMA20","البعد عن الدعم","RSI","الجودة","الأدلة الفنية"]
+    : ["PAIR","MARKET","TIMEFRAME","DIRECTION","PRICE","24H CHANGE","24H VOLUME","FUNDING","ALIGNMENT","EMA20 DIST.","SUPPORT DIST.","RSI","QUALITY","TECHNICAL EVIDENCE"];
+  document.querySelectorAll(".scanner-table thead th").forEach((node,index) => { if (headers[index]) node.textContent = headers[index]; });
   set("scanner-source", ar
     ? "المصدر: " + exchange + " · أزواج USDT مباشرة · شموع مكتملة · التمويل للعقود الدائمة فقط."
     : "Source: " + exchange + " live USDT markets · completed candles · funding for Perpetual only.");
