@@ -381,8 +381,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "20261222-indicator-dismiss1" in dashboard
-    assert "20261222-indicator-dismiss1" in dashboard
+    assert "/static/style.css?v=20261222-stochastic-fallback1" in dashboard
+    assert "/static/app.js?v=20261222-stochastic-fallback1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
