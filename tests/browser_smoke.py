@@ -396,6 +396,24 @@ def main() -> None:
                     f"Wrong module set for {slug}: missing={sorted(expected-actual)} extra={sorted(actual-expected)}"
                 )
         context.close()
+        # Android desktop-site mode: wide CSS viewport, but touch input remains coarse.
+        touch_context = browser.new_context(
+            viewport={"width": 980, "height": 900},
+            device_scale_factor=1,
+            has_touch=True,
+        )
+        touch_page = touch_context.new_page()
+        touch_page.route("https://cryptoscope.test/static/**", serve_static)
+        touch_page.route("https://cryptoscope.test/api/**", lambda route: route.abort())
+        touch_page.set_content(build_document("dashboard"), wait_until="domcontentloaded", timeout=30000)
+        touch_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+        touch_page.locator(".chart-indicator-menu summary").click()
+        touch_bounds = touch_page.locator(".chart-indicator-settings").evaluate(
+            "node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width,viewport:innerWidth,pointer:matchMedia('(pointer: coarse)').matches}; }"
+        )
+        if not touch_bounds["pointer"] or touch_bounds["left"] < 11 or touch_bounds["right"] > 969 or touch_bounds["width"] > 440:
+            raise AssertionError(f"Touch desktop-mode indicator drawer is not compact and centered: {touch_bounds}")
+        touch_context.close()
         browser.close()
 
     api_failure_summary = {}
