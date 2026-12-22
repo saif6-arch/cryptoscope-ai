@@ -1105,9 +1105,189 @@ async function analyzeMarket() {
   }
 }
 
-async function refreshScanner(){const button=byId("scan"),status=byId("scanner-status"),body=byId("scanner");if(!button||!status||!body)return;setLoading(button,true,"Refreshing…");status.classList.remove("is-error");status.textContent=currentLanguage==="ar"?"جارٍ جلب الأسعار والشموع الحقيقية من المنصة…":"Loading live venue tickers and candles…";try{const market=byId("scanner-market")?.value||"spot",exchange=byId("scanner-exchange")?.value||"okx",interval=byId("scanner-interval")?.value||"1h",q=new URLSearchParams({interval,market,limit:"10",min_volume:"1000000",exchange}),data=await fetchJson(apiUrl(`/api/opportunity-radar?${q}`)),items=Array.isArray(data.items)?data.items:[];body.replaceChildren();const ar=currentLanguage==="ar",cell=(row,v,c="")=>{const td=document.createElement("td");td.textContent=v==null?"—":String(v);if(c)td.className=c;row.append(td);};items.forEach(item=>{const row=document.createElement("tr");cell(row,item.symbol);cell(row,market==="spot"?(ar?"فوري":"Spot"):(ar?"عقود دائمة":"Perpetual"));cell(row,interval);const d=item.strategy_direction||item.technical_bias||"Neutral";cell(row,ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[d]||d):d,d==="Bullish"?"bullish":d==="Bearish"?"bearish":"");cell(row,format(item.price),"radar-price");const ch=Number(item.change24h);cell(row,Number.isFinite(ch)?`${ch>0?"+":""}${ch.toFixed(2)}%`:"—",`radar-change ${ch>0?"positive":ch<0?"negative":""}`);const vol=Number(item.quote_volume_24h);cell(row,Number.isFinite(vol)?new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(vol):"—");cell(row,item.funding_rate==null?"—":`${(Number(item.funding_rate)*100).toFixed(4)}%`);const al=Number(item.directional_alignment_percent);cell(row,Number.isFinite(al)?`${Math.round(al)}%`:"—");cell(row,radarEvidenceText(item.evidence_summary||"—"),"radar-evidence");body.append(row);});if(!items.length){const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.textContent=ar?"لم تُرجع المنصة أزواجًا قابلة للتحليل.":"The venue returned no analyzable markets.";row.append(td);body.append(row);}status.textContent=ar?`تم تحليل ${data.successful??items.length} زوجًا · ${exchange.toUpperCase()} · ${market==="spot"?"فوري":"عقود دائمة"} · ${data.failed??0} تعذر تحليلها · مصدر عام مباشر.`:`${data.successful??items.length} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${data.failed??0} failed · Live public venue data.`;}catch(error){console.warn("Market scanner request failed:",error);status.classList.add("is-error");status.textContent=currentLanguage==="ar"?"تعذر إكمال الفحص: انتهت مهلة الطلب أو لم يستجب مصدر البيانات. اضغط تحديث الماسح للمحاولة مجددًا.":"Live scanner data could not be loaded; request timed out or venue did not respond. Refresh to retry.";}finally{setLoading(button,false,"Refresh scanner");}}
-byId("scan")?.addEventListener("click",refreshScanner);["scanner-market","scanner-exchange","scanner-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshScanner));
-if(byId("scanner")) refreshScanner();
+
+let scannerItems = [];
+let scannerRequestSequence = 0;
+let scannerFilter = "all";
+let scannerSortKey = "quality_score";
+let scannerSortDirection = "desc";
+let scannerView = "table";
+
+function scannerDirection(item) { return item.strategy_direction || item.technical_bias || "Neutral"; }
+function scannerFilteredItems() {
+  const query = (byId("scanner-search")?.value || "").trim().toUpperCase();
+  return scannerItems.filter(item => {
+    if (query && !String(item.symbol || "").toUpperCase().includes(query)) return false;
+    if (scannerFilter === "volume_breakout" && item.volume_breakout !== true) return false;
+    if (scannerFilter === "rsi_extreme" && !["overbought", "oversold"].includes(item.rsi_state)) return false;
+    if (scannerFilter === "strong_bullish" && !(scannerDirection(item) === "Bullish" && Number(item.quality_score) >= 65)) return false;
+    return true;
+  }).sort((a,b) => {
+    const av = scannerSortKey === "direction" ? scannerDirection(a) : scannerSortKey === "rsi14" ? a.evidence_indicators?.rsi14 : a[scannerSortKey];
+    const bv = scannerSortKey === "direction" ? scannerDirection(b) : scannerSortKey === "rsi14" ? b.evidence_indicators?.rsi14 : b[scannerSortKey];
+    const an = Number(av), bn = Number(bv);
+    const cmp = Number.isFinite(an) && Number.isFinite(bn) ? an - bn : String(av ?? "").localeCompare(String(bv ?? ""));
+    return cmp * (scannerSortDirection === "asc" ? 1 : -1);
+  });
+}
+function scannerLabel(value) {
+  if (currentLanguage !== "ar") return value;
+  return ({
+    "Spot":"فوري", "Perpetual":"عقود دائمة", "Bullish":"صاعد", "Bearish":"هابط", "Neutral":"محايد",
+    "overbought":"تشبع شرائي", "oversold":"تشبع بيعي", "neutral":"طبيعي", "unavailable":"غير متاح",
+    "N/A · Spot":"غير منطبق · فوري"
+  })[value] || value;
+}
+function scannerOpenPair(symbol) {
+  if (!symbol) return;
+  window.location.assign("/analysis?symbol=" + encodeURIComponent(symbol) + "&exchange=" +
+    encodeURIComponent(byId("scanner-exchange")?.value || "okx") + "&market=" +
+    encodeURIComponent(byId("scanner-market")?.value || "spot"));
+}
+function syncScannerLanguage() {
+  const ar = currentLanguage === "ar";
+  const set = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
+  set("scanner-market-label", ar ? "نوع السوق" : "MARKET");
+  set("scanner-exchange-label", ar ? "المنصة" : "EXCHANGE");
+  set("scanner-interval-label", ar ? "الإطار الزمني" : "TIMEFRAME");
+  set("scanner-limit-label", ar ? "عدد الأزواج" : "PAIRS TO SCAN");
+  set("scanner-search-label", ar ? "ابحث بالرمز" : "SEARCH SYMBOL");
+  const search = byId("scanner-search");
+  if (search) search.placeholder = ar ? "BTC أو ETH أو SOL…" : "BTC, ETH, SOL…";
+  const filterLabels = ar
+    ? {all:"الكل",volume_breakout:"اختراق بحجم",rsi_extreme:"تشبع RSI",strong_bullish:"صاعد قوي"}
+    : {all:"All",volume_breakout:"Volume breakout",rsi_extreme:"RSI extreme",strong_bullish:"Strong bullish"};
+  document.querySelectorAll(".scanner-filter").forEach(button => { button.textContent = filterLabels[button.dataset.filter] || button.dataset.filter; });
+  document.querySelectorAll(".scanner-view").forEach(button => {
+    button.textContent = ar ? (button.dataset.view === "table" ? "جدول" : "بطاقات") : (button.dataset.view === "table" ? "Table" : "Cards");
+  });
+  const exchange = (byId("scanner-exchange")?.value || "okx").toUpperCase();
+  set("scanner-source", ar
+    ? "المصدر: " + exchange + " · أزواج USDT مباشرة · شموع مكتملة · التمويل للعقود الدائمة فقط."
+    : "Source: " + exchange + " live USDT markets · completed candles · funding for Perpetual only.");
+}
+function scannerMakeCell(row, label, value, className) {
+  const td = document.createElement("td");
+  td.dataset.label = label;
+  td.textContent = value == null || value === "" ? "—" : String(value);
+  if (className) td.className = className;
+  row.append(td);
+}
+function renderScannerResults() {
+  const body = byId("scanner"), cards = byId("scanner-cards");
+  if (!body || !cards) return;
+  const ar = currentLanguage === "ar";
+  const market = byId("scanner-market")?.value || "spot";
+  const interval = byId("scanner-interval")?.value || "4h";
+  const items = scannerFilteredItems();
+  body.replaceChildren(); cards.replaceChildren();
+  const labels = ar
+    ? ["الزوج","السوق","الإطار","الاتجاه","السعر","تغير 24س","الحجم 24س","التمويل","التوافق","البعد عن EMA20","البعد عن الدعم","RSI","الجودة","الأدلة الفنية"]
+    : ["Pair","Market","Timeframe","Direction","Price","24h change","24h volume","Funding","Alignment","EMA20 distance","Support distance","RSI","Quality","Technical evidence"];
+  if (!items.length) {
+    const row = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 14; td.className = "muted";
+    td.textContent = ar ? "لا توجد نتائج مطابقة للفلاتر الحالية." : "No markets match the current filters.";
+    row.append(td); body.append(row);
+  }
+  items.forEach(item => {
+    const direction = scannerDirection(item), directionText = scannerLabel(direction);
+    const funding = market === "spot" ? scannerLabel("N/A · Spot")
+      : item.funding_rate == null ? "—" : (Number(item.funding_rate) * 100).toFixed(4) + "%";
+    const change = Number(item.change24h);
+    const changeText = Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+    const volume = Number(item.quote_volume_24h);
+    const volumeText = Number.isFinite(volume) ? new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(volume) : "—";
+    const rsiValue = item.evidence_indicators?.rsi14;
+    const rsiText = rsiValue == null ? "—" : Number(rsiValue).toFixed(1) + " · " + scannerLabel(item.rsi_state || "unavailable");
+    const quality = item.quality_score == null ? "—" : Math.round(Number(item.quality_score)) + "/100";
+    const values = [
+      item.symbol, scannerLabel(market === "spot" ? "Spot" : "Perpetual"), interval, directionText,
+      format(item.price), changeText, volumeText, funding,
+      item.directional_alignment_percent == null ? "—" : Math.round(Number(item.directional_alignment_percent)) + "%",
+      item.ema20_distance_pct == null ? "—" : Number(item.ema20_distance_pct).toFixed(2) + "%",
+      item.support_distance_pct == null ? "—" : Number(item.support_distance_pct).toFixed(2) + "%",
+      rsiText, quality, radarEvidenceText(item.evidence_summary || "—")
+    ];
+    const row = document.createElement("tr"); row.className = "scanner-row"; row.dataset.symbol = item.symbol;
+    values.forEach((value,index) => scannerMakeCell(row, labels[index], value,
+      index === 3 ? (direction === "Bullish" ? "bullish" : direction === "Bearish" ? "bearish" : "") :
+      index === 5 ? (change > 0 ? "positive" : change < 0 ? "negative" : "") :
+      index === 12 ? "scanner-quality" : index === 13 ? "radar-evidence" : ""));
+    const pairCell = row.firstElementChild; pairCell.replaceChildren();
+    const pairButton = document.createElement("button");
+    pairButton.type = "button"; pairButton.className = "scanner-pair-link"; pairButton.textContent = item.symbol;
+    pairButton.addEventListener("click", () => scannerOpenPair(item.symbol)); pairCell.append(pairButton);
+    row.addEventListener("dblclick", () => scannerOpenPair(item.symbol)); body.append(row);
+
+    const card = document.createElement("button");
+    card.type = "button"; card.className = "scanner-card"; card.addEventListener("click", () => scannerOpenPair(item.symbol));
+    const head = document.createElement("span"); head.className = "scanner-card-head";
+    const pair = document.createElement("strong"); pair.textContent = item.symbol;
+    const score = document.createElement("b"); score.textContent = quality; head.append(pair, score);
+    const sub = document.createElement("span"); sub.className = "scanner-card-sub";
+    sub.textContent = directionText + " · " + format(item.price) + " · " + changeText;
+    const metrics = document.createElement("span"); metrics.className = "scanner-card-metrics";
+    metrics.textContent = "EMA20: " + values[9] + " · " + (ar ? "الدعم" : "Support") + ": " + values[10] + " · RSI: " + rsiText + " · " + (ar ? "التمويل" : "Funding") + ": " + funding;
+    const evidence = document.createElement("span"); evidence.className = "scanner-card-evidence";
+    evidence.textContent = radarEvidenceText(item.evidence_summary || "—");
+    card.append(head, sub, metrics, evidence); cards.append(card);
+  });
+  byId("scanner-table-view").hidden = scannerView !== "table";
+  cards.hidden = scannerView !== "cards";
+  document.querySelectorAll(".scanner-filter").forEach(button => button.classList.toggle("is-active", button.dataset.filter === scannerFilter));
+  document.querySelectorAll(".scanner-view").forEach(button => {
+    const active = button.dataset.view === scannerView;
+    button.classList.toggle("is-active", active); button.setAttribute("aria-pressed", String(active));
+  });
+}
+async function refreshScanner() {
+  const button = byId("scan"), status = byId("scanner-status");
+  if (!button || !status || !byId("scanner")) return;
+  const requestId = ++scannerRequestSequence;
+  const market = byId("scanner-market")?.value || "spot";
+  const exchange = byId("scanner-exchange")?.value || "okx";
+  const interval = byId("scanner-interval")?.value || "4h";
+  const limit = byId("scanner-limit")?.value || "10";
+  setLoading(button, true, "Refreshing…");
+  status.classList.remove("is-error"); status.dataset.loaded = "false";
+  status.textContent = currentLanguage === "ar" ? "جارٍ فحص الأزواج الأعلى سيولة من بيانات المنصة…" : "Scanning the highest-liquidity venue pairs…";
+  try {
+    const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
+    const data = await fetchJson(apiUrl("/api/opportunity-radar?" + q));
+    if (requestId !== scannerRequestSequence) return;
+    scannerItems = Array.isArray(data.items) ? data.items.filter(item => item.status !== "failed") : [];
+    status.dataset.loaded = "true";
+    syncScannerLanguage(); renderScannerResults();
+    const failed = Number(data.failed || 0);
+    status.textContent = currentLanguage === "ar"
+      ? "تم تحليل " + (data.successful ?? scannerItems.length) + " من " + (data.requested ?? limit) + " زوجًا · " + exchange.toUpperCase() + " · " + (market === "spot" ? "فوري" : "عقود دائمة") + " · تعذر تحليل " + failed + "."
+      : (data.successful ?? scannerItems.length) + " of " + (data.requested ?? limit) + " pairs analyzed · " + exchange.toUpperCase() + " · " + market + " · " + failed + " failed.";
+  } catch (error) {
+    if (requestId !== scannerRequestSequence) return;
+    console.warn("Market scanner request failed:", error);
+    status.classList.add("is-error");
+    status.textContent = currentLanguage === "ar"
+      ? "تعذر إكمال الفحص: تحقق من اتصال المنصة ثم أعد المحاولة."
+      : "Live scanner data could not be loaded. Check the venue connection and retry.";
+  } finally {
+    if (requestId === scannerRequestSequence) setLoading(button, false, "Refresh scanner");
+  }
+}
+byId("scan")?.addEventListener("click", refreshScanner);
+["scanner-market","scanner-exchange","scanner-interval","scanner-limit"].forEach(id => byId(id)?.addEventListener("change", refreshScanner));
+byId("scanner-search")?.addEventListener("input", renderScannerResults);
+document.querySelectorAll(".scanner-filter").forEach(button => button.addEventListener("click", () => { scannerFilter = button.dataset.filter || "all"; renderScannerResults(); }));
+document.querySelectorAll(".scanner-view").forEach(button => button.addEventListener("click", () => { scannerView = button.dataset.view || "table"; renderScannerResults(); }));
+document.querySelectorAll(".scanner-table thead th[data-sort]").forEach(header => header.addEventListener("click", () => {
+  const key = header.dataset.sort;
+  if (scannerSortKey === key) scannerSortDirection = scannerSortDirection === "desc" ? "asc" : "desc";
+  else { scannerSortKey = key; scannerSortDirection = key === "symbol" ? "asc" : "desc"; }
+  renderScannerResults();
+}));
+document.addEventListener("cryptoscope:language-changed", () => { syncScannerLanguage(); renderScannerResults(); });
+if (byId("scanner")) { syncScannerLanguage(); refreshScanner(); }
+
 async function runMultiTimeframeCheck() {
   const button = byId("mtf-refresh");
   const root = byId("mtf-results");
