@@ -578,8 +578,8 @@ if (byId("six-assets-grid")) {
 function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",active_signal:"إشارة نشطة",watchlist_candidate:"إشارة مرشحة / مراقبة",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const set = (id,value) => {
     const node=byId(id); if(!node) return;
     const missing = value == null || value === "" || value === "—" || value === "-";
@@ -608,6 +608,7 @@ function renderTradePlan(plan) {
   set("plan-entry",plan.entry == null ? "—" : `${format(plan.entry_low)} – ${format(plan.entry_high)}`);
   set("plan-stop",format(plan.stop_loss)); set("plan-target-1",format(plan.take_profit_1)); set("plan-target-2",format(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+   set("plan-confidence",plan.confidence == null ? "—" : `${plan.confidence}/100`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
   if (conditions) {
