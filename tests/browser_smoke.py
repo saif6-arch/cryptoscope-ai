@@ -171,6 +171,26 @@ def main() -> None:
                     "() => !!document.querySelector('#chart canvas') || /Chart could not load/i.test(document.querySelector('#chart-state')?.textContent || '')",
                     timeout=15000,
                 )
+            if slug in ("dashboard", "analysis"):
+                menu = page.locator(".chart-indicator-menu")
+                summary = menu.locator("summary")
+                summary.click()
+                if not menu.evaluate("(node) => node.open"):
+                    raise AssertionError(f"Indicator menu did not open: {slug}")
+                page.locator("#ema20-toggle").click()
+                if not menu.evaluate("(node) => node.open"):
+                    raise AssertionError(f"Changing an indicator unexpectedly closed the menu: {slug}")
+                menu.locator("[data-indicator-menu-close]").click()
+                if menu.evaluate("(node) => node.open"):
+                    raise AssertionError(f"Indicator cancel control did not close the menu: {slug}")
+                summary.click()
+                page.keyboard.press("Escape")
+                if menu.evaluate("(node) => node.open"):
+                    raise AssertionError(f"Escape did not close the indicator menu: {slug}")
+                summary.click()
+                page.locator("#market-pulse").click(position={"x": 8, "y": 8})
+                if menu.evaluate("(node) => node.open"):
+                    raise AssertionError(f"Clicking outside did not close the indicator menu: {slug}")
             if slug == "scanner":
                 page.wait_for_function(
                     "document.querySelector('#scanner-status')?.classList.contains('is-error')",
