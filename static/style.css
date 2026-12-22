@@ -1272,7 +1272,7 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 }
 .page-content[data-page="analysis"] .indicator-setting-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 1fr;
   align-items: stretch;
   gap: 7px;
   width: 100%;
