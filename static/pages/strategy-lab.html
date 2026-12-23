@@ -73,7 +73,7 @@
           <span class="user-mode">PRO WORKSPACE</span>
         </div>
       </header>
-<section class="market-toolbar panel strategy-market-toolbar" aria-label="Backtest market settings">
+<section hidden class="market-toolbar panel" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
@@ -148,7 +148,7 @@
         </div>
         <article class="panel section-panel">
           <p class="muted section-description" id="backtest-description">Test a transparent EMA crossover against completed Spot candles from the selected exchange. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.</p>
-          <div class="market-toolbar backtest-toolbar"><label class="field"><span id="backtest-strategy-label">STRATEGY MODEL</span><select id="backtest-strategy"><option value="ema_crossover">EMA Crossover</option><option value="rsi_reversal">RSI Overbought / Oversold</option><option value="macd_ema200">MACD + EMA200</option></select></label>
+          <div class="market-toolbar backtest-toolbar"><label class="field"><span id="backtest-symbol-label">TRADING PAIR</span><input id="backtest-symbol" type="text" value="BTCUSDT" maxlength="20" spellcheck="false"></label><label class="field"><span id="backtest-interval-label">TIMEFRAME</span><select id="backtest-interval"><option value="15m">15m</option><option value="1h" selected>1h</option><option value="4h">4h</option><option value="1d">1d</option><option value="1w">1w</option></select></label><label class="field"><span id="backtest-market-label">MARKET TYPE</span><select id="backtest-market"><option value="spot">Spot</option><option value="futures">Futures</option></select></label><label class="field"><span id="backtest-exchange-label">EXCHANGE</span><select id="backtest-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx">OKX</option></select></label><label class="field"><span id="backtest-strategy-label">STRATEGY MODEL</span><select id="backtest-strategy"><option value="ema_crossover">EMA Crossover</option><option value="rsi_reversal">RSI Overbought / Oversold</option><option value="macd_ema200">MACD + EMA200</option></select></label>
             <label class="field"><span id="backtest-capital-label">INITIAL CAPITAL (USDT)</span><input id="backtest-capital" type="number" min="1" max="1000000" step="100" value="1000"></label>
             <label class="field"><span id="backtest-fast-label">FAST EMA</span><input id="backtest-fast" type="number" min="2" max="200" value="20"></label>
             <label class="field"><span id="backtest-slow-label">SLOW EMA</span><input id="backtest-slow" type="number" min="3" max="500" value="50"></label>
