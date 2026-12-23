@@ -978,7 +978,7 @@ async def opportunity_radar(
                 indicators = calculate(frame)
                 technical = analyze(indicators, frame, symbol, interval, market)
                 technical["exchange"] = exchange
-        technical["market"] = market
+                technical["market"] = market
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
                 strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
                 profiles = list(strategy_analysis["strategies"].values())
