@@ -45,6 +45,8 @@ async function loadMarketBreadth() {
   }
 }
 
+let lastDerivativesUpdatedAt = null;
+let lastOrderBookUpdatedAt = null;
 const orderBookImbalanceHistory = new Map();
 const orderBookLastValid = new Map();
 const ORDER_BOOK_SMOOTHING_SNAPSHOTS = 5;
@@ -77,11 +79,14 @@ async function loadDerivativesAndBook() {
     byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
       : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
-    derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"}`;
+    lastDerivativesUpdatedAt = Date.now();
+    const derivativesTime = new Date(lastDerivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"} · ${ar ? "آخر تحديث" : "Last update"} ${derivativesTime}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Derivatives feed unavailable:", error);
-    derivativesStatus.textContent = ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.";
+    const derivativesTime = lastDerivativesUpdatedAt ? new Date(lastDerivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
+    derivativesStatus.textContent = derivativesTime ? (ar ? `تعذر التحديث؛ آخر قراءة محفوظة ${derivativesTime}` : `Refresh failed; retaining last snapshot from ${derivativesTime}`) : (ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.");
     // Preserve the last displayed values during a temporary feed failure.
   }
 
@@ -107,11 +112,14 @@ async function loadDerivativesAndBook() {
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
     orderBookLastValid.set(bookKey, imbalance);
-    bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "متوسط آخر 5 لقطات" : "5-snapshot moving average"}`;
+    lastOrderBookUpdatedAt = Date.now();
+    const bookTime = new Date(lastOrderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "متوسط آخر 5 لقطات" : "5-snapshot moving average"} · ${ar ? "آخر تحديث" : "Last update"} ${bookTime}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Order-book feed unavailable:", error);
-    bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
+    const bookTime = lastOrderBookUpdatedAt ? new Date(lastOrderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
+    bookStatus.textContent = bookTime ? (ar ? `تعذر التحديث؛ آخر قراءة محفوظة ${bookTime}` : `Refresh failed; retaining last snapshot from ${bookTime}`) : (ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.");
     // Keep the last valid order-book snapshot visible during temporary feed failures.
   }
 }
