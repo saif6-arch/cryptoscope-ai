@@ -55,7 +55,7 @@ function syncPortfolioPairOptions(options = []) {
   }
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "اختر عملة متاحة للمحفظة…";
+  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "Choose an available coin…";
   select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
     const option = document.createElement("option");
     option.value = symbol;
@@ -272,9 +272,10 @@ async function refreshPortfolioPrices() {
     portfolioPrices = { ...portfolioPrices, ...refreshedPrices };
     renderPortfolio();
     const ar = currentLanguage === "ar";
+    const updatedAt = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     setPortfolioStatus(ar
-      ? `تم تحديث أسعار ${Object.keys(portfolioPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()}.`
-      : `Updated prices for ${Object.keys(portfolioPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()}.`);
+      ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث ${updatedAt} · التحديث كل 30 ثانية.`
+      : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update ${updatedAt} · 30s refresh.`);
   } catch (error) {
     setPortfolioStatus(currentLanguage === "ar" ? "تعذر تحديث الأسعار الآن. بيانات الشراء محفوظة." : `Prices could not be refreshed. Your entries are saved. ${error.message}`, true);
     renderPortfolio();
