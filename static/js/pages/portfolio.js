@@ -23,7 +23,9 @@ window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   ).slice(0, 20);
   // An empty account snapshot must not erase a locally added virtual holding.
   if (!cloudHoldings.length && portfolioHoldings.length) return;
-  portfolioHoldings = cloudHoldings;
+  const merged = new Map(cloudHoldings.map(item => [item.symbol, item]));
+  portfolioHoldings.forEach(item => merged.set(item.symbol, item));
+  portfolioHoldings = [...merged.values()].slice(0, 20);
   savePortfolio();
   renderPortfolio();
   refreshPortfolioPrices();
