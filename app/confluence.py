@@ -57,8 +57,8 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
     bear_weight = sum(weight for side, weight in weighted if side == "Bearish")
     bull = bull_weight / total_weight if total_weight else 0.0
     bear = bear_weight / total_weight if total_weight else 0.0
-    alignment = round(max(bull, bear) * 100) if total_weight else None
-    overall = "Bullish" if bull >= 0.65 else "Bearish" if bear >= 0.65 else "Mixed / Neutral"
+    alignment = round(max(bull, bear) * 100) if len(weighted) >= 2 and total_weight else None
+    overall = "Bullish" if len(weighted) >= 2 and bull >= 0.65 else "Bearish" if len(weighted) >= 2 and bear >= 0.65 else "Mixed / Neutral"
     if direction in {"Bullish", "Bearish"} and any(side in {"Bullish", "Bearish"} and side != direction for side, _ in weighted):
         conflicts.append("Available directional modules disagree.")
     risk = technical.get("risk", "Unknown")
