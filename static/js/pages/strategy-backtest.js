@@ -1,116 +1,162 @@
+let latestBacktestResult = null;
+let savedBacktestRuns = [];
+let equityChartInstance = null;
+let drawdownChartInstance = null;
+let backtestResizeObserver = null;
+
 function backtestDate(value) {
   const date = new Date(Number(value));
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : "—";
 }
-
+function backtestNumber(value, digits=2) {
+  const n=Number(value);
+  return Number.isFinite(n) ? new Intl.NumberFormat("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits,useGrouping:true}).format(n) : "—";
+}
+function backtestMetricCard(label,value,fullValue) {
+  const card=document.createElement("article"); card.className="panel metric-card backtest-kpi";
+  const caption=document.createElement("p"); caption.className="eyebrow"; caption.textContent=label;
+  const strong=document.createElement("h3"); strong.textContent=value; strong.dir="ltr"; strong.style.unicodeBidi="isolate";
+  if(fullValue!==undefined && fullValue!==null) strong.title=String(fullValue);
+  card.append(caption,strong); return card;
+}
 function renderBacktestResult(data) {
-  const root = byId("backtest-metrics");
-  root.replaceChildren();
-  const ar = currentLanguage === "ar";
-  const metrics = [
-    [ar ? "العائد الصافي" : "NET RETURN", `${Number(data.net_return_percent).toFixed(2)}%`],
-    [ar ? "قيمة النهاية" : "FINAL EQUITY", `${format(data.final_equity)}`],
-    [ar ? "أقصى تراجع" : "MAX DRAWDOWN", `${Number(data.max_drawdown_percent).toFixed(2)}%`],
-    [ar ? "نسبة الصفقات الرابحة" : "WIN RATE", data.win_rate_percent == null ? "—" : `${Number(data.win_rate_percent).toFixed(1)}%`],
-    [ar ? "عدد الصفقات" : "TRADE COUNT", String(data.trade_count)],
-    [ar ? "الاحتفاظ بالعملة" : "BUY & HOLD", `${Number(data.buy_and_hold_return_percent).toFixed(2)}%`],
-    [ar ? "متوسط العائد لكل صفقة" : "EXPECTANCY / TRADE", data.expectancy_per_trade == null ? "—" : `${format(data.expectancy_per_trade)} USDT`],
-    [ar ? "معامل الربحية" : "PROFIT FACTOR", data.profit_factor == null ? "—" : String(data.profit_factor)],
-    [ar ? "متوسط مدة الصفقة" : "AVG HOLDING TIME", data.average_holding_hours == null ? "—" : `${Number(data.average_holding_hours).toFixed(1)} h`],
-    [ar ? "نسبة وقت التعرض للسوق" : "MARKET EXPOSURE", data.market_exposure_percent == null ? "—" : `${Number(data.market_exposure_percent).toFixed(1)}%`],
-    [ar ? "التفوق على الاحتفاظ" : "VS BUY & HOLD", `${Number(data.benchmark_outperformance_percent) >= 0 ? "+" : ""}${Number(data.benchmark_outperformance_percent).toFixed(2)} pp`],
-    [ar ? "أقصى سلسلة خسائر" : "MAX LOSING STREAK", String(data.max_consecutive_losses)]
-  ];
-  metrics.forEach(([label, value]) => {
-    const card = document.createElement("article");
-    card.className = "panel metric-card";
-    const caption = document.createElement("p");
-    caption.className = "eyebrow";
-    caption.textContent = label;
-    const strong = document.createElement("h3");
-    strong.textContent = value;
-    card.append(caption, strong);
-    root.append(card);
-  });
-  const tbody = byId("backtest-trades");
-  tbody.replaceChildren();
-  (data.trades || []).slice().reverse().forEach(trade => {
-    const row = document.createElement("tr");
-    const values = [
-      backtestDate(trade.entry_time), backtestDate(trade.exit_time),
-      format(trade.entry_price), format(trade.exit_price),
-      `${Number(trade.net_pnl) >= 0 ? "+" : ""}${format(trade.net_pnl)} USDT`,
-      trade.exit_reason === "end_of_test" ? (ar ? "نهاية الاختبار" : "End of test") : (ar ? "تقاطع عكسي" : "Opposite EMA cross")
-    ];
-    values.forEach(value => {
-      const cell = document.createElement("td");
-      cell.textContent = value;
+  latestBacktestResult=data;
+  const ar=currentLanguage==="ar";
+  const primary=byId("backtest-primary-metrics"), secondary=byId("backtest-secondary-metrics");
+  primary.replaceChildren(); secondary.replaceChildren();
+  const pf=data.profit_factor==="infinite"?(ar?"∞ لا نهائي":"∞ Infinite"):data.profit_factor==null?"—":backtestNumber(data.profit_factor,2);
+  const ret=Number(data.net_return_percent);
+  [
+    [ar?"العائد الصافي":"NET RETURN",backtestNumber(ret)+"%",data.net_return_percent],
+    [ar?"معامل الربحية":"PROFIT FACTOR",pf,data.profit_factor],
+    [ar?"أقصى تراجع":"MAX DRAWDOWN",backtestNumber(data.max_drawdown_percent)+"%",data.max_drawdown_percent],
+    [ar?"معدل الفوز":"WIN RATE",data.win_rate_percent==null?"—":backtestNumber(data.win_rate_percent)+"%",data.win_rate_percent]
+  ].forEach(v=>primary.append(backtestMetricCard(...v)));
+  [
+    [ar?"متوسط الصفقة الرابحة":"AVG WIN",data.average_win==null?"—":backtestNumber(data.average_win)+" USDT",data.average_win],
+    [ar?"متوسط الصفقة الخاسرة":"AVG LOSS",data.average_loss==null?"—":backtestNumber(data.average_loss)+" USDT",data.average_loss],
+    [ar?"متوسط مدة الصفقة":"AVG HOLD",data.average_holding_hours==null?"—":backtestNumber(data.average_holding_hours,1)+" h",data.average_holding_hours],
+    [ar?"Sharpe تقريبي":"APPROX. SHARPE",data.sharpe_ratio_approx==null?"—":backtestNumber(data.sharpe_ratio_approx,2),data.sharpe_ratio_approx],
+    [ar?"أطول سلسلة مكاسب":"MAX WIN STREAK",String(data.max_consecutive_wins??0),data.max_consecutive_wins],
+    [ar?"أطول سلسلة خسائر":"MAX LOSS STREAK",String(data.max_consecutive_losses??0),data.max_consecutive_losses],
+    [ar?"قيمة المحفظة النهائية":"FINAL EQUITY",backtestNumber(data.final_equity)+" USDT",data.final_equity],
+    [ar?"مقارنة بالاحتفاظ":"VS BUY & HOLD",(Number(data.benchmark_outperformance_percent)>=0?"+":"")+backtestNumber(data.benchmark_outperformance_percent)+" pp",data.benchmark_outperformance_percent]
+  ].forEach(v=>secondary.append(backtestMetricCard(...v)));
+  const tbody=byId("backtest-trades"); tbody.replaceChildren();
+  (data.trades||[]).slice().reverse().forEach(trade=>{
+    const row=document.createElement("tr");
+    const vals=[backtestDate(trade.entry_time),backtestDate(trade.exit_time),trade.entry_price,trade.exit_price,trade.net_pnl];
+    vals.forEach((v,i)=>{
+      const cell=document.createElement("td");
+      if(i>=2){cell.dir="ltr";cell.style.unicodeBidi="isolate";cell.title=String(v);cell.textContent=i===4?((Number(v)>0?"+":"")+backtestNumber(v)+" USDT"):backtestNumber(v,Number(v)<1?6:2);}
+      else cell.textContent=v;
       row.append(cell);
     });
+    const reason=document.createElement("td"); reason.textContent=ar?({stop_loss:"وقف الخسارة",take_profit:"جني الأرباح",end_of_test:"نهاية الاختبار",signal_reversal:"انعكاس الإشارة"}[trade.exit_reason]||trade.exit_reason):trade.exit_reason.replaceAll("_"," "); row.append(reason);
     tbody.append(row);
   });
-  byId("backtest-trades-wrap").hidden = !data.trades?.length;
-  const status = ar
-    ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة من ${data.exchange || "المصدر المحدد"} Spot · ${data.symbol} · ${data.interval}. جميع النتائج تاريخية وليست توقعًا.`
-    : `Completed on ${data.candle_count} completed ${data.exchange || "selected"} Spot candles · ${data.symbol} · ${data.interval}. Historical results only; not a forecast.`;
-  byId("backtest-status").textContent = status;
+  byId("backtest-trades-wrap").hidden=!(data.trades||[]).length;
+  byId("backtest-export").disabled=!(data.trades||[]).length;
+  byId("backtest-save-compare").disabled=false;
+  byId("backtest-status").textContent=ar
+    ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market==="futures"?"عقود":"Spot"}.`
+    : `Completed on ${data.candle_count} completed candles · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market}.`;
+  renderBacktestCharts(data);
 }
-
+function chartPoints(values,key) {
+  return (values||[]).filter(p=>Number.isFinite(Number(p[key]))).map(p=>({time:Math.floor(Number(p.time)/1000),value:Number(p[key])}));
+}
+function renderBacktestCharts(data) {
+  const eq=byId("backtest-equity-chart"), dd=byId("backtest-drawdown-chart");
+  const equity=chartPoints(data.equity_curve,"equity"), benchmark=chartPoints(data.equity_curve,"buy_and_hold_equity"), drawdown=chartPoints(data.drawdown_curve,"drawdown_percent");
+  if(window.LightweightCharts?.createChart){
+    if(equityChartInstance)equityChartInstance.remove();
+    if(drawdownChartInstance)drawdownChartInstance.remove();
+    const chartOpts={layout:{background:{color:"#111319"},textColor:"#B9C0CB"},grid:{vertLines:{color:"#252A33"},horzLines:{color:"#252A33"}},rightPriceScale:{borderColor:"#343B46"},timeScale:{borderColor:"#343B46",timeVisible:true},crosshair:{mode:1}};
+    equityChartInstance=LightweightCharts.createChart(eq,{...chartOpts,width:eq.clientWidth||600,height:220});
+    const portfolio=equityChartInstance.addLineSeries({color:"#D6A84B",lineWidth:2,title:currentLanguage==="ar"?"المحفظة":"Portfolio"});
+    const hold=equityChartInstance.addLineSeries({color:"#60A5FA",lineWidth:2,lineStyle:2,title:"Buy & Hold"});
+    portfolio.setData(equity); hold.setData(benchmark); equityChartInstance.timeScale().fitContent();
+    drawdownChartInstance=LightweightCharts.createChart(dd,{...chartOpts,width:dd.clientWidth||600,height:100,rightPriceScale:{borderColor:"#343B46",invertScale:true},timeScale:{borderColor:"#343B46",visible:false}});
+    drawdownChartInstance.addAreaSeries({lineColor:"#E45B67",topColor:"rgba(228,91,103,.28)",bottomColor:"rgba(228,91,103,.02)",lineWidth:2}).setData(drawdown);
+    drawdownChartInstance.timeScale().fitContent();
+    let sync=false;
+    equityChartInstance.timeScale().subscribeVisibleLogicalRangeChange(range=>{if(!range||sync)return;sync=true;drawdownChartInstance.timeScale().setVisibleLogicalRange(range);sync=false;});
+    drawdownChartInstance.timeScale().subscribeVisibleLogicalRangeChange(range=>{if(!range||sync)return;sync=true;equityChartInstance.timeScale().setVisibleLogicalRange(range);sync=false;});
+    if(backtestResizeObserver)backtestResizeObserver.disconnect();
+    backtestResizeObserver=new ResizeObserver(()=>{if(equityChartInstance)equityChartInstance.applyOptions({width:eq.clientWidth});if(drawdownChartInstance)drawdownChartInstance.applyOptions({width:dd.clientWidth});});
+    backtestResizeObserver.observe(eq.parentElement); backtestResizeObserver.observe(dd.parentElement);
+  } else {
+    drawBacktestCanvas(eq,[{points:equity,label:"Portfolio"},{points:benchmark,label:"Buy & Hold"}],false);
+    drawBacktestCanvas(dd,[{points:drawdown,label:"Drawdown"}],true);
+  }
+}
+function drawBacktestCanvas(canvas,series,percent) {
+  const ctx=canvas.getContext("2d"),w=canvas.clientWidth||600,h=canvas.height,dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const all=series.flatMap(s=>s.points.map(p=>p.value));if(!all.length)return;
+  let min=Math.min(...all),max=Math.max(...all);if(min===max){min-=1;max+=1;}
+  const x=i=>12+i/(Math.max(1,series[0].points.length-1))*(w-24),y=v=>h-12-(v-min)/(max-min)*(h-24);
+  ctx.strokeStyle="#333B48";ctx.lineWidth=1;for(let i=0;i<4;i++){const yy=12+i*(h-24)/3;ctx.beginPath();ctx.moveTo(12,yy);ctx.lineTo(w-12,yy);ctx.stroke();}
+  const styles=["#D6A84B","#60A5FA","#E45B67"];
+  series.forEach((s,j)=>{ctx.strokeStyle=styles[j];ctx.lineWidth=2;ctx.beginPath();s.points.forEach((p,i)=>i?ctx.lineTo(x(i),y(p.value)):ctx.moveTo(x(i),y(p.value)));ctx.stroke();});
+}
 async function runHistoricalBacktest() {
-  const button = byId("backtest-run");
-  const status = byId("backtest-status");
-  const ar = currentLanguage === "ar";
-  if (byId("market").value !== "spot") {
-    status.textContent = ar ? "اختبار الاستراتيجية الحالي يدعم سوق Spot فقط. اختر السوق الفوري." : "The current strategy backtest supports Spot only. Select Spot.";
-    return;
+  const button=byId("backtest-run"),status=byId("backtest-status"),ar=currentLanguage==="ar";
+  const capital=Number(byId("backtest-capital").value),fast=Number(byId("backtest-fast").value),slow=Number(byId("backtest-slow").value);
+  const stop=Number(byId("backtest-stop").value),target=Number(byId("backtest-target").value),fee=Number(byId("backtest-fee").value),slippage=Number(byId("backtest-slippage").value);
+  const direction=byId("backtest-direction").value,market=byId("market").value;
+  if(!Number.isFinite(capital)||capital<=0||fast<2||slow<=fast||stop<0||target<0||fee<0||fee>5||slippage<0||slippage>5){
+    status.textContent=ar?"راجع رأس المال والفترات ونسب المخاطر والتكاليف.":"Check capital, periods, risk levels and cost settings.";return;
   }
-  const capital = Number(byId("backtest-capital").value);
-  const fast = Number(byId("backtest-fast").value);
-  const slow = Number(byId("backtest-slow").value);
-  if (!Number.isFinite(capital) || capital <= 0 || fast < 2 || slow <= fast || slow > 500) {
-    status.textContent = ar ? "راجع رأس المال وفترات EMA؛ يجب أن تكون السريعة أقل من البطيئة." : "Check capital and EMA periods; the fast period must be lower than the slow period.";
-    return;
-  }
-  const query = new URLSearchParams({
-    symbol: byId("symbol").value,
-    interval: byId("interval").value,
-    limit: byId("backtest-limit").value,
-    initial_capital: String(capital),
-    fast_period: String(fast),
-    slow_period: String(slow),
-    exchange: byId("exchange").value
-  });
-  button.disabled = true;
-  button.textContent = ar ? "جارٍ الاختبار…" : "Running test…";
-  status.textContent = ar ? "جارٍ جلب الشموع التاريخية المكتملة وحساب النتائج…" : "Loading completed historical candles and calculating results…";
-  try {
-    const data = await fetchJson(apiUrl(`/api/backtest?${query}`));
-    renderBacktestResult(data);
-  } catch (error) {
-    status.textContent = error.message || (ar ? "تعذر تنفيذ الاختبار." : "Backtest could not be completed.");
-  } finally {
-    button.disabled = false;
-    button.textContent = ar ? "تشغيل الاختبار التاريخي" : "Run historical test";
-  }
+  const query=new URLSearchParams({symbol:byId("symbol").value,interval:byId("interval").value,limit:byId("backtest-limit").value,initial_capital:String(capital),fast_period:String(fast),slow_period:String(slow),exchange:byId("exchange").value,strategy:byId("backtest-strategy").value,direction,market,stop_loss_percent:String(stop),take_profit_percent:String(target),fee_rate:String(fee/100),slippage_rate:String(slippage/100)});
+  button.disabled=true;button.textContent=ar?"جارٍ الاختبار…":"Running test…";status.textContent=ar?"جارٍ جلب الشموع المكتملة وحساب النتائج…":"Loading completed candles and calculating results…";
+  try{const data=await fetchJson(apiUrl("/api/backtest?"+query));renderBacktestResult(data);}
+  catch(error){status.textContent=error.message||(ar?"تعذر تنفيذ الاختبار.":"Backtest could not be completed.");}
+  finally{button.disabled=false;button.textContent=ar?"تشغيل الاختبار التاريخي":"Run historical test";}
 }
-
+function exportBacktestCSV() {
+  if(!latestBacktestResult)return;
+  const rows=[["entry_time","exit_time","side","entry_price","exit_price","net_pnl","return_percent","duration_hours","exit_reason"]];
+  (latestBacktestResult.trades||[]).forEach(t=>rows.push([t.entry_time,t.exit_time,t.side,t.entry_price,t.exit_price,t.net_pnl,t.return_percent,t.duration_hours,t.exit_reason]));
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`cryptoscope-${latestBacktestResult.symbol}-backtest.csv`;a.click();URL.revokeObjectURL(url);
+}
+function saveBacktestComparison() {
+  if(!latestBacktestResult)return;
+  savedBacktestRuns.push(JSON.parse(JSON.stringify(latestBacktestResult)));savedBacktestRuns=savedBacktestRuns.slice(-2);
+  const panel=byId("backtest-compare-panel"),root=byId("backtest-compare-content");panel.hidden=false;root.replaceChildren();
+  const table=document.createElement("table"),head=document.createElement("tr");
+  ["Run","Strategy","Net Return","Profit Factor","Max DD","Win Rate"].forEach(v=>{const th=document.createElement("th");th.textContent=v;head.append(th);});
+  const thead=document.createElement("thead");thead.append(head);table.append(thead);const body=document.createElement("tbody");
+  savedBacktestRuns.forEach((r,i)=>{const tr=document.createElement("tr");[String(i+1),r.strategy,backtestNumber(r.net_return_percent)+"%",r.profit_factor==="infinite"?"∞":backtestNumber(r.profit_factor),backtestNumber(r.max_drawdown_percent)+"%",r.win_rate_percent==null?"—":backtestNumber(r.win_rate_percent)+"%"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.dir="ltr";tr.append(td);});body.append(tr);});
+  table.append(body);root.append(table);
+}
 function applyBacktestLanguage(lang) {
-  const ar = lang === "ar";
-  const set = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
-  set("backtest-title", ar ? "مختبر الاستراتيجيات · اختبار السوق الفوري" : "Strategy Lab · Spot Backtest");
-  set("backtest-caption", ar ? "شموع تاريخية عامة من المنصة المحددة · لا توجد أوامر حقيقية" : "Selected exchange public historical candles · No live orders");
-  set("backtest-description", ar ? "اختبر تقاطع EMA على شموع Spot المكتملة من المنصة المحددة. تُحسب الإشارة عند إغلاق الشمعة ويكون التنفيذ عند افتتاح الشمعة التالية، مع احتساب الرسوم والانزلاق السعري." : "Test a transparent EMA crossover against completed Spot candles from the selected exchange. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.");
-  set("backtest-capital-label", ar ? "رأس المال الأولي (USDT)" : "INITIAL CAPITAL (USDT)");
-  set("backtest-fast-label", ar ? "متوسط EMA السريع" : "FAST EMA");
-  set("backtest-slow-label", ar ? "متوسط EMA البطيء" : "SLOW EMA");
-  set("backtest-limit-label", ar ? "عدد الشموع التاريخية" : "HISTORICAL CANDLES");
-  set("backtest-run", ar ? "تشغيل الاختبار التاريخي" : "Run historical test");
-  set("backtest-entry-head", ar ? "وقت الدخول" : "ENTRY TIME");
-  set("backtest-exit-head", ar ? "وقت الخروج" : "EXIT TIME");
-  set("backtest-entry-price-head", ar ? "سعر الدخول" : "ENTRY PRICE");
-  set("backtest-exit-price-head", ar ? "سعر الخروج" : "EXIT PRICE");
-  set("backtest-pnl-head", ar ? "صافي الربح/الخسارة" : "NET P&L");
-  set("backtest-reason-head", ar ? "سبب الخروج" : "EXIT REASON");
-  set("backtest-disclaimer", ar ? "النتائج التاريخية ليست توقعات. المحاكي يعمل على Spot فقط، بمركز شراء واحد دون رافعة، ولا يضمن الأداء المستقبلي." : "Historical results are not forecasts. This simulator is long-only Spot, uses one position at a time, and does not guarantee future performance.");
+  const ar=lang==="ar",set=(id,value)=>{const n=byId(id);if(n)n.textContent=value;};
+  set("backtest-title",ar?"مختبر الاستراتيجيات · الاختبار التاريخي":"Strategy Lab · Historical Backtest");
+  set("backtest-caption",ar?"شموع تاريخية مكتملة · لا توجد أوامر حقيقية":"Completed public historical candles · No live orders");
+  set("backtest-description",ar?"اختبر نماذج EMA وRSI وMACD على شموع مكتملة. تُحسب الإشارات عند إغلاق الشمعة ويكون التنفيذ عند افتتاح التالية؛ الرسوم والانزلاق مشمولان.":"Test EMA, RSI and MACD models on completed candles. Signals are evaluated at candle close and filled at the next open; fees and slippage are included.");
+  set("backtest-capital-label",ar?"رأس المال الأولي (USDT)":"INITIAL CAPITAL (USDT)");
+  set("backtest-fast-label",ar?"فترة EMA السريعة":"FAST EMA");set("backtest-slow-label",ar?"فترة EMA البطيئة":"SLOW EMA");
+  set("backtest-limit-label",ar?"عدد الشموع التاريخية":"HISTORICAL CANDLES");set("backtest-run",ar?"تشغيل الاختبار التاريخي":"Run historical test");
+  set("backtest-strategy-label",ar?"نوع الاستراتيجية":"STRATEGY MODEL");set("backtest-stop-label",ar?"وقف الخسارة % (0 = إيقاف)":"STOP LOSS % (0 = OFF)");
+  set("backtest-target-label",ar?"جني الأرباح % (0 = إيقاف)":"TAKE PROFIT % (0 = OFF)");set("backtest-fee-label",ar?"الرسوم % لكل جانب":"FEE % PER SIDE");
+  set("backtest-slippage-label",ar?"الانزلاق % لكل جانب":"SLIPPAGE % PER SIDE");set("backtest-direction-label",ar?"اتجاه المركز":"POSITION DIRECTION");
+  set("backtest-equity-title",ar?"منحنى المحفظة مقارنة بالاحتفاظ":"Portfolio Equity vs Buy & Hold");set("backtest-drawdown-title",ar?"نسبة التراجع":"Drawdown %");
+  set("backtest-compare-title",ar?"مقارنة آخر تجربتين محفوظتين":"Last two saved runs");
+  set("backtest-entry-head",ar?"وقت الدخول":"ENTRY TIME");set("backtest-exit-head",ar?"وقت الخروج":"EXIT TIME");
+  set("backtest-entry-price-head",ar?"سعر الدخول":"ENTRY PRICE");set("backtest-exit-price-head",ar?"سعر الخروج":"EXIT PRICE");
+  set("backtest-pnl-head",ar?"صافي الربح/الخسارة":"NET P&L");set("backtest-reason-head",ar?"سبب الخروج":"EXIT REASON");
+  set("backtest-disclaimer",ar?"النتائج التاريخية ليست توقعات. بيانات العقود هنا لا تحاكي التمويل أو الهامش أو التصفية؛ المحاكي لا يرسل أوامر.":"Historical results are not forecasts. Futures funding, margin and liquidation are not modeled; this simulator never places orders.");
 }
-
+document.addEventListener("cryptoscope:modules-ready",event=>{
+  if(event.detail?.page!=="strategy-lab"&&event.detail?.page!=="workspace")return;
+  applyBacktestLanguage(currentLanguage);
+  byId("backtest-run")?.addEventListener("click",runHistoricalBacktest);
+  byId("backtest-export")?.addEventListener("click",exportBacktestCSV);
+  byId("backtest-save-compare")?.addEventListener("click",saveBacktestComparison);
+  byId("backtest-strategy")?.addEventListener("change",()=>{const isEma=byId("backtest-strategy").value==="ema_crossover";byId("backtest-fast").disabled=!isEma;byId("backtest-slow").disabled=!isEma;});
+  document.addEventListener("cryptoscope:language-changed",e=>applyBacktestLanguage(e.detail?.language||currentLanguage));
+});
