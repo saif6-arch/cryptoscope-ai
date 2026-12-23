@@ -160,10 +160,12 @@ function renderPortfolio() {
       identity.append(logoWrap, copy);
       const details = document.createElement("span");
       details.className = "portfolio-asset-details";
+      details.setAttribute("dir", "ltr");
       details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
       asset.append(identity, details);
       const price = document.createElement("div");
       price.className = "portfolio-holding-price";
+      price.setAttribute("dir", "ltr");
       const current = document.createElement("strong");
       current.textContent = item.currentPrice == null ? "—" : portfolioMoney(item.value);
       const pnl = document.createElement("span");
