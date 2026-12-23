@@ -18,8 +18,19 @@ async function refreshLiveOpportunities() {
       const cell = document.createElement("td");
       cell.colSpan = 7;
       cell.className = "muted";
-      cell.textContent = ar ? "لا توجد إشارات مفتوحة حاليًا." : "No open signals at the moment.";
+      cell.textContent = ar ? "لا توجد فرص مفتوحة الآن. شغّل الفحص لاكتشاف إشارات جديدة؛ وقد لا تظهر فرص إذا لم تتحقق شروط الاستراتيجية." : "No live opportunities right now. Run a scan to look for new signals; none may appear when strategy conditions are not met.";
       row.append(cell); liveRoot.append(row);
+      const actionRow = document.createElement("tr");
+      const actionCell = document.createElement("td");
+      actionCell.colSpan = 7;
+      const scanAction = document.createElement("button");
+      scanAction.type = "button";
+      scanAction.className = "secondary-button";
+      scanAction.textContent = ar ? "فحص فرص جديدة" : "Scan for opportunities";
+      scanAction.addEventListener("click", () => byId("opportunity-scan")?.click());
+      actionCell.append(scanAction);
+      actionRow.append(actionCell);
+      liveRoot.append(actionRow);
     } else {
       liveItems.forEach(item => {
         const row = document.createElement("tr");
