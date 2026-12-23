@@ -75,13 +75,7 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Derivatives feed unavailable:", error);
     derivativesStatus.textContent = ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.";
-    ["funding-rate", "open-interest", "mark-price"].forEach((id) => {
-      byId(id).textContent = "—";
-      byId(id).className = "";
-    });
-    byId("funding-next").textContent = ar ? "لا توجد بيانات تمويل" : "No funding data";
-    byId("open-interest-unit").textContent = "—";
-    byId("index-price").textContent = "—";
+    // Preserve the last displayed values during a temporary feed failure.
   }
 
   try {
