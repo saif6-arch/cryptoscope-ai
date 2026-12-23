@@ -229,9 +229,9 @@
           <p class="muted section-description">Rank live markets by strategy readiness, directional evidence and multi-factor alignment. Candidates are watchlist ideas, not guaranteed entries.</p>
           <p id="scanner-status" class="muted" role="status"></p>
           <div class="table-wrap">
-            <table>
+            <table class="scanner-table">
               <thead>
-                <tr><th>ASSET</th><th>SETUP</th><th>STRATEGY / DIRECTION</th><th>STRATEGY SCORE</th><th>EVIDENCE ALIGNMENT</th></tr>
+                <tr><th data-sort="symbol">PAIR</th><th>MARKET</th><th>TIMEFRAME</th><th>DIRECTION</th><th>PRICE</th><th>24H CHANGE</th><th>24H VOLUME</th><th>FUNDING</th><th>ALIGNMENT</th><th>EMA20 DIST.</th><th>SUPPORT DIST.</th><th>RSI</th><th>QUALITY</th><th>TECHNICAL EVIDENCE</th></tr>
               </thead>
               <tbody id="scanner"></tbody>
             </table>

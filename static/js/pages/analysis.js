@@ -1290,12 +1290,12 @@ function scannerMakeCell(row, label, value, className) {
 }
 function renderScannerResults() {
   const body = byId("scanner"), cards = byId("scanner-cards");
-  if (!body || !cards) return;
+  if (!body) return;
   const ar = currentLanguage === "ar";
   const market = byId("scanner-market")?.value || "spot";
   const interval = byId("scanner-interval")?.value || "4h";
   const items = scannerFilteredItems();
-  body.replaceChildren(); cards.replaceChildren();
+  body.replaceChildren(); cards?.replaceChildren();
   const labels = ar
     ? ["الزوج","السوق","الإطار","الاتجاه","السعر","تغير 24س","الحجم 24س","التمويل","التوافق","البعد عن EMA20","البعد عن الدعم","RSI","الجودة","الأدلة الفنية"]
     : ["Pair","Market","Timeframe","Direction","Price","24h change","24h volume","Funding","Alignment","EMA20 distance","Support distance","RSI","Quality","Technical evidence"];
@@ -1346,21 +1346,24 @@ function renderScannerResults() {
     pairButton.addEventListener("click", () => scannerOpenPair(item.symbol)); pairCell.append(pairButton);
     row.addEventListener("dblclick", () => scannerOpenPair(item.symbol)); body.append(row);
 
-    const card = document.createElement("button");
-    card.type = "button"; card.className = "scanner-card"; card.addEventListener("click", () => scannerOpenPair(item.symbol));
-    const head = document.createElement("span"); head.className = "scanner-card-head";
-    const pair = document.createElement("strong"); pair.textContent = item.symbol;
-    const score = document.createElement("b"); score.textContent = quality; head.append(pair, score);
-    const sub = document.createElement("span"); sub.className = "scanner-card-sub";
-    sub.textContent = directionText + " · " + format(item.price) + " · " + changeText;
-    const metrics = document.createElement("span"); metrics.className = "scanner-card-metrics";
-    metrics.textContent = "EMA20: " + values[9] + " · " + (ar ? "الدعم" : "Support") + ": " + values[10] + " · RSI: " + rsiText + " · " + (ar ? "التمويل" : "Funding") + ": " + funding;
-    const evidence = document.createElement("span"); evidence.className = "scanner-card-evidence";
-    evidence.textContent = radarEvidenceText(item.evidence_summary || "—");
-    card.append(head, sub, metrics, evidence); cards.append(card);
+    if (cards) {
+      const card = document.createElement("button");
+      card.type = "button"; card.className = "scanner-card"; card.addEventListener("click", () => scannerOpenPair(item.symbol));
+      const head = document.createElement("span"); head.className = "scanner-card-head";
+      const pair = document.createElement("strong"); pair.textContent = item.symbol;
+      const score = document.createElement("b"); score.textContent = quality; head.append(pair, score);
+      const sub = document.createElement("span"); sub.className = "scanner-card-sub";
+      sub.textContent = directionText + " · " + format(item.price) + " · " + changeText;
+      const metrics = document.createElement("span"); metrics.className = "scanner-card-metrics";
+      metrics.textContent = "EMA20: " + values[9] + " · " + (ar ? "الدعم" : "Support") + ": " + values[10] + " · RSI: " + rsiText + " · " + (ar ? "التمويل" : "Funding") + ": " + funding;
+      const evidence = document.createElement("span"); evidence.className = "scanner-card-evidence";
+      evidence.textContent = radarEvidenceText(item.evidence_summary || "—");
+      card.append(head, sub, metrics, evidence); cards.append(card);
+    }
   });
-  byId("scanner-table-view").hidden = scannerView !== "table";
-  cards.hidden = scannerView !== "cards";
+  const tableView = byId("scanner-table-view");
+  if (tableView) tableView.hidden = scannerView !== "table";
+  if (cards) cards.hidden = scannerView !== "cards";
   document.querySelectorAll(".scanner-filter").forEach(button => button.classList.toggle("is-active", button.dataset.filter === scannerFilter));
   document.querySelectorAll(".scanner-view").forEach(button => {
     const active = button.dataset.view === scannerView;
