@@ -16,11 +16,14 @@ let portfolioPriceRequestId = 0;
 
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "portfolio" || !Array.isArray(event.detail.payload)) return;
-  portfolioHoldings = event.detail.payload.filter(item =>
+  const cloudHoldings = event.detail.payload.filter(item =>
     item && /^[A-Z0-9]{1,16}USDT$/.test(item.symbol) &&
     Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
     Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
   ).slice(0, 20);
+  // An empty account snapshot must not erase a locally added virtual holding.
+  if (!cloudHoldings.length && portfolioHoldings.length) return;
+  portfolioHoldings = cloudHoldings;
   savePortfolio();
   renderPortfolio();
   refreshPortfolioPrices();
@@ -119,7 +122,7 @@ function renderPortfolio() {
   const allPriced = pricedRows.length === priced.length && priced.length > 0;
   const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
-  byId("portfolio-current-value").textContent = allPriced ? portfolioMoney(totalValue) : "—";
+  byId("portfolio-current-value").textContent = pricedRows.length ? portfolioMoney(totalValue) : "—";
   byId("portfolio-cost-value").textContent = portfolioMoney(totalCost);
   byId("portfolio-pnl-value").textContent = totalPnl == null ? "—" : portfolioMoney(totalPnl);
   byId("portfolio-return-value").textContent = totalReturn == null ? "—" : portfolioPercent(totalReturn);
@@ -195,7 +198,7 @@ function renderPortfolio() {
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
-  byId("portfolio-largest").textContent = largest == null ? "—" : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
+  byId("portfolio-largest").textContent = largest == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
   byId("portfolio-top3").textContent = largest == null ? "—" : `${top3.toFixed(1)}%`;
   byId("portfolio-move").textContent = weightedMove == null ? "—" : portfolioPercent(weightedMove);
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
@@ -242,9 +245,17 @@ function renderPortfolio() {
       });
       const unpriced = priced.filter(item => item.value == null);
       unpriced.forEach(item => {
-        const missing = document.createElement("p");
-        missing.className = "muted portfolio-allocation-missing";
-        missing.textContent = `${item.symbol} · ${ar ? "السعر غير متاح — مستبعد من التوزيع" : "Price unavailable — excluded from allocation"}`;
+        const missing = document.createElement("div");
+        missing.className = "portfolio-allocation-row portfolio-allocation-pending";
+        const head = document.createElement("div");
+        head.className = "portfolio-allocation-head";
+        const name = document.createElement("strong");
+        name.textContent = item.symbol;
+        const value = document.createElement("span");
+        value.dir = "ltr";
+        value.textContent = ar ? "بانتظار السعر" : "Awaiting price";
+        head.append(name, value);
+        missing.append(head);
         allocationNode.append(missing);
       });
       const note = byId("portfolio-allocation-coverage");
