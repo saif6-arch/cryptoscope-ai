@@ -1076,7 +1076,12 @@ async def opportunity_radar(
             except Exception as exc:
                 return {"symbol": symbol, "status": "failed", "error": str(exc)[:240]}
 
-    results = await asyncio.gather(*(analyze_symbol(symbol) for symbol in symbols))
+    settled = await asyncio.gather(*(analyze_symbol(symbol) for symbol in symbols), return_exceptions=True)
+    results = [
+        ({"symbol": symbols[index], "status": "failed", "error": str(result)[:240]}
+         if isinstance(result, BaseException) else result)
+        for index, result in enumerate(settled)
+    ]
     successful = [item for item in results if item.get("status") != "failed"]
     successful.sort(
         key=lambda item: (
