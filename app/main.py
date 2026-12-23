@@ -587,10 +587,11 @@ async def api_backtest(
     take_profit_percent: float = Query(default=0, ge=0, le=100),
     strategy: str = Query(default="ema_crossover", pattern="^(ema_crossover|rsi_reversal|macd_ema200)$"),
     direction: str = Query(default="long", pattern="^(long|both)$"),
+    market: str = Query(default="spot", pattern="^(spot|futures)$"),
 ):
     """Backtest completed public candles with explicit costs and conservative stop/target fills."""
     exchange = exchange.strip().lower()
-    normalized = validate_request(symbol, interval, "spot", exchange)
+    normalized = validate_request(symbol, interval, market, exchange)
     entitlements = _request_entitlements(cs_session)
     candle_limit = entitlements["limits"]["backtest_candles"]
     if limit > candle_limit:
@@ -598,7 +599,7 @@ async def api_backtest(
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     try:
-        raw = await klines(normalized, interval, limit, "spot", exchange=exchange)
+        raw = await klines(normalized, interval, limit, market, exchange=exchange)
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
         now_ms = int(__import__("time").time() * 1000)
@@ -611,9 +612,9 @@ async def api_backtest(
             take_profit_percent=take_profit_percent, strategy=strategy, direction=direction,
         )
         result.update({
-            "symbol": normalized, "exchange": exchange, "market": "spot", "interval": interval,
+            "symbol": normalized, "exchange": exchange, "market": market, "interval": interval,
             "candle_count": len(frame), "period_start": int(frame.iloc[0]["open_time"]),
-            "period_end": int(frame.iloc[-1]["close_time"]), "data_source": f"{exchange.title()} public spot klines",
+            "period_end": int(frame.iloc[-1]["close_time"]), "data_source": f"{exchange.title()} public {market} klines",
             "as_of": now_ms,
         })
         return result
