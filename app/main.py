@@ -654,6 +654,7 @@ async def unified_intelligence(
         frame = completed_candles_frame(raw, interval, exchange)
         technical = analyze(calculate(frame), frame, normalized, interval, market)
         technical["exchange"] = exchange
+        technical["market"] = market
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -977,6 +978,7 @@ async def opportunity_radar(
                 indicators = calculate(frame)
                 technical = analyze(indicators, frame, symbol, interval, market)
                 technical["exchange"] = exchange
+        technical["market"] = market
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
                 strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
                 profiles = list(strategy_analysis["strategies"].values())
@@ -1496,6 +1498,7 @@ async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", m
         indicators = calculate(frame)
         technical = analyze(indicators, frame, normalized, interval, market)
         technical["exchange"] = exchange
+        technical["market"] = market
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     async def optional(coro):
