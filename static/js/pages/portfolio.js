@@ -31,7 +31,7 @@ function savePortfolio() {
 
 function portfolioMoney(value) {
   if (!Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
 }
 
 function portfolioPercent(value) {
@@ -55,7 +55,7 @@ function syncPortfolioPairOptions(options = []) {
   }
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "Choose an available coin…";
+  placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "اختر عملة متاحة للمحفظة…";
   select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
     const option = document.createElement("option");
     option.value = symbol;
@@ -125,6 +125,7 @@ function renderPortfolio() {
   byId("portfolio-pnl-value").classList.toggle("portfolio-negative", totalPnl < 0);
   byId("portfolio-return-value").classList.toggle("portfolio-positive", totalReturn > 0);
   byId("portfolio-return-value").classList.toggle("portfolio-negative", totalReturn < 0);
+  ["portfolio-current-value", "portfolio-cost-value", "portfolio-pnl-value", "portfolio-return-value"].forEach(id => byId(id)?.setAttribute("dir", "ltr"));
 
   if (!priced.length) {
     const empty = document.createElement("p");
@@ -263,9 +264,10 @@ async function refreshPortfolioPrices() {
   try {
     const data = await fetchJson(apiUrl(`/api/markets?${query}`));
     if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
-    portfolioPrices = Object.fromEntries((data.items || []).map(item => [item.symbol, {
+    const refreshedPrices = Object.fromEntries((data.items || []).map(item => [item.symbol, {
       price: Number(item.price), change24h: item.change24h == null ? null : Number(item.change24h)
     }]).filter(([, item]) => Number.isFinite(item.price) && item.price > 0));
+    portfolioPrices = { ...portfolioPrices, ...refreshedPrices };
     renderPortfolio();
     const ar = currentLanguage === "ar";
     setPortfolioStatus(ar
