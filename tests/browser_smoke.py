@@ -294,9 +294,14 @@ def main() -> None:
                 page.locator("#portfolio-form").evaluate(
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
                 )
-                page.locator("#portfolio-allocation-title").wait_for(timeout=3000)
-                if not page.locator("#portfolio-allocation").inner_text():
-                    raise AssertionError("Portfolio allocation did not render")
+                page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=3000)
+                allocation = page.locator("#portfolio-allocation").inner_text()
+                if "BTCUSDT" not in allocation:
+                    raise AssertionError("Added holding is missing from the portfolio allocation")
+                if page.locator("#portfolio-cost-value").inner_text().strip() in {"", "—"}:
+                    raise AssertionError("Portfolio cost summary did not update after adding a holding")
+                if page.locator("#portfolio-largest").inner_text().strip() in {"", "—"}:
+                    raise AssertionError("Portfolio risk summary remained in its empty state after adding a holding")
             page.wait_for_timeout(100)
             page.close()
 
