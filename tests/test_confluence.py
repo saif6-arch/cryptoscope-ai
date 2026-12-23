@@ -77,19 +77,19 @@ def test_neutral_votes_do_not_render_zero_percent_directional_alignment():
     assert result["overall_assessment"] == "Mixed / Neutral"
 
 
-def test_spot_coverage_excludes_not_applicable_funding_module():
+def test_spot_funding_is_context_only_and_counts_as_available_module():
     from app.confluence import build_unified_intelligence
 
     result = build_unified_intelligence(
         {"score": 72, "market": "spot"},
-        None,
+        {"available": True, "fundingRate": 0.0003},
         {"depthUnit": "USDT", "depthNormalization": "price_times_base_quantity", "imbalance": 0.35},
     )
-    assert result["available_modules"] == 2
-    assert result["modules_expected"] == 2
+    assert result["available_modules"] == 3
+    assert result["modules_expected"] == 3
     assert result["data_quality"] == "Complete"
     assert result["directional_alignment_percent"] == 100
-    assert result["evidence"][1]["status"] == "not_applicable"
+    assert result["evidence"][1]["status"] == "context_only"
 
 
 def test_single_directional_module_does_not_claim_full_alignment():
