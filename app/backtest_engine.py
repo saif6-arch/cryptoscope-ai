@@ -305,11 +305,11 @@ def run_strategy_backtest(
             entry_target_hit=entry_target is not None and (nxt["high"]>=entry_target if side=="long" else nxt["low"]<=entry_target)
             if entry_stop_hit or entry_target_hit:
                 close_position(i+1,entry_stop if entry_stop_hit else entry_target,"stop_loss" if entry_stop_hit else "take_profit")
-        mark=cash if side is None else (cash if side is None else qty*(row["close"] if side=="long" else 2*entry["price"]-row["close"]))
+        mark=cash if side is None else qty*(nxt["close"] if side=="long" else 2*entry["price"]-nxt["close"])
         peak=max(peak,mark); dd=(peak-mark)/peak*100 if peak else 0
-        benchmark_mark=capital*(1-fee)/(rows[0]["open"]*(1+slip))*row["close"]*(1-slip)*(1-fee)
-        curve.append({"time":row["open_time"],"equity":mark,"buy_and_hold_equity":benchmark_mark,"drawdown_percent":dd})
-        drawdowns.append({"time":row["open_time"],"drawdown_percent":dd})
+        benchmark_mark=capital*(1-fee)/(rows[0]["open"]*(1+slip))*nxt["close"]*(1-slip)*(1-fee)
+        curve.append({"time":nxt["close_time"],"equity":mark,"buy_and_hold_equity":benchmark_mark,"drawdown_percent":dd})
+        drawdowns.append({"time":nxt["close_time"],"drawdown_percent":dd})
     if side is not None:
         close_position(len(rows)-1,rows[-1]["close"],"end_of_test",rows[-1]["close_time"])
     final=cash
