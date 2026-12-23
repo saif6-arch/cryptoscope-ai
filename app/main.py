@@ -600,8 +600,17 @@ async def api_backtest(
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     if market == "spot" and direction == "both":
         raise HTTPException(status_code=400, detail="Short positions require the futures market")
+    requested_exchange = exchange
+    source_fallback = None
     try:
-        raw = await klines(normalized, interval, limit, market, exchange=exchange)
+        try:
+            raw = await klines(normalized, interval, limit, market, exchange=exchange)
+        except MarketDataError:
+            if exchange != "okx":
+                raise
+            raw = await klines(normalized, interval, limit, market, exchange="binance")
+            exchange = "binance"
+            source_fallback = "okx_unavailable"
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
         now_ms = int(__import__("time").time() * 1000)
@@ -614,7 +623,7 @@ async def api_backtest(
             take_profit_percent=take_profit_percent, strategy=strategy, direction=direction,
         )
         result.update({
-            "symbol": normalized, "exchange": exchange, "market": market, "interval": interval,
+            "symbol": normalized, "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback, "market": market, "interval": interval,
             "candle_count": len(frame), "period_start": int(frame.iloc[0]["open_time"]),
             "period_end": int(frame.iloc[-1]["close_time"]), "data_source": f"{exchange.title()} public {market} klines",
             "as_of": now_ms,
