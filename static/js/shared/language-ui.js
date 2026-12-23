@@ -207,6 +207,8 @@ function applyPlatformLanguage(lang) {
     ".professional-workspace-heading .eyebrow": "عمليات السوق المتقدمة",
     "#portfolio-symbol-label": "زوج التداول",
     "#portfolio-pair-select": "اختر عملة متاحة…",
+    "#backtest-export": "تصدير CSV",
+    "#backtest-save-compare": "حفظ للمقارنة",
     "#portfolio-quantity-label": "الكمية",
     "#portfolio-entry-label": "متوسط سعر الشراء (USDT)",
     "#portfolio-add": "إضافة إلى المحفظة",

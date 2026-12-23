@@ -744,10 +744,19 @@ async def market_intelligence(
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
+    requested_exchange = exchange
+    source_fallback = None
     try:
         items = await market_instruments(market, exchange)
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail="Unable to load market breadth") from exc
+        if exchange != "okx":
+            raise HTTPException(status_code=502, detail="Unable to load market breadth") from exc
+        try:
+            items = await market_instruments(market, "binance")
+            exchange = "binance"
+            source_fallback = "okx_unavailable"
+        except MarketDataError as fallback_exc:
+            raise HTTPException(status_code=502, detail="OKX and Binance market breadth are unavailable") from fallback_exc
     if not items:
         raise HTTPException(status_code=502, detail="No market breadth data available")
     advancing = sum(1 for item in items if item["change24h"] > 0)
@@ -762,17 +771,28 @@ async def market_intelligence(
         "averageChange24h": round(average_change, 4), "totalQuoteVolume24h": total_volume,
         "leaders": sorted(items, key=lambda item: item["change24h"], reverse=True)[:5],
         "laggards": sorted(items, key=lambda item: item["change24h"])[:5],
-        "source": exchange, "method": "Equal-weight average of listed active USDT pairs; volume is summed from venue 24h tickers.",
+        "source": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+        "method": "Equal-weight average of listed active USDT pairs; volume is summed from venue 24h tickers.",
     }
 
 
 @app.get("/api/derivatives", tags=["derivatives"])
 async def api_derivatives(symbol: str = "BTCUSDT", exchange: str = "binance"):
     normalized = validate_request(symbol, "1h", "futures", exchange.strip().lower())
+    requested_exchange = exchange.strip().lower()
     try:
-        return await derivatives_snapshot(normalized, exchange.strip().lower())
+        data = await derivatives_snapshot(normalized, requested_exchange)
+        data.update({"requested_exchange": requested_exchange, "source_fallback": None})
+        return data
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if requested_exchange != "okx":
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        try:
+            data = await derivatives_snapshot(normalized, "binance")
+            data.update({"requested_exchange": requested_exchange, "source_fallback": "okx_unavailable"})
+            return data
+        except MarketDataError as fallback_exc:
+            raise HTTPException(status_code=502, detail="OKX and Binance derivatives feeds are unavailable") from fallback_exc
 
 
 @app.get("/api/order-book", tags=["market microstructure"])
@@ -781,10 +801,20 @@ async def api_order_book(
     limit: int = Query(default=20, ge=5, le=100),
 ):
     normalized = validate_request(symbol, "1h", market, exchange.strip().lower())
+    requested_exchange = exchange.strip().lower()
     try:
-        return await order_book(normalized, market, exchange.strip().lower(), limit)
+        data = await order_book(normalized, market, requested_exchange, limit)
+        data.update({"requested_exchange": requested_exchange, "source_fallback": None})
+        return data
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if requested_exchange != "okx":
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        try:
+            data = await order_book(normalized, market, "binance", limit)
+            data.update({"requested_exchange": requested_exchange, "source_fallback": "okx_unavailable"})
+            return data
+        except MarketDataError as fallback_exc:
+            raise HTTPException(status_code=502, detail="OKX and Binance order books are unavailable") from fallback_exc
 
 
 @app.get("/api/ticker", tags=["market data"])
@@ -796,8 +826,17 @@ async def live_ticker(
     """Return a fresh public venue ticker with an explicit server timestamp."""
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, "1h", market, exchange)
+    requested_exchange = exchange
+    source_fallback = None
     try:
-        data = await ticker(normalized, market, exchange=exchange)
+        try:
+            data = await ticker(normalized, market, exchange=exchange)
+        except MarketDataError:
+            if exchange != "okx":
+                raise
+            data = await ticker(normalized, market, exchange="binance")
+            exchange = "binance"
+            source_fallback = "okx_unavailable"
         price = float(data["lastPrice"])
         change = float(data["priceChangePercent"])
         if not __import__("math").isfinite(price) or price <= 0 or not __import__("math").isfinite(change):
@@ -809,6 +848,8 @@ async def live_ticker(
         "price": price,
         "change24h": change,
         "exchange": exchange,
+        "requested_exchange": requested_exchange,
+        "source_fallback": source_fallback,
         "market": market,
         "source": exchange,
         "asOf": __import__("time").time(),
@@ -831,11 +872,20 @@ async def markets(
     if not requested or len(requested) > 20:
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 symbols")
 
+    requested_exchange = exchange
+    source_fallback = None
     try:
         # Use the venue's bulk 24h ticker feed instead of issuing one request per asset.
         universe = await market_instruments(market, exchange)
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail="Live market prices are temporarily unavailable") from exc
+        if exchange != "okx":
+            raise HTTPException(status_code=502, detail="Live market prices are temporarily unavailable") from exc
+        try:
+            universe = await market_instruments(market, "binance")
+            exchange = "binance"
+            source_fallback = "okx_unavailable"
+        except MarketDataError as fallback_exc:
+            raise HTTPException(status_code=502, detail="OKX and Binance market prices are unavailable") from fallback_exc
 
     by_symbol = {item["symbol"]: item for item in universe}
     items = [by_symbol[symbol] for symbol in requested if symbol in by_symbol]
@@ -843,6 +893,8 @@ async def markets(
     return {
         "market": market,
         "exchange": exchange,
+        "requested_exchange": requested_exchange,
+        "source_fallback": source_fallback,
         "items": items,
         "unavailable": unavailable,
         "requested": len(requested),

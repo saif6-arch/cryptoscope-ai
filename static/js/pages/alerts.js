@@ -15,9 +15,16 @@ let smartAlerts = loadAlerts();
 
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "alerts" || !Array.isArray(event.detail.payload)) return;
-  smartAlerts = event.detail.payload;
-  renderAlerts();
-  monitorSmartAlerts();
+  const localById = new Map(loadAlerts().map(alert => [String(alert.id), alert]));
+  const remoteIds = new Set();
+  const merged = event.detail.payload.map(remote => {
+    const id = String(remote.id); remoteIds.add(id);
+    const local = localById.get(id);
+    return local ? { ...remote, ...local } : remote;
+  });
+  localById.forEach((local, id) => { if (!remoteIds.has(id)) merged.push(local); });
+  smartAlerts = merged.slice(0, 20);
+  saveAlerts(); renderAlerts(); monitorSmartAlerts();
 });
 
 function saveAlerts() {

@@ -140,6 +140,7 @@ function renderMarketConfluence(data) {
   window.__cryptoscopeConfluenceDirection = model.direction || null;
   const score = Number(model.score);
   const validScore = Number.isFinite(score);
+  window.__cryptoscopeCompatibilityScore = validScore ? Math.max(0, Math.min(100, score)) : null;
   byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : (ar ? "جارٍ الحساب…" : "Calculating…");
   byId("confluence-direction").textContent = validScore
     ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
@@ -194,7 +195,7 @@ function renderMarketConfluence(data) {
     (Array.isArray(unified.conflicts)?unified.conflicts:[]).forEach(v=>entries.push({kind:"conflict",text:typeof v==="string"?v:JSON.stringify(v)}));
     (Array.isArray(risk.flags)?risk.flags:[]).forEach(v=>entries.push({kind:"risk",text:typeof v==="string"?v:JSON.stringify(v)}));
     if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
-    entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${e.text}`;conflictsRoot.append(p);});
+    entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.dir=ar?"rtl":"ltr";p.style.unicodeBidi="plaintext";p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${e.text}`;conflictsRoot.append(p);});
   }
   const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes.map(translateConfluenceTerm):[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
 
@@ -1205,6 +1206,7 @@ async function analyzeMarket() {
 
 let scannerItems = [];
 let scannerRequestSequence = 0;
+let scannerRequestController = null;
 let scannerFilter = "all";
 let scannerSortKey = "quality_score";
 let scannerSortDirection = "desc";
@@ -1349,6 +1351,8 @@ function renderScannerResults() {
 async function refreshScanner() {
   const button = byId("scan"), status = byId("scanner-status");
   if (!button || !status || !byId("scanner")) return;
+  scannerRequestController?.abort();
+  const controller = new AbortController(); scannerRequestController = controller;
   const requestId = ++scannerRequestSequence;
   const market = byId("scanner-market")?.value || "spot";
   const exchange = byId("scanner-exchange")?.value || "okx";
@@ -1359,19 +1363,20 @@ async function refreshScanner() {
   status.textContent = currentLanguage === "ar" ? "جارٍ فحص الأزواج الأعلى سيولة من بيانات المنصة…" : "Scanning the highest-liquidity venue pairs…";
   try {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
-    const data = await fetchJson(apiUrl("/api/opportunity-radar?" + q));
+    const data = await fetchJson(apiUrl("/api/opportunity-radar?" + q), { signal: controller.signal });
     if (requestId !== scannerRequestSequence) return;
-    const parsedItems = Array.isArray(data.items) ? data.items.filter(item => item && item.status !== "failed") : [];
+    const sourceItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.results) ? data.results : []);
+    const parsedItems = sourceItems.filter(item => item && item.status !== "failed");
     // Keep the last useful table when the API reports success but omits parsed rows.
     if (parsedItems.length) scannerItems = parsedItems;
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
-    const failed = Number(data.failed || 0);
+    const failed = Number(data.failed || 0), completed = Number(data.successful ?? parsedItems.length);
     status.textContent = currentLanguage === "ar"
-      ? "تم تحليل " + (data.successful ?? scannerItems.length) + " من " + (data.requested ?? limit) + " زوجًا · " + exchange.toUpperCase() + " · " + (market === "spot" ? "فوري" : "عقود دائمة") + " · تعذر تحليل " + failed + "."
-      : (data.successful ?? scannerItems.length) + " of " + (data.requested ?? limit) + " pairs analyzed · " + exchange.toUpperCase() + " · " + market + " · " + failed + " failed.";
+      ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${exchange.toUpperCase()} · ${market === "spot" ? "فوري" : "عقود دائمة"} · تعذر تحليل ${failed}.`
+      : `${completed} of ${data.requested ?? limit} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${failed} failed.`;
   } catch (error) {
-    if (requestId !== scannerRequestSequence) return;
+    if (requestId !== scannerRequestSequence || controller.signal.aborted) return;
     console.warn("Market scanner request failed:", error);
     status.classList.add("is-error");
     status.textContent = currentLanguage === "ar"
@@ -1393,7 +1398,11 @@ document.querySelectorAll(".scanner-table thead th[data-sort]").forEach(header =
   renderScannerResults();
 }));
 document.addEventListener("cryptoscope:language-changed", () => { syncScannerLanguage(); renderScannerResults(); });
-if (byId("scanner")) { syncScannerLanguage(); refreshScanner(); }
+if (byId("scanner")) {
+  syncScannerLanguage(); refreshScanner();
+  window.setInterval(() => { if (document.visibilityState === "visible") refreshScanner(); }, 60_000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshScanner(); });
+}
 
 let lastValidMtfRows={},activeMtfController=null;
 async function runMultiTimeframeCheck(){

@@ -3,6 +3,7 @@ let savedBacktestRuns = [];
 let equityChartInstance = null;
 let drawdownChartInstance = null;
 let backtestResizeObserver = null;
+let latestBacktestChartData = null;
 
 function backtestDate(value) {
   const date = new Date(Number(value));
@@ -61,16 +62,17 @@ function renderBacktestResult(data) {
   byId("backtest-save-compare").disabled=false;
   byId("backtest-status").textContent=ar ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market==="futures"?"عقود":"فوري"}.` : `Completed on ${data.candle_count} completed candles · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market}.`;
   const sourceBadge=byId("backtest-source-badge"),requested=data.requested_exchange||data.exchange,actual=data.exchange||requested,fallback=actual!==requested;
-  sourceBadge.hidden=false;sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — تحويل تلقائي لأن ${requested} غير متاح`:`Data source: ${actual} — automatic fallback because ${requested} was unavailable`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
-  renderBacktestCharts(data);
+  sourceBadge.hidden=false;const reason=data.source_fallback||"okx_unavailable";sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — احتياطي تلقائي بعد تعذر ${requested} (${reason})`:`Data source: ${actual} — automatic fallback after ${requested} failed (${reason})`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
+  latestBacktestChartData=data;
+  requestAnimationFrame(()=>renderBacktestCharts(data));
 }
 function chartPoints(values,key) {
   const seen=new Set();
-  return (values||[]).map(p=>({time:Math.floor(Number(p.time)/1000),value:Number(p[key])})).filter(p=>Number.isFinite(p.time)&&Number.isFinite(p.value)&&!seen.has(p.time)&&seen.add(p.time)).sort((a,b)=>a.time-b.time);
+  return (values||[]).map(p=>{const raw=Number(p.time);return {time:Math.floor(raw>1e12?raw/1000:raw),value:Number(p[key])};}).filter(p=>Number.isFinite(p.time)&&p.time>0&&Number.isFinite(p.value)&&!seen.has(p.time)&&seen.add(p.time)).sort((a,b)=>a.time-b.time);
 }
 function drawBacktestCanvas(container,series,percent) {
   if(!container)return;
-  const canvas=document.createElement("canvas"),width=Math.max(320,container.clientWidth||600),height=percent?120:240,dpr=Math.max(1,window.devicePixelRatio||1);
+  const canvas=document.createElement("canvas"),width=Math.max(320,Math.round(container.getBoundingClientRect().width||container.clientWidth||600)),height=percent?120:240,dpr=Math.max(1,window.devicePixelRatio||1);
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width="100%";canvas.style.height="100%";container.replaceChildren(canvas);
   const ctx=canvas.getContext("2d");if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
   const all=series.flatMap(item=>item.points.map(point=>point.value));if(!all.length)return;
@@ -84,7 +86,7 @@ function drawBacktestCanvas(container,series,percent) {
 }
 function renderBacktestCharts(data) {
   const eq=byId("backtest-equity-chart"),dd=byId("backtest-drawdown-chart");
-  const equity=chartPoints(data.equity_curve,"equity"),benchmark=chartPoints(data.equity_curve,"buy_and_hold_equity"),drawdown=chartPoints(data.drawdown_curve,"drawdown_percent");
+  const equity=chartPoints(data.equity_curve,"equity"),benchmark=chartPoints(data.equity_curve,"buy_and_hold_equity"),drawdown=chartPoints(data.drawdown_curve?.length?data.drawdown_curve:data.equity_curve,"drawdown_percent");
   if(equityChartInstance){equityChartInstance.remove();equityChartInstance=null;}if(drawdownChartInstance){drawdownChartInstance.remove();drawdownChartInstance=null;}if(!eq||!dd)return;
   if(window.LightweightCharts&&typeof window.LightweightCharts.createChart==="function"&&equity.length&&benchmark.length&&drawdown.length){
     try{
@@ -124,15 +126,20 @@ function exportBacktestCSV() {
   const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=`cryptoscope-${latestBacktestResult.symbol}-backtest.csv`;a.click();URL.revokeObjectURL(url);
 }
+function renderBacktestComparison() {
+  if(!savedBacktestRuns.length)return;
+  const panel=byId("backtest-compare-panel"),root=byId("backtest-compare-content");if(!panel||!root)return;
+  panel.hidden=false;root.replaceChildren();
+  const table=document.createElement("table"),head=document.createElement("tr"),ar=currentLanguage==="ar";
+  (ar?["التجربة","الاستراتيجية","العائد الصافي","معامل الربحية","أقصى تراجع","معدل الفوز"]:["Run","Strategy","Net Return","Profit Factor","Max DD","Win Rate"]).forEach(v=>{const th=document.createElement("th");th.textContent=v;head.append(th);});
+  const thead=document.createElement("thead");thead.append(head);table.append(thead);const body=document.createElement("tbody");
+  savedBacktestRuns.forEach((r,i)=>{const tr=document.createElement("tr");[String(i+1),r.strategy,backtestNumber(r.net_return_percent)+"%",r.profit_factor==="infinite"?"∞":backtestNumber(r.profit_factor),backtestNumber(r.max_drawdown_percent)+"%",r.win_rate_percent==null?"—":backtestNumber(r.win_rate_percent)+"%"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.dir="ltr";td.style.unicodeBidi="isolate";tr.append(td);});body.append(tr);});
+  table.append(body);root.append(table);
+}
 function saveBacktestComparison() {
   if(!latestBacktestResult)return;
   savedBacktestRuns.push(JSON.parse(JSON.stringify(latestBacktestResult)));savedBacktestRuns=savedBacktestRuns.slice(-2);
-  const panel=byId("backtest-compare-panel"),root=byId("backtest-compare-content");panel.hidden=false;root.replaceChildren();
-  const table=document.createElement("table"),head=document.createElement("tr");
-  const ar=currentLanguage==="ar";(ar?["التجربة","الاستراتيجية","العائد الصافي","معامل الربحية","أقصى تراجع","معدل الفوز"]:["Run","Strategy","Net Return","Profit Factor","Max DD","Win Rate"]).forEach(v=>{const th=document.createElement("th");th.textContent=v;head.append(th);});
-  const thead=document.createElement("thead");thead.append(head);table.append(thead);const body=document.createElement("tbody");
-  savedBacktestRuns.forEach((r,i)=>{const tr=document.createElement("tr");[String(i+1),r.strategy,backtestNumber(r.net_return_percent)+"%",r.profit_factor==="infinite"?"∞":backtestNumber(r.profit_factor),backtestNumber(r.max_drawdown_percent)+"%",r.win_rate_percent==null?"—":backtestNumber(r.win_rate_percent)+"%"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.dir="ltr";tr.append(td);});body.append(tr);});
-  table.append(body);root.append(table);
+  renderBacktestComparison();
 }
 function applyBacktestLanguage(lang) {
   const ar=lang==="ar",set=(id,value)=>{const n=byId(id);if(n)n.textContent=value;};
@@ -155,6 +162,7 @@ function applyBacktestLanguage(lang) {
   set("backtest-entry-price-head",ar?"سعر الدخول":"ENTRY PRICE");set("backtest-exit-price-head",ar?"سعر الخروج":"EXIT PRICE");
   set("backtest-pnl-head",ar?"صافي الربح/الخسارة":"NET P&L");set("backtest-reason-head",ar?"سبب الخروج":"EXIT REASON");
   set("backtest-disclaimer",ar?"النتائج التاريخية ليست توقعات. بيانات العقود هنا لا تحاكي التمويل أو الهامش أو التصفية؛ المحاكي لا يرسل أوامر.":"Historical results are not forecasts. Futures funding, margin and liquidation are not modeled; this simulator never places orders.");
+  renderBacktestComparison();
 }
 document.addEventListener("cryptoscope:modules-ready",event=>{
   if(event.detail?.page!=="strategy-lab"&&event.detail?.page!=="workspace")return;

@@ -11,6 +11,8 @@ let portfolioHoldings = (() => {
   } catch { return []; }
 })();
 let portfolioPrices = {};
+let portfolioPriceController = null;
+let portfolioPriceRequestId = 0;
 
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "portfolio" || !Array.isArray(event.detail.payload)) return;
@@ -256,6 +258,9 @@ function renderPortfolio() {
 async function refreshPortfolioPrices() {
   if (!portfolioHoldings.length) { renderPortfolio(); return; }
   const symbols = [...new Set(portfolioHoldings.map(item => item.symbol))];
+  portfolioPriceController?.abort();
+  const controller = new AbortController(); portfolioPriceController = controller;
+  const requestId = ++portfolioPriceRequestId;
   const query = new URLSearchParams({
     symbols: symbols.join(","),
     market: byId("market").value,
@@ -264,8 +269,8 @@ async function refreshPortfolioPrices() {
   const button = byId("portfolio-refresh");
   button.disabled = true;
   try {
-    const data = await fetchJson(apiUrl(`/api/markets?${query}`));
-    if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
+    const data = await fetchJson(apiUrl(`/api/markets?${query}`), { signal: controller.signal });
+    if (requestId !== portfolioPriceRequestId || controller.signal.aborted || data.market !== byId("market").value) return;
     const refreshedPrices = Object.fromEntries((data.items || []).map(item => [item.symbol, {
       price: Number(item.price), change24h: item.change24h == null ? null : Number(item.change24h)
     }]).filter(([, item]) => Number.isFinite(item.price) && item.price > 0));
@@ -274,10 +279,11 @@ async function refreshPortfolioPrices() {
     const ar = currentLanguage === "ar";
     const updatedAt = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     setPortfolioStatus(ar
-      ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث ${updatedAt} · التحديث كل 30 ثانية.`
-      : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update ${updatedAt} · 30s refresh.`);
+      ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث ${updatedAt} · TTL 60 ثانية${data.source_fallback ? " · مصدر احتياطي بعد تعذر OKX" : ""}.`
+      : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update ${updatedAt} · 60s TTL${data.source_fallback ? " · fallback after OKX unavailable" : ""}.`);
   } catch (error) {
-    setPortfolioStatus(currentLanguage === "ar" ? "تعذر تحديث الأسعار الآن. بيانات الشراء محفوظة." : `Prices could not be refreshed. Your entries are saved. ${error.message}`, true);
+    if (requestId !== portfolioPriceRequestId || controller.signal.aborted) return;
+    setPortfolioStatus(currentLanguage === "ar" ? "تعذر تحديث الأسعار الآن. آخر أسعار صالحة محفوظة، وبيانات الشراء لم تتغير." : `Prices could not be refreshed. Last valid prices and your entries are retained. ${error.message}`, true);
     renderPortfolio();
   } finally {
     button.disabled = false;
@@ -330,6 +336,6 @@ if (byId("portfolio-holdings")) {
 }
 renderPortfolio();
 refreshPortfolioPrices();
-window.setInterval(refreshPortfolioPrices, 30_000);
+window.setInterval(() => { if (document.visibilityState === "visible") refreshPortfolioPrices(); }, 60_000);
 
 
