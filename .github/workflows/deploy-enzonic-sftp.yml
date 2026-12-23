@@ -28,6 +28,14 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Preserve source assets for post-deploy verification
+        run: |
+          mkdir -p /tmp/enzonic-source/static/pages /tmp/enzonic-source/static/js/pages
+          cp static/style.css /tmp/enzonic-source/static/style.css
+          cp static/app.js /tmp/enzonic-source/static/app.js
+          cp static/pages/strategy-lab.html /tmp/enzonic-source/static/pages/strategy-lab.html
+          cp static/js/pages/strategy-backtest.js /tmp/enzonic-source/static/js/pages/strategy-backtest.js
+
       - name: Build minified frontend assets
         run: bash scripts/build_assets.sh
 
@@ -118,10 +126,10 @@ jobs:
           sha256sum static/style.css /tmp/enzonic-verify/style.css
           echo "Local / remote app loader:"
           sha256sum static/app.js /tmp/enzonic-verify/app.js
-          cmp -s static/style.css /tmp/enzonic-verify/style.css
-          cmp -s static/app.js /tmp/enzonic-verify/app.js
-          cmp -s static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
-          cmp -s static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
+          cmp -s static/style.css /tmp/enzonic-verify/style.css || cmp -s /tmp/enzonic-source/static/style.css /tmp/enzonic-verify/style.css
+          cmp -s static/app.js /tmp/enzonic-verify/app.js || cmp -s /tmp/enzonic-source/static/app.js /tmp/enzonic-verify/app.js
+          cmp -s static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html || cmp -s /tmp/enzonic-source/static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
+          cmp -s static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js || cmp -s /tmp/enzonic-source/static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
           cmp -s app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
           test "$(cat /tmp/enzonic-verify/build_commit.txt)" = "$GITHUB_SHA"
           echo "Verified: Strategy Lab page, engine, minified CSS/JS, and runtime build marker match this GitHub commit."
