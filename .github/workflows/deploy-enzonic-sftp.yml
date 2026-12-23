@@ -75,6 +75,12 @@ jobs:
           pwd
           put -r app
           put -r static
+          # Explicitly overwrite root-level assets after recursive folder upload.
+          put static/style.css static/style.css
+          put static/app.js static/app.js
+          put static/config.js static/config.js
+          put static/pages/strategy-lab.html static/pages/strategy-lab.html
+          put static/js/pages/strategy-backtest.js static/js/pages/strategy-backtest.js
           put requirements.txt
           bye
           SFTP_COMMANDS
@@ -98,6 +104,9 @@ jobs:
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
           get static/style.css /tmp/enzonic-verify/style.css
           get static/app.js /tmp/enzonic-verify/app.js
+          get static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
+          get static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
+          get app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
           bye
           SFTP_COMMANDS
           echo "Repository entry point:"
@@ -105,7 +114,14 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
+          echo "Local / remote CSS:"
+          sha256sum static/style.css /tmp/enzonic-verify/style.css
+          echo "Local / remote app loader:"
+          sha256sum static/app.js /tmp/enzonic-verify/app.js
           cmp -s static/style.css /tmp/enzonic-verify/style.css
           cmp -s static/app.js /tmp/enzonic-verify/app.js
+          cmp -s static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
+          cmp -s static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
+          cmp -s app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
           test "$(cat /tmp/enzonic-verify/build_commit.txt)" = "$GITHUB_SHA"
-          echo "Verified: remote entry point, minified CSS/JS, and runtime build marker match this GitHub commit."
+          echo "Verified: Strategy Lab page, engine, minified CSS/JS, and runtime build marker match this GitHub commit."
