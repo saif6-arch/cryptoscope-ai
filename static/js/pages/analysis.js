@@ -196,7 +196,7 @@ function renderMarketConfluence(data) {
     const node = byId(id); if (!node) return;
     const text = value == null || value === "" ? (ar ? "جارٍ التحقق…" : "Checking…") : String(value);
     node.replaceChildren();
-    const match = text.match(/^([+−-]?\\d[\\d,.]*(?:\\/\\d+)?%?)(.*)$/);
+    const match = text.match(/^([+−-]?\d[\d,.]*(?:\/\d+)?%?)(.*)$/);
     if (match) { const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = match[1]; node.append(numeric, document.createTextNode(match[2])); }
     else node.textContent = text;
   };
@@ -230,8 +230,8 @@ function renderMarketConfluence(data) {
       if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
       if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
-      detailText.split(/([+−-]?\\d[\\d,]*(?:\\.\\d+)?%?)/g).forEach(part => {
-        if (/^[+−-]?\\d[\\d,]*(?:\\.\\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
+      detailText.split(/([+−-]?\d[\d,]*(?:\\.\d+)?%?)/g).forEach(part => {
+        if (/^[+−-]?\d[\d,]*(?:\\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
         else detail.append(document.createTextNode(part));
       });
       row.append(title,detail);evidenceRoot.append(row);
