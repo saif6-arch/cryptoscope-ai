@@ -296,6 +296,14 @@ def run_strategy_backtest(
             open_position(i+1,"long",nxt["open"])
         elif direction=="both" and short_signal:
             open_position(i+1,"short",nxt["open"])
+        # Apply stop/target to the entry candle as well as subsequent candles.
+        if side is not None and entry is not None and entry["time"] == nxt["open_time"]:
+            entry_stop=entry["price"]*(1-stop/100 if side=="long" else 1+stop/100) if stop else None
+            entry_target=entry["price"]*(1+target/100 if side=="long" else 1-target/100) if target else None
+            entry_stop_hit=entry_stop is not None and (nxt["low"]<=entry_stop if side=="long" else nxt["high"]>=entry_stop)
+            entry_target_hit=entry_target is not None and (nxt["high"]>=entry_target if side=="long" else nxt["low"]<=entry_target)
+            if entry_stop_hit or entry_target_hit:
+                close_position(i+1,entry_stop if entry_stop_hit else entry_target,"stop_loss" if entry_stop_hit else "take_profit")
         mark=cash if side is None else (cash if side is None else qty*(row["close"] if side=="long" else 2*entry["price"]-row["close"]))
         peak=max(peak,mark); dd=(peak-mark)/peak*100 if peak else 0
         benchmark_mark=capital*(1-fee)/(rows[0]["open"]*(1+slip))*row["close"]*(1-slip)*(1-fee)
