@@ -141,7 +141,9 @@ function applyBacktestLanguage(lang) {
   set("backtest-capital-label",ar?"رأس المال الأولي (USDT)":"INITIAL CAPITAL (USDT)");
   set("backtest-fast-label",ar?"فترة EMA السريعة":"FAST EMA");set("backtest-slow-label",ar?"فترة EMA البطيئة":"SLOW EMA");
   set("backtest-limit-label",ar?"عدد الشموع التاريخية":"HISTORICAL CANDLES");set("backtest-run",ar?"تشغيل الاختبار التاريخي":"Run historical test");
-  set("backtest-strategy-label",ar?"نوع الاستراتيجية":"STRATEGY MODEL");set("backtest-stop-label",ar?"وقف الخسارة % (0 = إيقاف)":"STOP LOSS % (0 = OFF)");
+  set("backtest-strategy-label",ar?"نوع الاستراتيجية":"STRATEGY MODEL");
+  const strategyOptions=byId("backtest-strategy");if(strategyOptions)Array.from(strategyOptions.options).forEach(o=>o.textContent=ar?({ema_crossover:"تقاطع EMA",rsi_reversal:"تشبع RSI",macd_ema200:"MACD + EMA200"}[o.value]||o.value):({ema_crossover:"EMA Crossover",rsi_reversal:"RSI Overbought / Oversold",macd_ema200:"MACD + EMA200"}[o.value]||o.value));
+  const directionOptions=byId("backtest-direction");if(directionOptions)Array.from(directionOptions.options).forEach(o=>o.textContent=ar?({long:"شراء فقط (Long)",both:"شراء وبيع (Long & Short)"}[o.value]||o.value):({long:"Long only",both:"Long & Short"}[o.value]||o.value));set("backtest-stop-label",ar?"وقف الخسارة % (0 = إيقاف)":"STOP LOSS % (0 = OFF)");
   set("backtest-target-label",ar?"جني الأرباح % (0 = إيقاف)":"TAKE PROFIT % (0 = OFF)");set("backtest-fee-label",ar?"الرسوم % لكل جانب":"FEE % PER SIDE");
   set("backtest-slippage-label",ar?"الانزلاق % لكل جانب":"SLIPPAGE % PER SIDE");set("backtest-direction-label",ar?"اتجاه المركز":"POSITION DIRECTION");
   set("backtest-equity-title",ar?"منحنى المحفظة مقارنة بالاحتفاظ":"Portfolio Equity vs Buy & Hold");set("backtest-drawdown-title",ar?"نسبة التراجع":"Drawdown %");
