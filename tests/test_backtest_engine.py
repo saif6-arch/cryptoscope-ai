@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from app.backtest_engine import run_ema_backtest
+from app.backtest_engine import run_ema_backtest, run_strategy_backtest
 
 
 def candles_from_closes(closes):
@@ -100,3 +100,33 @@ def test_no_trade_metrics_are_explicitly_unavailable():
     assert result["market_exposure_percent"] == 0
     assert result["average_win"] is None
     assert result["average_loss"] is None
+
+
+
+def test_strategy_backtest_buy_and_hold_return_and_outperformance_are_percentage_points():
+    closes = [100 + i * 0.08 + 7 * math.sin(i / 6) for i in range(260)]
+    candles = candles_from_closes(closes)
+    for row in candles:
+        row["close_time"] = row["open_time"] + 3_599_999
+        row["high"] = row["close"] * 1.02
+        row["low"] = row["close"] * 0.98
+
+    result = run_strategy_backtest(
+        candles,
+        strategy="ema_crossover",
+        fast_period=5,
+        slow_period=18,
+        fee_rate=0.001,
+        slippage_rate=0.0005,
+    )
+
+    assert result["buy_and_hold_final_equity"] > 0
+    assert result["buy_and_hold_return_percent"] == pytest.approx(
+        (result["buy_and_hold_final_equity"] / result["initial_capital"] - 1) * 100
+    )
+    assert result["benchmark_outperformance_percent"] == pytest.approx(
+        result["net_return_percent"] - result["buy_and_hold_return_percent"]
+    )
+    assert result["equity_curve"][-1]["buy_and_hold_equity"] == pytest.approx(
+        result["buy_and_hold_final_equity"]
+    )
