@@ -227,8 +227,8 @@ function renderMarketConfluence(data) {
       const bits=[statusLabel(item.status)];if(item.direction)bits.push(directionLabel(item.direction));
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
-      if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
-      if(item.depth_unit&&!/^USD\\s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
+      if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
+      if(item.depth_unit&&!/^USD\s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
       detailText.split(/([+−-]?\d[\d,]*(?:\.\d+)?%?)/g).forEach(part => {
         if (/^[+−-]?\d[\d,]*(?:\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
