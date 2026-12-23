@@ -38,18 +38,20 @@ async function loadMarketBreadth() {
     lastBreadthUpdatedAt = Date.now();
     const breadthTime = new Date(lastBreadthUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر OKX` : ` · ${data.exchange.toUpperCase()} fallback after OKX unavailable`) : "";
-    status.textContent = currentLanguage === "ar"
-      ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · آخر تحديث ${breadthTime} · TTL 60s${fallbackNote}`
-      : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · Last update ${breadthTime} · TTL 60s${fallbackNote}`;
+    status.dir = currentLanguage === "ar" ? "rtl" : "ltr";
+    setStatusTime(status,
+      currentLanguage === "ar"
+        ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · آخر تحديث `
+        : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · Last update `,
+      breadthTime, ` · TTL 60s${fallbackNote}`);
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;
   } catch (error) {
     if (requestId !== breadthRequestId || controller.signal.aborted) return;
     const breadthTime = lastBreadthUpdatedAt ? new Date(lastBreadthUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
-    status.textContent = breadthTime
-      ? (currentLanguage === "ar" ? `تعذر التحديث؛ آخر بيانات محفوظة ${breadthTime}` : `Refresh failed; retaining last data from ${breadthTime}`)
-      : (error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable."));
+    if (breadthTime) setStatusTime(status, currentLanguage === "ar" ? "تعذر التحديث؛ آخر بيانات محفوظة " : "Refresh failed; retaining last data from ", breadthTime);
+    else status.textContent = error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable.");
   }
 }
 
