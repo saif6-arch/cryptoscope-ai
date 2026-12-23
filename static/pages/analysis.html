@@ -76,6 +76,7 @@
 
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="analysis">
+<div id="favorite-quickbar" class="favorite-quickbar" hidden><span>آخر زوج مختار</span><button type="button" id="favorite-last-pair" class="chart-tool">—</button></div>
 <section id="asset-analysis-toolbar" class="market-toolbar panel" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
@@ -279,6 +280,29 @@
             <div><span>Risk / reward</span><strong id="plan-risk-reward">—</strong></div>
             <div><span>Setup confidence</span><strong id="plan-confidence">—</strong></div>
           </div>
+
+          <div class="trade-plan-actions">
+            <button type="button" class="chart-tool" id="plan-copy-summary">نسخ ملخص الخطة</button>
+            <span id="plan-copy-status" class="muted" role="status" aria-live="polite"></span>
+          </div>
+          <section class="risk-calculator" aria-labelledby="risk-calculator-title">
+            <h3 id="risk-calculator-title">حاسبة المخاطرة وحجم الصفقة</h3>
+            <div class="risk-inputs">
+              <label>رأس المال <input id="risk-capital" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+              <label>المخاطرة % <input id="risk-percent" type="number" min="0.1" max="100" step="0.1" value="1" inputmode="decimal"></label>
+            </div>
+            <div class="risk-results">
+              <div><span>حجم المركز (وحدات)</span><strong id="risk-position-size">—</strong></div>
+              <div><span>قيمة المركز</span><strong id="risk-position-value">—</strong></div>
+              <div><span>الخسارة المقدرة عند SL</span><strong id="risk-loss-estimate">—</strong></div>
+              <div><span>الربح المقدر عند TP1</span><strong id="risk-profit-estimate">—</strong></div>
+            </div>
+            <p class="muted">الحساب تقديري على أساس منتصف منطقة الدخول ووقف الخسارة الحالي؛ لا يشمل الرسوم أو الانزلاق أو الرافعة.</p>
+          </section>
+          <section class="crowding-panel">
+            <h3>تنبيه ازدحام المراكز (Crowding Alert)</h3>
+            <p id="crowding-alert" class="muted">بانتظار بيانات معدل التمويل والاتجاه.</p>
+          </section>
           <div class="trade-plan-activation">
             <strong id="trade-plan-conditions-title">Activation conditions</strong>
             <ul id="trade-plan-conditions"></ul>

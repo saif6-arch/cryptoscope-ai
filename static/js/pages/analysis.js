@@ -136,6 +136,8 @@ function translateConfluenceTerm(value) {
 function renderMarketConfluence(data) {
   const ar = currentLanguage === "ar";
   const model = data.confluence || {};
+  window.__cryptoscopeFundingRate = model.fundingRate == null ? null : Number(model.fundingRate);
+  window.__cryptoscopeConfluenceDirection = model.direction || null;
   const score = Number(model.score);
   const validScore = Number.isFinite(score);
   byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : (ar ? "جارٍ الحساب…" : "Calculating…");
@@ -425,6 +427,86 @@ function renderStrategyAnalysis(analysis) {
     root.append(card);
   }
 }
+
+
+function planToolNumber(value, digits=2) {
+  const number=Number(value);
+  return Number.isFinite(number) ? number.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
+}
+function syncTradePlanTools(plan=latestTradePlan) {
+  const ar=currentLanguage==="ar";
+  const capital=Number(byId("risk-capital")?.value);
+  const riskPct=Number(byId("risk-percent")?.value);
+  const entry=(Number(plan?.entry_low)+Number(plan?.entry_high))/2;
+  const stop=Number(plan?.stop_loss);
+  const riskAmount=capital*riskPct/100;
+  const distance=Math.abs(entry-stop);
+  const valid=hasTradePlanLevels(plan)&&capital>0&&riskPct>0&&riskPct<=100&&distance>0&&Number.isFinite(entry);
+  const quantity=valid?riskAmount/distance:NaN;
+  const notional=quantity*entry;
+  const short=String(plan?.direction||"").toLowerCase().includes("bear");
+  const target=Number(plan?.take_profit_1);
+  const reward=valid&&Number.isFinite(target)?(short?entry-target:target-entry)*quantity:NaN;
+  const set=(id,value)=>{const node=byId(id);if(node)node.textContent=value;};
+  set("risk-position-size",valid?planToolNumber(quantity,6):"—");
+  set("risk-position-value",valid?planToolNumber(notional,2):"—");
+  set("risk-loss-estimate",valid?planToolNumber(-riskAmount,2):"—");
+  set("risk-profit-estimate",Number.isFinite(reward)?planToolNumber(reward,2):"—");
+  const funding=Number(window.__cryptoscopeFundingRate);
+  const direction=String(plan?.direction||window.__cryptoscopeConfluenceDirection||"").toLowerCase();
+  let crowd=ar?"بيانات التمويل أو الاتجاه غير متاحة":"Funding or directional context unavailable";
+  if(Number.isFinite(funding)&&direction){
+    const crowded=(funding>0&&direction.includes("bull"))||(funding<0&&direction.includes("bear"));
+    crowd=crowded?(ar?"ازدحام محتمل في مراكز الاتجاه الحالي؛ راقب انعكاس التمويل.":"Potential crowding in the current direction; watch for funding reversal.")
+      :(ar?"لا يظهر ازدحام تمويلي واضح مع الاتجاه الحالي.":"No clear funding crowding against the current directional context.");
+    if(Math.abs(funding)<0.00005)crowd=ar?"معدل التمويل قريب من الحياد؛ لا توجد إشارة ازدحام واضحة.":"Funding is near neutral; no clear crowding signal.";
+    crowd+=" ("+(funding*100).toFixed(4)+"%)";
+  }
+  set("crowding-alert",crowd);
+}
+function copyTradePlanSummary() {
+  const plan=latestTradePlan;
+  if(!hasTradePlanLevels(plan))return;
+  const lines=[
+    "CryptoScope AI — Trade plan",
+    "Pair: "+(byId("symbol")?.value||"—"),
+    "Timeframe: "+(byId("interval")?.value||"—"),
+    "Direction: "+(plan.direction||"—"),
+    "Entry: "+planToolNumber(plan.entry_low,8)+" – "+planToolNumber(plan.entry_high,8),
+    "Stop loss: "+planToolNumber(plan.stop_loss,8),
+    "TP1: "+planToolNumber(plan.take_profit_1,8),
+    "TP2: "+planToolNumber(plan.take_profit_2,8),
+    "Confluence: "+(byId("confluence-score")?.textContent||"—"),
+    "Source: "+(byId("trade-plan-source")?.textContent||"—")
+  ];
+  const status=byId("plan-copy-status");
+  navigator.clipboard.writeText(lines.join("\n")).then(()=>{if(status)status.textContent=currentLanguage==="ar"?"تم نسخ ملخص الخطة":"Plan summary copied";}).catch(()=>{if(status)status.textContent=currentLanguage==="ar"?"تعذر النسخ من المتصفح":"Clipboard unavailable";});
+}
+function syncFavoriteQuickbar() {
+  const root=byId("favorite-quickbar"),button=byId("favorite-last-pair");
+  if(!root||!button)return;
+  let saved="";
+  try{saved=localStorage.getItem("cryptoscope-last-selected-pair")||"";}catch{}
+  root.hidden=!saved;
+  if(saved){button.textContent=saved;button.title=(currentLanguage==="ar"?"فتح آخر زوج مختار: ":"Open last selected pair: ")+saved;}
+}
+function rememberSelectedPair() {
+  const symbol=byId("symbol")?.value?.trim().toUpperCase();
+  if(!symbol)return;
+  try{localStorage.setItem("cryptoscope-last-selected-pair",symbol);}catch{}
+  syncFavoriteQuickbar();
+}
+byId("risk-capital")?.addEventListener("input",()=>syncTradePlanTools());
+byId("risk-percent")?.addEventListener("input",()=>syncTradePlanTools());
+byId("plan-copy-summary")?.addEventListener("click",copyTradePlanSummary);
+byId("favorite-last-pair")?.addEventListener("click",()=>{
+  let saved="";try{saved=localStorage.getItem("cryptoscope-last-selected-pair")||"";}catch{}
+  if(!saved||!byId("symbol"))return;
+  if(![...byId("symbol").options].some(option=>option.value===saved)){const option=document.createElement("option");option.value=saved;option.textContent=saved;byId("symbol").add(option);}
+  byId("symbol").value=saved;byId("symbol").dispatchEvent(new Event("change",{bubbles:true}));
+});
+byId("symbol")?.addEventListener("change",rememberSelectedPair);
+syncFavoriteQuickbar();
 
 let liveTickerTimer = null;
 let liveAnalysisTimer = null;
@@ -826,6 +908,7 @@ async function refreshTradePlan() {
     const incomingValid = hasTradePlanLevels(incoming);
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
     renderTradePlan(incoming);
+    syncTradePlanTools(latestTradePlan || incoming);
     if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
       console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
@@ -1322,7 +1405,7 @@ async function runMultiTimeframeCheck(){
   const rows=[];
   results.forEach((result,i)=>{const tf=frames[i];if(result.status==="fulfilled"){const x=result.value.indicators||{},price=Number(x.price),e20=Number(x.ema20),e50=Number(x.ema50),rsi=Number(x.rsi14);if([price,e20,e50,rsi].every(Number.isFinite))lastValidMtfRows[tf]={direction:price>e20&&e20>e50?"Bullish":price<e20&&e20<e50?"Bearish":"Neutral",ema20:e20,ema50:e50,rsi:rsi};}rows.push({tf:tf,item:lastValidMtfRows[tf],fresh:result.status==="fulfilled"&&Boolean(lastValidMtfRows[tf])});});
   root.replaceChildren();
-  rows.forEach(({tf,item,fresh})=>{const row=document.createElement("div");row.className="unified-evidence-item";const title=document.createElement("strong");title.textContent=tf;title.dir="ltr";const detail=document.createElement("span");if(item){const d=ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[item.direction]):item.direction;detail.textContent=d+" · EMA20 "+format(item.ema20)+" · EMA50 "+format(item.ema50)+" · RSI(14) "+item.rsi.toFixed(2)+(fresh?"":(ar?" · آخر قراءة سليمة":" · last valid reading"));}else detail.textContent=ar?"جارٍ إعادة محاولة هذا الإطار":"Retrying this timeframe";detail.dir="ltr";detail.style.unicodeBidi="isolate";row.append(title,detail);root.append(row);});
+  rows.forEach(({tf,item,fresh})=>{const row=document.createElement("div");row.className="unified-evidence-item";const title=document.createElement("strong");title.textContent=tf;title.dir="ltr";const detail=document.createElement("span");if(item){const d=ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[item.direction]):item.direction;detail.textContent=d+" · RSI "+item.rsi.toFixed(1)+(fresh?"":(ar?" · آخر قراءة سليمة":" · last valid reading"));detail.title="EMA20 "+format(item.ema20)+" · EMA50 "+format(item.ema50);}else detail.textContent=ar?"جارٍ إعادة محاولة هذا الإطار":"Retrying this timeframe";detail.dir="ltr";detail.style.unicodeBidi="isolate";row.append(title,detail);root.append(row);});
   const valid=rows.filter(x=>x.item),bull=valid.filter(x=>x.item.direction==="Bullish").length,bear=valid.filter(x=>x.item.direction==="Bearish").length,aligned=Math.max(bull,bear),bias=bull>bear?(ar?"ميل صاعد":"Bullish bias"):bear>bull?(ar?"ميل هابط":"Bearish bias"):(ar?"توازن / حياد":"Balanced / neutral");
   status.textContent=bias+" · "+(ar?"نسبة التوافق ":"Alignment ")+aligned+"/4 · "+(ar?"قراءات صالحة ":"valid readings ")+valid.length+"/4 · OKX";status.dataset.hasResult="true";
  }catch(e){if(e?.name!=="AbortError")console.warn("MTF refresh failed; keeping last valid readings:",e);}

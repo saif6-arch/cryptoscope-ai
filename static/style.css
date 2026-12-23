@@ -1595,3 +1595,22 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 @media(max-width:760px){.radar-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.scanner-cards{grid-template-columns:1fr}.scanner-toolbar{align-items:flex-start}.scanner-table-scroll{max-height:68vh}.scanner-table{min-width:1380px}}
 
 .live-evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.live-evidence-card{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.live-evidence-card h5{margin:0;font-size:12px}.live-evidence-card .section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.live-evidence-card .section-heading span,.live-evidence-card small{font-size:10px;color:var(--muted)}.live-evidence-value{display:block;margin:12px 0 5px;font-size:22px;font-weight:850;color:var(--accent);unicode-bidi:isolate}.live-book-values,.live-book-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0;font-size:11px}.live-book-values span,.live-book-meta span{display:flex;gap:5px;align-items:center}.live-book-bar{display:flex;width:100%;height:10px;overflow:hidden;border-radius:999px;background:var(--surface2)}.live-book-bar i:first-child{background:#16a36a;width:50%;transition:width .25s}.live-book-bar i:last-child{background:#d45b65;flex:1;transition:width .25s}.live-evidence-card [dir="ltr"]{unicode-bidi:isolate;text-align:left}@media(max-width:760px){.live-evidence-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Practical plan tools: compact hierarchy, readable values and touch-sized controls. */
+.trade-plan-actions,.favorite-quickbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}
+.favorite-quickbar{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.favorite-quickbar[hidden]{display:none!important}
+.favorite-quickbar span{color:var(--muted);font-size:11px}
+.risk-calculator,.crowding-panel{margin-top:14px;padding:14px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:12px;background:color-mix(in srgb,var(--surface2) 72%,transparent)}
+.risk-calculator h3,.crowding-panel h3{margin:0 0 10px;font-size:13px}
+.risk-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}
+.risk-inputs label{display:grid;gap:5px;color:var(--muted);font-size:11px}
+.risk-inputs input{width:100%;min-width:0;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.risk-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.risk-results>div{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.risk-results span{color:var(--muted);font-size:10px}
+.risk-results strong{font-size:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;direction:ltr;text-align:start}
+#mtf-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#mtf-results .unified-evidence-item{min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2)}
+#mtf-results .unified-evidence-item span{unicode-bidi:isolate}
+@media(max-width:700px){.risk-results{grid-template-columns:repeat(2,minmax(0,1fr))}.risk-inputs{grid-template-columns:1fr}#mtf-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
