@@ -51,9 +51,9 @@ function renderAlerts() {
 
   list.replaceChildren();
 
-  status.textContent = currentLanguage === "ar"
-    ? `${smartAlerts.length} تنبيه محفوظ`
-    : `${smartAlerts.length} saved alert${smartAlerts.length === 1 ? "" : "s"}`;
+  status.replaceChildren();
+  const count = document.createElement("bdi"); count.dir = "ltr"; count.className = "whitespace-nowrap"; count.textContent = String(smartAlerts.length);
+  status.append(count, document.createTextNode(currentLanguage === "ar" ? " تنبيه محفوظ" : ` saved alert${smartAlerts.length === 1 ? "" : "s"}`));
 
   if (!smartAlerts.length) {
     const empty = document.createElement("p");
