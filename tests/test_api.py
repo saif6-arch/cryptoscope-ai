@@ -779,5 +779,5 @@ def test_spot_evidence_intelligence_includes_perpetual_funding(monkeypatch):
     assert response.status_code==200
     payload=response.json()
     funding=next(item for item in payload["unified"]["evidence"] if item["module"]=="funding")
-    assert funding["status"]=="available"
+    assert funding["status"]=="context_only"
     assert funding["funding_rate"]==0.0003
