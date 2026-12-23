@@ -208,9 +208,14 @@ function renderPortfolio() {
   const weightedMove = allMovesKnown && totalValue > 0
     ? pricedRows.reduce((sum,item) => sum + item.value / totalValue * Number(item.change24h),0) : null;
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
-  byId("portfolio-assets").textContent = String(portfolioHoldings.length);
-  byId("portfolio-largest").textContent = largest == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
-  byId("portfolio-top3").textContent = largest == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : `${top3.toFixed(1)}%`;
+  const assetCount = byId("portfolio-assets"); assetCount.replaceChildren();
+  const assetCountValue = document.createElement("bdi"); assetCountValue.dir = "ltr"; assetCountValue.className = "whitespace-nowrap"; assetCountValue.textContent = String(portfolioHoldings.length); assetCount.append(assetCountValue);
+  const largestNode = byId("portfolio-largest"); largestNode.replaceChildren();
+  if (largest == null) largestNode.textContent = priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—";
+  else { largestNode.append(document.createTextNode(`${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · `)); const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=`${largest.toFixed(1)}%`; largestNode.append(value); }
+  const top3Node = byId("portfolio-top3"); top3Node.replaceChildren();
+  if (largest == null) top3Node.textContent = priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—";
+  else { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=`${top3.toFixed(1)}%`; top3Node.append(value); }
   byId("portfolio-move").textContent = weightedMove == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(weightedMove);
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
   byId("portfolio-move").classList.toggle("portfolio-negative", weightedMove < 0);
@@ -239,7 +244,9 @@ function renderPortfolio() {
         const name = document.createElement("strong");
         name.textContent = item.symbol;
         const value = document.createElement("span");
-        value.textContent = `${portfolioMoney(item.value)} · ${share.toFixed(1)}%`;
+        const money=document.createElement("bdi"); money.dir="ltr"; money.className="whitespace-nowrap"; money.textContent=portfolioMoney(item.value);
+        const percent=document.createElement("bdi"); percent.dir="ltr"; percent.className="whitespace-nowrap"; percent.textContent=`${share.toFixed(1)}%`;
+        value.replaceChildren(money,document.createTextNode(" · "),percent);
         head.append(name, value);
         const track = document.createElement("div");
         track.className = "portfolio-allocation-track";
