@@ -38,6 +38,10 @@ async function loadMarketBreadth() {
   }
 }
 
+const orderBookImbalanceHistory = new Map();
+const orderBookLastValid = new Map();
+const ORDER_BOOK_SMOOTHING_SNAPSHOTS = 5;
+
 async function loadDerivativesAndBook() {
   const symbol = byId("symbol").value.trim().toUpperCase();
   const exchange = byId("exchange").value;
@@ -86,22 +90,28 @@ async function loadDerivativesAndBook() {
     byId("book-spread").textContent = `${ar ? "الفارق" : "Spread"}: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`;
     byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
     byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
-    const imbalance = Number(data.imbalance || 0);
+    const rawImbalance = Number(data.imbalance);
+    const bookKey = `${exchange}:${market}:${symbol}`;
+    const history = orderBookImbalanceHistory.get(bookKey) || [];
+    if (Number.isFinite(rawImbalance)) {
+      history.push(rawImbalance);
+      if (history.length > ORDER_BOOK_SMOOTHING_SNAPSHOTS) history.shift();
+      orderBookImbalanceHistory.set(bookKey, history);
+    }
+    const imbalance = history.length ? history.reduce((sum, value) => sum + value, 0) / history.length : Number(orderBookLastValid.get(bookKey) ?? 0);
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
     byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
-    bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ${ar ? "لقطة دفتر الأوامر" : "Order-book snapshot"}`;
+    orderBookLastValid.set(bookKey, imbalance);
+    bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "متوسط آخر 5 لقطات" : "5-snapshot moving average"}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Order-book feed unavailable:", error);
     bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
-    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach((id) => byId(id).textContent = "—");
-    byId("bid-depth-bar").style.width = "50%";
-    byId("ask-depth-bar").style.width = "50%";
-    byId("bid-depth-bar").parentElement.dataset.bias = "neutral";
+    // Keep the last valid order-book snapshot visible during temporary feed failures.
   }
 }
 
