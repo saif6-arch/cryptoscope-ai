@@ -128,7 +128,15 @@ function translateConfluenceTerm(value) {
     context: "سياقي",
     "advanced signal context": "سياق الإشارات المتقدم",
     "unverified order-book depth is excluded from directional scoring.": "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه.",
-    "order-book depth is excluded from directional scoring because its units are unverified.": "يُستبعد عمق دفتر الأوامر من احتساب الاتجاه لأن وحدة قياسه غير موثّقة."
+    "order-book depth is excluded from directional scoring because its units are unverified.": "يُستبعد عمق دفتر الأوامر من احتساب الاتجاه لأن وحدة قياسه غير موثّقة.",
+    "available directional modules disagree.": "تختلف الاتجاهات التي تشير إليها وحدات الأدلة المتاحة.",
+    "high atr volatility": "تقلب مرتفع وفق مؤشر ATR",
+    "leverage and liquidation risk are not modeled": "لا يحاكي النموذج مخاطر الرافعة المالية والتصفية.",
+    "wide observed spread": "اتساع ملحوظ في فارق السعر المرصود.",
+    "order-book snapshot may be stale": "قد تكون لقطة دفتر الأوامر قديمة.",
+    "funding is positioning/crowding context, not a standalone directional signal.": "معدل التمويل سياق لازدحام المراكز، وليس إشارة اتجاهية مستقلة.",
+    "open interest is shown as a snapshot; direction requires a time series and price context.": "تُعرض الفائدة المفتوحة كلقطة؛ ويتطلب تحديد اتجاهها سلسلة زمنية وسياق السعر.",
+    "order-book depth was excluded because quote-currency normalization was not verified.": "استُبعد عمق دفتر الأوامر لعدم التحقق من توحيده بعملة التسعير."
   };
   return translations[key] || value;
 }
@@ -195,7 +203,7 @@ function renderMarketConfluence(data) {
     (Array.isArray(unified.conflicts)?unified.conflicts:[]).forEach(v=>entries.push({kind:"conflict",text:typeof v==="string"?v:JSON.stringify(v)}));
     (Array.isArray(risk.flags)?risk.flags:[]).forEach(v=>entries.push({kind:"risk",text:typeof v==="string"?v:JSON.stringify(v)}));
     if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
-    entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.dir=ar?"rtl":"ltr";p.style.unicodeBidi="plaintext";p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${e.text}`;conflictsRoot.append(p);});
+    entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.dir=ar?"rtl":"ltr";p.style.unicodeBidi="plaintext";const conflictText=ar?translateConfluenceTerm(e.text):e.text;p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${conflictText}`;conflictsRoot.append(p);});
   }
   const method=byId("unified-method");if(method){const notes=Array.isArray(unified.notes)?unified.notes.map(translateConfluenceTerm):[];method.textContent=notes.length?notes.join(" · "):(ar?"التمويل والفائدة المفتوحة سياق فقط. لا يدخل عمق دفتر الأوامر في الاتجاه إلا بعد توثيق وحدة القياس.":"Funding and open-interest snapshots are context only. Order-book depth affects direction only when its units are verified.");}
 

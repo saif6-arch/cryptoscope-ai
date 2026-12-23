@@ -274,6 +274,9 @@ def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_
     assert "let derivativesRequestSequence" not in market_intelligence
     assert "new AbortController()" in market_intelligence
     assert "renderFundingNext" in market_intelligence
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "available directional modules disagree." in analysis
+    assert "conflictText=ar?translateConfluenceTerm(e.text):e.text" in analysis
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
