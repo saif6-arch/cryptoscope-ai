@@ -73,6 +73,7 @@ function setLtrMetricValue(node, value) {
   const span = document.createElement("span");
   span.dir = "ltr";
   span.className = "whitespace-nowrap";
+  span.style.whiteSpace = "nowrap";
   span.textContent = value == null || value === "" ? "—" : String(value);
   node.replaceChildren(span);
 }
@@ -86,6 +87,7 @@ function setOrderBookMetric(id, fullText) {
   const value = document.createElement("span");
   value.dir = "ltr";
   value.className = "whitespace-nowrap";
+  value.style.whiteSpace = "nowrap";
   value.textContent = text.slice(split + 1).trim() || "—";
   node.replaceChildren(label, value);
 }
@@ -96,6 +98,7 @@ function setStatusTime(node, before, time, after = "") {
     const value = document.createElement("span");
     value.dir = "ltr";
     value.className = "whitespace-nowrap";
+    value.style.whiteSpace = "nowrap";
     value.textContent = time;
     node.append(value);
   }
