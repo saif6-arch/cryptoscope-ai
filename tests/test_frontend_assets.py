@@ -444,4 +444,5 @@ def test_workspace_rtl_metrics_and_scanner_settled_results_are_isolated():
     assert "return_exceptions=True" in main
     assert 'count.dir = "ltr"' in alerts and 'whitespace-nowrap' in alerts
     assert 'money.dir="ltr"' in portfolio and 'whitespace-nowrap' in portfolio
+    assert 'current.dir = "ltr"' in portfolio and 'pnlMoney.dir = "ltr"' in portfolio
     assert '.unified-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))' in styles
