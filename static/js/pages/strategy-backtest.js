@@ -105,11 +105,11 @@ async function runHistoricalBacktest() {
   const button=byId("backtest-run"),status=byId("backtest-status"),ar=currentLanguage==="ar";
   const capital=Number(byId("backtest-capital").value),fast=Number(byId("backtest-fast").value),slow=Number(byId("backtest-slow").value);
   const stop=Number(byId("backtest-stop").value),target=Number(byId("backtest-target").value),fee=Number(byId("backtest-fee").value),slippage=Number(byId("backtest-slippage").value);
-  const direction=byId("backtest-direction").value,market=byId("market").value;
+  const direction=byId("backtest-direction").value,market=byId("backtest-market").value;
   if(!Number.isFinite(capital)||capital<=0||fast<2||slow<=fast||stop<0||target<0||fee<0||fee>5||slippage<0||slippage>5){
     status.textContent=ar?"راجع رأس المال والفترات ونسب المخاطر والتكاليف.":"Check capital, periods, risk levels and cost settings.";return;
   }
-  const query=new URLSearchParams({symbol:byId("symbol").value,interval:byId("interval").value,limit:byId("backtest-limit").value,initial_capital:String(capital),fast_period:String(fast),slow_period:String(slow),exchange:byId("exchange").value,strategy:byId("backtest-strategy").value,direction,market,stop_loss_percent:String(stop),take_profit_percent:String(target),fee_rate:String(fee/100),slippage_rate:String(slippage/100)});
+  const query=new URLSearchParams({symbol:byId("backtest-symbol").value.trim().toUpperCase(),interval:byId("backtest-interval").value,limit:byId("backtest-limit").value,initial_capital:String(capital),fast_period:String(fast),slow_period:String(slow),exchange:byId("backtest-exchange").value,strategy:byId("backtest-strategy").value,direction,market,stop_loss_percent:String(stop),take_profit_percent:String(target),fee_rate:String(fee/100),slippage_rate:String(slippage/100)});
   button.disabled=true;button.textContent=ar?"جارٍ الاختبار…":"Running test…";status.textContent=ar?"جارٍ جلب الشموع المكتملة وحساب النتائج…":"Loading completed candles and calculating results…";
   try{const data=await fetchJson(apiUrl("/api/backtest?"+query));renderBacktestResult(data);}
   catch(error){status.textContent=error.message||(ar?"تعذر تنفيذ الاختبار.":"Backtest could not be completed.");}
@@ -141,6 +141,7 @@ function applyBacktestLanguage(lang) {
   set("backtest-capital-label",ar?"رأس المال الأولي (USDT)":"INITIAL CAPITAL (USDT)");
   set("backtest-fast-label",ar?"فترة EMA السريعة":"FAST EMA");set("backtest-slow-label",ar?"فترة EMA البطيئة":"SLOW EMA");
   set("backtest-limit-label",ar?"عدد الشموع التاريخية":"HISTORICAL CANDLES");set("backtest-run",ar?"تشغيل الاختبار التاريخي":"Run historical test");
+  set("backtest-symbol-label",ar?"زوج التداول":"TRADING PAIR");set("backtest-interval-label",ar?"الإطار الزمني":"TIMEFRAME");set("backtest-market-label",ar?"نوع السوق":"MARKET TYPE");set("backtest-exchange-label",ar?"منصة التداول":"EXCHANGE");
   set("backtest-strategy-label",ar?"نوع الاستراتيجية":"STRATEGY MODEL");
   const strategyOptions=byId("backtest-strategy");if(strategyOptions)Array.from(strategyOptions.options).forEach(o=>o.textContent=ar?({ema_crossover:"تقاطع EMA",rsi_reversal:"تشبع RSI",macd_ema200:"MACD + EMA200"}[o.value]||o.value):({ema_crossover:"EMA Crossover",rsi_reversal:"RSI Overbought / Oversold",macd_ema200:"MACD + EMA200"}[o.value]||o.value));
   const directionOptions=byId("backtest-direction");if(directionOptions)Array.from(directionOptions.options).forEach(o=>o.textContent=ar?({long:"شراء فقط (Long)",both:"شراء وبيع (Long & Short)"}[o.value]||o.value):({long:"Long only",both:"Long & Short"}[o.value]||o.value));set("backtest-stop-label",ar?"وقف الخسارة % (0 = إيقاف)":"STOP LOSS % (0 = OFF)");
@@ -159,7 +160,7 @@ document.addEventListener("cryptoscope:modules-ready",event=>{
   byId("backtest-run")?.addEventListener("click",runHistoricalBacktest);
   byId("backtest-export")?.addEventListener("click",exportBacktestCSV);
   byId("backtest-save-compare")?.addEventListener("click",saveBacktestComparison);
-  byId("market")?.addEventListener("change",()=>{const futures=byId("market").value==="futures";const shortOption=byId("backtest-direction").querySelector('option[value="both"]');shortOption.disabled=!futures;if(!futures)byId("backtest-direction").value="long";});
+  byId("backtest-market")?.addEventListener("change",()=>{const futures=byId("backtest-market").value==="futures";const shortOption=byId("backtest-direction").querySelector('option[value="both"]');shortOption.disabled=!futures;if(!futures)byId("backtest-direction").value="long";});
   byId("backtest-strategy")?.addEventListener("change",()=>{const isEma=byId("backtest-strategy").value==="ema_crossover";byId("backtest-fast").disabled=!isEma;byId("backtest-slow").disabled=!isEma;});
   document.addEventListener("cryptoscope:language-changed",e=>applyBacktestLanguage(e.detail?.language||currentLanguage));
 });
