@@ -1627,8 +1627,11 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .backtest-secondary-kpis .metric-card .eyebrow{font-size:8px;margin-bottom:4px}
 .backtest-secondary-kpis .metric-card h3{font-size:16px;margin:3px 0;letter-spacing:0}
 .backtest-chart-panel,.backtest-compare-panel{min-width:0;margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:#111319}
-.backtest-chart-panel canvas{display:block;width:100%;height:220px;min-width:0}
-.backtest-drawdown-panel canvas{height:100px}
+.backtest-chart-surface{display:block;position:relative;width:100%;height:240px;min-height:240px;min-width:0;overflow:hidden}
+.backtest-chart-surface canvas{display:block;width:100%;height:100%}
+.backtest-drawdown-surface{height:120px;min-height:120px}
+.backtest-source-badge{display:inline-flex;align-items:center;gap:6px;margin:4px 0 12px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:#17191F;color:var(--muted);font-size:11px}
+.backtest-source-badge[hidden]{display:none}
 .backtest-compare-panel table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .backtest-compare-panel th,.backtest-compare-panel td{padding:10px;border-bottom:1px solid var(--line);text-align:start}
 .backtest-kpi h3[dir="ltr"],#backtest-trades td[dir="ltr"],#backtest-compare-content td[dir="ltr"]{direction:ltr;unicode-bidi:isolate;text-align:start;font-variant-numeric:tabular-nums}
