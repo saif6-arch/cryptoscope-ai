@@ -166,3 +166,12 @@ The script backs up the folders it replaces (`app`, `static`, `tests`) and `READ
 ## Enzonic deployment
 
 The production candidate is connected to the `feat/multipage-architecture` branch in Enzonic. Enzonic's Git deployment is configured to deploy automatically on pushes and restart the application after deployment. The GitHub Actions SFTP workflow separately uploads and verifies the application files; it does not restart the server itself. Keep the existing production deployment available until the candidate has passed its health, database, authentication, and domain checks.
+
+
+## Strategy Lab
+
+- EMA crossover, RSI reversal, and MACD + EMA200 historical strategy models.
+- Completed-candle signals with next-open fills, configurable fees/slippage, and stop-loss/take-profit assumptions.
+- Long-only Spot or simulated Long/Short Futures candle testing; futures funding, margin, leverage, and liquidation are not modeled.
+- Hierarchical performance KPIs, portfolio equity versus buy-and-hold, drawdown curve, trade CSV export, and last-two-run comparison.
+- Historical simulations are educational diagnostics, not forecasts or trading instructions.
