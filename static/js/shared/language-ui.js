@@ -229,7 +229,7 @@ function applyPlatformLanguage(lang) {
     "#opportunity-history-title": "سجل الإشارات",
     "#live-opportunities .data-caveat": "Binance Spot فقط · دون رافعة مالية · لا تُرسل أوامر إلى منصة التداول. إذا لامست شمعة واحدة وقف الخسارة والهدف معًا، يُسجّل وقف الخسارة أولًا.",
     "#professional-workspace .professional-workspace-heading h2": "مساحة المحترفين",
-    "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة اتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
+    "#professional-workspace .professional-workspace-heading p:not(.eyebrow)": "مساحة موحدة لمتابعة اتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
     "#professional-workspace .workspace-back-button span": "العودة إلى لوحة التحكم",
     "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
     ".pair-search-field input": "ابحث باسم العملة أو الرمز (اختياري)",
@@ -262,7 +262,7 @@ function applyPlatformLanguage(lang) {
     "#opportunity-history-title": "Signal history",
     "#live-opportunities .data-caveat": "Spot only · Venue shown per signal · No leverage or exchange orders. If one candle touches both stop and target, the tracker records the stop first.",
     "#professional-workspace .professional-workspace-heading h2": "Professional Workspace",
-    "#professional-workspace .professional-workspace-heading p": "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.",
+    "#professional-workspace .professional-workspace-heading p:not(.eyebrow)": "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.",
     "#professional-workspace .workspace-back-button span": "Back to dashboard",
     "#professional-workspace .workspace-live-indicator": "DATA CONNECTED",
     "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed."
