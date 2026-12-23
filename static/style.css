@@ -1652,5 +1652,5 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 
 /* Stable RTL numeric isolation in the Professional Workspace. */
 .whitespace-nowrap{white-space:nowrap!important}
-.unified-metrics>div{min-width:0}
+.unified-metrics>div{min-width:0}.unified-intelligence-heading>div{min-width:0}.unified-quality{max-width:48%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .unified-metrics strong[dir="ltr"],.unified-metrics bdi[dir="ltr"],#confluence-funding bdi[dir="ltr"],#alerts-status bdi[dir="ltr"],#portfolio-assets bdi[dir="ltr"],#portfolio-largest bdi[dir="ltr"],#portfolio-top3 bdi[dir="ltr"]{direction:ltr;unicode-bidi:isolate;text-align:left;font-variant-numeric:tabular-nums}
