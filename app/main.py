@@ -605,10 +605,14 @@ async def api_backtest(
     try:
         try:
             raw = await klines(normalized, interval, limit, market, exchange=exchange)
+            if not raw:
+                raise MarketDataError("Selected exchange returned no candles")
         except MarketDataError:
             if exchange != "okx":
                 raise
             raw = await klines(normalized, interval, limit, market, exchange="binance")
+            if not raw:
+                raise MarketDataError("OKX and Binance returned no candles")
             exchange = "binance"
             source_fallback = "okx_unavailable"
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
