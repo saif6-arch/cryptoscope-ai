@@ -158,8 +158,8 @@ async function loadDerivativesAndBook() {
   if (shouldRefreshDerivatives) try {
     const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`), { signal: controller.signal });
     if (requestId !== derivativesRequestSequence) return;
-    const fundingRate = Number(data.fundingRate);
-    const openInterest = Number(data.openInterest);
+    const fundingRate = data.fundingRate == null ? null : Number(data.fundingRate);
+    const openInterest = data.openInterest == null ? null : Number(data.openInterest);
     setLtrMetricValue(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     renderFundingNext(byId("funding-next"), data.nextFundingTime, ar);
