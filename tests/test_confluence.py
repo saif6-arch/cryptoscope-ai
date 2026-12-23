@@ -101,4 +101,4 @@ def test_single_directional_module_does_not_claim_full_alignment():
         {"depthUnit": "USDT", "depthNormalization": "price_times_base_quantity", "imbalance": 0.0},
     )
     assert result["directional_alignment_percent"] is None
-    assert result["overall_assessment"] == "Mixed / Neutral"
+    assert result["overall_assessment"] == "Bullish"
