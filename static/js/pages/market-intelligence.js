@@ -13,11 +13,11 @@ async function loadMarketBreadth() {
   try {
     const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`), { signal: controller.signal });
     if (requestId !== breadthRequestId) return;
-    byId("breadth-advancing").textContent = format(data.advancing);
-    byId("breadth-declining").textContent = format(data.declining);
-    byId("breadth-average").textContent = `${Number(data.averageChange24h).toFixed(2)}%`;
+    setLtrMetricValue(byId("breadth-advancing"), format(data.advancing));
+    setLtrMetricValue(byId("breadth-declining"), format(data.declining));
+    setLtrMetricValue(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
     byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
-    byId("breadth-volume").textContent = globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0));
+    setLtrMetricValue(byId("breadth-volume"), globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0)));
     const renderList = (id, rows) => {
       const root = byId(id);
       root.replaceChildren();
@@ -28,7 +28,7 @@ async function loadMarketBreadth() {
         symbol.textContent = item.symbol;
         const change = document.createElement("span");
         change.className = Number(item.change24h) >= 0 ? "positive" : "negative";
-        change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
+        change.dir = "ltr"; change.className += " whitespace-nowrap"; change.style.whiteSpace = "nowrap"; change.textContent = `${Number(item.change24h) > 0 ? "+" : ""}${Number(item.change24h).toFixed(2)}%`;
         row.append(symbol, change);
         root.append(row);
       });
@@ -67,7 +67,7 @@ function renderFundingNext(node, timestamp, ar) {
   const label = document.createElement("span"); label.textContent = ar ? "التمويل القادم" : "Next funding";
   const value = document.createElement("bdi"); value.dir = "ltr"; value.style.unicodeBidi = "isolate";
   value.textContent = new Date(Number(timestamp)).toLocaleString("en-US");
-  node.append(label, document.createTextNode(": "), value);
+  value.className = "whitespace-nowrap"; node.append(label, document.createTextNode(": "), value);
 }
 
 function setLtrMetricValue(node, value) {
@@ -95,7 +95,10 @@ function setOrderBookMetric(id, fullText) {
 }
 function setStatusTime(node, before, time, after = "") {
   if (!node) return;
-  node.replaceChildren(document.createTextNode(before));
+  node.replaceChildren();
+  const leadingCount = String(before).match(/^(\d[\d,]*)(.*)$/);
+  if (leadingCount) { const count=document.createElement("bdi"); count.dir="ltr"; count.className="whitespace-nowrap"; count.textContent=leadingCount[1]; node.append(count,document.createTextNode(leadingCount[2])); }
+  else node.append(document.createTextNode(before));
   if (time) {
     const value = document.createElement("bdi");
     value.dir = "ltr";
@@ -133,8 +136,8 @@ async function loadDerivativesAndBook() {
     byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(String(cachedDerivatives.openInterestUnit || ""))
       ? (ar ? "القيمة الاسمية" : "Notional value") : cachedDerivatives.openInterestUnit;
     byId("open-interest-unit").dir = "auto";
-    byId("mark-price").textContent = cachedDerivatives.markPrice;
-    byId("index-price").textContent = cachedDerivatives.indexPrice;
+    setLtrMetricValue(byId("mark-price"), cachedDerivatives.markPrice);
+    setLtrMetricValue(byId("index-price"), cachedDerivatives.indexPrice);
   } else {
     ["funding-rate", "funding-next", "open-interest", "open-interest-unit", "mark-price", "index-price"].forEach(id => { byId(id).textContent = "—"; });
     byId("funding-rate").className = "";
@@ -172,10 +175,9 @@ async function loadDerivativesAndBook() {
       ? (ar ? "القيمة الاسمية" : "Notional value")
       : (rawOpenInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units"));
     byId("open-interest-unit").dir = "auto";
-    byId("mark-price").textContent = data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice);
-    byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
-      ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
-      : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
+    setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
+    if (data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))) byId("index-price").textContent = ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue";
+    else setOrderBookMetric("index-price", `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`);
     const derivativesUpdatedAt = Date.now();
     derivativesSnapshots.set(derivativesKey, {
       fundingRate: byId("funding-rate").textContent,
