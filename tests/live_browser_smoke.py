@@ -151,15 +151,17 @@ def main():
             page.locator("#language-toggle").click()
             page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
             page.locator("#mobile-nav-toggle").click()
+            page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'true'", timeout=3000)
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":
                 raise AssertionError(f"Mobile navigation failed: {slug}")
             nav_links = page.locator("#primary-sidebar .nav-link")
             if nav_links.count() < 11:
                 raise AssertionError(f"Expected all workspace links on {slug}; found {nav_links.count()}")
             if slug == "analysis":
-                page.locator("#mobile-nav-toggle").click(force=True)
+                page.locator("#sidebar-backdrop").click(force=True)
+                page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
                 if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
-                    raise AssertionError("Mobile navigation did not close after toggle")
+                    raise AssertionError("Mobile navigation did not close after backdrop dismissal")
                 page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
                 pair_checks = []
                 for exchange in ("binance", "bybit", "okx"):
@@ -172,6 +174,13 @@ def main():
                             alternate_market = "futures" if market == "spot" else "spot"
                             page.locator("#market").select_option(alternate_market)
                             page.wait_for_timeout(75)
+                        page.evaluate("""() => {
+                            try { fetchJsonCache.clear(); fetchJsonInFlight.clear(); } catch {}
+                            for (let i = localStorage.length - 1; i >= 0; i--) {
+                                const key = localStorage.key(i);
+                                if (key && key.startsWith("cryptoscope-api-swr-v2:")) localStorage.removeItem(key);
+                            }
+                        }""")
                         with page.expect_response(lambda r, e=exchange, m=market: "/api/market-universe?" in r.url and f"exchange={e}" in r.url and f"market={m}" in r.url, timeout=40000) as pair_response:
                             page.locator("#exchange").select_option(exchange)
                             page.locator("#market").select_option(market)
