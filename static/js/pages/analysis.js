@@ -1338,7 +1338,7 @@ function scannerMakeCell(row, label, value, className) {
     if (/^[+\-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?$/.test(part)) {
       const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = part; td.append(numeric);
     } else td.append(document.createTextNode(part));
-  }
+  });
   if (className) td.className = className;
   row.append(td);
 }
