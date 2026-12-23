@@ -164,6 +164,14 @@ def main():
                 pair_checks = []
                 for exchange in ("binance", "bybit", "okx"):
                     for market in ("spot", "futures"):
+                        if page.locator("#exchange").input_value() == exchange:
+                            alternate_exchange = "bybit" if exchange != "bybit" else "binance"
+                            page.locator("#exchange").select_option(alternate_exchange)
+                            page.wait_for_timeout(75)
+                        if page.locator("#market").input_value() == market:
+                            alternate_market = "futures" if market == "spot" else "spot"
+                            page.locator("#market").select_option(alternate_market)
+                            page.wait_for_timeout(75)
                         with page.expect_response(lambda r, e=exchange, m=market: "/api/market-universe?" in r.url and f"exchange={e}" in r.url and f"market={m}" in r.url, timeout=40000) as pair_response:
                             page.locator("#exchange").select_option(exchange)
                             page.locator("#market").select_option(market)
