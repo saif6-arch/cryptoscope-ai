@@ -322,7 +322,7 @@ async function refreshPortfolioPrices() {
         ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث `
         : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update `;
       const stamp = document.createElement("bdi");
-      stamp.dir = "ltr";
+      stamp.dir = "ltr"; stamp.className = "whitespace-nowrap";
       stamp.style.unicodeBidi = "isolate";
       stamp.textContent = updatedAt;
       status.replaceChildren(document.createTextNode(before), stamp, document.createTextNode(ar
