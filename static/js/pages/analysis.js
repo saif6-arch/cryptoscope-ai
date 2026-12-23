@@ -230,8 +230,8 @@ function renderMarketConfluence(data) {
       if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
       if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
-      detailText.split(/([+−-]?\d[\d,]*(?:\\.\d+)?%?)/g).forEach(part => {
-        if (/^[+−-]?\d[\d,]*(?:\\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
+      detailText.split(/([+−-]?\d[\d,]*(?:\.\d+)?%?)/g).forEach(part => {
+        if (/^[+−-]?\d[\d,]*(?:\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
         else detail.append(document.createTextNode(part));
       });
       row.append(title,detail);evidenceRoot.append(row);
@@ -1333,7 +1333,7 @@ function scannerMakeCell(row, label, value, className) {
   const td = document.createElement("td");
   td.dataset.label = label;
   const text = value == null || value === "" ? "—" : String(value);
-  if (/^[+\-−]?\d[\d,]*(?:\.\d+)?%$/.test(text)) {
+  if (/^[+\-−]?\d[\d,]*(?:\.\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?$/.test(text)) {
     const numeric = document.createElement("span");
     numeric.dir = "ltr";
     numeric.className = "whitespace-nowrap";
