@@ -1006,9 +1006,6 @@ async def opportunity_radar(
                 strategy_score = best_profile.get("score")
                 expected_modules = max(1, int(intelligence.get("modules_expected") or 1))
                 available_modules = int(intelligence.get("available_modules") or 0)
-                if market == "spot":
-                    expected_modules = max(1, expected_modules - 1)
-                    available_modules += 1  # Derivatives are not part of a Spot scan.
                 module_coverage = min(100.0, max(0.0, available_modules / expected_modules * 100))
                 previous_high = float(frame.iloc[-21:-1]["high"].max()) if len(frame) >= 21 else None
                 completed_close = float(frame.iloc[-1]["close"]) if len(frame) else None
