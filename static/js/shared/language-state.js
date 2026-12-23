@@ -250,7 +250,6 @@ const uiTranslations = {
     "#scanner-section .table-wrap th:nth-child(3)": "Strategy / Direction",
     "#scanner-section .table-wrap th:nth-child(4)": "Strategy Score",
     "#scanner-section .table-wrap th:nth-child(5)": "Evidence Alignment",
-    ".table-wrap .muted": "Scanner has not run yet.",
     "#derivatives .eyebrow": "ADVANCED MARKET DATA",
     "#derivatives h3": "Derivatives Intelligence",
     "#derivatives > p": "Funding rates, open interest, liquidations and futures market context.",
@@ -406,7 +405,6 @@ function message(key) {
       "Chart library unavailable": "مكتبة الرسم البياني غير متاحة",
       "Candlestick chart": "الرسم البياني للشموع",
       "Awaiting analysis": "في انتظار التحليل",
-      "Scanner has not run yet.": "لم يتم تشغيل الماسح بعد.",
       "Market data service is temporarily unavailable. Please try again.": "خدمة بيانات السوق غير متاحة مؤقتًا؛ ستتم إعادة المحاولة، حاول بعد لحظات.",
       "The server could not complete this request. Please try again.": "تعذر على الخادم إكمال الطلب. حاول مرة أخرى بعد قليل."
     },
