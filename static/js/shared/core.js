@@ -262,7 +262,10 @@ function readApiCache(key) {
   const memory = fetchJsonCache.get(key);
   if (memory) return memory;
   const storageKey = API_CACHE_PREFIX + apiCacheHash(key);
-  for (const storage of [window.localStorage, window.sessionStorage]) {
+  const storages = [];
+  try { storages.push(window.localStorage); } catch {}
+  try { storages.push(window.sessionStorage); } catch {}
+  for (const storage of storages) {
     try {
       const raw = storage.getItem(storageKey);
       if (!raw) continue;
@@ -275,6 +278,20 @@ function readApiCache(key) {
   }
   return null;
 }
+function pruneApiCacheStorage(storage, maxEntries = 16) {
+  try {
+    const candidates = [];
+    for (let i = 0; i < storage.length; i++) {
+      const name = storage.key(i);
+      if (!name?.startsWith(API_CACHE_PREFIX)) continue;
+      try { candidates.push([name, Number(JSON.parse(storage.getItem(name) || "{}").storedAt) || 0]); }
+      catch { candidates.push([name, 0]); }
+    }
+    if (candidates.length < maxEntries) return;
+    candidates.sort((a, b) => a[1] - b[1]);
+    candidates.slice(0, Math.max(4, Math.ceil(candidates.length / 4))).forEach(([name]) => storage.removeItem(name));
+  } catch {}
+}
 function writeApiCache(key, value, storedAt = Date.now()) {
   const entry = { value, storedAt };
   fetchJsonCache.set(key, entry);
@@ -282,8 +299,12 @@ function writeApiCache(key, value, storedAt = Date.now()) {
   try { serialized = JSON.stringify({ url: key, storedAt, value }); } catch { return; }
   if (serialized.length > API_CACHE_MAX_BYTES) return;
   const storageKey = API_CACHE_PREFIX + apiCacheHash(key);
-  try { window.sessionStorage.setItem(storageKey, serialized); } catch {}
   try {
+    pruneApiCacheStorage(window.sessionStorage, 16);
+    window.sessionStorage.setItem(storageKey, serialized);
+  } catch {}
+  try {
+    pruneApiCacheStorage(window.localStorage, 16);
     window.localStorage.setItem(storageKey, serialized);
   } catch {
     try {

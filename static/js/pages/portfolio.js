@@ -14,7 +14,10 @@ function normalizePortfolioHoldings(saved) {
 }
 function readPortfolioHoldings() {
   let emptySnapshot = null;
-  for (const storage of [window.localStorage, window.sessionStorage]) {
+  const storages = [];
+  try { storages.push(window.localStorage); } catch {}
+  try { storages.push(window.sessionStorage); } catch {}
+  for (const storage of storages) {
     try {
       const raw = storage.getItem(PORTFOLIO_STORAGE_KEY);
       if (!raw) continue;

@@ -259,10 +259,10 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert "/static/style.css?v=20261224-swr1" in source
-        assert "/static/app.js?v=20261224-swr1" in source
+        assert "/static/app.js?v=20261224-swr2" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr1"' in loader
+    assert 'const moduleVersion = "20261224-swr2"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -388,7 +388,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr1" in dashboard
+    assert "/static/app.js?v=20261224-swr2" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -461,4 +461,7 @@ def test_workspace_swr_cache_parallel_loading_and_source_badges_are_wired():
     assert "window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY" in portfolio
     assert "readPortfolioHoldings()" in portfolio
     assert "installNumericRtlIsolation" in core and "new MutationObserver" in core
+    language_ui = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
+    assert "try { localStorage.setItem(\"cryptoscope-language\", lang); } catch {}" in language_ui
+    assert "pruneApiCacheStorage" in core
     assert 'value.dir = "ltr"' in core and '"whitespace-nowrap"' in core

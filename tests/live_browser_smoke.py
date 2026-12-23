@@ -121,6 +121,7 @@ def main():
                         raise AssertionError(f"Analyze button does not span both columns at {width}px: {toolbar_grid}")
             page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#language-toggle").click()
+            page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
             if slug == "workspace":
@@ -148,6 +149,7 @@ def main():
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
             page.locator("#language-toggle").click()
+            page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
             page.locator("#mobile-nav-toggle").click()
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":
                 raise AssertionError(f"Mobile navigation failed: {slug}")

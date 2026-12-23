@@ -362,9 +362,9 @@ function applyPlatformLanguage(lang) {
 
 function applyLanguage(lang) {
   currentLanguage = lang;
-  localStorage.setItem("cryptoscope-language", lang);
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  try { localStorage.setItem("cryptoscope-language", lang); } catch {}
   if (typeof applySidebarLanguage === "function") applySidebarLanguage(lang);
   Object.entries(uiTranslations[lang]).forEach(([selector, value]) => {
     const element = document.querySelector(selector);
