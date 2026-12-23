@@ -1373,9 +1373,11 @@ async function refreshScanner() {
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
     const failed = Number(data.failed || 0), completed = Number(data.successful ?? parsedItems.length);
+    const actualExchange = String(data.exchange || exchange).toUpperCase();
+    const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
     status.textContent = currentLanguage === "ar"
-      ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${exchange.toUpperCase()} · ${market === "spot" ? "فوري" : "عقود دائمة"} · تعذر تحليل ${failed}.`
-      : `${completed} of ${data.requested ?? limit} pairs analyzed · ${exchange.toUpperCase()} · ${market} · ${failed} failed.`;
+      ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"} · تعذر تحليل ${failed}${fallbackNote}.`
+      : `${completed} of ${data.requested ?? limit} pairs analyzed · ${actualExchange} · ${market} · ${failed} failed${fallbackNote}.`;
   } catch (error) {
     if (requestId !== scannerRequestSequence || controller.signal.aborted) return;
     console.warn("Market scanner request failed:", error);

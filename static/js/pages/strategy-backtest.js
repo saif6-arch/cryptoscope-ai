@@ -51,7 +51,7 @@ function renderBacktestResult(data) {
     vals.forEach((v,i)=>{
       const cell=document.createElement("td");
       if(i>=2){cell.dir="ltr";cell.style.unicodeBidi="isolate";cell.title=String(v);cell.textContent=i===4?((Number(v)>0?"+":"")+backtestNumber(v)+" USDT"):backtestNumber(v,Number(v)<1?6:2);}
-      else cell.textContent=v;
+      else { cell.textContent=v; cell.dir="ltr"; cell.style.unicodeBidi="isolate"; }
       row.append(cell);
     });
     const reason=document.createElement("td"); reason.textContent=ar?({stop_loss:"وقف الخسارة",take_profit:"جني الأرباح",end_of_test:"نهاية الاختبار",signal_reversal:"انعكاس الإشارة"}[trade.exit_reason]||trade.exit_reason):trade.exit_reason.replaceAll("_"," "); row.append(reason);
@@ -62,7 +62,7 @@ function renderBacktestResult(data) {
   byId("backtest-save-compare").disabled=false;
   byId("backtest-status").textContent=ar ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market==="futures"?"عقود":"فوري"}.` : `Completed on ${data.candle_count} completed candles · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market}.`;
   const sourceBadge=byId("backtest-source-badge"),requested=data.requested_exchange||data.exchange,actual=data.exchange||requested,fallback=actual!==requested;
-  sourceBadge.hidden=false;const reason=data.source_fallback||"okx_unavailable";sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — احتياطي تلقائي بعد تعذر ${requested} (${reason})`:`Data source: ${actual} — automatic fallback after ${requested} failed (${reason})`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
+  sourceBadge.hidden=false;const reason=data.source_fallback||"okx_unavailable";const reasonText=reason==="okx_unavailable"?(ar?"تعذر مصدر OKX مؤقتًا":"OKX feed temporarily unavailable"):reason;sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — تحويل تلقائي إلى البديل: ${reasonText}`:`Data source: ${actual} — automatic fallback: ${reasonText}`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
   latestBacktestChartData=data;
   requestAnimationFrame(()=>renderBacktestCharts(data));
 }

@@ -269,6 +269,13 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     assert "?v=20261223-pro-workspace-bundle2" in loader
 
 
+def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
+    market_intelligence = (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
+    assert "let derivativesRequestSequence" not in market_intelligence
+    assert "new AbortController()" in market_intelligence
+    assert "renderFundingNext" in market_intelligence
+
+
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     scanner = (ROOT / "static" / "pages" / "scanner.html").read_text(encoding="utf-8")

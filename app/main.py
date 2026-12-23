@@ -804,6 +804,10 @@ async def api_order_book(
     requested_exchange = exchange.strip().lower()
     try:
         data = await order_book(normalized, market, requested_exchange, limit)
+        if requested_exchange == "okx" and data.get("depthNormalization") not in {"price_times_base_quantity", "contract_value"}:
+            data = await order_book(normalized, market, "binance", limit)
+            data.update({"requested_exchange": requested_exchange, "source_fallback": "okx_depth_units_unverified"})
+            return data
         data.update({"requested_exchange": requested_exchange, "source_fallback": None})
         return data
     except MarketDataError as exc:
@@ -915,11 +919,20 @@ async def opportunity_radar(
     and quote-normalized order-book depth. Missing optional sources remain visible.
     """
     exchange = exchange.strip().lower()
+    requested_exchange = exchange
+    source_fallback = None
     validate_request("BTCUSDT", interval, market, exchange)
     try:
         universe = await market_instruments(market, exchange)
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
+        if exchange != "okx":
+            raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
+        try:
+            universe = await market_instruments(market, "binance")
+            exchange = "binance"
+            source_fallback = "okx_unavailable"
+        except MarketDataError as fallback_exc:
+            raise HTTPException(status_code=502, detail="OKX and Binance opportunity universes are unavailable") from fallback_exc
 
     stablecoin_bases = {
         "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDE",
@@ -1077,7 +1090,8 @@ async def opportunity_radar(
         reverse=True,
     )
     return {
-        "exchange": exchange, "market": market, "interval": interval,
+        "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+        "market": market, "interval": interval,
         "as_of": __import__("time").time(),
         "universe_source": "live_active_usdt_quote_volume",
         "ranking_basis": ["directional_alignment_percent", "available_modules", "quote_volume_24h"],
