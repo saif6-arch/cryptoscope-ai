@@ -267,7 +267,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         assert f"/static/app.js?v={expected_module_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert "20261223-workspace-fixes1" in loader
+    assert "20261223-workspace-fixes2" in loader
     assert "20261223-pro-workspace-bundle2" in loader
 
 
