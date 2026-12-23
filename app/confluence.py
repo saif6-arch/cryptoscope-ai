@@ -14,11 +14,15 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
     score = int(technical.get("score", 50))
     technical_bias = technical.get("bias", "Neutral")
     direction = "Bullish" if score >= 60 else "Bearish" if score <= 40 else "Neutral"
+    market = str(technical.get("market") or "futures").lower()
     evidence = [{"module": "technical", "status": "available", "direction": direction, "weight": 0.50}]
     conflicts, notes = [], []
-    weighted = [(direction, 0.50)]
+    # Neutral technical readings are evidence, not directional votes.
+    weighted = [(direction, 0.50)] if direction in {"Bullish", "Bearish"} else []
     funding = _finite((derivatives or {}).get("fundingRate"))
-    if derivatives and derivatives.get("available") and funding is not None:
+    if market == "spot":
+        evidence.append({"module": "funding", "status": "not_applicable", "direction": None, "weight": 0.0})
+    elif derivatives and derivatives.get("available") and funding is not None:
         if funding >= 0.0005: crowding = "Long-side funding elevated"
         elif funding <= -0.0005: crowding = "Short-side funding elevated"
         elif funding > 0: crowding = "Slight positive funding"
@@ -49,8 +53,11 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
         evidence.append({"module": "order_book", "status": "unavailable_or_unverified_units", "direction": None, "weight": 0.0})
         notes.append("Order-book depth was excluded because quote-currency normalization was not verified.")
     total_weight = sum(weight for _, weight in weighted)
-    bull = sum(weight for side, weight in weighted if side == "Bullish") / total_weight
-    bear = sum(weight for side, weight in weighted if side == "Bearish") / total_weight
+    bull_weight = sum(weight for side, weight in weighted if side == "Bullish")
+    bear_weight = sum(weight for side, weight in weighted if side == "Bearish")
+    bull = bull_weight / total_weight if total_weight else 0.0
+    bear = bear_weight / total_weight if total_weight else 0.0
+    alignment = round(max(bull, bear) * 100) if total_weight else None
     overall = "Bullish" if bull >= 0.65 else "Bearish" if bear >= 0.65 else "Mixed / Neutral"
     if direction in {"Bullish", "Bearish"} and any(side in {"Bullish", "Bearish"} and side != direction for side, _ in weighted):
         conflicts.append("Available directional modules disagree.")
@@ -63,11 +70,12 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
     if spread_bps is not None and spread_bps >= 20: risk_flags.append("Wide observed spread")
     if book and book.get("status") == "stale": risk_flags.append("Order-book snapshot may be stale")
     available_modules = sum(1 for item in evidence if item["status"] in {"available", "context_only", "normalized"})
-    data_quality = "Complete" if available_modules == 3 else "Partial" if available_modules >= 2 else "Limited"
+    modules_expected = 2 if market == "spot" else 3
+    data_quality = "Complete" if available_modules == modules_expected else "Partial" if available_modules >= 2 else "Limited"
     return {"symbol": technical.get("symbol"), "exchange": technical.get("exchange"), "technical_score": score,
             "technical_bias": technical_bias, "overall_assessment": overall,
-            "directional_alignment_percent": round(max(bull, bear) * 100), "data_quality": data_quality,
-            "available_modules": available_modules, "modules_expected": 3, "evidence": evidence,
+            "directional_alignment_percent": alignment, "data_quality": data_quality,
+            "available_modules": available_modules, "modules_expected": modules_expected, "evidence": evidence,
             "conflicts": conflicts, "notes": notes,
             "risk_assessment": {"level": risk, "flags": risk_flags, "atr_percent": atr_pct, "spread_bps": spread_bps},
             "method": "Technical score is retained unchanged. Funding and open interest are context only; order-book direction is included only with verified USDT-normalized depth. Missing modules are not treated as neutral votes.",
