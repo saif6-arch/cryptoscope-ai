@@ -280,10 +280,14 @@ def main() -> None:
             if slug == "signals":
                 if not page.locator("#mtf-title").is_visible() or not page.locator("#mtf-refresh").is_visible():
                     raise AssertionError("Multi-timeframe controls are missing")
+                if not page.locator("#live-evidence-grid").is_visible():
+                    raise AssertionError("Live funding and order-book evidence cards are missing")
                 page.locator("#mtf-refresh").click()
-                page.wait_for_function("document.querySelector('#mtf-status').dataset.hasResult === 'true'")
-                if "unavailable" not in page.locator("#mtf-status").inner_text().lower():
-                    raise AssertionError("Aborted multi-timeframe request should show unavailable state")
+                page.wait_for_function("document.querySelectorAll('#mtf-results .unified-evidence-item').length === 4", timeout=15000)
+                mtf_text = page.locator("#mtf-results").inner_text()
+                mtf_status = page.locator("#mtf-status").inner_text()
+                if "—" in mtf_text or "/4" not in mtf_status:
+                    raise AssertionError("Multi-timeframe cards must retain readings or show retry state without blank values")
             if slug == "portfolio":
                 page.locator("#portfolio-quantity").fill("0.5")
                 page.locator("#portfolio-entry").fill("60000")
