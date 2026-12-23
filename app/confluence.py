@@ -21,9 +21,7 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
     # create directional agreement by themselves.
     weighted = [(direction, 0.50)]
     funding = _finite((derivatives or {}).get("fundingRate"))
-    if market == "spot" and not (derivatives and derivatives.get("available") and funding is not None):
-        evidence.append({"module": "funding", "status": "not_applicable", "direction": None, "weight": 0.0})
-    elif derivatives and derivatives.get("available") and funding is not None:
+    if derivatives and derivatives.get("available") and funding is not None:
         if funding >= 0.0005: crowding = "Long-side funding elevated"
         elif funding <= -0.0005: crowding = "Short-side funding elevated"
         elif funding > 0: crowding = "Slight positive funding"
@@ -74,13 +72,9 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
     if technical.get("market") == "futures": risk_flags.append("Leverage and liquidation risk are not modeled")
     if spread_bps is not None and spread_bps >= 20: risk_flags.append("Wide observed spread")
     if book and book.get("status") == "stale": risk_flags.append("Order-book snapshot may be stale")
-    available_modules = sum(
-        1 for item in evidence
-        if item["status"] in {"available", "context_only", "normalized"}
-        and not (market == "spot" and item["module"] == "funding")
-    )
-    modules_expected = 2 if market == "spot" else 3
-    data_quality = "Complete" if available_modules == modules_expected else "Partial" if available_modules >= 1 else "Limited"
+    available_modules = sum(1 for item in evidence if item["status"] in {"available", "context_only", "normalized"})
+    modules_expected = 3
+    data_quality = "Complete" if available_modules == modules_expected else "Partial" if available_modules >= 2 else "Limited"
     return {"symbol": technical.get("symbol"), "exchange": technical.get("exchange"), "technical_score": score,
             "technical_bias": technical_bias, "overall_assessment": overall,
             "directional_alignment_percent": alignment, "data_quality": data_quality,
