@@ -160,9 +160,12 @@ document.addEventListener("cryptoscope:modules-ready",event=>{
   byId("backtest-run")?.addEventListener("click",runHistoricalBacktest);
   byId("backtest-export")?.addEventListener("click",exportBacktestCSV);
   byId("backtest-save-compare")?.addEventListener("click",saveBacktestComparison);
-  const syncBacktestDirection=()=>{const futures=byId("backtest-market").value==="futures";const shortOption=byId("backtest-direction").querySelector('option[value="both"]');shortOption.disabled=!futures;if(!futures)byId("backtest-direction").value="long";};
-  byId("backtest-market")?.addEventListener("change",syncBacktestDirection);
-  syncBacktestDirection();
+  const backtestMarketSelect=byId("backtest-market"),backtestDirectionSelect=byId("backtest-direction");
+  if(backtestMarketSelect&&backtestDirectionSelect){
+    const syncBacktestDirection=()=>{const futures=backtestMarketSelect.value==="futures";const shortOption=backtestDirectionSelect.querySelector('option[value="both"]');if(shortOption)shortOption.disabled=!futures;if(!futures)backtestDirectionSelect.value="long";};
+    backtestMarketSelect.addEventListener("change",syncBacktestDirection);
+    syncBacktestDirection();
+  }
   byId("backtest-strategy")?.addEventListener("change",()=>{const isEma=byId("backtest-strategy").value==="ema_crossover";byId("backtest-fast").disabled=!isEma;byId("backtest-slow").disabled=!isEma;});
   document.addEventListener("cryptoscope:language-changed",e=>applyBacktestLanguage(e.detail?.language||currentLanguage));
 });
