@@ -343,7 +343,7 @@ def run_strategy_backtest(
       "average_win":avg([t["net_pnl"] for t in wins]),"average_loss":avg([t["net_pnl"] for t in losses]),
       "expectancy_per_trade":avg([t["net_pnl"] for t in trades]),"average_holding_hours":avg([t["duration_hours"] for t in trades]),
       "sharpe_ratio_approx":sharpe,"max_consecutive_wins":max_w,"max_consecutive_losses":max_l,
-      "benchmark_outperformance_percent":(final-bh)/capital*100,"trades":trades,"equity_curve":curve,"drawdown_curve":drawdowns,
+      "benchmark_outperformance_percent":((final/capital-1)*100)-((bh/capital-1)*100),"trades":trades,"equity_curve":curve,"drawdown_curve":drawdowns,
       "parameters":{"fast_period":fast_period,"slow_period":slow_period,"fee_rate":fee,"slippage_rate":slip,"stop_loss_percent":stop,"take_profit_percent":target},
       "disclaimer":"Historical simulation only; slippage, liquidity, funding and market impact may differ from live execution."
     }
