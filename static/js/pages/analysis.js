@@ -119,6 +119,19 @@ function translateConfluenceTerm(value) {
   const translations = {
     lower: "منخفض",
     moderate: "متوسط",
+    complete: "مكتمل",
+    partial: "جزئي",
+    "mixed / neutral": "مختلط / محايد",
+    positive_crowding: "ازدحام شرائي إيجابي",
+    negative_crowding: "ازدحام بيعي",
+    positive_crowding_elevated: "ازدحام شرائي مرتفع",
+    negative_crowding_elevated: "ازدحام بيعي مرتفع",
+    "usd notional": "القيمة الاسمية بالدولار",
+    context_only: "سياقي فقط",
+    not_applicable: "غير منطبق",
+    available: "متاح",
+    normalized: "وحدات موثّقة",
+    unavailable_or_unverified_units: "وحدات غير متاحة أو غير موثّقة",
     "moderate alignment": "توافق متوسط",
     "moderate risk": "مخاطر متوسطة",
     limited: "محدود",
@@ -174,10 +187,10 @@ function renderMarketConfluence(data) {
   const evidenceRoot = byId("unified-evidence");
   const conflictsRoot = byId("unified-conflicts");
   const setUnifiedText = (id, value) => { const node=byId(id); if(node) node.textContent=value==null||value===""?(ar?"جارٍ التحقق…":"Checking…"):String(value); };
-  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط"}[v]||v||"جارٍ التحقق…") : (v||"Checking…"));
+  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط","Mixed / Neutral":"مختلط / محايد"}[v]||v||"جارٍ التحقق…") : (v||"Checking…"));
   const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"جارٍ توثيق وحدة القياس",unavailable:"جارٍ إعادة المحاولة",lower:"منخفض",limited:"محدود"}[String(v||"").toLowerCase()]||translateConfluenceTerm(v)||(ar?"جارٍ التحقق…":"Checking…")) : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unit verification pending",unavailable:"Retrying"}[v]||v||"Checking…");
   setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
-  setUnifiedText("unified-alignment",unified.directional_alignment_percent!=null&&Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(ar?"جارٍ الحساب…":"Calculating…"));
+  setUnifiedText("unified-alignment",unified.directional_alignment_percent!=null&&Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(unified.available_modules!=null?(ar?"لا توجد أصوات اتجاهية كافية":"Insufficient directional votes"):(ar?"جارٍ الحساب…":"Calculating…")));
   setUnifiedText("unified-data-quality",translateConfluenceTerm(unified.data_quality)||(ar?"جارٍ التحقق…":"Checking…"));
   setUnifiedText("unified-risk-level",translateConfluenceTerm(risk.level)||(ar?"جارٍ التحقق…":"Checking…"));
   setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"} · ${translateConfluenceTerm(unified.data_quality)}`:(ar?"جارٍ التحقق من البيانات":"Checking data"));
@@ -193,7 +206,7 @@ function renderMarketConfluence(data) {
       const bits=[statusLabel(item.status)];if(item.direction)bits.push(directionLabel(item.direction));
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
-      if(item.open_interest!=null)bits.push(`${ar?"فائدة مفتوحة":"OI"} ${item.open_interest} ${item.open_interest_unit||""}`.trim());
+      if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest)))bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${item.open_interest_unit||""}`.trim());
       if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       detail.textContent=bits.join(" · ");row.append(title,detail);evidenceRoot.append(row);
     });
