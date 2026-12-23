@@ -45,10 +45,9 @@ async function loadMarketBreadth() {
   }
 }
 
-let lastDerivativesUpdatedAt = null;
-let lastOrderBookUpdatedAt = null;
+const derivativesSnapshots = new Map();
+const orderBookSnapshots = new Map();
 const orderBookImbalanceHistory = new Map();
-const orderBookLastValid = new Map();
 const ORDER_BOOK_SMOOTHING_SNAPSHOTS = 5;
 
 async function loadDerivativesAndBook() {
@@ -59,6 +58,38 @@ async function loadDerivativesAndBook() {
   const bookStatus = byId("orderbook-status");
   const ar = currentLanguage === "ar";
   const requestId = ++derivativesRequestSequence;
+  const derivativesKey = `${exchange}:${symbol}`;
+  const bookKey = `${exchange}:${market}:${symbol}`;
+  const cachedDerivatives = derivativesSnapshots.get(derivativesKey);
+  const cachedBook = orderBookSnapshots.get(bookKey);
+
+  // Never carry values across a symbol, exchange, or market switch.
+  if (cachedDerivatives) {
+    byId("funding-rate").textContent = cachedDerivatives.fundingRate;
+    byId("funding-rate").className = cachedDerivatives.fundingClass;
+    byId("funding-next").textContent = cachedDerivatives.fundingNext;
+    byId("open-interest").textContent = cachedDerivatives.openInterest;
+    byId("open-interest-unit").textContent = cachedDerivatives.openInterestUnit;
+    byId("mark-price").textContent = cachedDerivatives.markPrice;
+    byId("index-price").textContent = cachedDerivatives.indexPrice;
+  } else {
+    ["funding-rate", "funding-next", "open-interest", "open-interest-unit", "mark-price", "index-price"].forEach(id => { byId(id).textContent = "—"; });
+    byId("funding-rate").className = "";
+  }
+  if (cachedBook) {
+    byId("book-spread").textContent = cachedBook.spread;
+    byId("bid-depth").textContent = cachedBook.bidDepth;
+    byId("ask-depth").textContent = cachedBook.askDepth;
+    byId("book-imbalance").textContent = cachedBook.imbalanceText;
+    byId("bid-depth-bar").style.width = `${cachedBook.bidShare}%`;
+    byId("ask-depth-bar").style.width = `${100 - cachedBook.bidShare}%`;
+    byId("bid-depth-bar").parentElement.dataset.bias = cachedBook.bias;
+  } else {
+    ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach(id => { byId(id).textContent = "—"; });
+    byId("bid-depth-bar").style.width = "50%";
+    byId("ask-depth-bar").style.width = "50%";
+    byId("bid-depth-bar").parentElement.dataset.bias = "neutral";
+  }
 
   // Perpetual derivatives are independent of the chart's Spot/Futures selector.
   // Always request the derivatives feed; the selector only controls the order book.
@@ -79,13 +110,23 @@ async function loadDerivativesAndBook() {
     byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")
       : `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`;
-    lastDerivativesUpdatedAt = Date.now();
-    const derivativesTime = new Date(lastDerivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const derivativesUpdatedAt = Date.now();
+    derivativesSnapshots.set(derivativesKey, {
+      fundingRate: byId("funding-rate").textContent,
+      fundingClass: byId("funding-rate").className,
+      fundingNext: byId("funding-next").textContent,
+      openInterest: byId("open-interest").textContent,
+      openInterestUnit: byId("open-interest-unit").textContent,
+      markPrice: byId("mark-price").textContent,
+      indexPrice: byId("index-price").textContent,
+      updatedAt: derivativesUpdatedAt
+    });
+    const derivativesTime = new Date(derivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     derivativesStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"} · ${ar ? "آخر تحديث" : "Last update"} ${derivativesTime}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Derivatives feed unavailable:", error);
-    const derivativesTime = lastDerivativesUpdatedAt ? new Date(lastDerivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
+    const derivativesTime = derivativesSnapshots.has(derivativesKey) ? new Date(derivativesSnapshots.get(derivativesKey).updatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
     derivativesStatus.textContent = derivativesTime ? (ar ? `تعذر التحديث؛ آخر قراءة محفوظة ${derivativesTime}` : `Refresh failed; retaining last snapshot from ${derivativesTime}`) : (ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.");
     // Preserve the last displayed values during a temporary feed failure.
   }
@@ -97,28 +138,35 @@ async function loadDerivativesAndBook() {
     byId("bid-depth").textContent = `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`;
     byId("ask-depth").textContent = `${ar ? "عمق البيع" : "Ask depth"}: ${globalVolumeFormat.format(data.askDepthQuote)}`;
     const rawImbalance = Number(data.imbalance);
-    const bookKey = `${exchange}:${market}:${symbol}`;
     const history = orderBookImbalanceHistory.get(bookKey) || [];
     if (Number.isFinite(rawImbalance)) {
       history.push(rawImbalance);
       if (history.length > ORDER_BOOK_SMOOTHING_SNAPSHOTS) history.shift();
       orderBookImbalanceHistory.set(bookKey, history);
     }
-    const imbalance = history.length ? history.reduce((sum, value) => sum + value, 0) / history.length : Number(orderBookLastValid.get(bookKey) ?? 0);
+    const imbalance = history.length ? history.reduce((sum, value) => sum + value, 0) / history.length : 0;
     const depthTrack = byId("bid-depth-bar").parentElement;
     depthTrack.dataset.bias = imbalance > 0.02 ? "positive" : imbalance < -0.02 ? "negative" : "neutral";
     byId("book-imbalance").textContent = `${ar ? "اختلال التوازن" : "Imbalance"}: ${(imbalance * 100).toFixed(1)}%`;
     const bidShare = data.bidDepthQuote + data.askDepthQuote > 0 ? data.bidDepthQuote / (data.bidDepthQuote + data.askDepthQuote) * 100 : 50;
     byId("bid-depth-bar").style.width = `${bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - bidShare}%`;
-    orderBookLastValid.set(bookKey, imbalance);
-    lastOrderBookUpdatedAt = Date.now();
-    const bookTime = new Date(lastOrderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const orderBookUpdatedAt = Date.now();
+    orderBookSnapshots.set(bookKey, {
+      spread: byId("book-spread").textContent,
+      bidDepth: byId("bid-depth").textContent,
+      askDepth: byId("ask-depth").textContent,
+      imbalanceText: byId("book-imbalance").textContent,
+      bidShare,
+      bias: depthTrack.dataset.bias,
+      updatedAt: orderBookUpdatedAt
+    });
+    const bookTime = new Date(orderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     bookStatus.textContent = `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "متوسط آخر 5 لقطات" : "5-snapshot moving average"} · ${ar ? "آخر تحديث" : "Last update"} ${bookTime}`;
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Order-book feed unavailable:", error);
-    const bookTime = lastOrderBookUpdatedAt ? new Date(lastOrderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
+    const bookTime = orderBookSnapshots.has(bookKey) ? new Date(orderBookSnapshots.get(bookKey).updatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
     bookStatus.textContent = bookTime ? (ar ? `تعذر التحديث؛ آخر قراءة محفوظة ${bookTime}` : `Refresh failed; retaining last snapshot from ${bookTime}`) : (ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.");
     // Keep the last valid order-book snapshot visible during temporary feed failures.
   }
