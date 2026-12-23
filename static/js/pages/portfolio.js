@@ -177,15 +177,22 @@ function renderPortfolio() {
       details.className = "portfolio-asset-details";
       details.setAttribute("dir", "ltr");
       details.style.unicodeBidi = "isolate";
-      details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
+      const quantity = document.createElement("bdi"); quantity.dir = "ltr"; quantity.className = "whitespace-nowrap"; quantity.textContent = format(item.quantity);
+      const entryPrice = document.createElement("bdi"); entryPrice.dir = "ltr"; entryPrice.className = "whitespace-nowrap"; entryPrice.textContent = portfolioMoney(item.entryPrice);
+      details.replaceChildren(quantity, document.createTextNode(` · ${ar ? "متوسط الشراء" : "Avg. buy"}: `), entryPrice);
       asset.append(identity, details);
       const price = document.createElement("div");
       price.className = "portfolio-holding-price";
       price.setAttribute("dir", "ltr");
       const current = document.createElement("strong");
-      current.textContent = item.currentPrice == null ? "—" : portfolioMoney(item.value);
+      current.dir = "ltr"; current.className = "whitespace-nowrap"; current.textContent = item.currentPrice == null ? "—" : portfolioMoney(item.value);
       const pnl = document.createElement("span");
-      pnl.textContent = item.pnl == null ? (ar ? "السعر غير متاح" : "Price unavailable") : `${portfolioMoney(item.pnl)} · ${portfolioPercent(item.pnl / item.cost * 100)}`;
+      if (item.pnl == null) pnl.textContent = ar ? "السعر غير متاح" : "Price unavailable";
+      else {
+        const pnlMoney = document.createElement("bdi"); pnlMoney.dir = "ltr"; pnlMoney.className = "whitespace-nowrap"; pnlMoney.textContent = portfolioMoney(item.pnl);
+        const pnlPercent = document.createElement("bdi"); pnlPercent.dir = "ltr"; pnlPercent.className = "whitespace-nowrap"; pnlPercent.textContent = portfolioPercent(item.pnl / item.cost * 100);
+        pnl.replaceChildren(pnlMoney, document.createTextNode(" · "), pnlPercent);
+      }
       pnl.classList.toggle("portfolio-positive", item.pnl > 0);
       pnl.classList.toggle("portfolio-negative", item.pnl < 0);
       price.append(current, pnl);
@@ -216,7 +223,9 @@ function renderPortfolio() {
   const top3Node = byId("portfolio-top3"); top3Node.replaceChildren();
   if (largest == null) top3Node.textContent = priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—";
   else { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=`${top3.toFixed(1)}%`; top3Node.append(value); }
-  byId("portfolio-move").textContent = weightedMove == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(weightedMove);
+  const moveNode = byId("portfolio-move"); moveNode.replaceChildren();
+  if (weightedMove == null) moveNode.textContent = priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—";
+  else { const moveValue = document.createElement("bdi"); moveValue.dir = "ltr"; moveValue.className = "whitespace-nowrap"; moveValue.textContent = portfolioPercent(weightedMove); moveNode.append(moveValue); }
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
   byId("portfolio-move").classList.toggle("portfolio-negative", weightedMove < 0);
   byId("portfolio-risk-level").textContent = risk == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : ar
