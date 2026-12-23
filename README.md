@@ -175,3 +175,4 @@ The production candidate is connected to the `feat/multipage-architecture` branc
 - Long-only Spot or simulated Long/Short Futures candle testing; futures funding, margin, leverage, and liquidation are not modeled.
 - Hierarchical performance KPIs, portfolio equity versus buy-and-hold, drawdown curve, trade CSV export, and last-two-run comparison.
 - Historical simulations are educational diagnostics, not forecasts or trading instructions.
+- If both a stop-loss and take-profit threshold fall inside the same candle, the simulator assumes the adverse stop was reached first.
