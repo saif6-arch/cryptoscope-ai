@@ -1183,9 +1183,17 @@ async function analyzeMarket() {
           data.confluence = {...(data.confluence || {}), ...(evidenceData.confluence || {}), unified: evidenceData.unified || {}};
           renderMarketConfluence(data);
           const updated = byId("unified-updated-at");
-          if (updated) updated.textContent = currentLanguage === "ar"
-            ? `آخر تحديث: ${new Date(evidenceData.as_of).toLocaleString("en-US")} · المصدر: ${evidenceData.source}`
-            : `Updated: ${new Date(evidenceData.as_of).toLocaleString()} · Source: ${evidenceData.source}`;
+          if (updated) {
+            const stamp = new Date(evidenceData.as_of).toLocaleString("en-US");
+            const ar = currentLanguage === "ar";
+            updated.dir = ar ? "rtl" : "ltr";
+            updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Updated: "));
+            const value = document.createElement("bdi");
+            value.dir = "ltr";
+            value.className = "whitespace-nowrap";
+            value.textContent = stamp;
+            updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + evidenceData.source));
+          }
           const v = evidenceData.indicators || {};
           const method = byId("unified-method");
           if (method) method.textContent = currentLanguage === "ar"
