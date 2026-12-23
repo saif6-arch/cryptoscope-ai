@@ -147,12 +147,12 @@ def test_okx_derivatives_uses_usd_open_interest_and_prices(monkeypatch):
     assert result["fundingRate"] == 0.0001
 
 
-def test_okx_derivatives_falls_back_to_contract_units(monkeypatch):
+def test_okx_derivatives_uses_usd_notional_when_mark_price_unavailable(monkeypatch):
     async def fake_get(path, params, market, exchange="binance"):
         if path == "/api/v5/public/funding-rate":
             return {"code": "0", "data": [{"fundingRate": "0.0002", "nextFundingTime": "1700000000000"}]}
         if path == "/api/v5/public/open-interest":
-            return {"code": "0", "data": [{"oi": "120", "oiCcy": "0.12"}]}
+            return {"code": "0", "data": [{"oi": "120", "oiCcy": "0.12", "oiUsd": "120000", "ts": "1700000000000"}]}
         if path in {"/api/v5/public/mark-price", "/api/v5/market/index-tickers"}:
             return {"code": "50000", "data": []}
         raise AssertionError(f"Unexpected OKX endpoint: {path}")
@@ -160,7 +160,9 @@ def test_okx_derivatives_falls_back_to_contract_units(monkeypatch):
     monkeypatch.setattr(market_data, "_get", fake_get)
     result = asyncio.run(market_data.derivatives_snapshot("BTCUSDT", "okx"))
 
-    assert result["openInterest"] == 120
-    assert result["openInterestUnit"] == "contracts"
+    assert result["openInterest"] == 120000
+    assert result["openInterestUnit"] == "USD notional"
+    assert result["openInterestNative"] == 120
+    assert result["openInterestNativeUnit"] == "contracts"
     assert result["markPrice"] is None
     assert result["indexPrice"] is None
