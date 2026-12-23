@@ -50,7 +50,7 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261224-swr2";
+    const moduleVersion = "20261224-swr3";
     script.async = false;
     script.src = `${new URL(file, moduleBase).href}?v=${moduleVersion}`;
     script.onload = resolve;

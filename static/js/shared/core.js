@@ -368,7 +368,15 @@ function revalidateApiCache(key) {
 fetchJson = async function(url, options = {}) {
   const key = String(url);
   if (options.signal?.aborted) throw new DOMException("Request superseded", "AbortError");
-  if (!isPublicMarketCacheable(key)) return fetchJsonNetwork(url, options);
+  if (!isPublicMarketCacheable(key)) {
+    if (options.signal) return fetchJsonNetwork(url, options);
+    if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
+    const pending = fetchJsonNetwork(url, options).finally(() => {
+      if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key);
+    });
+    fetchJsonInFlight.set(key, pending);
+    return pending;
+  }
   if (options.cache === "no-store" || options.forceNetwork || options.force) {
     const value = await fetchJsonNetwork(url, options);
     if (!options.signal?.aborted) writeApiCache(key, value);
