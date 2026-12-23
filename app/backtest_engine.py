@@ -298,7 +298,8 @@ def run_strategy_backtest(
             open_position(i+1,"short",nxt["open"])
         mark=cash if side is None else (cash if side is None else qty*(row["close"] if side=="long" else 2*entry["price"]-row["close"]))
         peak=max(peak,mark); dd=(peak-mark)/peak*100 if peak else 0
-        curve.append({"time":row["open_time"],"equity":mark,"drawdown_percent":dd})
+        benchmark_mark=capital*(1-fee)/(rows[0]["open"]*(1+slip))*row["close"]*(1-slip)*(1-fee)
+        curve.append({"time":row["open_time"],"equity":mark,"buy_and_hold_equity":benchmark_mark,"drawdown_percent":dd})
         drawdowns.append({"time":row["open_time"],"drawdown_percent":dd})
     if side is not None:
         close_position(len(rows)-1,rows[-1]["close"],"end_of_test",rows[-1]["close_time"])
