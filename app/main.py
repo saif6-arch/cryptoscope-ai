@@ -1427,8 +1427,14 @@ async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", m
     async def optional(coro):
         try: return await coro
         except (MarketDataError, HTTPException, KeyError, TypeError, ValueError): return None
-    derivatives_task = optional(derivatives_snapshot(normalized, exchange)) if market == "futures" else asyncio.sleep(0, result=None)
-    derivatives_data, book_data = await asyncio.gather(derivatives_task, optional(order_book(normalized, market, exchange, 20)))
+    derivatives_data, book_data = await asyncio.gather(
+        optional(derivatives_snapshot(normalized, exchange)),
+        optional(order_book(normalized, market, exchange, 20)),
+    )
+    if derivatives_data is None:
+        # Keep the perpetual funding pillar populated even for spot analysis and
+        # even when the venue open-interest endpoint is temporarily unavailable.
+        derivatives_data = await optional(funding_snapshot(normalized))
     unified = build_unified_intelligence(technical, derivatives_data, book_data)
     return {
         "symbol": normalized, "exchange": exchange, "market": market, "interval": interval,

@@ -760,3 +760,24 @@ def test_live_evidence_endpoint_returns_funding_and_quote_depth(monkeypatch):
     assert payload["order_book"]["askDepthUSDT"] == 4000.0
     assert payload["order_book"]["imbalancePercent"] == 20.0
     assert payload["order_book"]["spreadPercent"] > 0
+
+
+def test_spot_evidence_intelligence_includes_perpetual_funding(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+    async def failed_derivatives(*args, **kwargs):
+        raise main.MarketDataError("temporary open-interest outage")
+    async def fake_funding(symbol):
+        return {"symbol":symbol,"exchange":"okx","fundingRate":0.0003,"nextFundingTime":1900000000000,"available":True}
+    async def fake_book(*args, **kwargs):
+        return {"exchange":"okx","depthNormalization":"price_times_base_quantity","bidDepthQuoteNormalized":1200.0,"askDepthQuoteNormalized":800.0,"imbalance":0.2,"depthUnit":"USDT"}
+    monkeypatch.setattr(main,"klines",fake_klines)
+    monkeypatch.setattr(main,"derivatives_snapshot",failed_derivatives)
+    monkeypatch.setattr(main,"funding_snapshot",fake_funding)
+    monkeypatch.setattr(main,"order_book",fake_book)
+    response=client.get("/api/evidence-intelligence",params={"symbol":"BTCUSDT","interval":"1h","market":"spot","exchange":"okx"})
+    assert response.status_code==200
+    payload=response.json()
+    funding=next(item for item in payload["unified"]["evidence"] if item["module"]=="funding")
+    assert funding["status"]=="available"
+    assert funding["funding_rate"]==0.0003
