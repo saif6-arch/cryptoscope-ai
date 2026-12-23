@@ -114,7 +114,6 @@ const uiTranslations = {
     "#scanner-section .table-wrap th:nth-child(3)": "الاستراتيجية / الاتجاه",
     "#scanner-section .table-wrap th:nth-child(4)": "تقييم الاستراتيجية",
     "#scanner-section .table-wrap th:nth-child(5)": "توافق الأدلة",
-    ".table-wrap .muted": "لم يتم تشغيل الماسح بعد.",
     "#derivatives .eyebrow": "بيانات السوق المتقدمة",
     "#derivatives h3": "ذكاء المشتقات",
     "#derivatives > p": "معدلات التمويل والفائدة المفتوحة والتصفية وسياق العقود الآجلة.",
