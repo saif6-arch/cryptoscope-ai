@@ -443,6 +443,7 @@ def test_workspace_rtl_metrics_and_scanner_settled_results_are_isolated():
     assert "failureNote = failed > 0" in analysis
     assert "return_exceptions=True" in main
     assert "setLtrMetricValue(byId(\"breadth-advancing\")" in (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
+    assert "text.split(/([+\\-−]?\\d" in analysis
     assert 'count.dir = "ltr"' in alerts and 'whitespace-nowrap' in alerts
     assert 'money.dir="ltr"' in portfolio and 'whitespace-nowrap' in portfolio
     assert 'current.dir = "ltr"' in portfolio and 'pnlMoney.dir = "ltr"' in portfolio
