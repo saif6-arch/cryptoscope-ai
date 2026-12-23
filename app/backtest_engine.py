@@ -253,10 +253,11 @@ def run_strategy_backtest(
             if len(valid)>=9:
                 signal_values[i]=sum(valid[:9])/9 if len(valid)==9 else signal_values[next(j for j in range(i-1,-1,-1) if signal_values[j] is not None)] + (v-signal_values[next(j for j in range(i-1,-1,-1) if signal_values[j] is not None)])*.2
     cash=capital; qty=0.0; side=None; entry=None; trades=[]; curve=[]; drawdowns=[]; peak=capital
-    def open_position(i, side, price):
-        nonlocal cash,qty,entry
-        fill=price*(1+slip if side=="long" else 1-slip)
-        qty=cash*(1-fee)/fill; entry={"time":rows[i]["open_time"],"price":fill,"cash":cash,"side":side}; cash=0.0
+    def open_position(i, position_side, price):
+        nonlocal cash,qty,entry,side
+        fill=price*(1+slip if position_side=="long" else 1-slip)
+        qty=cash*(1-fee)/fill; entry={"time":rows[i]["open_time"],"price":fill,"cash":cash,"side":position_side}; cash=0.0
+        side=position_side
     def close_position(i, price, reason, close_time=None):
         nonlocal cash,qty,side,entry
         s=entry["side"]; fill=price*(1-slip if s=="long" else 1+slip)
@@ -278,8 +279,8 @@ def run_strategy_backtest(
             exit_long=rsi_values[i] is not None and rsi_values[i]>=60
             exit_short=rsi_values[i] is not None and rsi_values[i]<=40
         else:
-            long_signal=macd[i-1] is not None and signal_values[i-1] is not None and macd[i-1]<=signal_values[i-1] and macd[i]>signal_values[i] and row["close"]>long_ema[i]
-            short_signal=macd[i-1] is not None and signal_values[i-1] is not None and macd[i-1]>=signal_values[i-1] and macd[i]<signal_values[i] and row["close"]<long_ema[i]
+            long_signal=macd[i-1] is not None and signal_values[i-1] is not None and long_ema[i] is not None and macd[i-1]<=signal_values[i-1] and macd[i]>signal_values[i] and row["close"]>long_ema[i]
+            short_signal=macd[i-1] is not None and signal_values[i-1] is not None and long_ema[i] is not None and macd[i-1]>=signal_values[i-1] and macd[i]<signal_values[i] and row["close"]<long_ema[i]
             exit_long=short_signal; exit_short=long_signal
         nxt=rows[i+1]
         if side is not None:
@@ -332,7 +333,7 @@ def run_strategy_backtest(
         else: streak_w=streak_l=0
     # Approximate annualized Sharpe from trade returns; descriptive only.
     mean=avg(rets); variance=avg([(x-mean)**2 for x in rets]) if rets and mean is not None else None
-    sharpe=(mean/(math.sqrt(variance)*math.sqrt(max(1,len(trades))))) if variance and variance>0 else None
+    sharpe=(mean/math.sqrt(variance)*math.sqrt(max(1,len(trades)))) if variance and variance>0 else None
     return {
       "strategy":strategy,"direction":direction,"initial_capital":capital,"final_equity":final,
       "net_return_percent":(final/capital-1)*100,"buy_and_hold_final_equity":bh,
