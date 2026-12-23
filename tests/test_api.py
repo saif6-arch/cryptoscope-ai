@@ -748,7 +748,7 @@ def test_live_evidence_endpoint_returns_funding_and_quote_depth(monkeypatch):
         return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
     async def fake_book(symbol, market, exchange, limit):
         assert (symbol, market, exchange, limit) == ("BTCUSDT", "spot", "okx", 20)
-        return {"bestBid": 99.0, "bestAsk": 101.0, "bidDepthQuoteNormalized": 6000.0, "askDepthQuoteNormalized": 4000.0, "bidDepthQuote": 6000.0, "askDepthQuote": 4000.0}
+        return {"bestBid": 99.0, "bestAsk": 101.0, "bidDepthQuoteNormalized": 6000.0, "askDepthQuoteNormalized": 4000.0, "bidDepthQuote": 6000.0, "askDepthQuote": 4000.0, "depthUnit": "USDT"}
     monkeypatch.setattr(main, "funding_snapshot", fake_funding)
     monkeypatch.setattr(main, "order_book", fake_book)
     response = client.get("/api/live-evidence", params={"symbol": "BTCUSDT", "market": "spot"})

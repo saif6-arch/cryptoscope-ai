@@ -1396,8 +1396,10 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", kind:
             book = await order_book(normalized, market, "okx", 20)
         except MarketDataError as exc:
             raise HTTPException(status_code=502, detail="Live OKX order-book depth is temporarily unavailable") from exc
-        bids = float(book.get("bidDepthQuoteNormalized") if book.get("bidDepthQuoteNormalized") is not None else book.get("bidDepthQuote") or 0)
-        asks = float(book.get("askDepthQuoteNormalized") if book.get("askDepthQuoteNormalized") is not None else book.get("askDepthQuote") or 0)
+        if book.get("depthUnit") != "USDT" or book.get("bidDepthQuoteNormalized") is None or book.get("askDepthQuoteNormalized") is None:
+            raise HTTPException(status_code=502, detail="OKX order-book contract units could not be verified as USDT")
+        bids = float(book["bidDepthQuoteNormalized"])
+        asks = float(book["askDepthQuoteNormalized"])
         total = bids + asks
         best_bid, best_ask = book.get("bestBid"), book.get("bestAsk")
         payload["order_book"] = {
