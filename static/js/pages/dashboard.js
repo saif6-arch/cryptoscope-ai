@@ -102,29 +102,56 @@ async function loadDashboardSnapshot() {
   }
 }
 
-async function loadSignalsPage() {
-  if (!byId("unified-intelligence") || !byId("market-confluence-panel")) return;
-  const query = new URLSearchParams({
-    symbol: byId("symbol").value.trim().toUpperCase(),
-    interval: byId("interval").value, market: byId("market").value,
-    exchange: byId("exchange").value
-  });
-  try {
-    const [analysis, evidence] = await Promise.all([
-      fetchJson(apiUrl(`/api/analyze?${query}`)),
-      fetchJson(apiUrl(`/api/evidence-intelligence?${query}`))
-    ]);
-    analysis.confluence = { ...(analysis.confluence || {}), ...(evidence.confluence || {}), unified: evidence.unified || {} };
-    renderMarketConfluence(analysis);
-    const updated=byId("unified-updated-at");
-    if(updated) updated.textContent=currentLanguage==="ar"
-      ? `آخر تحديث: ${new Date(evidence.as_of).toLocaleString("en-US")} · المصدر: ${evidence.source}`
-      : `Updated: ${new Date(evidence.as_of).toLocaleString()} · Source: ${evidence.source}`;
-  } catch (error) {
-    const status=byId("unified-quality");
-    if(status) status.textContent=currentLanguage==="ar"?"بيانات توافق الإشارات غير متاحة حاليًا.":"Signal confluence data is temporarily unavailable.";
-    console.warn("Signals page data unavailable:",error);
-  }
+let liveEvidenceState={funding:null,order_book:null},liveFundingController=null,liveBookController=null,liveFundingTimer=null,liveBookTimer=null,liveEvidenceListenersAttached=false;
+function liveEvidenceNumber(value,digits){return Number(value||0).toLocaleString("en-US",{minimumFractionDigits:digits||2,maximumFractionDigits:digits||2});}
+function renderLiveEvidence(){
+ const ar=currentLanguage==="ar",f=liveEvidenceState.funding,b=liveEvidenceState.order_book;
+ if(f){
+  const rate=Number(f.fundingRate)*100,n=byId("live-funding-rate");if(n){n.textContent=(rate>=0?"+":"")+rate.toFixed(5)+"%";n.dir="ltr";}
+  const c=byId("live-funding-context");if(c)c.textContent=ar?({buy_crowded:"زحام شراء · التمويل موجب",sell_crowded:"زحام بيع · التمويل سالب",neutral:"محايد · لا يوجد ازدحام واضح"}[f.context]||"سياق التمويل"):({buy_crowded:"Long positioning crowded",sell_crowded:"Short positioning crowded",neutral:"Neutral positioning"}[f.context]);
+  const src=byId("funding-source");if(src)src.textContent=(f.exchange||"okx").toUpperCase()+(f.fallback?" · احتياطي Binance":" · SWAP");
+  const next=byId("live-funding-next");if(next){next.textContent=(ar?"موعد التمويل القادم: ":"Next funding: ")+new Date(Number(f.nextFundingTime)).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});next.dir="ltr";}
+ }
+ if(b){
+  const bid=byId("live-bids"),ask=byId("live-asks");if(bid)bid.textContent="$"+liveEvidenceNumber(b.bidDepthUSDT,2)+" USDT";if(ask)ask.textContent="$"+liveEvidenceNumber(b.askDepthUSDT,2)+" USDT";
+  const im=byId("live-imbalance"),sp=byId("live-spread");if(im)im.textContent=(Number(b.imbalancePercent)>=0?"+":"")+liveEvidenceNumber(b.imbalancePercent,2)+"%";if(sp)sp.textContent=liveEvidenceNumber(b.spreadPercent,4)+"%";
+  const buy=byId("live-book-buy"),sell=byId("live-book-sell");if(buy)buy.style.width=Math.max(0,Math.min(100,Number(b.buyStrengthPercent)))+"%";if(sell)sell.style.width=Math.max(0,Math.min(100,Number(b.sellStrengthPercent)))+"%";
+  const stamp=byId("book-updated");if(stamp){stamp.textContent=new Date().toLocaleTimeString("en-US");stamp.dir="ltr";}
+  const fact=byId("confluence-orderbook");if(fact)fact.textContent=liveEvidenceNumber(b.imbalancePercent,2)+"% · "+(ar?"عمق شراء/بيع مباشر":"live bid/ask depth");
+ }
+ if(f){const fact=byId("confluence-funding"),rate=Number(f.fundingRate)*100;if(fact)fact.textContent=(rate>=0?"+":"")+rate.toFixed(5)+"% · "+(ar?({buy_crowded:"زحام شراء",sell_crowded:"زحام بيع",neutral:"محايد"}[f.context]):f.context);}
+}
+async function refreshLiveEvidence(kind){
+ const symbol=byId("symbol")?.value.trim().toUpperCase()||"BTCUSDT",market=byId("market")?.value||"spot",fund=kind==="funding";
+ (fund?liveFundingController:liveBookController)?.abort();const controller=new AbortController();if(fund)liveFundingController=controller;else liveBookController=controller;
+ try{
+  const q=new URLSearchParams({symbol:symbol,market:market,kind:kind}),data=await fetchJson(apiUrl("/api/live-evidence?"+q),{signal:controller.signal});
+  if(controller.signal.aborted||symbol!==byId("symbol")?.value.trim().toUpperCase()||market!==(byId("market")?.value||"spot"))return;
+  if(data.funding)liveEvidenceState.funding=data.funding;if(data.order_book)liveEvidenceState.order_book=data.order_book;renderLiveEvidence();
+ }catch(e){if(e?.name!=="AbortError")console.warn("Live "+kind+" refresh failed; retaining last valid reading:",e);}
+ finally{if(fund&&liveFundingController===controller)liveFundingController=null;if(!fund&&liveBookController===controller)liveBookController=null;}
+}
+function startLiveEvidenceRefresh(){
+ if(!byId("live-evidence-grid"))return;if(liveFundingTimer)clearInterval(liveFundingTimer);if(liveBookTimer)clearInterval(liveBookTimer);
+ refreshLiveEvidence("funding");refreshLiveEvidence("book");
+ liveFundingTimer=setInterval(()=>{if(!document.hidden)refreshLiveEvidence("funding");},300000);
+ liveBookTimer=setInterval(()=>{if(!document.hidden)refreshLiveEvidence("book");},30000);
+ if(!liveEvidenceListenersAttached){["symbol","market"].forEach(id=>byId(id)?.addEventListener("change",()=>{liveFundingController?.abort();liveBookController?.abort();liveEvidenceState={funding:null,order_book:null};refreshLiveEvidence("funding");refreshLiveEvidence("book");}));liveEvidenceListenersAttached=true;}
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshLiveEvidence("funding");refreshLiveEvidence("book");}});
+ document.addEventListener("cryptoscope:language-changed",renderLiveEvidence);
+}
+async function loadSignalsPage(){
+ if(!byId("unified-intelligence")||!byId("market-confluence-panel"))return;
+ const q=new URLSearchParams({symbol:byId("symbol").value.trim().toUpperCase(),interval:byId("interval").value,market:byId("market").value,exchange:"okx"});
+ try{
+  const results=await Promise.allSettled([fetchJson(apiUrl("/api/analyze?"+q)),fetchJson(apiUrl("/api/evidence-intelligence?"+q))]);
+  if(results[0].status!=="fulfilled")throw results[0].reason;
+  const analysis=results[0].value,evidence=results[1].status==="fulfilled"?results[1].value:{unified:{},confluence:{}};
+  analysis.confluence={...(analysis.confluence||{}),...(evidence.confluence||{}),unified:evidence.unified||{}};
+  renderMarketConfluence(analysis);
+  const updated=byId("unified-updated-at");if(updated){updated.textContent=(currentLanguage==="ar"?"آخر تحديث: ":"Updated: ")+new Date(evidence.as_of||Date.now()).toLocaleString("en-US")+" · المصدر: OKX Public API";updated.dir="ltr";}
+  startLiveEvidenceRefresh();runMultiTimeframeCheck();
+ }catch(e){const n=byId("unified-quality");if(n)n.textContent=currentLanguage==="ar"?"جارٍ إعادة محاولة جلب بيانات السوق المباشرة":"Retrying live market data";console.warn("Signals page data refresh failed:",e);}
 }
 
 function initializePageData() {
@@ -150,7 +177,7 @@ function initializePageData() {
       if (document.visibilityState === "visible" && document.querySelector("#market-pulse")?.dataset.loaded === "true") loadDashboardMarketPulse();
     }, 60000);
   }
-  if (byId("unified-intelligence")) loadSignalsPage();
+  if (byId("unified-intelligence")) { loadSignalsPage(); ["symbol","interval","market"].forEach(id=>byId(id)?.addEventListener("change",()=>{loadSignalsPage();})); }
   if (byId("global-market-list")) loadGlobalMarket();
   if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000); }
   if (byId("scanner")) refreshScanner();

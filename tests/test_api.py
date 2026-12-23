@@ -741,3 +741,22 @@ def test_strategy_analysis_endpoint_returns_deferred_assessment(monkeypatch):
     assert response.json()["symbol"] == "BTCUSDT"
     assert response.json()["candle_count"] == 260
     assert "strategies" in response.json()
+
+
+def test_live_evidence_endpoint_returns_funding_and_quote_depth(monkeypatch):
+    async def fake_funding(symbol):
+        return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
+    async def fake_book(symbol, market, exchange, limit):
+        assert (symbol, market, exchange, limit) == ("BTCUSDT", "spot", "okx", 20)
+        return {"bestBid": 99.0, "bestAsk": 101.0, "bidDepthQuoteNormalized": 6000.0, "askDepthQuoteNormalized": 4000.0, "bidDepthQuote": 6000.0, "askDepthQuote": 4000.0}
+    monkeypatch.setattr(main, "funding_snapshot", fake_funding)
+    monkeypatch.setattr(main, "order_book", fake_book)
+    response = client.get("/api/live-evidence", params={"symbol": "BTCUSDT", "market": "spot"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["funding"]["fundingRate"] == 0.0002
+    assert payload["funding"]["context"] == "neutral"
+    assert payload["order_book"]["bidDepthUSDT"] == 6000.0
+    assert payload["order_book"]["askDepthUSDT"] == 4000.0
+    assert payload["order_book"]["imbalancePercent"] == 20.0
+    assert payload["order_book"]["spreadPercent"] > 0

@@ -27,7 +27,7 @@ from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_fo
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest
 from .indicators import calculate
-from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book
+from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book, funding_snapshot
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import _current_user, router as auth_router
 from .entitlements import resolve_entitlements
@@ -1376,6 +1376,39 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
         "unavailableSources": errors,
         "fallback": "stale_cache" if stale else ("empty" if not response_items else None),
     }
+
+
+@app.get("/api/live-evidence", tags=["market intelligence"])
+async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", kind: str = Query(default="all", pattern="^(all|funding|book)$")):
+    """Live OKX USDT order-book depth and perpetual funding, with Binance funding fallback."""
+    normalized = validate_request(symbol, "1h", market, "okx")
+    payload = {"symbol": normalized, "market": market, "as_of": int(time.time() * 1000)}
+    if kind in {"all", "funding"}:
+        try:
+            funding = await funding_snapshot(normalized)
+        except MarketDataError as exc:
+            raise HTTPException(status_code=502, detail="Live perpetual funding is temporarily unavailable") from exc
+        rate = float(funding["fundingRate"])
+        funding["context"] = "buy_crowded" if rate > 0.0005 else "sell_crowded" if rate < -0.0005 else "neutral"
+        payload["funding"] = funding
+    if kind in {"all", "book"}:
+        try:
+            book = await order_book(normalized, market, "okx", 20)
+        except MarketDataError as exc:
+            raise HTTPException(status_code=502, detail="Live OKX order-book depth is temporarily unavailable") from exc
+        bids = float(book.get("bidDepthQuoteNormalized") if book.get("bidDepthQuoteNormalized") is not None else book.get("bidDepthQuote") or 0)
+        asks = float(book.get("askDepthQuoteNormalized") if book.get("askDepthQuoteNormalized") is not None else book.get("askDepthQuote") or 0)
+        total = bids + asks
+        best_bid, best_ask = book.get("bestBid"), book.get("bestAsk")
+        payload["order_book"] = {
+            "exchange": "okx", "levels": 20, "bidDepthUSDT": bids, "askDepthUSDT": asks,
+            "imbalancePercent": ((bids - asks) / total * 100) if total > 0 else 0.0,
+            "spreadPercent": ((float(best_ask) - float(best_bid)) / ((float(best_ask) + float(best_bid)) / 2) * 100) if best_bid and best_ask else 0.0,
+            "buyStrengthPercent": (bids / total * 100) if total > 0 else 50.0,
+            "sellStrengthPercent": (asks / total * 100) if total > 0 else 50.0,
+            "bestBid": best_bid, "bestAsk": best_ask,
+        }
+    return payload
 
 
 @app.get("/api/evidence-intelligence", tags=["analysis", "market intelligence"])

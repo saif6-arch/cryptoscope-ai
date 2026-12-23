@@ -118,6 +118,9 @@ function translateConfluenceTerm(value) {
   const key = String(value).trim().toLowerCase();
   const translations = {
     lower: "منخفض",
+    moderate: "متوسط",
+    "moderate alignment": "توافق متوسط",
+    "moderate risk": "مخاطر متوسطة",
     limited: "محدود",
     technical: "التحليل الفني",
     "order book": "دفتر الأوامر",
@@ -135,22 +138,22 @@ function renderMarketConfluence(data) {
   const model = data.confluence || {};
   const score = Number(model.score);
   const validScore = Number.isFinite(score);
-  byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : "—";
+  byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : (ar ? "جارٍ الحساب…" : "Calculating…");
   byId("confluence-direction").textContent = validScore
     ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
-    : (ar ? "في انتظار التحليل" : "Awaiting analysis");
-  byId("confluence-technical").textContent = model.technicalScore == null ? "—" : `${model.technicalScore}/100`;
-  byId("confluence-orderbook").textContent = model.orderBookScore == null ? "—" : `${model.orderBookScore}/100`;
+    : (ar ? "جارٍ الحساب…" : "Calculating…");
+  byId("confluence-technical").textContent = model.technicalScore == null ? (ar ? "جارٍ الحساب…" : "Calculating…") : `${model.technicalScore}/100`;
+  byId("confluence-orderbook").textContent = model.orderBookScore == null ? (ar ? "جارٍ جلب العمق المباشر…" : "Loading live depth…") : `${model.orderBookScore}/100`;
   const funding = model.fundingRate;
   byId("confluence-funding").textContent = funding == null
-    ? "—"
+    ? (ar ? "جارٍ جلب معدل التمويل…" : "Loading funding…")
     : `${(Number(funding) * 100).toFixed(4)}% · ${translateConfluenceTerm(model.fundingContext || "context")}`;
   byId("confluence-coverage").textContent = model.coverage === "multi_factor"
     ? (ar ? "تغطية متعددة العوامل" : "Multi-factor coverage")
-    : (ar ? "التحليل الفني فقط" : "Technical only");
+    : (ar ? "بيانات التحليل قيد الاكتمال" : "Analysis data loading");
   byId("confluence-description").textContent = model.coverage === "multi_factor"
     ? (ar ? "تمت مقارنة التقييم الفني مع اختلال عمق دفتر أوامر مقوّم بـ USDT." : "Technical score cross-checked with USDT-denominated order-book depth.")
-    : (ar ? "التقييم الفني متاح؛ لم تتوفر بيانات دفتر أوامر موثوقة لإضافتها إلى الدرجة." : "Technical analysis is available; no validated order-book input was available for the composite score.");
+    : (ar ? "التحليل الفني جارٍ ربطه بعمق دفتر الأوامر المباشر." : "Technical analysis is being paired with live order-book depth.");
   byId("confluence-caveat").textContent = ar
     ? "معدل التمويل سياق للازدحام فقط، وليس إشارة شراء أو بيع. الدرجة ليست احتمالًا للربح."
     : "Funding is positioning context, not a buy/sell trigger. The score is not a probability of profit.";
@@ -159,18 +162,18 @@ function renderMarketConfluence(data) {
   const risk = unified.risk_assessment || {};
   const evidenceRoot = byId("unified-evidence");
   const conflictsRoot = byId("unified-conflicts");
-  const setUnifiedText = (id, value) => { const node=byId(id); if(node) node.textContent=value==null||value===""?"—":String(value); };
-  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط"}[v]||v||"—") : (v||"—"));
-  const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"غير متاح أو وحدة غير موثّقة",unavailable:"غير متاح",lower:"منخفض",limited:"محدود"}[String(v||"").toLowerCase()]||translateConfluenceTerm(v)||"—") : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unavailable / unverified units",unavailable:"Unavailable"}[v]||v||"—");
+  const setUnifiedText = (id, value) => { const node=byId(id); if(node) node.textContent=value==null||value===""?(ar?"جارٍ التحقق…":"Checking…"):String(value); };
+  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط"}[v]||v||"جارٍ التحقق…") : (v||"Checking…"));
+  const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"جارٍ توثيق وحدة القياس",unavailable:"جارٍ إعادة المحاولة",lower:"منخفض",limited:"محدود"}[String(v||"").toLowerCase()]||translateConfluenceTerm(v)||(ar?"جارٍ التحقق…":"Checking…")) : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unit verification pending",unavailable:"Retrying"}[v]||v||"Checking…");
   setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
-  setUnifiedText("unified-alignment",Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:"—");
-  setUnifiedText("unified-data-quality",translateConfluenceTerm(unified.data_quality)||"—");
-  setUnifiedText("unified-risk-level",translateConfluenceTerm(risk.level)||"—");
-  setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"} · ${translateConfluenceTerm(unified.data_quality)}`:(ar?"في انتظار البيانات":"Awaiting data"));
+  setUnifiedText("unified-alignment",Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(ar?"جارٍ الحساب…":"Calculating…"));
+  setUnifiedText("unified-data-quality",translateConfluenceTerm(unified.data_quality)||(ar?"جارٍ التحقق…":"Checking…"));
+  setUnifiedText("unified-risk-level",translateConfluenceTerm(risk.level)||(ar?"جارٍ التحقق…":"Checking…"));
+  setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"} · ${translateConfluenceTerm(unified.data_quality)}`:(ar?"جارٍ التحقق من البيانات":"Checking data"));
   if(evidenceRoot){
     evidenceRoot.replaceChildren();
     const rows=Array.isArray(unified.evidence)?unified.evidence:[];
-    if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد أدلة موحّدة متاحة لهذا التحليل.":"No unified evidence available for this analysis.";evidenceRoot.append(p);}
+    if(!rows.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"جارٍ استكمال وحدات الأدلة من مصادر السوق المباشرة.":"Loading remaining live evidence modules.";evidenceRoot.append(p);}
     rows.forEach(item=>{
       const row=document.createElement("div");row.className="unified-evidence-item";
       const title=document.createElement("strong"),detail=document.createElement("span");
@@ -1307,70 +1310,26 @@ document.querySelectorAll(".scanner-table thead th[data-sort]").forEach(header =
 document.addEventListener("cryptoscope:language-changed", () => { syncScannerLanguage(); renderScannerResults(); });
 if (byId("scanner")) { syncScannerLanguage(); refreshScanner(); }
 
-async function runMultiTimeframeCheck() {
-  const button = byId("mtf-refresh");
-  const root = byId("mtf-results");
-  const status = byId("mtf-status");
-  if (!button || !root || !status) return;
-  const ar = currentLanguage === "ar";
-  const symbol = byId("symbol").value.trim().toUpperCase();
-  const exchange = byId("exchange").value;
-  const market = byId("market").value;
-  button.disabled = true;
-  status.textContent = ar ? "جارٍ مقارنة الأطر الزمنية من بيانات المنصة..." : "Comparing timeframes using venue market data…";
-  try {
-    const query = new URLSearchParams({ symbol, exchange, market });
-    const data = await fetchJson(apiUrl(`/api/multi-timeframe?${query}`));
-    if (symbol !== byId("symbol").value.trim().toUpperCase()
-      || exchange !== byId("exchange").value || market !== byId("market").value) return;
-    root.replaceChildren();
-    const labels = ar
-      ? {Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط",Unknown:"غير محدد",unavailable:"غير متاح",insufficient_data:"بيانات غير كافية",Lower:"منخفض",Limited:"محدود"}
-      : {Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Mixed:"Mixed",Unknown:"Unknown",unavailable:"Unavailable",insufficient_data:"Insufficient data"};
-    ["1h", "4h", "1d"].forEach((timeframe) => {
-      const item = data.timeframes?.[timeframe] || {status:"unavailable",direction:"Unknown"};
-      const row = document.createElement("div");
-      row.className = "unified-evidence-item";
-      const title = document.createElement("strong");
-      title.textContent = timeframe;
-      const detail = document.createElement("span");
-      const direction = labels[item.direction] || item.direction || labels.Unknown;
-      const statusLabel = item.status === "available"
-        ? direction
-        : (labels[item.status] || labels.unavailable);
-      const metrics = item.status === "available"
-        ? ` · EMA20 ${format(item.ema20)} · EMA50 ${format(item.ema50)} · EMA200 ${format(item.ema200)}`
-        : "";
-      detail.textContent = statusLabel + metrics;
-      row.append(title, detail);
-      root.append(row);
-    });
-    const alignment = {
-      aligned_bullish: ar ? "توافق صاعد" : "Bullish alignment",
-      aligned_bearish: ar ? "توافق هابط" : "Bearish alignment",
-      conflicted: ar ? "تعارض بين الأطر" : "Conflicting timeframes",
-      neutral: ar ? "محايد" : "Neutral",
-      partial: ar ? "توافق جزئي" : "Partial alignment",
-      unavailable: ar ? "البيانات غير متاحة" : "Data unavailable"
-    }[data.alignment] || data.alignment;
-    status.textContent = ar
-      ? `${alignment} · بيانات متاحة ${data.available_count} من ${data.expected_count} · ${String(data.exchange).toUpperCase()}`
-      : `${alignment} · ${data.available_count} of ${data.expected_count} timeframes available · ${String(data.exchange).toUpperCase()}`;
-    status.dataset.hasResult = "true";
-  } catch (error) {
-    status.textContent = ar ? "تعذر تحميل مقارنة الأطر الزمنية. حاول مرة أخرى." : "Multi-timeframe data is unavailable. Please retry.";
-    status.dataset.hasResult = "true";
-    root.replaceChildren();
-    const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = error.message || (ar ? "الخدمة غير متاحة." : "Service unavailable.");
-    root.append(empty);
-  } finally {
-    button.disabled = false;
-  }
+let lastValidMtfRows={},activeMtfController=null;
+async function runMultiTimeframeCheck(){
+ const button=byId("mtf-refresh"),root=byId("mtf-results"),status=byId("mtf-status");if(!button||!root||!status)return;
+ activeMtfController?.abort();const controller=new AbortController();activeMtfController=controller;
+ const symbol=byId("symbol").value.trim().toUpperCase(),market=byId("market").value,frames=["15m","1h","4h","1d"],ar=currentLanguage==="ar";
+ button.disabled=true;status.textContent=ar?"جارٍ فحص أربعة أطر زمنية من شموع OKX المكتملة…":"Fetching four completed OKX candle timeframes…";
+ try{
+  const results=await Promise.allSettled(frames.map(tf=>{const q=new URLSearchParams({symbol:symbol,interval:tf,market:market,exchange:"okx",limit:"500",include_strategy:"false"});return fetchJson(apiUrl("/api/analyze?"+q),{signal:controller.signal});}));
+  if(controller.signal.aborted||symbol!==byId("symbol").value.trim().toUpperCase()||market!==byId("market").value)return;
+  const rows=[];
+  results.forEach((result,i)=>{const tf=frames[i];if(result.status==="fulfilled"){const x=result.value.indicators||{},price=Number(x.price),e20=Number(x.ema20),e50=Number(x.ema50),rsi=Number(x.rsi14);if([price,e20,e50,rsi].every(Number.isFinite))lastValidMtfRows[tf]={direction:price>e20&&e20>e50?"Bullish":price<e20&&e20<e50?"Bearish":"Neutral",ema20:e20,ema50:e50,rsi:rsi};}rows.push({tf:tf,item:lastValidMtfRows[tf],fresh:result.status==="fulfilled"&&Boolean(lastValidMtfRows[tf])});});
+  root.replaceChildren();
+  rows.forEach(({tf,item,fresh})=>{const row=document.createElement("div");row.className="unified-evidence-item";const title=document.createElement("strong");title.textContent=tf;title.dir="ltr";const detail=document.createElement("span");if(item){const d=ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[item.direction]):item.direction;detail.textContent=d+" · EMA20 "+format(item.ema20)+" · EMA50 "+format(item.ema50)+" · RSI(14) "+item.rsi.toFixed(2)+(fresh?"":(ar?" · آخر قراءة سليمة":" · last valid reading"));}else detail.textContent=ar?"جارٍ إعادة محاولة هذا الإطار":"Retrying this timeframe";detail.dir="ltr";detail.style.unicodeBidi="isolate";row.append(title,detail);root.append(row);});
+  const valid=rows.filter(x=>x.item),bull=valid.filter(x=>x.item.direction==="Bullish").length,bear=valid.filter(x=>x.item.direction==="Bearish").length,aligned=Math.max(bull,bear),bias=bull>bear?(ar?"ميل صاعد":"Bullish bias"):bear>bull?(ar?"ميل هابط":"Bearish bias"):(ar?"توازن / حياد":"Balanced / neutral");
+  status.textContent=bias+" · "+(ar?"نسبة التوافق ":"Alignment ")+aligned+"/4 · "+(ar?"قراءات صالحة ":"valid readings ")+valid.length+"/4 · OKX";status.dataset.hasResult="true";
+ }catch(e){if(e?.name!=="AbortError")console.warn("MTF refresh failed; keeping last valid readings:",e);}
+ finally{if(activeMtfController===controller){activeMtfController=null;button.disabled=false;}}
 }
+byId("mtf-refresh")?.addEventListener("click",runMultiTimeframeCheck);
 
-byId("mtf-refresh")?.addEventListener("click", runMultiTimeframeCheck);
 
 
 

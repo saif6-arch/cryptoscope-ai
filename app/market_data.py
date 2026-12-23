@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+import math
 import asyncio
 from typing import Any
 
@@ -785,6 +786,31 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     raise MarketDataError(f"Unsupported exchange: {exchange}")
 
 
+async def funding_snapshot(symbol: str) -> dict[str, Any]:
+    """Fetch OKX perpetual funding for spot or futures selection; fall back to Binance Futures."""
+    inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
+    try:
+        data = await _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx")
+        if not isinstance(data, dict) or data.get("code") != "0" or not data.get("data"):
+            raise MarketDataError("Invalid OKX funding response")
+        item = data["data"][0]
+        rate = float(item["fundingRate"])
+        next_time = int(item.get("nextFundingTime") or 0)
+        if not math.isfinite(rate) or next_time <= 0:
+            raise ValueError("Invalid OKX funding values")
+        return {"exchange": "okx", "symbol": symbol, "fundingRate": rate, "nextFundingTime": next_time, "available": True}
+    except (MarketDataError, KeyError, IndexError, TypeError, ValueError, httpx.HTTPError):
+        try:
+            data = await _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures")
+            rate = float(data["lastFundingRate"])
+            next_time = int(data["nextFundingTime"])
+            if not math.isfinite(rate) or next_time <= 0:
+                raise ValueError("Invalid Binance funding values")
+            return {"exchange": "binance", "symbol": symbol, "fundingRate": rate, "nextFundingTime": next_time, "available": True, "fallback": True}
+        except (MarketDataError, KeyError, TypeError, ValueError, httpx.HTTPError) as exc:
+            raise MarketDataError("OKX and Binance Futures funding feeds are temporarily unavailable") from exc
+
+
 async def order_book(symbol: str, market: str, exchange: str = "binance", limit: int = 20) -> dict[str, Any]:
     """Return normalized public L2 order book; quantities remain in venue-native units."""
     limit = min(100, max(5, int(limit)))
@@ -840,6 +866,15 @@ async def order_book(symbol: str, market: str, exchange: str = "binance", limit:
                     depth_normalization = "price_times_base_quantity"
             except (MarketDataError, TypeError, AttributeError):
                 pass
+        elif exchange == "okx" and market == "spot":
+            inst_id = symbol.replace("USDT", "-USDT")
+            info = await _get("/api/v5/public/instruments", {"instType": "SPOT", "instId": inst_id}, market, exchange="okx")
+            instruments = info.get("data", []) if isinstance(info, dict) and info.get("code") == "0" else []
+            instrument = next((item for item in instruments if item.get("instId") == inst_id and item.get("state") == "live" and item.get("quoteCcy") == "USDT"), None)
+            if instrument:
+                bid_depth_normalized = bid_depth
+                ask_depth_normalized = ask_depth
+                depth_normalization = "price_times_base_quantity"
         elif exchange == "okx" and market == "futures":
             inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
             try:
