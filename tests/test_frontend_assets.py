@@ -261,12 +261,12 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     dashboard_module_version = "20261222-stochastic-fallback1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else css_version
+        expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-strategy-lab-pro1" if page.name == "strategy-lab.html" else css_version)
         assert f"/static/style.css?v={expected_css_version}" in source
-        expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else module_version
+        expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-strategy-lab-pro1" if page.name == "strategy-lab.html" else module_version)
         assert f"/static/app.js?v={expected_module_version}" in source
     loader = APP.read_text(encoding="utf-8")
-    assert "?v=20261222-stochastic-fallback1" in loader
+    assert "?v=20261223-strategy-lab-pro1" in loader
 
 
 def test_live_radar_and_evidence_endpoint_are_wired_to_real_market_data():
