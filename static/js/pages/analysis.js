@@ -1306,6 +1306,17 @@ function renderScannerResults() {
     row.append(td); body.append(row);
   }
   items.forEach(item => {
+    if (item.status === "failed") {
+      const row = document.createElement("tr"), cell = document.createElement("td");
+      cell.colSpan = 14; cell.className = "muted scanner-failure";
+      const pair = document.createElement("strong");
+      pair.dir = "ltr"; pair.className = "whitespace-nowrap";
+      pair.textContent = String(item.symbol || item.pair || item.market || (ar ? "زوج غير محدد" : "Unknown pair"));
+      const reason = document.createElement("span");
+      reason.textContent = " · " + String(item.error || item.reason || item.message || (ar ? "تعذر تحليل هذا الزوج." : "Pair analysis failed."));
+      cell.append(pair, reason); row.append(cell); body.append(row);
+      return;
+    }
     const direction = scannerDirection(item), directionText = scannerLabel(direction);
     const funding = market === "spot" ? scannerLabel("N/A · Spot")
       : item.funding_rate == null ? "—" : (Number(item.funding_rate) * 100).toFixed(4) + "%";
@@ -1375,12 +1386,11 @@ async function refreshScanner() {
     if (requestId !== scannerRequestSequence) return;
     const scannerItemsPayload = Array.isArray(data.items) ? data.items : [];
     const sourceItems = scannerItemsPayload.length ? scannerItemsPayload : (Array.isArray(data.results) ? data.results : []);
-    const parsedItems = sourceItems.filter(item => item && item.status !== "failed");
-    // Keep the last useful table when the API reports success but omits parsed rows.
-    if (parsedItems.length) scannerItems = parsedItems;
+    scannerItems = sourceItems.filter(item => item && typeof item === "object");
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
-    const failed = Number(data.failed || 0), completed = Number(data.successful ?? parsedItems.length);
+    const failed = Number(data.failed ?? sourceItems.filter(item => item?.status === "failed").length);
+    const completed = Number(data.successful ?? sourceItems.filter(item => item && item.status !== "failed").length);
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
     status.textContent = currentLanguage === "ar"

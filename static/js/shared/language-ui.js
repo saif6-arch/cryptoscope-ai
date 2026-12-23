@@ -116,7 +116,7 @@ function applyIntelligenceLanguage(lang) {
   if (workspace) {
     workspace.querySelector(".professional-workspace-heading h2").textContent = ar ? "مساحة المحترفين" : "Professional Workspace";
     workspace.querySelector(".professional-workspace-heading p").textContent = ar
-      ? "مساحة موحدة لاتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات."
+      ? "مساحة موحدة لمتابعة اتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات."
       : "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.";
     workspace.querySelector(".workspace-live-indicator").innerHTML = `<i></i>${ar ? "مصادر البيانات متصلة" : "DATA CONNECTED"}`;
     const backButton = workspace.querySelector(".workspace-back-button span");
@@ -229,7 +229,7 @@ function applyPlatformLanguage(lang) {
     "#opportunity-history-title": "سجل الإشارات",
     "#live-opportunities .data-caveat": "Binance Spot فقط · دون رافعة مالية · لا تُرسل أوامر إلى منصة التداول. إذا لامست شمعة واحدة وقف الخسارة والهدف معًا، يُسجّل وقف الخسارة أولًا.",
     "#professional-workspace .professional-workspace-heading h2": "مساحة المحترفين",
-    "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
+    "#professional-workspace .professional-workspace-heading p": "مساحة موحدة لمتابعة اتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات.",
     "#professional-workspace .workspace-back-button span": "العودة إلى لوحة التحكم",
     "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
     ".pair-search-field input": "ابحث باسم العملة أو الرمز (اختياري)",
