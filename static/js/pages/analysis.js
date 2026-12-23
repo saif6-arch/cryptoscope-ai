@@ -177,7 +177,7 @@ function renderMarketConfluence(data) {
   const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط"}[v]||v||"جارٍ التحقق…") : (v||"Checking…"));
   const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"جارٍ توثيق وحدة القياس",unavailable:"جارٍ إعادة المحاولة",lower:"منخفض",limited:"محدود"}[String(v||"").toLowerCase()]||translateConfluenceTerm(v)||(ar?"جارٍ التحقق…":"Checking…")) : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unit verification pending",unavailable:"Retrying"}[v]||v||"Checking…");
   setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
-  setUnifiedText("unified-alignment",Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(ar?"جارٍ الحساب…":"Calculating…"));
+  setUnifiedText("unified-alignment",unified.directional_alignment_percent!=null&&Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(ar?"جارٍ الحساب…":"Calculating…"));
   setUnifiedText("unified-data-quality",translateConfluenceTerm(unified.data_quality)||(ar?"جارٍ التحقق…":"Checking…"));
   setUnifiedText("unified-risk-level",translateConfluenceTerm(risk.level)||(ar?"جارٍ التحقق…":"Checking…"));
   setUnifiedText("unified-quality",unified.data_quality?`${unified.available_modules??0}/${unified.modules_expected??3} ${ar?"وحدات":"modules"} · ${translateConfluenceTerm(unified.data_quality)}`:(ar?"جارٍ التحقق من البيانات":"Checking data"));
@@ -1284,7 +1284,16 @@ function syncScannerLanguage() {
 function scannerMakeCell(row, label, value, className) {
   const td = document.createElement("td");
   td.dataset.label = label;
-  td.textContent = value == null || value === "" ? "—" : String(value);
+  const text = value == null || value === "" ? "—" : String(value);
+  if (/^[+\-−]?\d[\d,]*(?:\.\d+)?%$/.test(text)) {
+    const numeric = document.createElement("span");
+    numeric.dir = "ltr";
+    numeric.className = "whitespace-nowrap";
+    numeric.textContent = text;
+    td.append(numeric);
+  } else {
+    td.textContent = text;
+  }
   if (className) td.className = className;
   row.append(td);
 }
