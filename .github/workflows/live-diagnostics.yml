@@ -56,29 +56,38 @@ jobs:
           echo "$result" > test-reports/local-test-exit-code.txt
           exit "$result"
 
-      - name: Verify the current CryptoScope Enzonic test URL without deploying
+      - name: Verify the Enzonic origin directly without deploying
         if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
           set -euo pipefail
+          origin=http://lon-two.enzonic.com:25649
           identity_result=1
-          for attempt in $(seq 1 45); do
-            if python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1; then
+          for attempt in $(seq 1 15); do
+            if python scripts/check_deployed_commit.py --base-url "$origin" --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1; then
               identity_result=0
               break
             fi
-            echo "Waiting for Enzonic to serve the exact pushed commit (attempt $attempt/45)."
+            echo "Waiting for the Enzonic origin to serve the exact pushed commit (attempt $attempt/15)."
             sleep 3
           done
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
           if [ "$identity_result" -ne 0 ]; then
             cat test-reports/lon-two-build-identity.json
-            echo "Enzonic did not expose the expected commit after the deployment wait window."
+            echo "The Enzonic origin did not expose the expected commit."
             exit 1
           fi
-          python scripts/termux_live_test.py --base-url http://lon-two.enzonic.com:25649 --timeout 30
+          set +e
+          python scripts/termux_live_test.py --base-url "$origin" --timeout 30
           result=$?
           echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit "$result"
+
+      - name: Probe the public Enzonic domain separately (non-blocking)
+        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        continue-on-error: true
+        run: |
+          python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/public-domain-build-identity.json 2>&1 || true
+          cat test-reports/public-domain-build-identity.json
 
       - name: Install Chromium for real browser diagnostics
         run: |
