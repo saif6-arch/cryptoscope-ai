@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
 from .strategy_engine import evaluate_strategies
-from .backtest_engine import run_ema_backtest
+from .backtest_engine import run_ema_backtest, run_strategy_backtest
 from .indicators import calculate
 from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book, funding_snapshot
 from .confluence import build_unified_intelligence, build_confluence
@@ -574,8 +574,7 @@ async def api_multi_timeframe(
 
 @app.get("/api/backtest", tags=["backtesting"])
 async def api_backtest(
-    symbol: str = "BTCUSDT",
-    interval: str = "1h",
+    symbol: str = "BTCUSDT", interval: str = "1h",
     limit: int = Query(default=500, ge=100, le=10000),
     cs_session: str | None = Cookie(default=None),
     initial_capital: float = Query(default=1000, gt=0, le=1_000_000),
@@ -584,8 +583,12 @@ async def api_backtest(
     exchange: str = "binance",
     fee_rate: float = Query(default=0.001, ge=0, le=0.05),
     slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
+    stop_loss_percent: float = Query(default=0, ge=0, le=100),
+    take_profit_percent: float = Query(default=0, ge=0, le=100),
+    strategy: str = Query(default="ema_crossover", pattern="^(ema_crossover|rsi_reversal|macd_ema200)$"),
+    direction: str = Query(default="long", pattern="^(long|both)$"),
 ):
-    """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
+    """Backtest completed public candles with explicit costs and conservative stop/target fills."""
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, "spot", exchange)
     entitlements = _request_entitlements(cs_session)
@@ -598,29 +601,19 @@ async def api_backtest(
         raw = await klines(normalized, interval, limit, "spot", exchange=exchange)
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
-        # Exclude the still-forming candle so it cannot create a premature signal.
         now_ms = int(__import__("time").time() * 1000)
         if "close_time" in frame:
             frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
-        if len(frame) <= slow_period + 2:
-            raise HTTPException(status_code=502, detail="Not enough completed candles for this backtest")
-        result = run_ema_backtest(
+        result = run_strategy_backtest(
             frame[["open_time", "close_time", "open", "high", "low", "close"]].to_dict("records"),
-            initial_capital=initial_capital,
-            fast_period=fast_period,
-            slow_period=slow_period,
-            fee_rate=fee_rate,
-            slippage_rate=slippage_rate,
+            initial_capital=initial_capital, fast_period=fast_period, slow_period=slow_period,
+            fee_rate=fee_rate, slippage_rate=slippage_rate, stop_loss_percent=stop_loss_percent,
+            take_profit_percent=take_profit_percent, strategy=strategy, direction=direction,
         )
         result.update({
-            "symbol": normalized,
-            "exchange": exchange,
-            "market": "spot",
-            "interval": interval,
-            "candle_count": len(frame),
-            "period_start": int(frame.iloc[0]["open_time"]),
-            "period_end": int(frame.iloc[-1]["close_time"]),
-            "data_source": f"{exchange.title()} public spot klines",
+            "symbol": normalized, "exchange": exchange, "market": "spot", "interval": interval,
+            "candle_count": len(frame), "period_start": int(frame.iloc[0]["open_time"]),
+            "period_end": int(frame.iloc[-1]["close_time"]), "data_source": f"{exchange.title()} public spot klines",
             "as_of": now_ms,
         })
         return result
