@@ -598,6 +598,8 @@ async def api_backtest(
         raise HTTPException(status_code=403, detail={"code": "plan_limit_exceeded", "limit": candle_limit, "resource": "backtest_candles", "plan": entitlements["plan"]})
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
+    if market == "spot" and direction == "both":
+        raise HTTPException(status_code=400, detail="Short positions require the futures market")
     try:
         raw = await klines(normalized, interval, limit, market, exchange=exchange)
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
