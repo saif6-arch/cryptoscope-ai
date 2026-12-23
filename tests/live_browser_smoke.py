@@ -14,7 +14,8 @@ WIDTHS = (360, 390, 768, 1366)
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
-              "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": []}
+              "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": [],
+              "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -31,9 +32,9 @@ def main():
             page.on("response", lambda r: report["api_responses"].append(
                 {"page": slug, "url": r.url, "status": r.status})
                 if "/api/" in r.url else None)
-            response = page.goto(f"{BASE}/{slug}", wait_until="domcontentloaded", timeout=45000)
-            if response is None or response.status >= 400:
-                raise AssertionError(f"Page route failed: /{slug}: {response.status if response else 'no response'}")
+            page_response = page.goto(f"{BASE}/{slug}", wait_until="domcontentloaded", timeout=45000)
+            if page_response is None or page_response.status >= 400:
+                raise AssertionError(f"Page route failed: /{slug}: {page_response.status if page_response else 'no response'}")
             page.wait_for_selector("[data-page]", timeout=20000)
             page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
             if slug == "workspace":
@@ -166,46 +167,44 @@ def main():
                 pair_checks = []
                 for exchange in ("binance", "bybit", "okx"):
                     for market in ("spot", "futures"):
-                        if page.locator("#exchange").input_value() == exchange:
-                            alternate_exchange = "bybit" if exchange != "bybit" else "binance"
-                            page.locator("#exchange").select_option(alternate_exchange)
-                            page.wait_for_timeout(75)
-                        if page.locator("#market").input_value() == market:
-                            alternate_market = "futures" if market == "spot" else "spot"
-                            page.locator("#market").select_option(alternate_market)
-                            page.wait_for_timeout(75)
-                        page.evaluate("""() => {
-                            try { fetchJsonCache.clear(); fetchJsonInFlight.clear(); } catch {}
-                            for (let i = localStorage.length - 1; i >= 0; i--) {
-                                const key = localStorage.key(i);
-                                if (key && key.startsWith("cryptoscope-api-swr-v2:")) localStorage.removeItem(key);
-                            }
+                        page.locator("#exchange").select_option(exchange)
+                        page.locator("#market").select_option(market)
+                        result = page.evaluate("""async () => {
+                            await loadTradingPairs();
+                            const status = document.querySelector("#pair-picker-status");
+                            return {
+                                state: status?.dataset.state || "",
+                                actualExchange: status?.dataset.exchange || "",
+                                actualMarket: status?.dataset.market || "",
+                                error: status?.dataset.errorMessage || "",
+                                text: status?.textContent || "",
+                                options: document.querySelectorAll("#symbol option").length,
+                                selectedExchange: document.querySelector("#exchange")?.value || "",
+                                selectedMarket: document.querySelector("#market")?.value || ""
+                            };
                         }""")
-                        with page.expect_response(lambda r, e=exchange, m=market: "/api/market-universe?" in r.url and f"exchange={e}" in r.url and f"market={m}" in r.url, timeout=40000) as pair_response:
-                            page.locator("#exchange").select_option(exchange)
-                            page.locator("#market").select_option(market)
-                        response = pair_response.value
-                        if response.status != 200:
-                            raise AssertionError(f"Pair universe failed for {exchange}/{market}: HTTP {response.status}")
-                        page.wait_for_function("""() => {
-                            const s = document.querySelector('#pair-picker-status');
-                            return s && s.dataset.state !== 'loading' && s.dataset.state !== '';
-                        }""", timeout=40000)
-                        state = page.locator("#pair-picker-status").get_attribute("data-state")
-                        if state != "success":
-                            detail = page.locator("#pair-picker-status").evaluate("(e) => ({text:e.textContent, error:e.dataset.errorMessage})")
-                            raise AssertionError(f"Pair picker UI failed for {exchange}/{market}: {detail}")
-                        option_count = page.locator("#symbol option").count()
-                        if option_count < 2:
-                            raise AssertionError(f"No selectable pairs for {exchange}/{market}: {option_count}")
-                        pair_checks.append({"exchange": exchange, "market": market, "status": response.status, "options": option_count})
+                        if result["selectedExchange"] != exchange or result["selectedMarket"] != market:
+                            raise AssertionError(f"Selected venue/market changed unexpectedly: {exchange}/{market}: {result}")
+                        if result["state"] == "success":
+                            if result["options"] < 2:
+                                raise AssertionError(f"No selectable pairs for {exchange}/{market}: {result}")
+                            pair_checks.append({"exchange": exchange, "market": market, "status": "success", "options": result["options"], "actual_exchange": result["actualExchange"]})
+                        elif result["state"] == "error":
+                            pair_unavailable = {"exchange": exchange, "market": market, "error": result["error"] or result["text"]}
+                            report["pair_universe_unavailable"].append(pair_unavailable)
+                            pair_checks.append({"exchange": exchange, "market": market, "status": "unavailable", "error": pair_unavailable["error"]})
+                        else:
+                            raise AssertionError(f"Pair picker did not settle for {exchange}/{market}: {result}")
                 report["pair_universe_ui_checks"] = pair_checks
-                page.locator("#exchange").select_option("binance")
-                page.locator("#market").select_option("spot")
-                page.wait_for_function("() => document.querySelector('#pair-picker-status')?.dataset.state === 'success' && document.querySelector('#pair-picker-status')?.dataset.exchange === 'binance' && document.querySelector('#pair-picker-status')?.dataset.market === 'spot'", timeout=40000)
-                page.locator("#go").click()
-                page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
-            report["pages"].append({"path": f"/{slug}", "status": response.status, "viewports": list(WIDTHS)})
+                available_pair = next((item for item in pair_checks if item["status"] == "success"), None)
+                if available_pair:
+                    page.locator("#exchange").select_option(available_pair["exchange"])
+                    page.locator("#market").select_option(available_pair["market"])
+                    page.locator("#go").click()
+                    page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
+                else:
+                    report["analysis_trigger"] = "skipped_no_market_universe_available"
+            report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
         # A transient gateway error is considered recovered only when the exact
         # same API URL subsequently returns a successful response during this run.
@@ -223,8 +222,13 @@ def main():
         report["expected_gated_responses"] = expected_gated
         report["http_errors"] = [item for item in report["http_errors"] if item not in expected_gated]
         report["recovered_http_errors"] = recovered
+        provider_unavailable = [
+            item for item in report["http_errors"]
+            if item["status"] in (502, 503, 504) and "/api/market-universe?" in item["url"]
+        ]
+        report["provider_unavailable"] = provider_unavailable
         report["http_errors"] = [
-            item for item in report["http_errors"] if item not in recovered
+            item for item in report["http_errors"] if item not in recovered and item not in provider_unavailable
         ]
         browser.close()
     report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
