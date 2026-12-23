@@ -3,6 +3,25 @@
   if (window.__CRYPTOSCOPE_MODULES_LOADING__) return;
   window.__CRYPTOSCOPE_MODULES_LOADING__ = true;
   const page = document.querySelector("[data-page]")?.dataset.page || "dashboard";
+  const marketPreferenceKeys = {
+    exchange: "cryptoscope-market-exchange",
+    market: "cryptoscope-market-type",
+    symbol: "cryptoscope-market-symbol",
+    "scanner-exchange": "cryptoscope-scanner-exchange",
+    "scanner-market": "cryptoscope-scanner-market"
+  };
+  try {
+    Object.entries(marketPreferenceKeys).forEach(([id, key]) => {
+      const control = document.getElementById(id);
+      const saved = localStorage.getItem(key);
+      if (control && saved && [...control.options].some(option => option.value === saved)) control.value = saved;
+    });
+  } catch {}
+  document.addEventListener("change", event => {
+    const id = event.target?.id, key = marketPreferenceKeys[id];
+    if (!key || !event.target.value) return;
+    try { localStorage.setItem(key, event.target.value); } catch {}
+  });
   const shared = [
     "shared/core.js",
     "shared/language-state.js",
@@ -31,7 +50,8 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = page === "workspace" ? "20261223-workspace-rtl3" : "20261223-pro-workspace-bundle2";
+    const moduleVersion = "20261224-swr1";
+    script.async = false;
     script.src = `${new URL(file, moduleBase).href}?v=${moduleVersion}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
@@ -39,9 +59,112 @@
   });
   (async () => {
     try {
-      for (const file of files) await load(file);
+      await Promise.all(files.map(load));
       document.documentElement.dataset.modulesReady = "true";
       document.dispatchEvent(new CustomEvent("cryptoscope:modules-ready", { detail: { page, modules: files } }));
+
+      const prefetchedDocuments = new Set();
+      const prefetchedData = new Set();
+      const currentValue = (id, fallback) => document.getElementById(id)?.value || fallback;
+      const routeDataUrls = (path) => {
+        const exchange = currentValue("exchange", "okx");
+        const market = currentValue("market", "spot");
+        const symbol = currentValue("symbol", "BTCUSDT").trim().toUpperCase();
+        const interval = currentValue("interval", "1h");
+        const pair = new URLSearchParams({ symbol, exchange });
+        const book = new URLSearchParams({ symbol, market, exchange, limit: "20" });
+        const analysis = new URLSearchParams({ symbol, interval, market, exchange, strategy: currentValue("strategy", "all"), include_strategy: "false", limit: "500" });
+        const evidence = new URLSearchParams({ symbol, interval, market, exchange });
+        const ticker = new URLSearchParams({ symbol, market, exchange });
+        const universe = new URLSearchParams({ exchange, market, search: "", page: "1", page_size: "100", sort: "volume", order: "desc" });
+        const scanner = new URLSearchParams({
+          exchange: currentValue("scanner-exchange", exchange),
+          market: currentValue("scanner-market", market),
+          interval: currentValue("scanner-interval", "4h"),
+          limit: currentValue("scanner-limit", "10"),
+          min_volume: "1000000"
+        });
+        if (path === "/dashboard" || path === "/analysis") return [`/api/analyze?${analysis}`, `/api/ticker?${ticker}`];
+        if (path === "/signals") return [`/api/analyze?${analysis}`, `/api/evidence-intelligence?${evidence}`];
+        if (path === "/market-breadth") return [`/api/market-intelligence?${new URLSearchParams({ market, exchange })}`];
+        if (path === "/derivatives") return [`/api/derivatives?${pair}`, `/api/order-book?${book}`];
+        if (path === "/global-market") return [`/api/market-universe?${new URLSearchParams({ ...Object.fromEntries(universe), page_size: "25" })}`];
+        if (path === "/scanner") return [`/api/opportunity-radar?${scanner}`];
+        if (path === "/portfolio") {
+          try {
+            const saved = JSON.parse(localStorage.getItem("cryptoscope-virtual-portfolio-v1") || "[]");
+            const holdings = Array.isArray(saved) ? saved : Array.isArray(saved?.holdings) ? saved.holdings : [];
+            const symbols = [...new Set(holdings.map(item => item?.symbol).filter(Boolean))].slice(0, 20);
+            if (symbols.length) return [`/api/markets?${new URLSearchParams({ symbols: symbols.join(","), market, exchange })}`];
+          } catch {}
+        }
+        if (path === "/opportunities") return ["/api/opportunities/live", "/api/opportunities/history?limit=100"];
+        if (path === "/workspace") return [
+          `/api/market-intelligence?${new URLSearchParams({ market, exchange })}`,
+          `/api/derivatives?${pair}`, `/api/order-book?${book}`,
+          `/api/opportunity-radar?${scanner}`, `/api/market-universe?${universe}`
+        ];
+        return [];
+      };
+      const prefetchQueue = [];
+      let activePrefetches = 0;
+      const schedulePrefetch = (url) => new Promise(resolve => {
+        prefetchQueue.push({ url, resolve });
+        const pump = () => {
+          while (activePrefetches < 4 && prefetchQueue.length) {
+            const job = prefetchQueue.shift();
+            activePrefetches++;
+            Promise.resolve().then(() => window.fetchJson(job.url))
+              .then(value => job.resolve(value))
+              .catch(() => { prefetchedData.delete(job.url); job.resolve(null); })
+              .finally(() => { activePrefetches--; pump(); });
+          }
+        };
+        pump();
+      });
+      const prefetchRoute = (link) => {
+        const target = new URL(link.href, location.href);
+        if (target.origin !== location.origin || target.pathname === location.pathname) return;
+        if (!prefetchedDocuments.has(target.href)) {
+          prefetchedDocuments.add(target.href);
+          const hint = document.createElement("link");
+          hint.rel = "prefetch"; hint.href = target.href; hint.as = "document";
+          document.head.append(hint);
+        }
+        const urls = routeDataUrls(target.pathname);
+        const jobs = urls.flatMap(url => {
+          if (prefetchedData.has(url) || typeof window.fetchJson !== "function") return [];
+          prefetchedData.add(url);
+          return [schedulePrefetch(url)];
+        });
+        return Promise.allSettled(jobs);
+      };
+      document.querySelectorAll("#primary-sidebar .nav-link[href^='/'], .sidebar .nav-link[href^='/']").forEach(link => {
+        ["pointerenter", "focus", "touchstart"].forEach(type => link.addEventListener(type, () => prefetchRoute(link), { passive: true }));
+      });
+      // Warm the highest-value modules on first entry; keep the burst bounded.
+      if (page === "workspace") {
+        const links = [...document.querySelectorAll("#primary-sidebar .nav-link[href^='/'], .sidebar .nav-link[href^='/']")];
+        const warm = links.filter(link => {
+          const path = new URL(link.href, location.href).pathname;
+          if (path === location.pathname) return false;
+          if (path === "/market-breadth" && byId("breadth-status")) return false;
+          if (path === "/derivatives" && byId("derivatives-status")) return false;
+          if (path === "/scanner" && byId("scanner-status")) return false;
+          if (path === "/global-market" && byId("global-market-list")) return false;
+          if (path === "/portfolio" && byId("portfolio-holdings")) return false;
+          if (path === "/opportunities" && byId("opportunity-live-list")) return false;
+          return true;
+        });
+        let cursor = 0, active = 0;
+        const pump = () => {
+          while (active < 3 && cursor < warm.length) {
+            const link = warm[cursor++]; active++;
+            Promise.resolve().then(() => prefetchRoute(link)).finally(() => { active--; if (cursor < warm.length) pump(); });
+          }
+        };
+        window.setTimeout(pump, 250);
+      }
     } catch (error) {
       console.error("CryptoScope frontend initialization failed:", error);
       const status = document.getElementById("error") || document.getElementById("opportunity-status");

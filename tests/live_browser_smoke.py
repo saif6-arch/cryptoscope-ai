@@ -8,13 +8,13 @@ BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 PAGES = ("dashboard", "analysis", "global-market", "scanner", "opportunities",
          "market-breadth", "signals", "derivatives", "alerts", "portfolio",
          "strategy-lab", "workspace")
-WIDTHS = (360, 768, 1366)
+WIDTHS = (360, 390, 768, 1366)
 
 
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
-              "api_responses_are_live": True}
+              "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -36,6 +36,9 @@ def main():
                 raise AssertionError(f"Page route failed: /{slug}: {response.status if response else 'no response'}")
             page.wait_for_selector("[data-page]", timeout=20000)
             page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+            if slug == "workspace":
+                page.wait_for_function("""() => ["breadth-status","derivatives-status","orderbook-status","scanner-status"].every(id => document.getElementById(id)?.textContent?.trim())""", timeout=30000)
+                Path("test-reports/workspace-screenshots").mkdir(parents=True, exist_ok=True)
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 metrics = page.evaluate("""() => ({
@@ -47,6 +50,30 @@ def main():
                 })""")
                 if metrics["page"] != slug or not metrics["modulesReady"] or metrics["horizontalOverflow"]:
                     raise AssertionError(f"UI layout/module failure: {slug}: {metrics}")
+                if slug == "workspace":
+                    visual = page.evaluate("""() => {
+                        const groups = [".breadth-metrics .metric-card", ".derivatives-metrics .metric-card", ".portfolio-metrics > *"];
+                        const overlaps = [];
+                        for (const selector of groups) {
+                            const nodes = [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length);
+                            for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+                                const a = nodes[i].getBoundingClientRect(), b = nodes[j].getBoundingClientRect();
+                                const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                                const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                                if (overlapX > 1 && overlapY > 1) overlaps.push({selector, a: i, b: j, overlapX, overlapY});
+                            }
+                        }
+                        const clipped = [...document.querySelectorAll(".metric-card h3, .portfolio-holding-price, .portfolio-asset-details")]
+                          .filter(node => node.getClientRects().length && node.scrollWidth > node.clientWidth + 2)
+                          .map(node => ({className: node.className, text: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth}));
+                        return {overlaps, clipped, documentWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth};
+                    }""")
+                    if visual["overlaps"] or visual["clipped"]:
+                        raise AssertionError(f"Workspace cards/numeric values overlap or clip at {width}px: {visual}")
+                    report["workspace_visual_checks"].append({"direction": page.locator("html").get_attribute("dir"), "width": width, "overlap_count": 0, "clipped_count": 0})
+                    shot = Path("test-reports/workspace-screenshots") / f"workspace-{width}-ltr.png"
+                    page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                    report["workspace_screenshots"].append(str(shot))
                 if slug == "analysis":
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
                         const rect = selector => {
@@ -96,6 +123,30 @@ def main():
             page.locator("#language-toggle").click()
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            if slug == "workspace":
+                for width in WIDTHS:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(150)
+                    visual = page.evaluate("""() => {
+                        const groups = [".breadth-metrics .metric-card", ".derivatives-metrics .metric-card", ".portfolio-metrics > *"];
+                        const overlaps = [];
+                        for (const selector of groups) {
+                            const nodes = [...document.querySelectorAll(selector)].filter(node => node.getClientRects().length);
+                            for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+                                const a = nodes[i].getBoundingClientRect(), b = nodes[j].getBoundingClientRect();
+                                if (Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1) overlaps.push(selector);
+                            }
+                        }
+                        const clipped = [...document.querySelectorAll(".metric-card h3, .portfolio-holding-price, .portfolio-asset-details")]
+                          .filter(node => node.getClientRects().length && node.scrollWidth > node.clientWidth + 2).length;
+                        return {overlaps, clipped, overflow: document.documentElement.scrollWidth > innerWidth + 1};
+                    }""")
+                    if visual["overlaps"] or visual["clipped"] or visual["overflow"]:
+                        raise AssertionError(f"Workspace RTL layout failure at {width}px: {visual}")
+                    report["workspace_visual_checks"].append({"direction": "rtl", "width": width, "overlap_count": 0, "clipped_count": 0})
+                    shot = Path("test-reports/workspace-screenshots") / f"workspace-{width}-rtl.png"
+                    page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                    report["workspace_screenshots"].append(str(shot))
             page.locator("#language-toggle").click()
             page.locator("#mobile-nav-toggle").click()
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":

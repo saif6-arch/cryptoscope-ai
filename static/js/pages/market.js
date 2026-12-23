@@ -475,9 +475,6 @@ async function loadGlobalMarket() {
 
   const requestId = ++globalMarketRequestId;
   const ar = currentLanguage === "ar";
-  status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
-  body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
-
   const params = new URLSearchParams({
     exchange: byId("exchange").value,
     market: byId("market").value,
@@ -487,9 +484,17 @@ async function loadGlobalMarket() {
     sort: byId("global-market-sort").value,
     order: byId("global-market-order").value
   });
+  const requestUrl = apiUrl(`/api/market-universe?${params}`);
+  const cachedBefore = getApiCacheInfo(requestUrl);
+  if (!cachedBefore.cached) {
+    status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
+    body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
+  } else {
+    status.textContent = ar ? "عرض آخر بيانات السوق المحفوظة…" : "Showing cached market data…";
+  }
 
   try {
-    const data = await fetchJson(apiUrl(`/api/market-universe?${params}`));
+    const data = await fetchJson(requestUrl);
     if (requestId !== globalMarketRequestId) return;
     globalMarketPages = Math.max(1, Number(data.pages) || 1);
 
@@ -501,6 +506,8 @@ async function loadGlobalMarket() {
     status.textContent = ar
       ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
       : `${Number(data.total || 0).toLocaleString()} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
+    const cacheInfo = getApiCacheInfo(requestUrl);
+    setDataStatusBadge(status, cacheInfo.stale ? "cached" : "live", cacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : "LIVE");
 
     byId("global-market-page").textContent = ar
       ? `صفحة ${globalMarketPage} من ${globalMarketPages}`

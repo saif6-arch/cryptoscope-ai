@@ -10,7 +10,9 @@ def test_binance_derivatives_normalization(monkeypatch):
     monkeypatch.setattr(market_data, "_get", fake_get)
     data = asyncio.run(market_data.derivatives_snapshot("BTCUSDT", "binance"))
     assert data["fundingRate"] == 0.0001
-    assert data["openInterest"] == 12345.0
+    assert data["openInterest"] == 617373450.0
+    assert data["openInterestUnit"] == "USD notional"
+    assert data["openInterestNative"] == 12345.0
     assert data["markPrice"] == 50010.0
 
 
@@ -20,19 +22,41 @@ def test_bybit_derivatives_normalization(monkeypatch):
     monkeypatch.setattr(market_data, "_get", fake_get)
     data = asyncio.run(market_data.derivatives_snapshot("ETHUSDT", "bybit"))
     assert data["fundingRate"] == -0.0002
-    assert data["openInterest"] == 800.0
+    assert data["openInterest"] == 79200.0
+    assert data["openInterestUnit"] == "USD notional"
+    assert data["openInterestNative"] == 800.0
 
 
 def test_okx_derivatives_normalization(monkeypatch):
     async def fake_get(path, params, market, exchange="binance"):
         if "funding-rate" in path:
             return {"code": "0", "data": [{"fundingRate": "0.0003", "nextFundingTime": "1700000000000"}]}
-        return {"code": "0", "data": [{"oi": "900", "oiCcy": "900 ETH"}]}
+        return {"code": "0", "data": [{"oi": "900", "oiCcy": "900", "oiUsd": "90000", "ts": "1700000000000"}]}
     monkeypatch.setattr(market_data, "_get", fake_get)
     data = asyncio.run(market_data.derivatives_snapshot("ETHUSDT", "okx"))
     assert data["fundingRate"] == 0.0003
-    assert data["openInterest"] == 900.0
-    assert data["openInterestUnit"] == "contracts"
+    assert data["openInterest"] == 90000.0
+    assert data["openInterestUnit"] == "USD notional"
+    assert data["openInterestNative"] == 900.0
+    assert data["openInterestNativeUnit"] == "contracts"
+    assert data["openInterestAsOf"] == 1700000000000
+
+
+def test_okx_derivatives_rejects_missing_usd_notional(monkeypatch):
+    async def fake_get(path, params, market, exchange="binance"):
+        if "funding-rate" in path:
+            return {"code": "0", "data": [{"fundingRate": "0.0003", "nextFundingTime": "1700000000000"}]}
+        if "open-interest" in path:
+            return {"code": "0", "data": [{"oi": "900", "oiCcy": "900"}]}
+        return {"code": "0", "data": []}
+
+    monkeypatch.setattr(market_data, "_get", fake_get)
+    try:
+        asyncio.run(market_data.derivatives_snapshot("ETHUSDT", "okx"))
+    except market_data.MarketDataError as exc:
+        assert "Invalid OKX derivatives data" in str(exc)
+    else:
+        raise AssertionError("OKX open interest without USD notional must not be mislabeled")
 
 
 def test_order_book_normalizes_levels_and_imbalance(monkeypatch):

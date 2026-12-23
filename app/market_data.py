@@ -704,14 +704,20 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
             _get("/fapi/v1/openInterest", {"symbol": symbol}, "futures"),
         )
         try:
+            mark_price = float(premium["markPrice"])
+            native_open_interest = float(interest["openInterest"])
+            if not math.isfinite(mark_price) or mark_price <= 0 or not math.isfinite(native_open_interest) or native_open_interest < 0:
+                raise ValueError("Invalid Binance open-interest units")
             return {
                 "exchange": exchange, "symbol": symbol,
                 "fundingRate": float(premium["lastFundingRate"]),
                 "nextFundingTime": int(premium["nextFundingTime"]),
-                "markPrice": float(premium["markPrice"]),
+                "markPrice": mark_price,
                 "indexPrice": float(premium["indexPrice"]),
-                "openInterest": float(interest["openInterest"]),
-                "openInterestUnit": "contracts",
+                "openInterest": native_open_interest * mark_price,
+                "openInterestUnit": "USD notional",
+                "openInterestNative": native_open_interest,
+                "openInterestNativeUnit": symbol[:-4],
                 "available": True,
             }
         except (KeyError, TypeError, ValueError) as exc:
@@ -723,14 +729,20 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
             raise MarketDataError("Invalid Bybit derivatives response")
         try:
             item = data["result"]["list"][0]
+            mark_price = float(item["markPrice"])
+            native_open_interest = float(item["openInterest"])
+            if not math.isfinite(mark_price) or mark_price <= 0 or not math.isfinite(native_open_interest) or native_open_interest < 0:
+                raise ValueError("Invalid Bybit open-interest units")
             return {
                 "exchange": exchange, "symbol": symbol,
                 "fundingRate": float(item["fundingRate"]),
                 "nextFundingTime": int(item["nextFundingTime"]),
-                "markPrice": float(item["markPrice"]),
+                "markPrice": mark_price,
                 "indexPrice": float(item["indexPrice"]),
-                "openInterest": float(item["openInterest"]),
-                "openInterestUnit": "contracts",
+                "openInterest": native_open_interest * mark_price,
+                "openInterestUnit": "USD notional",
+                "openInterestNative": native_open_interest,
+                "openInterestNativeUnit": symbol[:-4],
                 "available": True,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:
@@ -761,15 +773,14 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
             mark_price = float(mark_data[0]["markPx"]) if mark_data and mark_data[0].get("markPx") else None
             index_price = float(index_data[0]["idxPx"]) if index_data and index_data[0].get("idxPx") else None
 
-            # Prefer USD notional for comparability. Otherwise report the
-            # native contract count with an accurate unit label; oiCcy is
-            # the coin amount and is not the unit of oi.
-            if oi.get("oiUsd") not in (None, ""):
-                open_interest = float(oi["oiUsd"])
-                open_interest_unit = "USD notional"
-            else:
-                open_interest = float(oi["oi"])
-                open_interest_unit = "contracts"
+            # Compare perpetual open interest on one notional basis across venues.
+            # OKX defines oiUsd as USD notional and oi as contract count.
+            if oi.get("oiUsd") in (None, ""):
+                raise ValueError("OKX did not provide oiUsd notional")
+            open_interest = float(oi["oiUsd"])
+            if not math.isfinite(open_interest) or open_interest < 0:
+                raise ValueError("Invalid OKX USD notional open interest")
+            open_interest_unit = "USD notional"
 
             return {
                 "exchange": exchange, "symbol": symbol,
@@ -778,6 +789,9 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
                 "markPrice": mark_price, "indexPrice": index_price,
                 "openInterest": open_interest,
                 "openInterestUnit": open_interest_unit,
+                "openInterestNative": float(oi["oi"]),
+                "openInterestNativeUnit": "contracts",
+                "openInterestAsOf": int(oi.get("ts") or 0) or None,
                 "available": True,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:

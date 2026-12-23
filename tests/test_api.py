@@ -241,6 +241,45 @@ def test_market_intelligence_endpoint_calculates_breadth(monkeypatch):
     assert data["leaders"][0]["symbol"] == "BTCUSDT"
 
 
+def test_market_intelligence_uses_explicit_fallback_only_when_primary_tickers_are_unusable(monkeypatch):
+    calls = []
+    async def fake_universe(market, exchange):
+        calls.append(exchange)
+        if exchange == "okx":
+            return [{"symbol": "BTCUSDT", "change24h": 0.0, "volume": 0.0, "tickerAvailable": False}]
+        return [{"symbol": "BTCUSDT", "change24h": 1.5, "volume": 500.0, "tickerAvailable": True}]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
+    response = client.get("/api/market-intelligence", params={"exchange": "okx"})
+    assert response.status_code == 200
+    data = response.json()
+    assert calls == ["okx", "binance"]
+    assert data["requested_exchange"] == "okx"
+    assert data["exchange"] == "binance"
+    assert data["source_fallback"] == "okx_unavailable_or_without_usable_tickers"
+    assert data["universeSize"] == 1
+    assert data["missingTickerCount"] == 0
+
+
+def test_market_intelligence_keeps_partial_primary_universe_without_fallback(monkeypatch):
+    async def fake_universe(market, exchange):
+        return [
+            {"symbol": "BTCUSDT", "change24h": 2.0, "volume": 100.0, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "change24h": 0.0, "volume": 0.0, "tickerAvailable": False},
+        ]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
+    response = client.get("/api/market-intelligence", params={"exchange": "okx"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["exchange"] == "okx"
+    assert data["source_fallback"] is None
+    assert data["universeSize"] == 1
+    assert data["discoveredUniverseSize"] == 2
+    assert data["missingTickerCount"] == 1
+    assert data["partial"] is True
+
+
 def test_derivatives_endpoint_returns_provider_snapshot(monkeypatch):
     async def fake_snapshot(symbol, exchange):
         return {"symbol": symbol, "exchange": exchange, "fundingRate": 0.0001, "openInterest": 123.0, "available": True}
@@ -489,10 +528,12 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
         return raw_klines()
 
     async def fake_universe(market, exchange):
+        if exchange == "okx":
+            return [{"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 0.0, "tickerAvailable": False}]
         return [
-            {"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 2_000_000.0},
-            {"symbol": "ETHUSDT", "baseAsset": "ETH", "volume": 1_500_000.0},
-            {"symbol": "USDCUSDT", "baseAsset": "USDC", "volume": 9_000_000.0},
+            {"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 2_000_000.0, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "baseAsset": "ETH", "volume": 1_500_000.0, "tickerAvailable": True},
+            {"symbol": "USDCUSDT", "baseAsset": "USDC", "volume": 9_000_000.0, "tickerAvailable": True},
         ]
 
     derivatives_calls = []
@@ -551,11 +592,14 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
 
     response = client.get(
         "/api/opportunity-radar",
-        params={"interval": "1h", "market": "spot", "limit": 2, "min_volume": 1_000_000},
+        params={"interval": "1h", "market": "spot", "exchange": "okx", "limit": 2, "min_volume": 1_000_000},
     )
     assert response.status_code == 200
     data = response.json()
     assert data["successful"] == 2
+    assert data["requested_exchange"] == "okx"
+    assert data["exchange"] == "binance"
+    assert data["source_fallback"] == "okx_unavailable_or_without_usable_tickers"
     assert {item["symbol"] for item in data["items"]} == {"BTCUSDT", "ETHUSDT"}
     assert derivatives_calls == []
     assert all(item["funding_rate"] is None for item in data["items"])

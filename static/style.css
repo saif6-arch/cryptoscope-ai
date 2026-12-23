@@ -1654,3 +1654,20 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .whitespace-nowrap{white-space:nowrap!important}
 .unified-metrics>div{min-width:0}.unified-intelligence-heading>div{min-width:0}.unified-quality{max-width:48%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .unified-metrics strong[dir="ltr"],.unified-metrics bdi[dir="ltr"],#confluence-funding bdi[dir="ltr"],#alerts-status bdi[dir="ltr"],#portfolio-assets bdi[dir="ltr"],#portfolio-largest bdi[dir="ltr"],#portfolio-top3 bdi[dir="ltr"]{direction:ltr;unicode-bidi:isolate;text-align:left;font-variant-numeric:tabular-nums}
+
+
+/* Compact source/freshness indicators and resilient numeric layout. */
+.api-status-badge{
+  display:inline-flex;align-items:center;max-width:100%;margin-inline-start:6px;padding:2px 6px;
+  border:1px solid #64748b55;border-radius:999px;background:#1b2533;color:#aebbd0;
+  font-size:9px;font-weight:800;line-height:1.5;letter-spacing:.02em;white-space:nowrap;
+  direction:ltr;unicode-bidi:isolate;vertical-align:middle
+}
+.api-status-badge--live{border-color:#2f8c6b66;background:#153126;color:#9de4c5}
+.api-status-badge--cached{border-color:#64748b66;background:#202b3a;color:#c1cede}
+.api-status-badge--fallback{border-color:#b88b3f88;background:#392d19;color:#f0cf8a}
+.api-status-badge--partial{border-color:#b88b3f88;background:#302817;color:#e9ca8a}
+.metric-card,.portfolio-metrics>*{min-width:0}
+.metric-card h3,.portfolio-metrics strong{max-width:100%;font-variant-numeric:tabular-nums}
+.whitespace-nowrap{white-space:nowrap}
+.portfolio-holding-price,.portfolio-asset-details{min-width:0;max-width:100%}

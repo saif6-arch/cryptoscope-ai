@@ -1443,7 +1443,8 @@ async function refreshScanner() {
   status.textContent = currentLanguage === "ar" ? "جارٍ فحص الأزواج الأعلى سيولة من بيانات المنصة…" : "Scanning the highest-liquidity venue pairs…";
   try {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
-    const data = await fetchJson(apiUrl("/api/opportunity-radar?" + q), { signal: controller.signal });
+    const requestUrl = apiUrl("/api/opportunity-radar?" + q);
+    const data = await fetchJson(requestUrl, { signal: controller.signal });
     if (requestId !== scannerRequestSequence) return;
     const scannerItemsPayload = Array.isArray(data.items) ? data.items : [];
     const sourceItems = scannerItemsPayload.length ? scannerItemsPayload : (Array.isArray(data.results) ? data.results : []);
@@ -1459,13 +1460,18 @@ async function refreshScanner() {
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
     const failureNote = failed > 0 ? (currentLanguage === "ar" ? ` · تعذر تحليل ${failed}` : ` · ${failed} failed`) : "";
+    const emptyStatus = scannerHasValidSnapshot
+      ? (currentLanguage === "ar" ? "لم تصل نتائج جديدة صالحة؛ نحتفظ بآخر صفوف سليمة." : "No new valid rows; keeping the last valid scanner results.")
+      : (currentLanguage === "ar" ? "لم يعثر الفحص على نتائج صالحة." : "The scan returned no valid results.");
     status.textContent = validItems.length
       ? (currentLanguage === "ar"
         ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"}${failureNote}${fallbackNote}.`
         : `${completed} of ${data.requested ?? limit} pairs analyzed · ${actualExchange} · ${market}${failureNote}${fallbackNote}.`)
-      : (scannerHasValidSnapshot
-        ? (currentLanguage === "ar" ? "لم تصل نتائج جديدة صالحة؛ نحتفظ بآخر صفوف سليمة." : "No new valid rows; keeping the last valid scanner results.")
-        : (currentLanguage === "ar" ? "لم يعثر الفحص على نتائج صالحة." : "The scan returned no valid results."));
+      : `${emptyStatus}${failureNote}${fallbackNote}.`;
+    const cacheInfo = getApiCacheInfo(requestUrl);
+    setDataStatusBadge(status, cacheInfo.stale ? "cached" : "live", cacheInfo.stale ? (currentLanguage === "ar" ? "لقطة محفوظة" : "CACHED") : "LIVE");
+    if (data.source_fallback) setSourceFallbackBadge(status, data.requested_exchange || exchange, data.exchange || actualExchange, currentLanguage === "ar");
+    else if (Number(data.universe_ticker_failures) > 0) setDataStatusBadge(status, "partial", currentLanguage === "ar" ? `بيانات جزئية · ${data.universe_ticker_failures} أزواج غير متاحة` : `PARTIAL · ${data.universe_ticker_failures} tickers unavailable`);
   } catch (error) {
     if (requestId !== scannerRequestSequence || controller.signal.aborted) return;
     console.warn("Market scanner request failed:", error);

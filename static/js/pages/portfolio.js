@@ -1,19 +1,45 @@
 /* Local virtual portfolio: simulated holdings only, no exchange account or order execution. */
 const PORTFOLIO_STORAGE_KEY = "cryptoscope-virtual-portfolio-v1";
-let portfolioHoldings = (() => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PORTFOLIO_STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved.filter(item =>
-      item && /^[A-Z0-9]{1,16}USDT$/.test(item.symbol) &&
-      Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
-      Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
-    ).slice(0, 20) : [];
-  } catch { return []; }
-})();
+function normalizePortfolioHoldings(saved) {
+  const rows = Array.isArray(saved) ? saved : Array.isArray(saved?.holdings) ? saved.holdings : [];
+  return rows.filter(item =>
+    item && /^[A-Z0-9]{1,16}USDT$/.test(String(item.symbol || "")) &&
+    Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
+    Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
+  ).slice(0, 20).map(item => ({
+    symbol: String(item.symbol).toUpperCase(),
+    quantity: Number(item.quantity),
+    entryPrice: Number(item.entryPrice)
+  }));
+}
+function readPortfolioHoldings() {
+  let emptySnapshot = null;
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    try {
+      const raw = storage.getItem(PORTFOLIO_STORAGE_KEY);
+      if (!raw) continue;
+      const parsed = normalizePortfolioHoldings(JSON.parse(raw));
+      if (parsed.length) return parsed;
+      emptySnapshot = parsed;
+    } catch {}
+  }
+  return emptySnapshot || [];
+}
+let portfolioHoldings = readPortfolioHoldings();
 let portfolioPrices = {};
 let portfolioPriceController = null;
 let portfolioPriceRequestId = 0;
 
+window.addEventListener("storage", event => {
+  if (event.key !== PORTFOLIO_STORAGE_KEY || event.newValue == null) return;
+  try {
+    const next = normalizePortfolioHoldings(JSON.parse(event.newValue));
+    portfolioHoldings = next;
+    try { window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY, event.newValue); } catch {}
+    renderPortfolio();
+    refreshPortfolioPrices();
+  } catch {}
+});
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "portfolio" || !Array.isArray(event.detail.payload)) return;
   const cloudHoldings = event.detail.payload.filter(item =>
@@ -32,8 +58,19 @@ window.addEventListener("cryptoscope:account-data-loaded", (event) => {
 });
 
 function savePortfolio() {
-  localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(portfolioHoldings));
+  const serialized = JSON.stringify({ version: 1, holdings: normalizePortfolioHoldings(portfolioHoldings) });
+  try { window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, serialized); } catch {}
+  try { window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY, serialized); } catch {}
   window.CryptoScopeAccountData?.save?.("portfolio", portfolioHoldings);
+}
+function setPortfolioLtrValue(node, value) {
+  if (!node) return;
+  const bdi = document.createElement("bdi");
+  bdi.dir = "ltr"; bdi.className = "whitespace-nowrap"; bdi.style.unicodeBidi = "isolate";
+  bdi.textContent = String(value ?? "—");
+  node.replaceChildren(bdi);
+  node.dir = "ltr";
+  node.classList.add("whitespace-nowrap");
 }
 
 function portfolioMoney(value) {
@@ -132,10 +169,10 @@ function renderPortfolio() {
   const allPriced = pricedRows.length === priced.length && priced.length > 0;
   const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
-  byId("portfolio-current-value").textContent = pricedRows.length ? portfolioMoney(totalValue) : (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—");
-  byId("portfolio-cost-value").textContent = portfolioMoney(totalCost);
-  byId("portfolio-pnl-value").textContent = totalPnl == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioMoney(totalPnl);
-  byId("portfolio-return-value").textContent = totalReturn == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(totalReturn);
+  setPortfolioLtrValue(byId("portfolio-current-value"), pricedRows.length ? portfolioMoney(totalValue) : (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—"));
+  setPortfolioLtrValue(byId("portfolio-cost-value"), portfolioMoney(totalCost));
+  setPortfolioLtrValue(byId("portfolio-pnl-value"), totalPnl == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioMoney(totalPnl));
+  setPortfolioLtrValue(byId("portfolio-return-value"), totalReturn == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(totalReturn));
   byId("portfolio-pnl-value").classList.toggle("portfolio-positive", totalPnl > 0);
   byId("portfolio-pnl-value").classList.toggle("portfolio-negative", totalPnl < 0);
   byId("portfolio-return-value").classList.toggle("portfolio-positive", totalReturn > 0);

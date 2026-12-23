@@ -256,20 +256,13 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 
 
 def test_frontend_asset_cache_keys_are_bumped_consistently():
-    css_version = "20261222-market-hardening1"
-    dashboard_css_version = "20261222-toolbar-anchored-drawer1"
-    module_version = "20261222-opportunity-radar1"
-    dashboard_module_version = "20261222-stochastic-fallback1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-workspace-rtl3" if page.name == "workspace.html" else ("20261223-strategy-lab-pro1" if page.name == "strategy-lab.html" else css_version))
-        assert f"/static/style.css?v={expected_css_version}" in source
-        expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-workspace-rtl3" if page.name == "workspace.html" else ("20261223-pro-workspace-bundle2" if page.name in {"portfolio.html", "strategy-lab.html"} else module_version))
-        assert f"/static/app.js?v={expected_module_version}" in source
+        assert "/static/style.css?v=20261224-swr1" in source
+        assert "/static/app.js?v=20261224-swr1" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert "20261223-workspace-rtl3" in loader
-    assert "20261223-pro-workspace-bundle2" in loader
+    assert 'const moduleVersion = "20261224-swr1"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -394,8 +387,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261222-toolbar-anchored-drawer1" in dashboard
-    assert "/static/app.js?v=20261222-stochastic-fallback1" in dashboard
+    assert "/static/style.css?v=20261224-swr1" in dashboard
+    assert "/static/app.js?v=20261224-swr1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -448,3 +441,24 @@ def test_workspace_rtl_metrics_and_scanner_settled_results_are_isolated():
     assert 'money.dir="ltr"' in portfolio and 'whitespace-nowrap' in portfolio
     assert 'current.dir = "ltr"' in portfolio and 'pnlMoney.dir = "ltr"' in portfolio
     assert '.unified-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))' in styles
+
+
+def test_workspace_swr_cache_parallel_loading_and_source_badges_are_wired():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    loader = APP.read_text(encoding="utf-8")
+    bootstrap = (ROOT / "static" / "js" / "shared" / "bootstrap.js").read_text(encoding="utf-8")
+    intelligence = (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
+    portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    assert "API_CACHE_PREFIX" in core and "API_CACHE_MAX_AGE" in core
+    assert "window.localStorage.setItem(storageKey, serialized)" in core
+    assert "window.sessionStorage.setItem(storageKey, serialized)" in core
+    assert 'cryptoscope:api-refreshed' in core and "getApiCacheInfo" in core
+    assert "await Promise.all(files.map(load))" in loader and "script.async = false" in loader
+    assert '["pointerenter", "focus", "touchstart"]' in loader
+    assert 'setSourceFallbackBadge' in intelligence
+    assert 'Promise.allSettled([refreshDerivatives(), refreshOrderBook()])' in intelligence
+    assert 'cryptoscope:api-refreshed' in bootstrap
+    assert "window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY" in portfolio
+    assert "readPortfolioHoldings()" in portfolio
+    assert "installNumericRtlIsolation" in core and "new MutationObserver" in core
+    assert 'value.dir = "ltr"' in core and '"whitespace-nowrap"' in core

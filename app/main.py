@@ -747,19 +747,33 @@ async def market_intelligence(
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
     requested_exchange = exchange
     source_fallback = None
+    discovered_universe_size = 0
+    missing_ticker_count = 0
+
+    async def usable_breadth_items(venue: str):
+        discovered = await market_instruments(market, venue)
+        usable = [item for item in discovered if item.get("tickerAvailable", True) is not False]
+        return discovered, usable
+
     try:
-        items = await market_instruments(market, exchange)
+        discovered, items = await usable_breadth_items(exchange)
+        discovered_universe_size = len(discovered)
+        missing_ticker_count = discovered_universe_size - len(items)
+        if not items:
+            raise MarketDataError(f"No usable {exchange.upper()} 24h tickers")
     except MarketDataError as exc:
         if exchange != "okx":
-            raise HTTPException(status_code=502, detail="Unable to load market breadth") from exc
+            raise HTTPException(status_code=502, detail="Unable to load usable market breadth from the selected venue") from exc
         try:
-            items = await market_instruments(market, "binance")
             exchange = "binance"
-            source_fallback = "okx_unavailable"
+            discovered, items = await usable_breadth_items(exchange)
+            discovered_universe_size = len(discovered)
+            missing_ticker_count = discovered_universe_size - len(items)
+            if not items:
+                raise MarketDataError("No usable Binance 24h tickers")
+            source_fallback = "okx_unavailable_or_without_usable_tickers"
         except MarketDataError as fallback_exc:
             raise HTTPException(status_code=502, detail="OKX and Binance market breadth are unavailable") from fallback_exc
-    if not items:
-        raise HTTPException(status_code=502, detail="No market breadth data available")
     advancing = sum(1 for item in items if item["change24h"] > 0)
     declining = sum(1 for item in items if item["change24h"] < 0)
     unchanged = len(items) - advancing - declining
@@ -767,7 +781,9 @@ async def market_intelligence(
     average_change = sum(float(item["change24h"]) for item in items) / len(items)
     return {
         "exchange": exchange, "market": market, "asOf": __import__("time").time(),
-        "universeSize": len(items), "advancing": advancing, "declining": declining,
+        "universeSize": len(items), "discoveredUniverseSize": discovered_universe_size,
+        "missingTickerCount": missing_ticker_count, "partial": missing_ticker_count > 0,
+        "advancing": advancing, "declining": declining,
         "unchanged": unchanged, "advanceDeclineRatio": round(advancing / declining, 3) if declining else None,
         "averageChange24h": round(average_change, 4), "totalQuoteVolume24h": total_volume,
         "leaders": sorted(items, key=lambda item: item["change24h"], reverse=True)[:5],
@@ -923,15 +939,26 @@ async def opportunity_radar(
     requested_exchange = exchange
     source_fallback = None
     validate_request("BTCUSDT", interval, market, exchange)
+    universe_ticker_failures = 0
     try:
         universe = await market_instruments(market, exchange)
+        usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
+        universe_ticker_failures = len(universe) - len(usable_universe)
+        if not usable_universe:
+            raise MarketDataError(f"No usable {exchange.upper()} ticker universe")
+        universe = usable_universe
     except MarketDataError as exc:
         if exchange != "okx":
             raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
         try:
             universe = await market_instruments(market, "binance")
+            usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
+            universe_ticker_failures = len(universe) - len(usable_universe)
+            if not usable_universe:
+                raise MarketDataError("No usable Binance ticker universe")
+            universe = usable_universe
             exchange = "binance"
-            source_fallback = "okx_unavailable"
+            source_fallback = "okx_unavailable_or_without_usable_tickers"
         except MarketDataError as fallback_exc:
             raise HTTPException(status_code=502, detail="OKX and Binance opportunity universes are unavailable") from fallback_exc
 
@@ -1102,6 +1129,7 @@ async def opportunity_radar(
         "ranking_warning": "Alignment is evidence agreement, not probability of profit or a guaranteed opportunity.",
         "requested": len(symbols), "successful": len(successful),
         "failed": len(results) - len(successful),
+        "universe_ticker_failures": universe_ticker_failures,
         "items": successful,
         "failures": [item for item in results if item.get("status") == "failed"],
     }

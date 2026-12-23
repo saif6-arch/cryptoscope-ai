@@ -1,5 +1,35 @@
 applyLanguage(currentLanguage);
 loadTradingPairs();
+
+// A completed SWR refresh re-renders only the currently mounted module, from the just-updated cache.
+window.addEventListener("cryptoscope:api-refreshed", event => {
+  if (document.visibilityState !== "visible") return;
+  let path = "";
+  try { path = new URL(event.detail?.url || "", location.href).pathname; } catch {}
+  if (path === "/api/market-universe") {
+    if (byId("pair-picker-status")) loadTradingPairs();
+    if (byId("global-market-list")) loadGlobalMarket();
+  } else if (path === "/api/market-intelligence" && byId("breadth-status")) {
+    loadMarketBreadth();
+  } else if ((path === "/api/derivatives" || path === "/api/order-book") && byId("derivatives-status")) {
+    loadDerivativesAndBook();
+  } else if (path === "/api/opportunity-radar") {
+    if (byId("scanner")) refreshScanner();
+    else if (typeof loadOpportunityRadar === "function") loadOpportunityRadar();
+  } else if (path === "/api/markets" && byId("portfolio-holdings")) {
+    refreshPortfolioPrices();
+  } else if ((path === "/api/opportunities/live" || path === "/api/opportunities/history") && byId("opportunity-live-list")) {
+    refreshLiveOpportunities();
+  } else if ((path === "/api/analyze" || path === "/api/ticker") && byId("chart")) {
+    analyzeMarket();
+  } else if ((path === "/api/analyze" || path === "/api/ticker") && byId("overview")) {
+    loadDashboardSnapshot();
+  } else if (path === "/api/analyze" && byId("unified-intelligence")) {
+    loadSignalsPage();
+  } else if (path === "/api/live-evidence" && byId("live-evidence-grid")) {
+    refreshLiveEvidence("funding"); refreshLiveEvidence("book");
+  }
+});
 byId("strategy")?.addEventListener("change", () => {
   if (byId("chart")) analyzeMarket();
   else if (byId("overview")) loadDashboardSnapshot();

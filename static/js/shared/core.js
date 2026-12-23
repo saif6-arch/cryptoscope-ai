@@ -225,24 +225,205 @@ async function fetchJson(url, options = {}) {
   throw new Error(message("Market data service is temporarily unavailable. Please try again."));
 }
 
-// Deduplicate shared GETs; requests tied to a changing market selection remain independently abortable.
-const fetchJsonOriginal = fetchJson;
+// Shared memory + browser-storage SWR cache. URL (including venue/market/symbol) is the cache identity.
+const fetchJsonNetwork = fetchJson;
 const fetchJsonInFlight = new Map();
 const fetchJsonCache = new Map();
+const API_CACHE_PREFIX = "cryptoscope-api-swr-v2:";
+const API_CACHE_MAX_AGE = 8 * 60 * 1000;
+const API_CACHE_MAX_BYTES = 220 * 1024;
+
+function apiCacheHash(value) {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+  return (hash >>> 0).toString(36);
+}
+function isPublicMarketCacheable(url) {
+  try {
+    const path = new URL(String(url), location.href).pathname;
+    return /^\/api\/(market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|analyze|ticker|live-evidence|evidence-intelligence|strategy-analysis|opportunities\/(live|history))$/.test(path);
+  } catch { return false; }
+}
+function apiCacheTtl(url, override) {
+  if (Number.isFinite(Number(override)) && Number(override) > 0) return Number(override);
+  let path = "";
+  try { path = new URL(String(url), location.href).pathname; } catch {}
+  if (path.includes("/api/order-book")) return 1800;
+  if (path.includes("/api/ticker") || path.includes("/api/live-evidence")) return 3500;
+  if (path.includes("/api/derivatives") || path.includes("/api/market-intelligence")) return 12000;
+  if (path.includes("/api/market-universe")) return 45000;
+  if (path.includes("/api/markets")) return 12000;
+  if (path.includes("/api/opportunity-radar")) return 15000;
+  if (path.includes("/api/analyze")) return 18000;
+  if (path.includes("/api/opportunities/")) return 20000;
+  return 15000;
+}
+function readApiCache(key) {
+  const memory = fetchJsonCache.get(key);
+  if (memory) return memory;
+  const storageKey = API_CACHE_PREFIX + apiCacheHash(key);
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    try {
+      const raw = storage.getItem(storageKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed?.url !== key || !Number.isFinite(Number(parsed.storedAt)) || !("value" in parsed)) continue;
+      const entry = { value: parsed.value, storedAt: Number(parsed.storedAt) };
+      fetchJsonCache.set(key, entry);
+      return entry;
+    } catch {}
+  }
+  return null;
+}
+function writeApiCache(key, value, storedAt = Date.now()) {
+  const entry = { value, storedAt };
+  fetchJsonCache.set(key, entry);
+  let serialized;
+  try { serialized = JSON.stringify({ url: key, storedAt, value }); } catch { return; }
+  if (serialized.length > API_CACHE_MAX_BYTES) return;
+  const storageKey = API_CACHE_PREFIX + apiCacheHash(key);
+  try { window.sessionStorage.setItem(storageKey, serialized); } catch {}
+  try {
+    window.localStorage.setItem(storageKey, serialized);
+  } catch {
+    try {
+      const candidates = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const name = window.localStorage.key(i);
+        if (!name?.startsWith(API_CACHE_PREFIX) || name === storageKey) continue;
+        try { candidates.push([name, Number(JSON.parse(window.localStorage.getItem(name) || "{}").storedAt) || 0]); } catch { candidates.push([name, 0]); }
+      }
+      candidates.sort((a, b) => a[1] - b[1]).slice(0, Math.max(1, Math.ceil(candidates.length / 3))).forEach(([name]) => window.localStorage.removeItem(name));
+      window.localStorage.setItem(storageKey, serialized);
+    } catch {}
+  }
+}
+function getApiCacheInfo(url) {
+  const key = String(url);
+  const entry = readApiCache(key);
+  if (!entry) return { cached: false, stale: false, ageMs: null, storedAt: null };
+  const ageMs = Math.max(0, Date.now() - entry.storedAt);
+  return { cached: true, stale: ageMs > apiCacheTtl(key), ageMs, storedAt: entry.storedAt };
+}
+function dispatchApiCacheEvent(name, detail) {
+  try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch {}
+}
+function setDataStatusBadge(node, kind, label) {
+  if (!node) return;
+  const badgeKind = kind || "live";
+  const selector = badgeKind === "fallback" ? '[data-api-status-badge="fallback"]' : "[data-api-status-badge]";
+  node.querySelectorAll(selector).forEach(item => item.remove());
+  if (!label) return;
+  const badge = document.createElement("span");
+  badge.dataset.apiStatusBadge = badgeKind;
+  badge.className = `api-status-badge api-status-badge--${badgeKind}`;
+  badge.textContent = label;
+  node.append(document.createTextNode(" "), badge);
+}
+function setSourceFallbackBadge(node, requested, actual, ar = false) {
+  if (!node) return;
+  const primary = String(requested || "").toUpperCase();
+  const fallback = String(actual || "").toUpperCase();
+  if (!primary || !fallback || primary === fallback) return;
+  const label = ar ? `احتياطي: ${primary} ← ${fallback}` : `FALLBACK: ${primary} → ${fallback}`;
+  setDataStatusBadge(node, "fallback", label);
+}
+function revalidateApiCache(key) {
+  if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
+  const pending = fetchJsonNetwork(key).then(value => {
+    const storedAt = Date.now();
+    writeApiCache(key, value, storedAt);
+    dispatchApiCacheEvent("cryptoscope:api-refreshed", { url: key, storedAt });
+    return value;
+  }).catch(error => {
+    dispatchApiCacheEvent("cryptoscope:api-refresh-failed", { url: key, message: error?.message || String(error) });
+    throw error;
+  }).finally(() => {
+    if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key);
+  });
+  fetchJsonInFlight.set(key, pending);
+  return pending;
+}
 fetchJson = async function(url, options = {}) {
   const key = String(url);
-  if (options.signal) return fetchJsonOriginal(url, options);
-  if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
-  const pending = fetchJsonOriginal(url, options);
-  fetchJsonInFlight.set(key, pending);
-  try { return await pending; }
-  finally { if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key); }
+  if (options.signal?.aborted) throw new DOMException("Request superseded", "AbortError");
+  if (!isPublicMarketCacheable(key)) return fetchJsonNetwork(url, options);
+  if (options.cache === "no-store" || options.forceNetwork || options.force) {
+    const value = await fetchJsonNetwork(url, options);
+    if (!options.signal?.aborted) writeApiCache(key, value);
+    return value;
+  }
+  const cached = readApiCache(key);
+  const ageMs = cached ? Math.max(0, Date.now() - cached.storedAt) : Infinity;
+  const ttlMs = apiCacheTtl(key, options.ttlMs);
+  if (cached && ageMs <= API_CACHE_MAX_AGE) {
+    if (ageMs > ttlMs) revalidateApiCache(key).catch(() => {});
+    return cached.value;
+  }
+  if (!options.signal) {
+    if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
+    const pending = fetchJsonNetwork(url, options).then(value => {
+      writeApiCache(key, value);
+      return value;
+    }).finally(() => {
+      if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key);
+    });
+    fetchJsonInFlight.set(key, pending);
+    return pending;
+  }
+  const value = await fetchJsonNetwork(url, options);
+  if (!options.signal.aborted) writeApiCache(key, value);
+  return value;
 };
 async function fetchJsonCached(url, ttlMs = 15000, options = {}) {
-  const key = String(url);
-  const cached = fetchJsonCache.get(key);
-  if (!options.force && cached && cached.expiresAt > Date.now()) return cached.value;
-  const value = await fetchJson(url, options);
-  if (!options.signal?.aborted) fetchJsonCache.set(key, { value, expiresAt: Date.now() + ttlMs });
-  return value;
+  return fetchJson(url, { ...options, ttlMs });
 }
+
+(function installNumericRtlIsolation() {
+  const root = document.querySelector(".page-content");
+  if (!root || root.dataset.numericIsolationReady === "true") return;
+  root.dataset.numericIsolationReady = "true";
+  const tokenPattern = /(?:\b[A-Z0-9]{3,20}USDT\b|\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:,\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?|\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?|(?:[$€£]\s*)?[+\-−]?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|USDT|USD|bps|x|h|m|d|K|M|B|T))?)/gi;
+  const isolate = node => {
+    const parent = node.parentElement;
+    if (!parent || parent.closest("bdi,script,style,textarea,input,select,option,code,pre,svg,[data-no-numeric-isolation]")) return;
+    const source = node.nodeValue || "";
+    if (!/\d/.test(source)) return;
+    tokenPattern.lastIndex = 0;
+    let match, cursor = 0, changed = false;
+    const fragment = document.createDocumentFragment();
+    while ((match = tokenPattern.exec(source))) {
+      if (!match[0]) continue;
+      changed = true;
+      if (match.index > cursor) fragment.append(document.createTextNode(source.slice(cursor, match.index)));
+      const value = document.createElement("bdi");
+      value.dir = "ltr";
+      value.className = "whitespace-nowrap";
+      value.style.unicodeBidi = "isolate";
+      value.textContent = match[0];
+      fragment.append(value);
+      cursor = match.index + match[0].length;
+    }
+    if (!changed) return;
+    if (cursor < source.length) fragment.append(document.createTextNode(source.slice(cursor)));
+    node.replaceWith(fragment);
+  };
+  const scan = element => {
+    if (!element || element.nodeType !== 1 || element.closest("bdi,script,style,textarea,input,select,option,code,pre,svg,[data-no-numeric-isolation]")) return;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(isolate);
+  };
+  scan(root);
+  const observer = new MutationObserver(records => {
+    records.forEach(record => {
+      if (record.type === "characterData") isolate(record.target);
+      record.addedNodes?.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) isolate(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) scan(node);
+      });
+    });
+  });
+  observer.observe(root, { subtree: true, childList: true, characterData: true });
+})();

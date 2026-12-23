@@ -8,10 +8,14 @@ async function loadMarketBreadth() {
   breadthController?.abort();
   const controller = new AbortController(); breadthController = controller;
   const requestId = ++breadthRequestId;
-  status.textContent = currentLanguage === "ar" ? "جارٍ حساب اتساع السوق من بيانات المنصة…" : "Calculating breadth from venue market data…";
   const query = new URLSearchParams({ market: byId("market").value, exchange: byId("exchange").value });
+  const requestUrl = apiUrl(`/api/market-intelligence?${query}`);
+  const cachedBefore = getApiCacheInfo(requestUrl);
+  status.textContent = cachedBefore.cached
+    ? (currentLanguage === "ar" ? "عرض آخر لقطة محفوظة؛ جارٍ التحقق من التحديث…" : "Showing cached snapshot; checking for updates…")
+    : (currentLanguage === "ar" ? "جارٍ حساب اتساع السوق من بيانات المنصة…" : "Calculating breadth from venue market data…");
   try {
-    const data = await fetchJson(apiUrl(`/api/market-intelligence?${query}`), { signal: controller.signal });
+    const data = await fetchJson(requestUrl, { signal: controller.signal });
     if (requestId !== breadthRequestId) return;
     setLtrMetricValue(byId("breadth-advancing"), format(data.advancing));
     setLtrMetricValue(byId("breadth-declining"), format(data.declining));
@@ -44,6 +48,10 @@ async function loadMarketBreadth() {
         ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · آخر تحديث `
         : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · Last update `,
       breadthTime, ` · TTL 60s${fallbackNote}`);
+    const breadthCache = getApiCacheInfo(requestUrl);
+    setDataStatusBadge(status, breadthCache.stale ? "cached" : "live", breadthCache.stale ? (currentLanguage === "ar" ? "لقطة محفوظة" : "CACHED") : "LIVE");
+    if (data.source_fallback) setSourceFallbackBadge(status, data.requested_exchange || query.get("exchange"), data.exchange, currentLanguage === "ar");
+    else if (data.partial) setDataStatusBadge(status, "partial", currentLanguage === "ar" ? `بيانات جزئية · ${data.missingTickerCount || 0} غير متاحة` : `PARTIAL · ${data.missingTickerCount || 0} tickers missing`);
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;
@@ -93,22 +101,27 @@ function setOrderBookMetric(id, fullText) {
   value.textContent = text.slice(split + 1).trim() || "—";
   node.replaceChildren(label, value);
 }
+function appendLtrTokens(node, text) {
+  const parts = String(text ?? "").split(/(\d[\d,]*(?:\.\d+)?(?:%|[a-zA-Z]{1,6})?)/g);
+  parts.forEach(part => {
+    if (/^\d[\d,]*(?:\.\d+)?(?:%|[a-zA-Z]{1,6})?$/.test(part)) {
+      const value = document.createElement("bdi");
+      value.dir = "ltr"; value.className = "whitespace-nowrap"; value.style.unicodeBidi = "isolate";
+      value.textContent = part; node.append(value);
+    } else if (part) node.append(document.createTextNode(part));
+  });
+}
 function setStatusTime(node, before, time, after = "") {
   if (!node) return;
   node.replaceChildren();
-  const leadingCount = String(before).match(/^(\d[\d,]*)(.*)$/);
-  if (leadingCount) { const count=document.createElement("bdi"); count.dir="ltr"; count.className="whitespace-nowrap"; count.textContent=leadingCount[1]; node.append(count,document.createTextNode(leadingCount[2])); }
-  else node.append(document.createTextNode(before));
+  appendLtrTokens(node, before);
   if (time) {
     const value = document.createElement("bdi");
-    value.dir = "ltr";
-    value.className = "whitespace-nowrap";
-    value.style.whiteSpace = "nowrap";
-    value.style.unicodeBidi = "isolate";
-    value.textContent = time;
-    node.append(value);
+    value.dir = "ltr"; value.className = "whitespace-nowrap";
+    value.style.whiteSpace = "nowrap"; value.style.unicodeBidi = "isolate";
+    value.textContent = time; node.append(value);
   }
-  node.append(document.createTextNode(after));
+  appendLtrTokens(node, after);
 }
 
 async function loadDerivativesAndBook() {
@@ -134,10 +147,14 @@ async function loadDerivativesAndBook() {
     renderFundingNext(byId("funding-next"), cachedDerivatives.fundingTimestamp, ar);
     setLtrMetricValue(byId("open-interest"), cachedDerivatives.openInterest);
     byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(String(cachedDerivatives.openInterestUnit || ""))
-      ? (ar ? "القيمة الاسمية" : "Notional value") : cachedDerivatives.openInterestUnit;
+      ? (ar ? "القيمة الاسمية بالدولار" : "USD notional") : cachedDerivatives.openInterestUnit;
     byId("open-interest-unit").dir = "auto";
     setLtrMetricValue(byId("mark-price"), cachedDerivatives.markPrice);
     setLtrMetricValue(byId("index-price"), cachedDerivatives.indexPrice);
+    const cachedTime = new Date(cachedDerivatives.updatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    setStatusTime(derivativesStatus, `${symbol} · ${cachedDerivatives.sourceExchange || exchange} · ${ar ? "آخر قراءة محفوظة " : "Cached reading "}`, cachedTime);
+    setDataStatusBadge(derivativesStatus, "cached", ar ? "لقطة محفوظة" : "CACHED");
+    if (cachedDerivatives.sourceFallback) setSourceFallbackBadge(derivativesStatus, cachedDerivatives.requestedExchange, cachedDerivatives.sourceExchange, ar);
   } else {
     ["funding-rate", "funding-next", "open-interest", "open-interest-unit", "mark-price", "index-price"].forEach(id => { byId(id).textContent = "—"; });
     byId("funding-rate").className = "";
@@ -150,6 +167,10 @@ async function loadDerivativesAndBook() {
     byId("bid-depth-bar").style.width = `${cachedBook.bidShare}%`;
     byId("ask-depth-bar").style.width = `${100 - cachedBook.bidShare}%`;
     byId("bid-depth-bar").parentElement.dataset.bias = cachedBook.bias;
+    const cachedBookTime = new Date(cachedBook.updatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    setStatusTime(bookStatus, `${symbol} · ${cachedBook.sourceExchange || exchange} · ${ar ? "آخر قراءة محفوظة " : "Cached reading "}`, cachedBookTime);
+    setDataStatusBadge(bookStatus, "cached", ar ? "لقطة محفوظة" : "CACHED");
+    if (cachedBook.sourceFallback) setSourceFallbackBadge(bookStatus, cachedBook.requestedExchange, cachedBook.sourceExchange, ar);
   } else {
     ["book-spread", "bid-depth", "ask-depth", "book-imbalance"].forEach(id => { byId(id).textContent = "—"; });
     byId("bid-depth-bar").style.width = "50%";
@@ -159,10 +180,11 @@ async function loadDerivativesAndBook() {
 
   // Perpetual derivatives are independent of the chart's Spot/Futures selector.
   // Always request the derivatives feed; the selector only controls the order book.
-  const shouldRefreshDerivatives = !cachedDerivatives || Date.now() - cachedDerivatives.updatedAt >= 60_000;
-  if (shouldRefreshDerivatives) derivativesStatus.textContent = ar ? "جارٍ تحميل بيانات المشتقات…" : "Loading live derivatives data…";
-  if (shouldRefreshDerivatives) try {
-    const data = await fetchJson(apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`), { signal: controller.signal });
+  if (!cachedDerivatives) derivativesStatus.textContent = ar ? "جارٍ تحميل بيانات المشتقات…" : "Loading live derivatives data…";
+  const refreshDerivatives = async () => {
+  try {
+    const derivativesUrl = apiUrl(`/api/derivatives?${new URLSearchParams({ symbol, exchange })}`);
+    const data = await fetchJson(derivativesUrl, { signal: controller.signal });
     if (requestId !== derivativesRequestSequence) return;
     const fundingRate = data.fundingRate == null ? null : Number(data.fundingRate);
     const openInterest = data.openInterest == null ? null : Number(data.openInterest);
@@ -172,7 +194,7 @@ async function loadDerivativesAndBook() {
     setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(openInterest) : "—");
     const rawOpenInterestUnit = String(data.openInterestUnit || "");
     byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(rawOpenInterestUnit)
-      ? (ar ? "القيمة الاسمية" : "Notional value")
+      ? (ar ? "القيمة الاسمية بالدولار" : "USD notional")
       : (rawOpenInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units"));
     byId("open-interest-unit").dir = "auto";
     setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
@@ -184,17 +206,23 @@ async function loadDerivativesAndBook() {
       fundingClass: byId("funding-rate").className,
       fundingTimestamp: data.nextFundingTime ? Number(data.nextFundingTime) : null,
       openInterest: byId("open-interest").textContent,
-      openInterestUnit: byId("open-interest-unit").textContent,
       markPrice: byId("mark-price").textContent,
       indexPrice: byId("index-price").textContent,
-      updatedAt: derivativesUpdatedAt
+      updatedAt: getApiCacheInfo(derivativesUrl).storedAt || derivativesUpdatedAt,
+      sourceExchange: data.exchange || exchange,
+      requestedExchange: data.requested_exchange || exchange,
+      sourceFallback: data.source_fallback || null,
+      openInterestUnit: byId("open-interest-unit").textContent
     });
-    const derivativesTime = new Date(derivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const derivativesCacheInfo = getApiCacheInfo(derivativesUrl);
+    const derivativesTime = new Date(derivativesCacheInfo.storedAt || derivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const fallbackNote = data.source_fallback ? (ar ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر OKX` : ` · ${data.exchange.toUpperCase()} fallback after OKX unavailable`) : "";
     derivativesStatus.dir = ar ? "rtl" : "ltr"; derivativesStatus.style.unicodeBidi = "plaintext";
     setStatusTime(derivativesStatus,
       `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"} · ${ar ? "آخر تحديث" : "Last update"} `,
       derivativesTime, ` · TTL 60s${fallbackNote}`);
+    setDataStatusBadge(derivativesStatus, derivativesCacheInfo.stale ? "cached" : "live", derivativesCacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : "LIVE");
+    if (data.source_fallback) setSourceFallbackBadge(derivativesStatus, data.requested_exchange || exchange, data.exchange, ar);
   } catch (error) {
     if (requestId !== derivativesRequestSequence) return;
     console.warn("Derivatives feed unavailable:", error);
@@ -203,9 +231,11 @@ async function loadDerivativesAndBook() {
     else derivativesStatus.textContent = ar ? "بيانات المشتقات غير متاحة لهذا الزوج على هذه المنصة حاليًا." : "Derivatives data is currently unavailable for this pair on this exchange.";
     // Preserve the last displayed values during a temporary feed failure.
   }
-
+  };
+  const refreshOrderBook = async () => {
   try {
-    const data = await fetchJson(apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`), { signal: controller.signal });
+    const bookUrl = apiUrl(`/api/order-book?${new URLSearchParams({ symbol, market, exchange, limit: "20" })}`);
+    const data = await fetchJson(bookUrl, { signal: controller.signal });
     if (requestId !== derivativesRequestSequence) return;
     setOrderBookMetric("book-spread", `${ar ? "الفارق" : "Spread"}: ${format(data.spread)} (${Number(data.spreadBps || 0).toFixed(2)} bps)`);
     setOrderBookMetric("bid-depth", `${ar ? "عمق الشراء" : "Bid depth"}: ${globalVolumeFormat.format(data.bidDepthQuote)}`);
@@ -233,14 +263,20 @@ async function loadDerivativesAndBook() {
       imbalanceText: byId("book-imbalance").textContent,
       bidShare,
       bias: depthTrack.dataset.bias,
-      updatedAt: orderBookUpdatedAt
+      updatedAt: getApiCacheInfo(bookUrl).storedAt || orderBookUpdatedAt,
+      sourceExchange: data.exchange || exchange,
+      requestedExchange: data.requested_exchange || exchange,
+      sourceFallback: data.source_fallback || null
     });
-    const bookTime = new Date(orderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const bookCacheInfo = getApiCacheInfo(bookUrl);
+    const bookTime = new Date(bookCacheInfo.storedAt || orderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const bookFallback = data.source_fallback ? (ar ? ` · تم التحويل إلى ${data.exchange.toUpperCase()} بعد تعذر توثيق عمق OKX` : ` · switched to ${data.exchange.toUpperCase()} because OKX depth was unavailable or unverified`) : "";
     bookStatus.dir = ar ? "rtl" : "ltr"; bookStatus.style.unicodeBidi = "plaintext";
     setStatusTime(bookStatus,
       `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "تنعيم EMA قصير" : "short EMA smoothing"} · ${ar ? "آخر تحديث" : "Last update"} `,
       bookTime, ` · TTL 15s${bookFallback}`);
+    setDataStatusBadge(bookStatus, bookCacheInfo.stale ? "cached" : "live", bookCacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : "LIVE");
+    if (data.source_fallback) setSourceFallbackBadge(bookStatus, data.requested_exchange || exchange, data.exchange, ar);
   } catch (error) {
     if (requestId !== derivativesRequestSequence || controller.signal.aborted) return;
     console.warn("Order-book feed unavailable:", error);
@@ -249,6 +285,8 @@ async function loadDerivativesAndBook() {
     else bookStatus.textContent = ar ? "بيانات دفتر الأوامر غير متاحة حاليًا لهذا الزوج والسوق." : "Order-book data is currently unavailable for this pair and market.";
     // Keep the last valid order-book snapshot visible during temporary feed failures.
   }
+  };
+  await Promise.allSettled([refreshDerivatives(), refreshOrderBook()]);
 }
 
 byId("breadth-refresh")?.addEventListener("click", loadMarketBreadth);

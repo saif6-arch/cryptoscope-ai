@@ -60,7 +60,12 @@ async function refreshLiveOpportunities() {
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
           : (ar ? "مفتوحة" : "OPEN");
         [item.symbol, String(item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach((value, index) => {
-          const cell = document.createElement("td"); cell.textContent = value;
+          const cell = document.createElement("td");
+          if (index === 2 || index === 3 || index === 4) {
+            const isolated = document.createElement("bdi");
+            isolated.dir = "ltr"; isolated.className = "whitespace-nowrap"; isolated.style.unicodeBidi = "isolate";
+            isolated.textContent = value; cell.append(isolated);
+          } else cell.textContent = value;
           if (index === 5) cell.classList.add(item.outcome === "win" ? "positive" : item.outcome === "loss" ? "negative" : "neutral");
           row.append(cell);
         });
