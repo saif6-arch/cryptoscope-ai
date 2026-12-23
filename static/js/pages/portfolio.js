@@ -124,10 +124,10 @@ function renderPortfolio() {
   const allPriced = pricedRows.length === priced.length && priced.length > 0;
   const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
-  byId("portfolio-current-value").textContent = pricedRows.length ? portfolioMoney(totalValue) : "—";
+  byId("portfolio-current-value").textContent = pricedRows.length ? portfolioMoney(totalValue) : (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—");
   byId("portfolio-cost-value").textContent = portfolioMoney(totalCost);
-  byId("portfolio-pnl-value").textContent = totalPnl == null ? "—" : portfolioMoney(totalPnl);
-  byId("portfolio-return-value").textContent = totalReturn == null ? "—" : portfolioPercent(totalReturn);
+  byId("portfolio-pnl-value").textContent = totalPnl == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioMoney(totalPnl);
+  byId("portfolio-return-value").textContent = totalReturn == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(totalReturn);
   byId("portfolio-pnl-value").classList.toggle("portfolio-positive", totalPnl > 0);
   byId("portfolio-pnl-value").classList.toggle("portfolio-negative", totalPnl < 0);
   byId("portfolio-return-value").classList.toggle("portfolio-positive", totalReturn > 0);
@@ -201,11 +201,11 @@ function renderPortfolio() {
   const risk = largest == null ? null : largest >= 50 || top3 >= 85 ? "high" : largest >= 30 || top3 >= 70 ? "moderate" : "lower";
   byId("portfolio-assets").textContent = String(portfolioHoldings.length);
   byId("portfolio-largest").textContent = largest == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : `${coinDisplayName(sorted[0].symbol)} (${sorted[0].symbol}) · ${largest.toFixed(1)}%`;
-  byId("portfolio-top3").textContent = largest == null ? "—" : `${top3.toFixed(1)}%`;
-  byId("portfolio-move").textContent = weightedMove == null ? "—" : portfolioPercent(weightedMove);
+  byId("portfolio-top3").textContent = largest == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : `${top3.toFixed(1)}%`;
+  byId("portfolio-move").textContent = weightedMove == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : portfolioPercent(weightedMove);
   byId("portfolio-move").classList.toggle("portfolio-positive", weightedMove > 0);
   byId("portfolio-move").classList.toggle("portfolio-negative", weightedMove < 0);
-  byId("portfolio-risk-level").textContent = risk == null ? "—" : ar
+  byId("portfolio-risk-level").textContent = risk == null ? (priced.length ? (ar ? "بانتظار السعر" : "Awaiting price") : "—") : ar
     ? ({high:"تركيز مرتفع",moderate:"تركيز متوسط",lower:"تركيز أقل"}[risk])
     : ({high:"High concentration",moderate:"Moderate concentration",lower:"Lower concentration"}[risk]);
   byId("portfolio-risk-level").className = risk ? `portfolio-risk-${risk}` : "";
