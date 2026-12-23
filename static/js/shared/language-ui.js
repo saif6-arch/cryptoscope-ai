@@ -115,7 +115,7 @@ function applyIntelligenceLanguage(lang) {
   const workspace = byId("professional-workspace");
   if (workspace) {
     workspace.querySelector(".professional-workspace-heading h2").textContent = ar ? "مساحة المحترفين" : "Professional Workspace";
-    workspace.querySelector(".professional-workspace-heading p").textContent = ar
+    workspace.querySelector(".professional-workspace-heading p:not(.eyebrow)").textContent = ar
       ? "مساحة موحدة لمتابعة اتساع السوق والماسح متعدد الأصول والمشتقات ودفتر الأوامر والتنبيهات."
       : "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.";
     workspace.querySelector(".workspace-live-indicator").innerHTML = `<i></i>${ar ? "مصادر البيانات متصلة" : "DATA CONNECTED"}`;
