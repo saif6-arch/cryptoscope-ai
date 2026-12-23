@@ -37,8 +37,16 @@ function savePortfolio() {
 }
 
 function portfolioMoney(value) {
-  if (!Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(Number(value)) + " USDT";
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "—";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount) + " USDT";
+}
+
+function portfolioCostBasis(quantity, entryPrice) {
+  const units = Number(quantity), price = Number(entryPrice);
+  if (!Number.isFinite(units) || units <= 0 || !Number.isFinite(price) || price <= 0) return null;
+  const cost = units * price;
+  return Number.isFinite(cost) ? cost : null;
 }
 
 function portfolioPercent(value) {
@@ -114,13 +122,13 @@ function renderPortfolio() {
     const candidatePrice = market ? Number(market.price) : null;
     const currentPrice = Number.isFinite(candidatePrice) && candidatePrice > 0 ? candidatePrice : null;
     const quantity = Number(item.quantity);
-    const cost = quantity * Number(item.entryPrice);
+    const cost = portfolioCostBasis(quantity, item.entryPrice);
     const value = currentPrice == null ? null : quantity * currentPrice;
-    return { ...item, quantity, cost, currentPrice, value, pnl: value == null ? null : value - cost, change24h: market?.change24h ?? null };
+    return { ...item, quantity, cost, currentPrice, value, pnl: value == null || cost == null ? null : value - cost, change24h: market?.change24h ?? null };
   });
   const pricedRows = priced.filter(item => item.value != null);
   const totalValue = pricedRows.reduce((sum, item) => sum + item.value, 0);
-  const totalCost = priced.reduce((sum, item) => sum + item.cost, 0);
+  const totalCost = priced.reduce((sum, item) => sum + (item.cost ?? 0), 0);
   const allPriced = pricedRows.length === priced.length && priced.length > 0;
   const totalPnl = allPriced ? totalValue - totalCost : null;
   const totalReturn = totalPnl == null || totalCost <= 0 ? null : totalPnl / totalCost * 100;
@@ -132,7 +140,7 @@ function renderPortfolio() {
   byId("portfolio-pnl-value").classList.toggle("portfolio-negative", totalPnl < 0);
   byId("portfolio-return-value").classList.toggle("portfolio-positive", totalReturn > 0);
   byId("portfolio-return-value").classList.toggle("portfolio-negative", totalReturn < 0);
-  ["portfolio-current-value", "portfolio-cost-value", "portfolio-pnl-value", "portfolio-return-value"].forEach(id => byId(id)?.setAttribute("dir", "ltr"));
+  ["portfolio-current-value", "portfolio-cost-value", "portfolio-pnl-value", "portfolio-return-value", "portfolio-assets", "portfolio-largest", "portfolio-top3", "portfolio-move"].forEach(id => byId(id)?.setAttribute("dir", "ltr"));
 
   if (!priced.length) {
     const empty = document.createElement("p");
@@ -168,6 +176,7 @@ function renderPortfolio() {
       const details = document.createElement("span");
       details.className = "portfolio-asset-details";
       details.setAttribute("dir", "ltr");
+      details.style.unicodeBidi = "isolate";
       details.textContent = `${format(item.quantity)} · ${ar ? "متوسط الشراء" : "Avg. buy"}: ${portfolioMoney(item.entryPrice)}`;
       asset.append(identity, details);
       const price = document.createElement("div");
@@ -291,9 +300,20 @@ async function refreshPortfolioPrices() {
     renderPortfolio();
     const ar = currentLanguage === "ar";
     const updatedAt = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    setPortfolioStatus(ar
-      ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث ${updatedAt} · TTL 60 ثانية${data.source_fallback ? " · مصدر احتياطي بعد تعذر OKX" : ""}.`
-      : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update ${updatedAt} · 60s TTL${data.source_fallback ? " · fallback after OKX unavailable" : ""}.`);
+    const status = byId("portfolio-status");
+    if (status) {
+      const before = ar
+        ? `تم تحديث أسعار ${Object.keys(refreshedPrices).length} من ${symbols.length} أصول من ${data.exchange.toUpperCase()} · آخر تحديث `
+        : `Updated ${Object.keys(refreshedPrices).length} of ${symbols.length} assets from ${data.exchange.toUpperCase()} · Last update `;
+      const stamp = document.createElement("bdi");
+      stamp.dir = "ltr";
+      stamp.style.unicodeBidi = "isolate";
+      stamp.textContent = updatedAt;
+      status.replaceChildren(document.createTextNode(before), stamp, document.createTextNode(ar
+        ? ` · TTL 60 ثانية${data.source_fallback ? " · مصدر احتياطي بعد تعذر OKX" : ""}.`
+        : ` · 60s TTL${data.source_fallback ? " · fallback after OKX unavailable" : ""}.`));
+      status.classList.remove("is-error");
+    }
   } catch (error) {
     if (requestId !== portfolioPriceRequestId || controller.signal.aborted) return;
     setPortfolioStatus(currentLanguage === "ar" ? "تعذر تحديث الأسعار الآن. آخر أسعار صالحة محفوظة، وبيانات الشراء لم تتغير." : `Prices could not be refreshed. Last valid prices and your entries are retained. ${error.message}`, true);

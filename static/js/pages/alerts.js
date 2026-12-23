@@ -15,7 +15,8 @@ let smartAlerts = loadAlerts();
 
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "alerts" || !Array.isArray(event.detail.payload)) return;
-  const localById = new Map(loadAlerts().map(alert => [String(alert.id), alert]));
+  const localSnapshot = Array.isArray(event.detail.localPayload) ? event.detail.localPayload : loadAlerts();
+  const localById = new Map(localSnapshot.map(alert => [String(alert.id), alert]));
   const remoteIds = new Set();
   const merged = event.detail.payload.map(remote => {
     const id = String(remote.id); remoteIds.add(id);

@@ -1234,6 +1234,7 @@ async function analyzeMarket() {
 
 
 let scannerItems = [];
+let scannerHasValidSnapshot = false;
 let scannerRequestSequence = 0;
 let scannerRequestController = null;
 let scannerFilter = "all";
@@ -1325,6 +1326,8 @@ function renderScannerResults() {
   const market = byId("scanner-market")?.value || "spot";
   const interval = byId("scanner-interval")?.value || "4h";
   const items = scannerFilteredItems();
+  const scannerStatus = byId("scanner-status");
+  if (!items.length && scannerStatus?.dataset.refreshing === "true" && scannerHasValidSnapshot) return;
   body.replaceChildren(); cards?.replaceChildren();
   const labels = ar
     ? ["الزوج","السوق","الإطار","الاتجاه","السعر","تغير 24س","الحجم 24س","التمويل","التوافق","البعد عن EMA20","البعد عن الدعم","RSI","الجودة","الأدلة الفنية"]
@@ -1411,7 +1414,9 @@ async function refreshScanner() {
   const interval = byId("scanner-interval")?.value || "4h";
   const limit = byId("scanner-limit")?.value || "10";
   setLoading(button, true, "Refreshing…");
-  status.classList.remove("is-error"); status.dataset.loaded = "false";
+  status.classList.remove("is-error");
+  status.dataset.refreshing = "true";
+  status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
   status.textContent = currentLanguage === "ar" ? "جارٍ فحص الأزواج الأعلى سيولة من بيانات المنصة…" : "Scanning the highest-liquidity venue pairs…";
   try {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
@@ -1419,25 +1424,37 @@ async function refreshScanner() {
     if (requestId !== scannerRequestSequence) return;
     const scannerItemsPayload = Array.isArray(data.items) ? data.items : [];
     const sourceItems = scannerItemsPayload.length ? scannerItemsPayload : (Array.isArray(data.results) ? data.results : []);
-    scannerItems = sourceItems.filter(item => item && typeof item === "object");
+    const validItems = sourceItems.filter(item => item && typeof item === "object" && item.status !== "failed");
+    if (validItems.length) {
+      scannerItems = sourceItems.filter(item => item && typeof item === "object");
+      scannerHasValidSnapshot = true;
+    }
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
     const failed = Number(data.failed ?? sourceItems.filter(item => item?.status === "failed").length);
     const completed = Number(data.successful ?? sourceItems.filter(item => item && item.status !== "failed").length);
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
-    status.textContent = currentLanguage === "ar"
-      ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"} · تعذر تحليل ${failed}${fallbackNote}.`
-      : `${completed} of ${data.requested ?? limit} pairs analyzed · ${actualExchange} · ${market} · ${failed} failed${fallbackNote}.`;
+    status.textContent = validItems.length
+      ? (currentLanguage === "ar"
+        ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"} · تعذر تحليل ${failed}${fallbackNote}.`
+        : `${completed} of ${data.requested ?? limit} pairs analyzed · ${actualExchange} · ${market} · ${failed} failed${fallbackNote}.`)
+      : (scannerHasValidSnapshot
+        ? (currentLanguage === "ar" ? "لم تصل نتائج جديدة صالحة؛ نحتفظ بآخر صفوف سليمة." : "No new valid rows; keeping the last valid scanner results.")
+        : (currentLanguage === "ar" ? "لم يعثر الفحص على نتائج صالحة." : "The scan returned no valid results."));
   } catch (error) {
     if (requestId !== scannerRequestSequence || controller.signal.aborted) return;
     console.warn("Market scanner request failed:", error);
     status.classList.add("is-error");
+    status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
     status.textContent = currentLanguage === "ar"
       ? "تعذر إكمال الفحص: تحقق من اتصال المنصة ثم أعد المحاولة."
       : "Live scanner data could not be loaded. Check the venue connection and retry.";
   } finally {
-    if (requestId === scannerRequestSequence) setLoading(button, false, "Refresh scanner");
+    if (requestId === scannerRequestSequence) {
+      status.dataset.refreshing = "false";
+      setLoading(button, false, "Refresh scanner");
+    }
   }
 }
 byId("scan")?.addEventListener("click", refreshScanner);

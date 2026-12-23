@@ -97,10 +97,11 @@ function setStatusTime(node, before, time, after = "") {
   if (!node) return;
   node.replaceChildren(document.createTextNode(before));
   if (time) {
-    const value = document.createElement("span");
+    const value = document.createElement("bdi");
     value.dir = "ltr";
     value.className = "whitespace-nowrap";
     value.style.whiteSpace = "nowrap";
+    value.style.unicodeBidi = "isolate";
     value.textContent = time;
     node.append(value);
   }
@@ -129,7 +130,9 @@ async function loadDerivativesAndBook() {
     byId("funding-rate").className = cachedDerivatives.fundingClass;
     renderFundingNext(byId("funding-next"), cachedDerivatives.fundingTimestamp, ar);
     setLtrMetricValue(byId("open-interest"), cachedDerivatives.openInterest);
-    byId("open-interest-unit").textContent = cachedDerivatives.openInterestUnit;
+    byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(String(cachedDerivatives.openInterestUnit || ""))
+      ? (ar ? "القيمة الاسمية" : "Notional value") : cachedDerivatives.openInterestUnit;
+    byId("open-interest-unit").dir = "auto";
     byId("mark-price").textContent = cachedDerivatives.markPrice;
     byId("index-price").textContent = cachedDerivatives.indexPrice;
   } else {
@@ -164,7 +167,11 @@ async function loadDerivativesAndBook() {
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     renderFundingNext(byId("funding-next"), data.nextFundingTime, ar);
     setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(openInterest) : "—");
-    byId("open-interest-unit").textContent = data.openInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units");
+    const rawOpenInterestUnit = String(data.openInterestUnit || "");
+    byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(rawOpenInterestUnit)
+      ? (ar ? "القيمة الاسمية" : "Notional value")
+      : (rawOpenInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units"));
+    byId("open-interest-unit").dir = "auto";
     byId("mark-price").textContent = data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice);
     byId("index-price").textContent = data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))
       ? (ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue")

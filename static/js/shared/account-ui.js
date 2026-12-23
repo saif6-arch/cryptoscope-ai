@@ -156,10 +156,15 @@
         continue;
       }
       const serialized = JSON.stringify(remote.payload);
+      let localPayload = null;
+      try {
+        const localRaw = localStorage.getItem(storageKey);
+        if (localRaw !== null) localPayload = JSON.parse(localRaw);
+      } catch (_) {}
       lastSavedAccountData.set(namespace, serialized);
       localStorage.setItem(storageKey, serialized);
       window.dispatchEvent(new CustomEvent("cryptoscope:account-data-loaded", {
-        detail: {namespace, payload: remote.payload}
+        detail: {namespace, payload: remote.payload, localPayload}
       }));
     }
   }

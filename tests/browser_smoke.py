@@ -298,8 +298,11 @@ def main() -> None:
                 allocation = page.locator("#portfolio-allocation").inner_text()
                 if "BTCUSDT" not in allocation:
                     raise AssertionError("Added holding is missing from the portfolio allocation")
-                if page.locator("#portfolio-cost-value").inner_text().strip() in {"", "—"}:
-                    raise AssertionError("Portfolio cost summary did not update after adding a holding")
+                cost_text = page.locator("#portfolio-cost-value").inner_text().strip()
+                if cost_text != "30,000 USDT":
+                    raise AssertionError(f"Portfolio cost basis should be quantity × average buy price (0.5 × 60,000), got {cost_text}")
+                if page.locator("#portfolio-assets").get_attribute("dir") != "ltr":
+                    raise AssertionError("Owned-assets count must be isolated left-to-right")
                 if page.locator("#portfolio-largest").inner_text().strip() in {"", "—"}:
                     raise AssertionError("Portfolio risk summary remained in its empty state after adding a holding")
             page.wait_for_timeout(100)
