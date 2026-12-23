@@ -262,13 +262,13 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     dashboard_module_version = "20261222-stochastic-fallback1"
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-strategy-lab-pro1" if page.name == "strategy-lab.html" else css_version)
+        expected_css_version = dashboard_css_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-workspace-rtl3" if page.name == "workspace.html" else ("20261223-strategy-lab-pro1" if page.name == "strategy-lab.html" else css_version))
         assert f"/static/style.css?v={expected_css_version}" in source
-        expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-workspace-fixes2" if page.name == "workspace.html" else ("20261223-pro-workspace-bundle2" if page.name in {"portfolio.html", "strategy-lab.html"} else module_version))
+        expected_module_version = dashboard_module_version if page.name in {"dashboard.html", "analysis.html"} else ("20261223-workspace-rtl3" if page.name == "workspace.html" else ("20261223-pro-workspace-bundle2" if page.name in {"portfolio.html", "strategy-lab.html"} else module_version))
         assert f"/static/app.js?v={expected_module_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert "20261223-workspace-fixes2" in loader
+    assert "20261223-workspace-rtl3" in loader
     assert "20261223-pro-workspace-bundle2" in loader
 
 
