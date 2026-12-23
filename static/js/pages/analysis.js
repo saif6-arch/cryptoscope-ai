@@ -228,7 +228,7 @@ function renderMarketConfluence(data) {
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
       if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
-      if(item.depth_unit)bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
+      if(item.depth_unit&&!/^USD\\s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
       detailText.split(/([+−-]?\d[\d,]*(?:\.\d+)?%?)/g).forEach(part => {
         if (/^[+−-]?\d[\d,]*(?:\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
@@ -1333,14 +1333,11 @@ function scannerMakeCell(row, label, value, className) {
   const td = document.createElement("td");
   td.dataset.label = label;
   const text = value == null || value === "" ? "—" : String(value);
-  if (/^[+\-−]?\d[\d,]*(?:\.\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?$/.test(text)) {
-    const numeric = document.createElement("span");
-    numeric.dir = "ltr";
-    numeric.className = "whitespace-nowrap";
-    numeric.textContent = text;
-    td.append(numeric);
-  } else {
-    td.textContent = text;
+  const parts = text.split(/([+\-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?)/g);
+  parts.forEach(part => {
+    if (/^[+\-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?$/.test(part)) {
+      const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = part; td.append(numeric);
+    } else td.append(document.createTextNode(part));
   }
   if (className) td.className = className;
   row.append(td);
