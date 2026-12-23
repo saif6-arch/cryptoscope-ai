@@ -1365,7 +1365,8 @@ async function refreshScanner() {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
     const data = await fetchJson(apiUrl("/api/opportunity-radar?" + q), { signal: controller.signal });
     if (requestId !== scannerRequestSequence) return;
-    const sourceItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.results) ? data.results : []);
+    const scannerItemsPayload = Array.isArray(data.items) ? data.items : [];
+    const sourceItems = scannerItemsPayload.length ? scannerItemsPayload : (Array.isArray(data.results) ? data.results : []);
     const parsedItems = sourceItems.filter(item => item && item.status !== "failed");
     // Keep the last useful table when the API reports success but omits parsed rows.
     if (parsedItems.length) scannerItems = parsedItems;
