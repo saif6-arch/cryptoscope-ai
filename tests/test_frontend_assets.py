@@ -250,7 +250,8 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
     assert 'url.includes("/api/market-universe") ? 30000 : 12000' in core
     assert "setTimeout(() => controller.abort(), timeoutMs)" in core
     assert "Candlestick data is unavailable for this pair and timeframe." in analysis
-    assert "تعذر إكمال الفحص" in analysis
+    assert "تعذر إكمال الفحص" not in analysis
+    assert "failureNote = failed > 0" in analysis
     assert 'Array.isArray(data.items) ? data.items : []' in analysis
 
 
@@ -429,3 +430,18 @@ def test_strategy_assessment_is_requested_only_when_its_panel_is_near_viewport()
     assert '"/api/strategy-analysis?' in dashboard or '`/api/strategy-analysis?${query}`' in dashboard
     assert "loadDashboardStrategyAnalysis" in analysis
     assert "new IntersectionObserver" in dashboard
+
+
+def test_workspace_rtl_metrics_and_scanner_settled_results_are_isolated():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    styles = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "إشارات غير كافية" in analysis
+    assert '"usd notional"' not in analysis.lower()
+    assert "failureNote = failed > 0" in analysis
+    assert "return_exceptions=True" in main
+    assert 'count.dir = "ltr"' in alerts and 'whitespace-nowrap' in alerts
+    assert 'money.dir="ltr"' in portfolio and 'whitespace-nowrap' in portfolio
+    assert '.unified-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))' in styles
