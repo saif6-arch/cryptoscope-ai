@@ -80,7 +80,7 @@ def build_unified_intelligence(technical: dict, derivatives: dict | None = None,
         and not (market == "spot" and item["module"] == "funding")
     )
     modules_expected = 2 if market == "spot" else 3
-    data_quality = "Complete" if available_modules == modules_expected else "Partial" if available_modules >= 2 else "Limited"
+    data_quality = "Complete" if available_modules == modules_expected else "Partial" if available_modules >= 1 else "Limited"
     return {"symbol": technical.get("symbol"), "exchange": technical.get("exchange"), "technical_score": score,
             "technical_bias": technical_bias, "overall_assessment": overall,
             "directional_alignment_percent": alignment, "data_quality": data_quality,
