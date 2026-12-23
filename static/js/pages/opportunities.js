@@ -138,7 +138,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       strategy: "Strategy", direction: "Direction", modules: "Modules", quality: "Data quality",
       failures: "Unavailable markets", notes: "Notes", conflicts: "Conflicts", risks: "Risk flags",
       candidate: "Candidate", watch: "Watch", bullish: "Bullish", bearish: "Bearish",
-      neutral: "Neutral", complete: "Complete", partial: "Partial", limited: "Limited",
+      neutral: "Neutral", mixed: "Mixed / Neutral", complete: "Complete", partial: "Partial", limited: "Limited",
       noDetails: "No additional evidence or risk flags were returned.",
       disclaimer: "Evidence alignment is not a probability of profit or a trade instruction."
     },
@@ -152,7 +152,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       strategy: "الاستراتيجية", direction: "الاتجاه", modules: "الوحدات", quality: "جودة البيانات",
       failures: "أسواق تعذّر تحليلها", notes: "ملاحظات", conflicts: "تعارضات", risks: "تحذيرات المخاطر",
       candidate: "مرشح", watch: "مراقبة", bullish: "صاعد", bearish: "هابط",
-      neutral: "محايد", complete: "مكتملة", partial: "جزئية", limited: "محدودة",
+      neutral: "محايد", mixed: "مختلط / محايد", complete: "مكتمل", partial: "جزئية", limited: "محدودة",
       noDetails: "لم تُرجع مصادر البيانات تفاصيل أو تحذيرات إضافية.",
       disclaimer: "توافق الأدلة ليس احتمالًا للربح ولا توصية بتنفيذ صفقة."
     }
@@ -173,7 +173,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
     const list = document.createElement("ul");
     values.forEach((value) => {
       const item = document.createElement("li");
-      item.textContent = typeof value === "string" ? value : JSON.stringify(value);
+      item.textContent = typeof value === "string" ? translate(value) : JSON.stringify(value);
       list.append(item);
     });
     parent.append(list);
@@ -191,7 +191,18 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       Bullish: c.bullish, Bearish: c.bearish, Neutral: c.neutral,
       Complete: c.complete, Partial: c.partial, Limited: c.limited,
       candidate: c.candidate, watch: c.watch,
-      "Mixed / Neutral": c.neutral,
+      "Mixed / Neutral": c.mixed,
+      positive_crowding: currentLanguage === "ar" ? "ازدحام شرائي إيجابي" : "positive_crowding",
+      negative_crowding: currentLanguage === "ar" ? "ازدحام بيعي" : "negative_crowding",
+      positive_crowding_elevated: currentLanguage === "ar" ? "ازدحام شرائي مرتفع" : "positive_crowding_elevated",
+      negative_crowding_elevated: currentLanguage === "ar" ? "ازدحام بيعي مرتفع" : "negative_crowding_elevated",
+      "USD notional": currentLanguage === "ar" ? "القيمة الاسمية بالدولار" : "USD notional",
+      "USD Notional": currentLanguage === "ar" ? "القيمة الاسمية بالدولار" : "USD Notional",
+      available: currentLanguage === "ar" ? "متاح" : "Available",
+      context_only: currentLanguage === "ar" ? "سياقي فقط" : "Context only",
+      normalized: currentLanguage === "ar" ? "وحدات موثّقة" : "Normalized",
+      unavailable_or_unverified_units: currentLanguage === "ar" ? "وحدات غير متاحة أو غير موثّقة" : "Unavailable or unverified units",
+      not_applicable: currentLanguage === "ar" ? "غير منطبق" : "Not applicable",
       watchlist_candidate: c.candidate
     };
     return map[value] || value || "—";
@@ -235,7 +246,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       const evidence = Array.isArray(item.evidence) ? item.evidence.map((entry) => {
         const moduleName = entry.module || "module";
         const direction = entry.direction ? ` · ${translate(entry.direction)}` : "";
-        return `${moduleName}: ${entry.status || "unknown"}${direction}`;
+        return `${translate(moduleName)}: ${translate(entry.status || "unknown")}${direction}`;
       }) : [];
       listBlock(details, c.technical, evidence);
       if (!details.querySelector("ul")) {
