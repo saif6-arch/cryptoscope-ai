@@ -1,3 +1,5 @@
+let lastBreadthUpdatedAt = null;
+
 async function loadMarketBreadth() {
   const status = byId("breadth-status");
   if (!status) return;
@@ -27,14 +29,19 @@ async function loadMarketBreadth() {
     };
     renderList("breadth-leaders", data.leaders || []);
     renderList("breadth-laggards", data.laggards || []);
+    lastBreadthUpdatedAt = Date.now();
+    const breadthTime = new Date(lastBreadthUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     status.textContent = currentLanguage === "ar"
-      ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · بيانات 24 ساعة`
-      : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · 24h venue data`;
+      ? `${Number(data.universeSize).toLocaleString("en-US")} زوج USDT نشط · ${data.exchange.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"} · آخر تحديث ${breadthTime}`
+      : `${data.universeSize} active USDT pairs · ${data.exchange.toUpperCase()} ${data.market.toUpperCase()} · Last update ${breadthTime}`;
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;
   } catch (error) {
-    status.textContent = error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable.");
+    const breadthTime = lastBreadthUpdatedAt ? new Date(lastBreadthUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
+    status.textContent = breadthTime
+      ? (currentLanguage === "ar" ? `تعذر التحديث؛ آخر بيانات محفوظة ${breadthTime}` : `Refresh failed; retaining last data from ${breadthTime}`)
+      : (error.message || (currentLanguage === "ar" ? "بيانات اتساع السوق غير متاحة." : "Market breadth unavailable."));
   }
 }
 
