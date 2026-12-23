@@ -197,3 +197,143 @@ def run_ema_backtest(
         "equity_curve": equity_curve,
         "disclaimer": "Historical simulation only. Results depend on the selected period and assumptions; they do not predict or guarantee future returns.",
     }
+
+
+def run_strategy_backtest(
+    candles, *, initial_capital=1000.0, strategy="ema_crossover",
+    fast_period=20, slow_period=50, fee_rate=0.001, slippage_rate=0.0005,
+    stop_loss_percent=0.0, take_profit_percent=0.0, direction="long",
+):
+    """Multi-model candle-close backtest. Stops/targets use conservative intrabar fills."""
+    capital = _finite(initial_capital, "initial_capital")
+    fee, slip = _finite(fee_rate, "fee_rate"), _finite(slippage_rate, "slippage_rate")
+    stop, target = _finite(stop_loss_percent, "stop_loss_percent"), _finite(take_profit_percent, "take_profit_percent")
+    if capital <= 0 or not (0 <= fee <= .05 and 0 <= slip <= .05):
+        raise ValueError("Invalid capital, fee, or slippage")
+    if not (0 <= stop <= 100 and 0 <= target <= 100):
+        raise ValueError("Stop loss and take profit must be between 0 and 100")
+    if direction not in ("long", "both") or strategy not in ("ema_crossover", "rsi_reversal", "macd_ema200"):
+        raise ValueError("Unsupported strategy or direction")
+    if len(candles) < max(slow_period, 205 if strategy == "macd_ema200" else 30) + 3:
+        raise ValueError("Not enough completed candles for the selected strategy")
+    rows = []
+    for item in candles:
+        row = {k: _finite(item[k], k) for k in ("open", "high", "low", "close")}
+        row["open_time"] = int(item["open_time"])
+        row["close_time"] = int(item["close_time"]) if item.get("close_time") is not None else row["open_time"]
+        if min(row["open"], row["high"], row["low"], row["close"]) <= 0 or row["high"] < row["low"]:
+            raise ValueError("Invalid candle prices")
+        rows.append(row)
+    if any(rows[i]["open_time"] >= rows[i+1]["open_time"] for i in range(len(rows)-1)):
+        raise ValueError("Candles must be strictly chronological")
+    closes = [r["close"] for r in rows]
+    def ema(period):
+        alpha=2/(period+1); out=[None]*(period-1); prev=sum(closes[:period])/period; out.append(prev)
+        for value in closes[period:]:
+            prev=alpha*value+(1-alpha)*prev; out.append(prev)
+        return out
+    def rsi(period=14):
+        out=[None]*period; gains=[]; losses=[]
+        for i in range(1,len(closes)):
+            delta=closes[i]-closes[i-1]; gains.append(max(delta,0)); losses.append(max(-delta,0))
+            if i==period:
+                ag=sum(gains[-period:])/period; al=sum(losses[-period:])/period
+            elif i>period:
+                ag=(ag*(period-1)+gains[-1])/period; al=(al*(period-1)+losses[-1])/period
+            if i>=period: out.append(100 if al==0 else 100-100/(1+ag/al))
+        return out[:len(closes)]
+    fast=ema(fast_period); slow=ema(slow_period); long_ema=ema(200)
+    rsi_values=rsi()
+    e12=ema(12); e26=ema(26)
+    macd=[None if e12[i] is None or e26[i] is None else e12[i]-e26[i] for i in range(len(rows))]
+    signal_values=[None]*len(rows); valid=[]
+    for i,v in enumerate(macd):
+        if v is not None:
+            valid.append(v)
+            if len(valid)>=9:
+                signal_values[i]=sum(valid[:9])/9 if len(valid)==9 else signal_values[next(j for j in range(i-1,-1,-1) if signal_values[j] is not None)] + (v-signal_values[next(j for j in range(i-1,-1,-1) if signal_values[j] is not None)])*.2
+    cash=capital; qty=0.0; side=None; entry=None; trades=[]; curve=[]; drawdowns=[]; peak=capital
+    def open_position(i, side, price):
+        nonlocal cash,qty,entry
+        fill=price*(1+slip if side=="long" else 1-slip)
+        qty=cash*(1-fee)/fill; entry={"time":rows[i]["open_time"],"price":fill,"cash":cash,"side":side}; cash=0.0
+    def close_position(i, price, reason, close_time=None):
+        nonlocal cash,qty,side,entry
+        s=entry["side"]; fill=price*(1-slip if s=="long" else 1+slip)
+        proceeds=qty*fill*(1-fee) if s=="long" else qty*(2*entry["price"]-fill)*(1-fee)
+        pnl=proceeds-entry["cash"]
+        end_time=close_time if close_time is not None else rows[i]["open_time"]
+        trades.append({"entry_time":entry["time"],"exit_time":end_time,"entry_price":entry["price"],"exit_price":fill,"net_pnl":pnl,"return_percent":pnl/entry["cash"]*100,"duration_hours":max(0,end_time-entry["time"])/3600000,"side":s,"exit_reason":reason})
+        cash=proceeds; qty=0.0; side=None; entry=None
+    for i in range(1,len(rows)-1):
+        row=rows[i]
+        long_signal=short_signal=exit_long=exit_short=False
+        if strategy=="ema_crossover":
+            long_signal=fast[i-1] is not None and slow[i-1] is not None and fast[i-1]<=slow[i-1] and fast[i]>slow[i]
+            short_signal=fast[i-1] is not None and slow[i-1] is not None and fast[i-1]>=slow[i-1] and fast[i]<slow[i]
+            exit_long=short_signal; exit_short=long_signal
+        elif strategy=="rsi_reversal":
+            long_signal=rsi_values[i-1] is not None and rsi_values[i-1]<30 and rsi_values[i]>=30
+            short_signal=rsi_values[i-1] is not None and rsi_values[i-1]>70 and rsi_values[i]<=70
+            exit_long=rsi_values[i] is not None and rsi_values[i]>=60
+            exit_short=rsi_values[i] is not None and rsi_values[i]<=40
+        else:
+            long_signal=macd[i-1] is not None and signal_values[i-1] is not None and macd[i-1]<=signal_values[i-1] and macd[i]>signal_values[i] and row["close"]>long_ema[i]
+            short_signal=macd[i-1] is not None and signal_values[i-1] is not None and macd[i-1]>=signal_values[i-1] and macd[i]<signal_values[i] and row["close"]<long_ema[i]
+            exit_long=short_signal; exit_short=long_signal
+        nxt=rows[i+1]
+        if side is not None:
+            stop_price=entry["price"]*(1-stop/100 if side=="long" else 1+stop/100) if stop else None
+            target_price=entry["price"]*(1+target/100 if side=="long" else 1-target/100) if target else None
+            hit_stop=stop_price is not None and (nxt["low"]<=stop_price if side=="long" else nxt["high"]>=stop_price)
+            hit_target=target_price is not None and (nxt["high"]>=target_price if side=="long" else nxt["low"]<=target_price)
+            if hit_stop or hit_target:
+                # If both levels fall inside one candle, assume the adverse stop was hit first.
+                close_position(i+1, stop_price if hit_stop else target_price, "stop_loss" if hit_stop else "take_profit")
+            elif (side=="long" and exit_long) or (side=="short" and exit_short):
+                close_position(i+1,nxt["open"],"signal_reversal")
+        elif long_signal:
+            open_position(i+1,"long",nxt["open"])
+        elif direction=="both" and short_signal:
+            open_position(i+1,"short",nxt["open"])
+        mark=cash if side is None else (cash if side is None else qty*(row["close"] if side=="long" else 2*entry["price"]-row["close"]))
+        peak=max(peak,mark); dd=(peak-mark)/peak*100 if peak else 0
+        curve.append({"time":row["open_time"],"equity":mark,"drawdown_percent":dd})
+        drawdowns.append({"time":row["open_time"],"drawdown_percent":dd})
+    if side is not None:
+        close_position(len(rows)-1,rows[-1]["close"],"end_of_test",rows[-1]["close_time"])
+    final=cash
+    # Align the final mark with the actual realized equity.
+    if curve:
+        curve[-1]["equity"]=final
+        peak=max(peak,final); curve[-1]["drawdown_percent"]=(peak-final)/peak*100
+        drawdowns[-1]["drawdown_percent"]=curve[-1]["drawdown_percent"]
+    else:
+        curve=[{"time":rows[-1]["close_time"],"equity":final,"drawdown_percent":0.0}]
+        drawdowns=[{"time":rows[-1]["close_time"],"drawdown_percent":0.0}]
+    wins=[t for t in trades if t["net_pnl"]>0]; losses=[t for t in trades if t["net_pnl"]<0]
+    gp=sum(t["net_pnl"] for t in wins); gl=-sum(t["net_pnl"] for t in losses)
+    bh=capital*(1-fee)/(rows[0]["open"]*(1+slip))*rows[-1]["close"]*(1-slip)*(1-fee)
+    rets=[t["return_percent"] for t in trades]
+    avg=lambda xs: sum(xs)/len(xs) if xs else None
+    streak_w=streak_l=max_w=max_l=0
+    for t in trades:
+        if t["net_pnl"]>0: streak_w+=1; streak_l=0; max_w=max(max_w,streak_w)
+        elif t["net_pnl"]<0: streak_l+=1; streak_w=0; max_l=max(max_l,streak_l)
+        else: streak_w=streak_l=0
+    # Approximate annualized Sharpe from trade returns; descriptive only.
+    mean=avg(rets); variance=avg([(x-mean)**2 for x in rets]) if rets and mean is not None else None
+    sharpe=(mean/(math.sqrt(variance)*math.sqrt(max(1,len(trades))))) if variance and variance>0 else None
+    return {
+      "strategy":strategy,"direction":direction,"initial_capital":capital,"final_equity":final,
+      "net_return_percent":(final/capital-1)*100,"buy_and_hold_final_equity":bh,
+      "buy_and_hold_return_percent":(bh/capital-1)*100,"max_drawdown_percent":max((p["drawdown_percent"] for p in drawdowns),default=0),
+      "trade_count":len(trades),"win_rate_percent":len(wins)/len(trades)*100 if trades else None,
+      "profit_factor":gp/gl if gl else (None if not gp else "infinite"),
+      "average_win":avg([t["net_pnl"] for t in wins]),"average_loss":avg([t["net_pnl"] for t in losses]),
+      "expectancy_per_trade":avg([t["net_pnl"] for t in trades]),"average_holding_hours":avg([t["duration_hours"] for t in trades]),
+      "sharpe_ratio_approx":sharpe,"max_consecutive_wins":max_w,"max_consecutive_losses":max_l,
+      "benchmark_outperformance_percent":(final-bh)/capital*100,"trades":trades,"equity_curve":curve,"drawdown_curve":drawdowns,
+      "parameters":{"fast_period":fast_period,"slow_period":slow_period,"fee_rate":fee,"slippage_rate":slip,"stop_loss_percent":stop,"take_profit_percent":target},
+      "disclaimer":"Historical simulation only; slippage, liquidity, funding and market impact may differ from live execution."
+    }
