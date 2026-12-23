@@ -204,6 +204,19 @@ function applyPlatformLanguage(lang) {
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": "مختبر الاستراتيجيات",
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": "مساحة المحترفين",
     "#strategy-lab .eyebrow": "التحقق التاريخي",
+    ".professional-workspace-heading .eyebrow": "عمليات السوق المتقدمة",
+    "#portfolio-symbol-label": "زوج التداول",
+    "#portfolio-pair-select": "اختر عملة متاحة…",
+    "#portfolio-quantity-label": "الكمية",
+    "#portfolio-entry-label": "متوسط سعر الشراء (USDT)",
+    "#portfolio-add": "إضافة إلى المحفظة",
+    "#portfolio-value-label": "القيمة الحالية",
+    "#portfolio-cost-label": "التكلفة",
+    "#portfolio-pnl-label": "الربح / الخسارة غير المحققة",
+    "#portfolio-return-label": "إجمالي العائد",
+    "#portfolio-holdings-title": "الأصول المملوكة",
+    "#portfolio-refresh": "تحديث الأسعار",
+    "#portfolio-allocation-title": "توزيع المحفظة",
     "#backtest-title": "مختبر الاستراتيجيات · اختبار السوق الفوري",
     "#backtest-caption": "شموع تاريخية عامة من Binance · لا توجد أوامر حقيقية",
     "#backtest-description": "اختبر تقاطع EMA على شموع Binance Spot المكتملة. تُحسب الإشارة عند إغلاق الشمعة ويكون التنفيذ عند افتتاح الشمعة التالية، مع احتساب الرسوم والانزلاق السعري.",
@@ -224,6 +237,19 @@ function applyPlatformLanguage(lang) {
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": "Strategy Lab",
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": "Professional Workspace",
     "#strategy-lab .eyebrow": "HISTORICAL VALIDATION",
+    ".professional-workspace-heading .eyebrow": "ADVANCED MARKET OPERATIONS",
+    "#portfolio-symbol-label": "TRADING PAIR",
+    "#portfolio-pair-select": "Choose an available coin…",
+    "#portfolio-quantity-label": "QUANTITY",
+    "#portfolio-entry-label": "AVERAGE BUY PRICE (USDT)",
+    "#portfolio-add": "Add to portfolio",
+    "#portfolio-value-label": "CURRENT VALUE",
+    "#portfolio-cost-label": "COST BASIS",
+    "#portfolio-pnl-label": "UNREALIZED P&L",
+    "#portfolio-return-label": "TOTAL RETURN",
+    "#portfolio-holdings-title": "Your holdings",
+    "#portfolio-refresh": "Refresh prices",
+    "#portfolio-allocation-title": "Portfolio allocation",
     "#backtest-title": "Strategy Lab · Spot Backtest",
     "#backtest-caption": "Binance public historical candles · No live orders",
     "#backtest-description": "Test a transparent EMA crossover against completed Binance Spot candles. Signals are evaluated at candle close and filled at the next candle open, with fees and slippage included.",
@@ -243,6 +269,9 @@ function applyPlatformLanguage(lang) {
     if (selector === ".pair-search-field input") {
       const node = document.querySelector(selector);
       if (node) node.placeholder = value;
+    } else if (selector === "#portfolio-pair-select") {
+      const node = document.querySelector(selector);
+      if (node?.options?.[0]) node.options[0].textContent = value;
     } else if (selector === "#professional-workspace .workspace-live-indicator") {
       const node = document.querySelector(selector);
       if (node) node.innerHTML = `<i></i>${value}`;
