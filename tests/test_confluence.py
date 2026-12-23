@@ -59,3 +59,46 @@ def test_confluence_rejects_out_of_range_order_book_imbalance():
     )
     assert result["orderBookScore"] is None
     assert result["unified"]["evidence"][-1]["status"] == "unavailable_or_unverified_units"
+
+
+
+def test_neutral_votes_do_not_render_zero_percent_directional_alignment():
+    from app.confluence import build_unified_intelligence
+
+    result = build_unified_intelligence(
+        {"score": 50, "market": "futures"},
+        {"available": True, "fundingRate": 0.0001},
+        {"depthUnit": "USDT", "depthNormalization": "price_times_base_quantity", "imbalance": 0.0},
+    )
+    assert result["available_modules"] == 3
+    assert result["modules_expected"] == 3
+    assert result["data_quality"] == "Complete"
+    assert result["directional_alignment_percent"] is None
+    assert result["overall_assessment"] == "Mixed / Neutral"
+
+
+def test_spot_coverage_excludes_not_applicable_funding_module():
+    from app.confluence import build_unified_intelligence
+
+    result = build_unified_intelligence(
+        {"score": 72, "market": "spot"},
+        None,
+        {"depthUnit": "USDT", "depthNormalization": "price_times_base_quantity", "imbalance": 0.35},
+    )
+    assert result["available_modules"] == 2
+    assert result["modules_expected"] == 2
+    assert result["data_quality"] == "Complete"
+    assert result["directional_alignment_percent"] == 100
+    assert result["evidence"][1]["status"] == "not_applicable"
+
+
+def test_single_directional_module_does_not_claim_full_alignment():
+    from app.confluence import build_unified_intelligence
+
+    result = build_unified_intelligence(
+        {"score": 72, "market": "futures"},
+        None,
+        {"depthUnit": "USDT", "depthNormalization": "price_times_base_quantity", "imbalance": 0.0},
+    )
+    assert result["directional_alignment_percent"] is None
+    assert result["overall_assessment"] == "Mixed / Neutral"
