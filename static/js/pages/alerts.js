@@ -69,9 +69,12 @@ function renderAlerts() {
   const list = byId("alerts-list"), status = byId("alerts-status");
   if (!list || !status) return;
   list.replaceChildren();
-  status.textContent = currentLanguage === "ar"
-    ? `${smartAlerts.length} تنبيه محفوظ · ${alertEvents.length} تحقق فعلي`
-    : `${smartAlerts.length} saved alerts · ${alertEvents.length} verified triggers`;
+  const count = document.createElement("bdi");
+  count.dir = "ltr"; count.className = "whitespace-nowrap";
+  count.textContent = String(smartAlerts.length);
+  status.replaceChildren(count, document.createTextNode(currentLanguage === "ar"
+    ? ` تنبيه محفوظ · ${alertEvents.length} تحقق فعلي`
+    : ` saved alerts · ${alertEvents.length} verified triggers`));
   if (!smartAlerts.length) {
     const empty = document.createElement("p"); empty.className = "muted";
     empty.textContent = currentLanguage === "ar" ? "لا توجد تنبيهات محفوظة." : "No saved alerts yet.";
