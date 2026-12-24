@@ -50,9 +50,9 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261224-tradeplan5";
+    const moduleVersion = "20261224-canonical-grid1";
     script.async = false;
-    const versionParam = file === "pages/alerts.js" ? "?v=20261224-alerts6" : `?v=${moduleVersion}`;
+    const versionParam = file === "pages/alerts.js" ? "?v=20261224-alerts7" : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
