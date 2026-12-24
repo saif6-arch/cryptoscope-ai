@@ -308,6 +308,8 @@ function updateAlertValueField() {
   const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
   const field = byId("alert-value-field");
   if (field) field.hidden = !needsValue;
+  const valueInput = byId("alert-value");
+  if (valueInput) valueInput.max = ["score", "confluence_threshold"].includes(type) ? "100" : "";
   const label = byId("alert-value-label");
   if (label) label.textContent = type === "confluence_threshold"
     ? (currentLanguage === "ar" ? "حد التوافق من 100" : "CONFLUENCE THRESHOLD / 100")
