@@ -326,7 +326,6 @@ async function checkLiquidityRadarAlert(alert) {
     const ids = candidates.map(item => `${payload.exchange}:${alert.market}:${alert.interval}:${item.symbol}:${item.strategy}:${item.signal_candle_close_time}`);
     seenRadarOpportunityIds = [...new Set([...seenRadarOpportunityIds, ...ids])].slice(-ALERT_OPPORTUNITY_LIMIT);
     writeStored(ALERT_RADAR_SEEN_KEY, seenRadarOpportunityIds);
-    alert.radarBaselineReady = true;
   } else {
     for (const item of candidates) {
       const id = `${payload.exchange}:${alert.market}:${alert.interval}:${item.symbol}:${item.strategy}:${item.signal_candle_close_time}`;
@@ -346,7 +345,10 @@ async function checkLiquidityRadarAlert(alert) {
     }
   }
   alert.radarOffset = Number(payload.next_offset) || 0;
-  if (payload.has_more !== true) alert.radarOffset = 0;
+  if (payload.has_more !== true) {
+    alert.radarOffset = 0;
+    if (!alert.radarBaselineReady) alert.radarBaselineReady = true;
+  }
   saveAlerts();
   const status = byId("alerts-live-status");
   if (status) status.textContent = currentLanguage === "ar"
