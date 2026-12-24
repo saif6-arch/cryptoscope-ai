@@ -903,16 +903,16 @@ function renderTradePlan(plan) {
     latestTradePlan = null;
     tradePlanContextKey = currentKey;
     if (plan && typeof plan === "object") plan = { ...plan,
-      status: ["stale_data","error"].includes(String(plan.status)) ? plan.status : "INVALID_DATA",
+      status: ["stale_data","error"].includes(String(plan.status).toLowerCase()) ? String(plan.status).toLowerCase() : "invalid_data",
       validation_reason: geometry.reason, support:null, resistance:null, swing_low:null, swing_high:null,
       entry:null, entry_low:null, entry_high:null, stop_loss:null, take_profit_1:null, take_profit_2:null,
-      risk_reward_1:null, risk_reward_2:null };
+      risk_reward_1:null, risk_reward_2:null, confidence:null };
   }
   syncTradePlanLivebarLanguage();
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",INVALID_DATA:"بيانات غير صالحة · بانتظار التأكيد",stale_data:"بيانات قديمة · تم إيقاف المستويات",error:"تعذر جلب البيانات · تم إيقاف المستويات",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",INVALID_DATA:"Invalid levels · pending confirmation",stale_data:"STALE · levels blocked",error:"ERROR · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",invalid_data:"خطة غير صالحة · لا توجد مستويات صالحة",stale_data:"بيانات قديمة · تم إيقاف المستويات",error:"تعذر جلب البيانات · تم إيقاف المستويات",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",invalid_data:"INVALID_PLAN / NO_VALID_LEVELS",stale_data:"STALE · levels blocked",error:"ERROR · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const formatPlanPrice = (value) => {
      if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
      const n = Number(value);
@@ -939,7 +939,7 @@ function renderTradePlan(plan) {
   const hasLevels = hasTradePlanLevels(plan);
   const displayStatus = hasLevels && ["no_setup", "insufficient_data", "waiting_for_signal"].includes(rawStatus)
     ? "watchlist_candidate" : rawStatus;
-  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup", "INVALID_DATA", "stale_data", "error"].includes(displayStatus);
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup", "invalid_data", "stale_data", "error"].includes(displayStatus);
   set("trade-plan-status", labels[displayStatus] || (noClearSetup
     ? (ar ? "بانتظار بيانات كافية لإعادة الحساب" : "Awaiting sufficient data to recalculate")
     : (displayStatus || "—")));
