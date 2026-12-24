@@ -208,7 +208,7 @@ def main():
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true":
-                page.locator("#sidebar-backdrop").click(force=True)
+                page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
                 page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
             if slug == "portfolio":
                 page.wait_for_function("document.querySelectorAll('#portfolio-pair-select option').length > 2", timeout=30000)
