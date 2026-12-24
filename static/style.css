@@ -1674,3 +1674,67 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 
 /* Keep long LTR derivative figures fully visible in the compact workspace metric cards. */
 .professional-workspace-shell .derivatives-metrics .metric-card h3{font-size:clamp(11px,.88vw,12px);letter-spacing:-.25px}
+
+
+/* Smart Alerts: deterministic field pairing and RTL-safe numeric controls. */
+.page-content[data-page="alerts"] .alert-market-context {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-flow: row;
+  align-items: end;
+  gap: 12px;
+  direction: rtl;
+}
+.page-content[data-page="alerts"] .alert-market-context > .field {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 7px;
+  min-width: 0;
+  width: 100%;
+  flex: initial;
+  direction: rtl;
+}
+.page-content[data-page="alerts"] .alert-market-context > .field > span {
+  display: block;
+  order: 0;
+  min-height: 2.8em;
+  line-height: 1.5;
+  white-space: normal;
+  text-align: right;
+}
+.page-content[data-page="alerts"] .alert-market-context > .field > input,
+.page-content[data-page="alerts"] .alert-market-context > .field > select {
+  order: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.page-content[data-page="alerts"] #alert-min-volume,
+.page-content[data-page="alerts"] #alert-min-score,
+.page-content[data-page="alerts"] #alert-min-alignment,
+.page-content[data-page="alerts"] #alert-symbol {
+  direction: ltr !important;
+  text-align: left !important;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.page-content[data-page="alerts"] .alert-market-context select {
+  direction: rtl;
+  text-align: right;
+}
+@media (max-width: 900px) {
+  .page-content[data-page="alerts"] .alert-market-context {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 420px) {
+  .page-content[data-page="alerts"] .alert-market-context {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .page-content[data-page="alerts"] .alert-market-context > .field > span {
+    min-height: 0;
+  }
+}
