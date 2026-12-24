@@ -702,7 +702,7 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     """Return public perpetual-swap positioning metrics where the venue exposes them."""
     if exchange == "binance":
         premium, interest = await asyncio.gather(
-            _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures", force_refresh=True, stale_if_error=False),
+            _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures"),
             _get("/fapi/v1/openInterest", {"symbol": symbol}, "futures"),
         )
         try:
@@ -753,7 +753,7 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     if exchange == "okx":
         inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
         funding, interest = await asyncio.gather(
-            _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx", force_refresh=True, stale_if_error=False),
+            _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx"),
             _get("/api/v5/public/open-interest", {"instType": "SWAP", "instId": inst_id}, "futures", exchange="okx"),
         )
         if not isinstance(funding, dict) or funding.get("code") != "0" or not isinstance(interest, dict) or interest.get("code") != "0":
@@ -808,7 +808,7 @@ async def funding_snapshot(symbol: str) -> dict[str, Any]:
     okx_error = ""
     okx_missing = False
     try:
-        data = await _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx")
+        data = await _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx", force_refresh=True, stale_if_error=False)
         if not isinstance(data, dict) or data.get("code") != "0" or not data.get("data"):
             code = str(data.get("code", "")) if isinstance(data, dict) else ""
             message = str(data.get("msg", "")) if isinstance(data, dict) else ""
@@ -826,7 +826,7 @@ async def funding_snapshot(symbol: str) -> dict[str, Any]:
         okx_missing = okx_missing or any(token in lowered for token in ("51001", "does not exist", "instrument not found"))
 
     try:
-        data = await _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures")
+        data = await _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures", force_refresh=True, stale_if_error=False)
         rate = float(data["lastFundingRate"])
         next_time = int(data["nextFundingTime"])
         if not math.isfinite(rate) or next_time <= 0:

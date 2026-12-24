@@ -7,6 +7,7 @@ from app.analysis_engine import analyze, build_trade_plan, invalidate_trade_plan
 def sample_frame(length=140):
     close = np.linspace(100.0, 160.0, length)
     return pd.DataFrame({
+        "open_time": np.arange(length, dtype=np.int64) * 3_600_000,
         "open": close - 0.2,
         "high": close + 1.0,
         "low": close - 1.0,
