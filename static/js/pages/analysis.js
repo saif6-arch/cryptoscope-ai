@@ -877,9 +877,18 @@ function validateTradePlanGeometry(plan) {
       ? values[0] > values[1] && values[1] >= values[2] && values[2] > values[3] && values[3] > values[4] && values[4] > values[5]
       : false;
   if (!ordered) return { valid: false, reason: "invalid_level_order" };
+  const entryLow = Number(plan.entry_low), entryHigh = Number(plan.entry_high);
   if (plan.entry_low == null || plan.entry_high == null ||
-      !Number.isFinite(Number(plan.entry_low)) || !Number.isFinite(Number(plan.entry_high)) ||
-      Number(plan.entry_low) > Number(plan.entry_high)) return { valid: false, reason: "invalid_entry_zone" };
+      !Number.isFinite(entryLow) || !Number.isFinite(entryHigh) || entryLow > entryHigh ||
+      entryLow > values[2] || entryHigh < values[2] ||
+      (validLong && !(values[1] <= entryLow && entryHigh < values[3])) ||
+      (validShort && !(values[3] > entryHigh && entryLow > values[1])))
+    return { valid: false, reason: "invalid_entry_zone" };
+  const lastClose = Number(plan.last_close), atr = Number(plan.atr);
+  if (!Number.isFinite(lastClose) || lastClose <= 0 || !Number.isFinite(atr) || atr <= 0 ||
+      values.some(value => Math.abs(value - lastClose) > 4 * atr) ||
+      Math.abs(values[0] - values[2]) > 3 * atr)
+    return { valid: false, reason: "outlier_level_distance" };
   if (![plan.risk_reward_1,plan.risk_reward_2].every(v=>Number.isFinite(Number(v))&&Number(v)>0))
     return { valid: false, reason: "invalid_risk_reward" };
   return { valid: true, reason: null };
