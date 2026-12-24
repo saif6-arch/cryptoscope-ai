@@ -263,12 +263,12 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-swr7"
+        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan1" if page.name == "analysis.html" else "20261224-swr7"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-alerts6"' in loader
+    assert 'const moduleVersion = "20261224-tradeplan1"' in loader
     assert '?v=20261224-alerts6' in loader
 
 
@@ -588,3 +588,18 @@ def test_smart_alerts_localization_notification_state_and_storage_safety():
     assert 'default:"غير مفعّلة"' in alerts
     assert 'denied:"مرفوضة من إعدادات المتصفح"' in alerts
     assert "if (!saveAlerts())" in alerts and "if (!saveAlertEvents())" in alerts
+
+
+def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
+    engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert "entry - 1.50 * atr" in engine and "entry + 1.50 * atr" in engine
+    assert "trade-plan activation bands are 48–68 bullish and 32–52 bearish" in engine
+    assert 'apiUrl("/api/live-evidence?" + query)' in analysis
+    assert 'kind:"funding"' in analysis
+    assert "await refreshTradePlan();" in analysis and "scheduleTradePlanRefresh();" in analysis
+    assert 'value.dir = "ltr"' in analysis
+    assert "لا يوجد عقد دائم مدرج لهذا الزوج" in analysis
+    assert "Crowding Alert" not in page
+    assert "TP1" not in page and "SL</span>" not in page

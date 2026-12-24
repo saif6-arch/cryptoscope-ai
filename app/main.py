@@ -1572,7 +1572,7 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", kind:
         try:
             funding = await funding_snapshot(normalized)
         except MarketDataError as exc:
-            raise HTTPException(status_code=502, detail="Live perpetual funding is temporarily unavailable") from exc
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
         rate = float(funding["fundingRate"])
         funding["context"] = "buy_crowded" if rate > 0.0005 else "sell_crowded" if rate < -0.0005 else "neutral"
         payload["funding"] = funding

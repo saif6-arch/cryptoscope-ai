@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261224-swr7"></script>
+  <script defer src="/static/app.js?v=20261224-tradeplan1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -294,13 +294,13 @@
             <div class="risk-results">
               <div><span>حجم المركز (وحدات)</span><strong id="risk-position-size">—</strong></div>
               <div><span>قيمة المركز</span><strong id="risk-position-value">—</strong></div>
-              <div><span>الخسارة المقدرة عند SL</span><strong id="risk-loss-estimate">—</strong></div>
-              <div><span>الربح المقدر عند TP1</span><strong id="risk-profit-estimate">—</strong></div>
+              <div><span>الخسارة المقدرة عند وقف الخسارة</span><strong id="risk-loss-estimate">—</strong></div>
+              <div><span>الربح المقدر عند الهدف الأول</span><strong id="risk-profit-estimate">—</strong></div>
             </div>
             <p class="muted">الحساب تقديري على أساس منتصف منطقة الدخول ووقف الخسارة الحالي؛ لا يشمل الرسوم أو الانزلاق أو الرافعة.</p>
           </section>
           <section class="crowding-panel">
-            <h3>تنبيه ازدحام المراكز (Crowding Alert)</h3>
+            <h3>تنبيه ازدحام المراكز</h3>
             <p id="crowding-alert" class="muted">بانتظار بيانات معدل التمويل والاتجاه.</p>
           </section>
           <div class="trade-plan-activation">

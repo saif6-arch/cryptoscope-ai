@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.analysis_engine import build_trade_plan, invalidate_trade_plan_for_live_price
+from app.analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
 
 
 def sample_frame(length=140):
@@ -34,6 +34,12 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["swing_high"] == plan["resistance"]
     assert plan["atr"] == 2.0
     assert plan["risk_distance"] > 0
+    assert plan["support"] < plan["entry"] < plan["resistance"]
+    assert plan["stop_loss"] < plan["entry_low"] < plan["entry_high"]
+    assert plan["entry_low"] <= plan["last_close"] <= plan["entry_high"]
+    assert abs(plan["risk_distance"] - (plan["entry"] - plan["stop_loss"])) < 1e-7
+    assert abs(plan["take_profit_1"] - (plan["entry"] + 1.5 * plan["risk_distance"])) < 1e-7
+    assert abs(plan["take_profit_2"] - (plan["entry"] + 2.5 * plan["risk_distance"])) < 1e-7
     assert plan["risk_reward_1"] == 1.5
     assert plan["risk_reward_2"] == 2.5
     assert 0 <= plan["confidence"] <= 100
@@ -90,3 +96,14 @@ def test_live_price_inside_entry_zone_keeps_trade_plan_valid():
         "entry_low": 98.0, "entry_high": 102.0, "stop_loss": 95.0,
     }
     assert invalidate_trade_plan_for_live_price(plan, 100.0)["status"] == "watchlist_candidate"
+
+
+def test_analysis_rsi_explanation_matches_trade_plan_activation_bands():
+    frame = sample_frame()
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 158.0, "ema50": 150.0,
+        "ema200": 140.0, "rsi14": 61.0, "adx14": 24.0,
+        "macd": 1.0, "macd_signal": 0.5, "volume_ratio": 1.2,
+    }
+    result = analyze(indicators, frame, "BTCUSDT", "1h", "spot")
+    assert any("48–68 bullish and 32–52 bearish" in reason for reason in result["reasons"])

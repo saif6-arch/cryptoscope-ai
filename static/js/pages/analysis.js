@@ -100,8 +100,8 @@ function translateAnalysisReason(value) {
     "No indicator signals were available for this candle set.": "لا تتوفر إشارات من المؤشرات لمجموعة الشموع الحالية."
   };
   if (exact[text]) return exact[text];
-  let match = text.match(/^RSI\(14\) is ([\d.]+); momentum is (strong|weak|mixed)\.$/);
-  if (match) return `مؤشر RSI(14) عند ${match[1]}؛ الزخم ${{strong:"قوي",weak:"ضعيف",mixed:"متوسط"}[match[2]]}.`;
+  let match = text.match(/^RSI\(14\) is ([\d.]+); trade-plan activation bands are 48–68 bullish and 32–52 bearish\.$/);
+  if (match) return `قراءة RSI(14) هي ${match[1]}؛ نطاق تفعيل الخطة الصاعدة 48–68 والهابطة 32–52.`;
   match = text.match(/^ADX\(14\) is ([\d.]+); trend strength is (strong|weak or developing)\.$/);
   if (match) return `مؤشر ADX(14) عند ${match[1]}؛ قوة الاتجاه ${match[2] === "strong" ? "قوي" : "ضعيف أو في طور التكوّن"}.`;
   match = text.match(/^Volume is ([\d.]+)x its 20-candle average\.$/);
@@ -500,18 +500,83 @@ function syncTradePlanTools(plan=latestTradePlan) {
   set("risk-position-value",valid?planToolNumber(notional,2):"—");
   set("risk-loss-estimate",valid?planToolNumber(-riskAmount,2):"—");
   set("risk-profit-estimate",Number.isFinite(reward)?planToolNumber(reward,2):"—");
-  const funding=Number(window.__cryptoscopeFundingRate);
-  const direction=String(plan?.direction||window.__cryptoscopeConfluenceDirection||"").toLowerCase();
-  let crowd=ar?"بيانات التمويل أو الاتجاه غير متاحة":"Funding or directional context unavailable";
-  if(Number.isFinite(funding)&&direction){
-    const crowded=(funding>0&&direction.includes("bull"))||(funding<0&&direction.includes("bear"));
-    crowd=crowded?(ar?"ازدحام محتمل في مراكز الاتجاه الحالي؛ راقب انعكاس التمويل.":"Potential crowding in the current direction; watch for funding reversal.")
-      :(ar?"لا يظهر ازدحام تمويلي واضح مع الاتجاه الحالي.":"No clear funding crowding against the current directional context.");
-    if(Math.abs(funding)<0.00005)crowd=ar?"معدل التمويل قريب من الحياد؛ لا توجد إشارة ازدحام واضحة.":"Funding is near neutral; no clear crowding signal.";
-    crowd+=" ("+(funding*100).toFixed(4)+"%)";
-  }
-  set("crowding-alert",crowd);
 }
+let activeCrowdingController = null;
+let crowdingContextKey = "";
+async function refreshTradePlanCrowding(plan = latestTradePlan) {
+  const node = byId("crowding-alert");
+  if (!node) return;
+  const ar = currentLanguage === "ar";
+  const symbol = byId("symbol")?.value?.trim().toUpperCase();
+  const market = byId("market")?.value || "spot";
+  const direction = String(plan?.direction || "").toLowerCase();
+  if (!symbol) {
+    node.textContent = ar ? "اختر زوجًا لطلب بيانات التمويل." : "Select a pair to request funding data.";
+    return;
+  }
+  const key = [symbol, market, direction].join("|");
+  crowdingContextKey = key;
+  activeCrowdingController?.abort();
+  const controller = new AbortController();
+  activeCrowdingController = controller;
+  node.dir = ar ? "rtl" : "ltr";
+  node.style.unicodeBidi = "plaintext";
+  node.textContent = ar ? "جارٍ جلب معدل التمويل المباشر من OKX…" : "Loading live OKX funding…";
+  try {
+    const query = new URLSearchParams({symbol, market, kind:"funding"});
+    const data = await fetchJson(apiUrl("/api/live-evidence?" + query), {signal:controller.signal});
+    const currentKey = [byId("symbol")?.value?.trim().toUpperCase(), byId("market")?.value || "spot", String(latestTradePlan?.direction || "").toLowerCase()].join("|");
+    if (controller.signal.aborted || activeCrowdingController !== controller || key !== currentKey || key !== crowdingContextKey) return;
+    const funding = Number(data?.funding?.fundingRate);
+    if (!Number.isFinite(funding)) throw new Error("The provider returned no valid funding rate.");
+    const provider = String(data.funding.exchange || "okx").toUpperCase();
+    const threshold = 0.0005;
+    let messageText;
+    if (Math.abs(funding) < threshold) {
+      messageText = ar ? "معدل التمويل قريب من الحياد؛ لا يظهر ازدحام واضح." : "Funding is near neutral; no clear crowding signal.";
+    } else if (direction.includes("bull")) {
+      messageText = funding > 0
+        ? (ar ? "التمويل موجب ومتوافق مع الاتجاه الصاعد؛ احتمال ازدحام مراكز الشراء." : "Positive funding aligns with the bullish plan; long-side crowding is possible.")
+        : (ar ? "التمويل سالب ولا يؤكد ازدحام مراكز الشراء مع الاتجاه الصاعد." : "Negative funding does not confirm long-side crowding for the bullish plan.");
+    } else if (direction.includes("bear")) {
+      messageText = funding < 0
+        ? (ar ? "التمويل سالب ومتوافق مع الاتجاه الهابط؛ احتمال ازدحام مراكز البيع." : "Negative funding aligns with the bearish plan; short-side crowding is possible.")
+        : (ar ? "التمويل موجب ولا يؤكد ازدحام مراكز البيع مع الاتجاه الهابط." : "Positive funding does not confirm short-side crowding for the bearish plan.");
+    } else {
+      messageText = ar ? "بيانات التمويل متاحة، لكن اتجاه الخطة غير محدد للمقارنة." : "Funding is available, but the plan direction is not defined.";
+    }
+    node.replaceChildren(document.createTextNode(messageText + (ar ? " · المصدر: " : " · Source: ")));
+    const providerNode = document.createElement("bdi");
+    providerNode.dir = "ltr";
+    providerNode.textContent = provider + (data.funding.fallback ? " · FALLBACK" : "");
+    const rateNode = document.createElement("bdi");
+    rateNode.dir = "ltr";
+    rateNode.className = "whitespace-nowrap";
+    rateNode.textContent = (funding * 100).toFixed(4) + "%";
+    node.append(providerNode, document.createTextNode(ar ? " · معدل التمويل: " : " · Funding: "), rateNode);
+    const stamp = Number(data.as_of);
+    if (Number.isFinite(stamp)) {
+      const timeNode = document.createElement("bdi");
+      timeNode.dir = "ltr";
+      timeNode.textContent = new Date(stamp).toLocaleTimeString();
+      node.append(document.createTextNode(ar ? " · " : " · "), timeNode);
+    }
+    node.dataset.source = provider.toLowerCase();
+    node.dataset.updatedAt = String(Date.now());
+  } catch (error) {
+    if (error?.name === "AbortError" || controller.signal.aborted) return;
+    const detail = String(error?.message || "Funding provider unavailable").replace(/^HTTP 502:\s*/i, "");
+    node.textContent = ar
+      ? (detail.includes("No listed USDT perpetual contract")
+          ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
+          : "تعذر جلب معدل التمويل المباشر: " + detail)
+      : "Live funding unavailable: " + detail;
+    node.dataset.source = "unavailable";
+  } finally {
+    if (activeCrowdingController === controller) activeCrowdingController = null;
+  }
+}
+
 function copyTradePlanSummary() {
   const plan=latestTradePlan;
   if(!hasTradePlanLevels(plan))return;
@@ -773,7 +838,10 @@ function renderTradePlan(plan) {
     const missing = value == null || value === "" || value === "—" || value === "-";
     node.textContent = missing ? "" : String(value);
     if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
-    if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward)$/.test(id)) node.dir = "ltr";
+    if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward|confidence)$/.test(id)) {
+      node.dir = "ltr";
+      node.style.unicodeBidi = "isolate";
+    }
   };
   const staleBadge = byId("trade-plan-stale-badge");
   if (staleBadge) {
@@ -937,7 +1005,12 @@ function updateTradePlanCountdown() {
   }
   const remaining = Math.max(0, Math.ceil((tradePlanNextRefreshAt - Date.now()) / 1000));
   const label = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
-  node.textContent = (ar ? "التحديث التالي: " : "Next refresh: ") + label;
+  node.replaceChildren(document.createTextNode(ar ? "التحديث التالي: " : "Next refresh: "));
+  const value = document.createElement("bdi");
+  value.dir = "ltr";
+  value.className = "whitespace-nowrap";
+  value.textContent = label;
+  node.append(value);
 }
 async function refreshTradePlan() {
   if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return false;
@@ -957,17 +1030,28 @@ async function refreshTradePlan() {
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
     renderTradePlan(incoming);
     syncTradePlanTools(latestTradePlan || incoming);
+    void refreshTradePlanCrowding(latestTradePlan || incoming);
     if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
       console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
 
     const sourceNode = byId("trade-plan-source");
     if (sourceNode && (incomingValid || confirmedExpired || !hasTradePlanLevels(latestTradePlan))) {
-      sourceNode.textContent = currentLanguage === "ar" ? "المصدر: " + (data.source || "—") : "Source: " + (data.source || "—");
+      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: " : "Source: "));
+      const sourceValue = document.createElement("bdi");
+      sourceValue.dir = "ltr";
+      sourceValue.textContent = data.source || "—";
+      sourceNode.append(sourceValue);
     }
     if (incomingValid || confirmedExpired) {
       const updated = byId("trade-plan-updated");
-      if (updated) updated.textContent = (currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: ") + new Date(data.as_of * 1000).toLocaleTimeString();
+      if (updated) {
+        updated.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: "));
+        const stamp = document.createElement("bdi");
+        stamp.dir = "ltr";
+        stamp.textContent = new Date(data.as_of * 1000).toLocaleTimeString();
+        updated.append(stamp);
+      }
     }
     const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
     return true;
@@ -984,8 +1068,8 @@ function scheduleTradePlanRefresh(delay = null) {
   const interval = delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h");
   tradePlanNextRefreshAt = Date.now() + interval;
   updateTradePlanCountdown();
-  tradePlanRefreshTimer = window.setTimeout(() => {
-    refreshTradePlan();
+  tradePlanRefreshTimer = window.setTimeout(async () => {
+    await refreshTradePlan();
     scheduleTradePlanRefresh();
   }, interval);
 }
@@ -1027,26 +1111,38 @@ async function refreshTradePlanLivePrice() {
   finally { if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null; }
 }
 function startTradePlanAutoRefresh() {
-  if (!byId("trade-plan")) return;
-  if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
-  if (tradePlanPriceTimer) clearInterval(tradePlanPriceTimer);
-  if (tradePlanCountdownTimer) clearInterval(tradePlanCountdownTimer);
+  if (!byId("trade-plan") || tradePlanAutoRefreshStarted) return;
+  tradePlanAutoRefreshStarted = true;
+  syncTradePlanLivebarLanguage();
   const run = async () => {
     await refreshTradePlan();
-    tradePlanRefreshTimer = window.setTimeout(run, tradePlanRefreshInterval(byId("interval")?.value || "1h"));
+    scheduleTradePlanRefresh();
   };
-  run();
+  void run();
   tradePlanPriceTimer = window.setInterval(refreshTradePlanLivePrice, 10000);
   tradePlanCountdownTimer = window.setInterval(updateTradePlanCountdown, 1000);
   ["symbol", "interval", "market", "exchange"].forEach(id => byId(id)?.addEventListener("change", () => {
-    activeTradePlanController?.abort(); activeTradePlanPriceController?.abort();
-    if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
-    tradePlanNextRefreshAt = 0; run();
+    activeTradePlanController?.abort();
+    activeTradePlanPriceController?.abort();
+    activeCrowdingController?.abort();
+    tradePlanContextKey = "";
+    latestTradePlan = null;
+    tradePlanUsingPreviousData = false;
+    tradePlanNextRefreshAt = 0;
+    updateTradePlanCountdown();
+    void run();
   }));
-  byId("trade-plan-refresh")?.addEventListener("click", () => { if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer); run(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshTradePlan(); refreshTradePlanLivePrice(); } });
+  byId("trade-plan-refresh")?.addEventListener("click", () => {
+    if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
+    void run();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      void run();
+      refreshTradePlanLivePrice();
+    }
+  });
 }
-
 
 
 let marketCompatibilityRequestId = 0;
@@ -1171,6 +1267,8 @@ async function analyzeMarket() {
       renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+market+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
     }
     renderTradePlan(data.trade_plan);
+    void refreshTradePlanCrowding(data.trade_plan);
+    syncTradePlanTools(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
       const regime = data.market_regime;
       const fallback = data.regime_analysis || {};
@@ -1235,7 +1333,19 @@ async function analyzeMarket() {
     reasons.replaceChildren();
     data.reasons.forEach((reason) => {
       const item = document.createElement("li");
-      item.textContent = translateAnalysisReason(reason);
+      const translatedReason = translateAnalysisReason(reason);
+      item.dir = currentLanguage === "ar" ? "rtl" : "ltr";
+      item.style.unicodeBidi = "plaintext";
+      if (currentLanguage === "ar") {
+        translatedReason.split(/(RSI\(14\)|EMA\d+|ADX\(14\)|\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?%?)/g).forEach(part => {
+          if (/^(?:RSI\(14\)|EMA\d+|ADX\(14\)|\d)/.test(part)) {
+            const isolated = document.createElement("bdi");
+            isolated.dir = "ltr";
+            isolated.textContent = part;
+            item.append(isolated);
+          } else item.append(document.createTextNode(part));
+        });
+      } else item.textContent = translatedReason;
       reasons.append(item);
     });
     if (!data.reasons.length) {

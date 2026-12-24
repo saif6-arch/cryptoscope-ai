@@ -75,11 +75,24 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         if not is_long and market != "futures":
             is_long, direction = True, "Bullish"
 
-    level = support if is_long else resistance
-    entry = level + (0.12 * atr if is_long else -0.12 * atr)
-    stop = (min(support, entry - 1.0 * atr) if is_long else max(resistance, entry + 1.0 * atr))
+    # Keep the plan near the current market price. Swing levels remain context;
+    # a distant historical swing must never create an outsized stop distance.
+    if is_long:
+        support = min(support, price - 0.10 * atr)
+        resistance = max(resistance, price + 0.10 * atr)
+        entry = max(price - 0.15 * atr, support + 0.10 * atr)
+        stop = max(support - 0.10 * atr, entry - 1.50 * atr)
+    else:
+        support = min(support, price - 0.10 * atr)
+        resistance = max(resistance, price + 0.10 * atr)
+        entry = min(price + 0.15 * atr, resistance - 0.10 * atr)
+        stop = min(resistance + 0.10 * atr, entry + 1.50 * atr)
     risk = abs(entry - stop)
-    if not risk or risk <= 0:
+    invalid_geometry = (
+        (is_long and (stop <= 0 or stop >= entry))
+        or (not is_long and stop <= entry)
+    )
+    if not risk or risk <= 0 or invalid_geometry:
         plan = empty_plan("no_setup", direction, "A valid risk distance could not be calculated.", support, resistance)
         plan["activation_conditions"] = ["Wait for a valid swing level and ATR-based stop distance."]
         return plan
@@ -233,7 +246,7 @@ def analyze(indicators: dict, frame, symbol: str, interval: str, market: str) ->
     if ema200 is not None:
         reasons.append("Price is above the long-term EMA200." if price > ema200 else "Price is below the long-term EMA200.")
     if rsi_value is not None:
-        reasons.append(f"RSI(14) is {rsi_value:.1f}; momentum is {'strong' if rsi_value >= 60 else 'weak' if rsi_value < 45 else 'mixed'}.")
+        reasons.append(f"RSI(14) is {rsi_value:.1f}; trade-plan activation bands are 48–68 bullish and 32–52 bearish.")
     if adx is not None:
         reasons.append(f"ADX(14) is {adx:.1f}; trend strength is {'strong' if adx >= 25 else 'weak or developing'}.")
     if volume_ratio is not None:
