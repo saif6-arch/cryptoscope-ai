@@ -263,13 +263,13 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-tradeplan5"
+        expected_app_version = "20261224-canonical-grid1" if page.name in {"analysis.html", "alerts.html", "workspace.html"} else "20261224-tradeplan5"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-tradeplan5"' in loader
-    assert '?v=20261224-alerts6' in loader
+    assert 'const moduleVersion = "20261224-canonical-grid1"' in loader
+    assert '?v=20261224-alerts7' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
