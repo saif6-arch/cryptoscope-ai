@@ -430,31 +430,37 @@ function indicatorLabel(key) {
 }
 
 function applyAlertLanguage(lang) {
-  const ar = lang === "ar";
-
-  byId("alerts").querySelector(".section-description").textContent =
-    ar ? "أنشئ تنبيهات وراقب ظروف السوق تلقائيًا." : "Create alerts and monitor market conditions automatically.";
-
-  byId("alert-type").previousElementSibling.textContent =
-    ar ? "نوع التنبيه" : "ALERT TYPE";
-
-  const options = {
-    score: ["وصول التقييم الفني إلى", "Technical score reaches"],
-    bullish: ["إشارة صعودية", "Bullish signal"],
-    bearish: ["إشارة هبوطية", "Bearish signal"],
-    price_above: ["ارتفاع السعر فوق", "Price rises above"],
-    price_below: ["هبوط السعر تحت", "Price falls below"]
+  const ar = lang === "ar", root = byId("alerts");
+  if (!root) return;
+  const set = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
+  const text = (selector, value) => { const node = root.querySelector(selector); if (node) node.textContent = value; };
+  text(".section-description", ar ? "أنشئ تنبيهات موثقة وراقب شروط السوق أثناء فتح الصفحة." : "Create verified alerts and monitor market conditions while this page is open.");
+  const labels = ar ? ["زوج التداول","الإطار الزمني","نوع السوق","المنصة"] : ["TRADING PAIR","TIMEFRAME","MARKET TYPE","EXCHANGE"];
+  root.querySelectorAll(".alert-market-context .field > span").forEach((node,index) => { if(labels[index]) node.textContent=labels[index]; });
+  const typeLabel=byId("alert-type")?.previousElementSibling; if(typeLabel) typeLabel.textContent=ar?"نوع التنبيه":"ALERT TYPE";
+  const options={
+    new_opportunity:["ظهور فرصة تداول جديدة","New verified trading opportunity"],
+    confluence_threshold:["وصول توافق السوق أو الزوج إلى حد معين","Market / pair confluence reaches threshold"],
+    score:["وصول التقييم الفني إلى","Technical score reaches"],bullish:["إشارة صعودية","Bullish signal"],
+    bearish:["إشارة هبوطية","Bearish signal"],price_above:["ارتفاع السعر فوق","Price rises above"],price_below:["هبوط السعر تحت","Price falls below"]
   };
-
-  Array.from(byId("alert-type").options).forEach((option) => {
-    option.textContent = options[option.value]?.[ar ? 0 : 1] || option.value;
-  });
-
-  byId("add-alert").textContent = ar ? "إنشاء تنبيه" : "Create alert";
-  byId("clear-alerts").textContent = ar ? "مسح الكل" : "Clear all";
-
-  updateAlertValueField();
-  renderAlerts();
+  Array.from(byId("alert-type")?.options||[]).forEach(option=>option.textContent=options[option.value]?.[ar?0:1]||option.value);
+  const market=byId("alert-market"); if(market) Array.from(market.options).forEach(o=>o.textContent=ar?({spot:"السوق الفوري",futures:"العقود الآجلة"}[o.value]):({spot:"Spot",futures:"Futures"}[o.value]));
+  const exchange=byId("alert-exchange"); if(exchange) Array.from(exchange.options).forEach(o=>o.textContent=({binance:"Binance",bybit:"Bybit",okx:"OKX"}[o.value]||o.value));
+  set("add-alert",ar?"إنشاء تنبيه":"Create alert"); set("clear-alerts",ar?"مسح الكل":"Clear all");
+  set("clear-alert-events",ar?"مسح السجل":"Clear history"); set("alerts-events-heading",ar?"التنبيهات التي تحققت":"Triggered alerts");
+  text(".section-block .eyebrow",ar?"سجل التنبيهات الموثقة":"VERIFIED TRIGGER LOG");
+  set("alerts-monitoring-note",ar
+    ?"يعمل فحص المتصفح كل 60 ثانية أثناء فتح الصفحة وظهورها فقط؛ ولا يمثل خدمة إشعارات خلفية على الخادم. يُمنع التنبيه إذا غابت بيانات السعر المباشرة أو كانت غير صالحة أو أقدم من 90 ثانية."
+    :"Browser checks run every 60 seconds only while this page is open and visible. This is not a server-side background push service. Alerts are suppressed if the live ticker is missing, invalid or older than 90 seconds.");
+  const live=byId("alerts-live-status");
+  if(live&&/Waiting for verified live data|في انتظار بيانات السوق/.test(live.textContent)) live.textContent=ar?"في انتظار بيانات السوق المباشرة الموثقة.":"Waiting for verified live market data.";
+  const eventEmpty=byId("alerts-events-list")?.querySelector("p.muted");
+  if(eventEmpty&&/Real triggers will appear|ستظهر هنا التنبيهات/.test(eventEmpty.textContent)) eventEmpty.textContent=ar?"ستظهر هنا التنبيهات الحقيقية مع السعر المرصود والمصدر ووقت الرصد.":"Real triggers will appear here with the observed price, source and time.";
+  const alertEmpty=byId("alerts-list")?.querySelector("p.muted");
+  if(alertEmpty&&/Your alerts will appear|ستظهر التنبيهات/.test(alertEmpty.textContent)) alertEmpty.textContent=ar?"ستظهر التنبيهات المحفوظة هنا.":"Your saved alerts will appear here.";
+  if(typeof updateAlertValueField==="function") updateAlertValueField();
+  if(typeof renderAlerts==="function") renderAlerts();
+  if(typeof renderAlertEvents==="function") renderAlertEvents();
+  if(typeof updateNotificationStatus==="function") updateNotificationStatus();
 }
-
-
