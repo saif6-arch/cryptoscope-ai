@@ -179,11 +179,23 @@ function renderAlertEvents() {
     meta.textContent = currentLanguage === "ar"
       ? `السعر وقت الرصد: ${Number.isFinite(price) ? format(price) : "—"} · المصدر: ${item.source} · وقت بيانات المصدر: ${Number.isNaN(sourceTime.getTime()) ? "غير متاح" : sourceTime.toLocaleString(locale)} · وقت الرصد: ${Number.isNaN(time.getTime()) ? "غير متاح" : time.toLocaleString(locale)}`
       : `Price at detection: ${Number.isFinite(price) ? format(price) : "—"} · Source: ${item.source} · Source time: ${Number.isNaN(sourceTime.getTime()) ? "unavailable" : sourceTime.toLocaleString(locale)} · Detected: ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString(locale)}`;
-    const state = document.createElement("span"); state.className = "alert-state";
-    state.textContent = currentLanguage === "ar"
-      ? `موثق من مصدر مباشر · ${item.sourceStatus === "fallback" ? "مصدر بديل" : "مباشر"} · ${String(item.exchange).toUpperCase()} · ${item.market === "futures" ? "العقود الآجلة" : "السوق الفوري"}`
-      : `LIVE VERIFIED · ${String(item.sourceStatus || "direct").toUpperCase()} · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
-    details.append(title, meta, state);
+    const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
+    if (item.mode === "liquid_radar" && Number.isFinite(Number(item.radarMinVolume))) {
+      scopeBadge.textContent = currentLanguage === "ar"
+        ? `الرادار الذكي · ${Number(item.radarMinVolume).toLocaleString("en-US")} USDT`
+        : `Smart radar · ${Number(item.radarMinVolume).toLocaleString("en-US")} USDT`;
+    } else {
+      scopeBadge.textContent = currentLanguage === "ar" ? "زوج محدد" : "Single pair";
+    }
+    const marketState = document.createElement("span"); marketState.className = "alert-state";
+    marketState.textContent = currentLanguage === "ar"
+      ? `${item.market === "futures" ? "العقود الآجلة" : "السوق الفوري"} · نشط`
+      : `${item.market === "futures" ? "Futures" : "Spot"} · Active`;
+    const sourceState = document.createElement("span"); sourceState.className = "muted";
+    sourceState.textContent = currentLanguage === "ar"
+      ? `مصدر البيانات: ${item.source} · ${item.sourceStatus === "fallback" ? "مصدر بديل" : "مباشر"} · ${String(item.exchange).toUpperCase()}`
+      : `Data source: ${item.source} · ${String(item.sourceStatus || "direct").toUpperCase()} · ${String(item.exchange).toUpperCase()}`;
+    details.append(title, meta, scopeBadge, marketState, sourceState);
     const action = document.createElement("div"); action.className = "alert-actions";
     const open = document.createElement("a"); open.className = "secondary-button";
     open.href = item.analysisUrl; open.textContent = currentLanguage === "ar" ? "فتح التحليل" : "Open analysis";
@@ -324,23 +336,25 @@ const ALERT_RADAR_SEEN_KEY = "cryptoscope-alert-radar-seen-v1";
 let seenRadarOpportunityIds = readStored(ALERT_RADAR_SEEN_KEY, []);
 if (!Array.isArray(seenRadarOpportunityIds)) seenRadarOpportunityIds = [];
 async function checkLiquidityRadarAlert(alert) {
+  const scanStarted = performance.now();
   const limit = 50;
   const offset = Math.max(0, Number(alert.radarOffset) || 0);
   const query = new URLSearchParams({
     market: alert.market, exchange: alert.exchange, interval: alert.interval,
     limit: String(limit), offset: String(offset), min_volume: String(alert.minVolume || 1000000)
   });
-  const payload = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`));
+  const payload = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`), { forceNetwork: true });
   const tickerAsOf = Number(payload?.ticker_as_of);
   const now = Date.now();
   if (!Number.isFinite(tickerAsOf) || Math.abs(now - tickerAsOf * 1000) > ALERT_MAX_AGE_MS ||
       !Array.isArray(payload.items) || payload.exchange !== alert.exchange) {
     throw new Error("Radar ticker batch is unavailable, mismatched or older than 90 seconds.");
   }
-  const candidates = payload.items.filter(item => item?.opportunity_status === "candidate" &&
+  const aboveLiquidity = payload.items.filter(item =>
+    Number.isFinite(Number(item.quote_volume_24h)) && Number(item.quote_volume_24h) >= Number(alert.minVolume));
+  const candidates = aboveLiquidity.filter(item => item?.opportunity_status === "candidate" &&
     Number.isFinite(Number(item.strategy_score)) && Number(item.strategy_score) >= Number(alert.minScore) &&
     Number.isFinite(Number(item.directional_alignment_percent)) && Number(item.directional_alignment_percent) >= Number(alert.minAlignment) &&
-    Number.isFinite(Number(item.quote_volume_24h)) && Number(item.quote_volume_24h) >= Number(alert.minVolume) &&
     Number.isFinite(Number(item.price)) && Number(item.price) > 0);
   if (!alert.radarBaselineReady) {
     const ids = candidates.map(item => `${payload.exchange}:${alert.market}:${alert.interval}:${item.symbol}:${item.strategy}:${item.signal_candle_close_time}`);
@@ -354,6 +368,7 @@ async function checkLiquidityRadarAlert(alert) {
         exchange: payload.exchange, market: alert.market };
       const reason = `Verified radar opportunity · score ${Number(item.strategy_score).toFixed(1)}/100 · alignment ${Number(item.directional_alignment_percent).toFixed(1)}% · 24h quote volume ${Number(item.quote_volume_24h).toFixed(0)} USDT`;
       const recorded = addVerifiedEvent({ ...alert, symbol: item.symbol }, ticker, reason, {
+        mode: "liquid_radar", radarMinVolume: Number(alert.minVolume),
         opportunityScore: Number(item.strategy_score), confluence: Number(item.directional_alignment_percent),
         quoteVolume24h: Number(item.quote_volume_24h), opportunityId: id
       });
@@ -371,9 +386,14 @@ async function checkLiquidityRadarAlert(alert) {
   }
   saveAlerts();
   const status = byId("alerts-live-status");
+  const latency = Math.round(performance.now() - scanStarted);
+  const checkedAbove = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : aboveLiquidity.length;
+  const reason = candidates.length
+    ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ تُسجل الفرصة الجديدة فقط بعد تحققها وعدم تكرارها.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
+    : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
   if (status) status.textContent = currentLanguage === "ar"
-    ? `الرادار يفحص الدفعة ${offset + 1}–${Math.min(offset + limit, Number(payload.total_eligible) || 0)} من ${Number(payload.total_eligible) || 0} زوج مؤهل · حد السيولة ${Number(alert.minVolume).toLocaleString("en-US")} USDT/24h · ${payload.exchange.toUpperCase()}`
-    : `Radar batch ${offset + 1}–${Math.min(offset + limit, Number(payload.total_eligible) || 0)} of ${Number(payload.total_eligible) || 0} eligible pairs · liquidity floor ${Number(alert.minVolume).toLocaleString("en-US")} USDT/24h · ${payload.exchange.toUpperCase()}`;
+    ? `ملخص الفحص الحي: ${checkedAbove.toLocaleString("en-US")} زوجًا فوق حد السيولة · الدفعة ${offset + 1}–${Math.min(offset + limit, checkedAbove)} · آخر استجابة ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} / ticker_as_of حديث`
+    : `Live scan summary: ${checkedAbove.toLocaleString("en-US")} pairs above liquidity floor · batch ${offset + 1}–${Math.min(offset + limit, checkedAbove)} · last response ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} / fresh ticker_as_of`;
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
@@ -423,8 +443,8 @@ async function monitorSmartAlerts() {
       } catch (error) {
         console.warn(`Smart alert suppressed for ${alert.symbol}:`, error);
         if (status) status.textContent = currentLanguage === "ar"
-          ? "غير متاح — لم يُطلق تنبيه لغياب بيانات مباشرة موثوقة."
-          : "Unavailable — no alert fired because verified live data is missing.";
+          ? `تعذر التحقق الحي: ${String(error?.message || "مصدر مباشر غير متاح")} · لم يُطلق تنبيه.`
+          : `Live verification failed: ${String(error?.message || "live source unavailable")} · no alert fired.`;
       }
     }
     saveAlerts();
