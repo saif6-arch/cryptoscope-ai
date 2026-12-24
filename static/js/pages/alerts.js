@@ -199,7 +199,7 @@ function handleAlertAction(event) {
 }
 function notifySmartAlert(item) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  try { new Notification(`CryptoScope AI · ${item.symbol}`, { body: `${item.reason} · ${format(item.price)} · ${item.source}`, tag: `cryptoscope-event-${item.id}` }); }
+  try { new Notification(`CryptoScope AI · \\u2066${item.symbol}\\u2069`, { body: currentLanguage === "ar" ? `${translateAlertReason(item.reason)} · السعر: ${format(item.price)} · المصدر: ${item.source}` : `${item.reason} · ${format(item.price)} · ${item.source}`, tag: `cryptoscope-event-${item.id}` }); }
   catch (error) { console.warn("Browser notification failed:", error); }
 }
 function addVerifiedEvent(alert, ticker, reason, extra = {}) {
@@ -317,8 +317,8 @@ async function monitorSmartAlerts() {
       } catch (error) {
         console.warn(`Smart alert suppressed for ${alert.symbol}:`, error);
         if (status) status.textContent = currentLanguage === "ar"
-          ? `غير متاح — لم يُطلق تنبيه: ${alert.symbol}`
-          : `Unavailable — no alert fired for ${alert.symbol}`;
+          ? "غير متاح — لم يُطلق تنبيه لغياب بيانات مباشرة موثوقة."
+          : "Unavailable — no alert fired because verified live data is missing.";
       }
     }
     saveAlerts();
