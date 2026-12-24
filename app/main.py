@@ -928,7 +928,8 @@ async def opportunity_radar(
     interval: str = "1h",
     market: str = "futures",
     exchange: str = "binance",
-    limit: int = Query(default=10, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
     min_volume: float = Query(default=1_000_000, ge=0),
     symbols: str = "",
 ):
@@ -943,6 +944,7 @@ async def opportunity_radar(
     validate_request("BTCUSDT", interval, market, exchange)
     universe_ticker_failures = 0
     discovered_universe_size = 0
+    ticker_as_of = None
     try:
         universe = await market_instruments(market, exchange)
         discovered_universe_size = len(universe)
@@ -951,6 +953,7 @@ async def opportunity_radar(
         if not usable_universe:
             raise MarketDataError(f"No usable {exchange.upper()} ticker universe")
         universe = usable_universe
+        ticker_as_of = time.time()
     except Exception as primary_exc:
         # OKX is the first public-data fallback; Binance is reciprocal for OKX.
         fallback_exchange = "okx" if exchange != "okx" else "binance"
@@ -962,6 +965,7 @@ async def opportunity_radar(
             if not usable_universe:
                 raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
             universe = usable_universe
+            ticker_as_of = time.time()
             exchange = fallback_exchange
             source_fallback = ("okx_unavailable_or_without_usable_tickers" if requested_exchange == "okx" else f"{requested_exchange}_unavailable")
         except Exception as fallback_exc:
@@ -989,11 +993,14 @@ async def opportunity_radar(
     requested_symbols = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if len(requested_symbols) > 50:
         raise HTTPException(status_code=400, detail="A retry may include at most 50 symbols")
+    total_eligible = len(eligible)
     if requested_symbols:
         eligible_symbols = {item["symbol"] for item in eligible}
         symbols = [symbol for symbol in requested_symbols if symbol in eligible_symbols]
     else:
-        symbols = [item["symbol"] for item in eligible[:limit]]
+        symbols = [item["symbol"] for item in eligible[offset:offset + limit]]
+    next_offset = offset + len(symbols)
+    has_more = next_offset < total_eligible
     if not symbols:
         eligible_usdt = [
             item for item in universe
@@ -1004,11 +1011,14 @@ async def opportunity_radar(
         return {
             "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
             "market": market, "interval": interval, "as_of": __import__("time").time(),
+            "ticker_as_of": ticker_as_of, "total_eligible": total_eligible, "offset": offset,
+            "next_offset": next_offset, "has_more": has_more,
             "universe_source": "live_active_usdt_quote_volume",
             "discovered_universe_size": discovered_universe_size,
             "usable_universe_size": len(universe),
             "eligible_universe_size": len(eligible),
-            "min_volume": min_volume, "empty_reason": empty_reason,
+            "min_volume": min_volume, "ticker_as_of": ticker_as_of, "empty_reason": empty_reason,
+            "total_eligible": 0, "offset": offset, "next_offset": 0, "has_more": False,
             "requested": 0, "successful": 0, "failed": 0,
             "universe_ticker_failures": universe_ticker_failures,
             "items": [], "failures": [],
@@ -1186,6 +1196,8 @@ async def opportunity_radar(
         "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
         "market": market, "interval": interval,
         "as_of": __import__("time").time(),
+        "ticker_as_of": ticker_as_of, "total_eligible": total_eligible, "offset": offset,
+        "next_offset": next_offset, "has_more": has_more,
         "universe_source": "live_active_usdt_quote_volume",
         "ranking_basis": ["directional_alignment_percent", "available_modules", "quote_volume_24h"],
         "ranking_warning": "Alignment is evidence agreement, not probability of profit or a guaranteed opportunity.",
