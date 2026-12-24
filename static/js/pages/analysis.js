@@ -585,39 +585,14 @@ async function refreshTradePlanCrowding() {
       reasonNode.textContent = rawDirectionReason;
       node.append(document.createTextNode(ar ? " · تفاصيل المصدر: " : " · Provider detail: "), reasonNode);
     }
-    const stamp = Number(data.as_of);
-    if (Number.isFinite(stamp) && stamp > 0) {
-      const timeNode = document.createElement("bdi");
-      timeNode.dir = "ltr";
-      timeNode.textContent = new Date(stamp).toLocaleString();
-      node.append(document.createTextNode(ar ? " · " : " · "), timeNode);
-      tradePlanLastUpdatedAt = stamp;
-      const scheduledRefresh = tradePlanNextRefreshAt > stamp ? tradePlanNextRefreshAt : stamp + 90000;
-      tradePlanNextRefreshAt = Math.min(scheduledRefresh, stamp + 90000);
-      const sourceNode = byId("trade-plan-source");
-      if (sourceNode) {
-        sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
-        const sourceValue = document.createElement("bdi");
-        sourceValue.dir = "ltr";
-        sourceValue.textContent = provider + (data.funding.fallback ? " / Binance fallback" : "");
-        sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "), sourceValue);
-        sourceNode.dataset.exchange = provider.toLowerCase();
-      }
-      const updatedNode = byId("trade-plan-updated");
-      if (updatedNode) {
-        const time = document.createElement("bdi"); time.dir = "ltr";
-        time.textContent = new Date(stamp).toLocaleString();
-        updatedNode.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last updated: "), time,
-          document.createTextNode(ar ? " · وقت استلام الاستجابة" : " · Response time"));
-        updatedNode.dataset.exchange = provider.toLowerCase();
-        updatedNode.dataset.timestampBasis = "received";
-      }
-      if (Date.now() - stamp > 90000) {
-        tradePlanRefreshFailed = true;
-        renderTradePlan({status:"stale_data",direction:"Unknown",activation_conditions:[]});
-      }
-      updateTradePlanCountdown();
-    }
+    // Crowding is a separate evidence panel. It must never overwrite the
+    // canonical trade-plan source, timestamp, freshness state, or refresh timer.
+    const receivedAt = Date.now();
+    const timeNode = document.createElement("bdi");
+    timeNode.dir = "ltr";
+    timeNode.textContent = new Date(receivedAt).toLocaleString();
+    node.append(document.createTextNode(ar ? " · وقت استلام الاستجابة: " : " · Response received: "), timeNode);
+    node.dataset.receivedAt = String(receivedAt);
     node.dataset.source = provider.toLowerCase();
     node.dataset.direction = direction;
     node.dataset.directionSource = "okx";
@@ -1174,8 +1149,15 @@ async function refreshTradePlan() {
       sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: " : "Source: "));
       const sourceValue = document.createElement("bdi");
       sourceValue.dir = "ltr";
-      sourceValue.textContent = data.source || "—";
-      sourceNode.dataset.exchange = data.source_exchange || "";
+      const requestedExchange = String(data.source_exchange || byId("exchange")?.value || "").trim().toUpperCase();
+      const rawSource = String(data.source || requestedExchange || "—").trim();
+      const sourceParts = rawSource.split(/\s*[\/]\s*/).filter(Boolean);
+      const uniqueSourceParts = [...new Set(sourceParts.map(part => part.toUpperCase()))];
+      const normalizedSource = uniqueSourceParts.length > 1 && uniqueSourceParts.every(part => part === requestedExchange)
+        ? requestedExchange
+        : (uniqueSourceParts.length ? uniqueSourceParts.join(" / ") : requestedExchange || "—");
+      sourceValue.textContent = normalizedSource;
+      sourceNode.dataset.exchange = requestedExchange.toLowerCase();
       sourceNode.dataset.timestampBasis = data.timestamp_basis || "received";
       sourceNode.append(sourceValue);
     }
