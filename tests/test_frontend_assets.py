@@ -357,7 +357,7 @@ def test_trade_plan_renders_active_and_watchlist_confidence_states():
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     styles = CSS.read_text(encoding="utf-8")
     assert 'active_signal:"إشارة نشطة"' in analysis
-    assert 'watchlist_candidate:"إعداد مرشح للمراقبة"' in analysis
+    assert 'watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط"' in analysis
     assert 'set("plan-confidence"' in analysis
     assert 'id="plan-confidence"' in page
     assert '.trade-plan-status[data-state="watchlist_candidate"]' in styles
@@ -375,7 +375,7 @@ def test_indicator_settings_have_complete_labels_and_balanced_rows():
 
 def test_trade_plan_uses_readable_prices_and_specific_arabic_statuses():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert 'watchlist_candidate:"إعداد مرشح للمراقبة"' in analysis
+    assert 'watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط"' in analysis
     assert "formatPlanPrice(plan.entry_low)" in analysis
     assert "formatPlanPrice(plan.stop_loss)" in analysis
     assert "تحقق من شرط التفعيل قبل اعتبار الإعداد جاهزًا" not in analysis
