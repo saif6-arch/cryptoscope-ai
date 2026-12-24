@@ -263,12 +263,12 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan1" if page.name == "analysis.html" else "20261224-swr7"
+        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan2" if page.name == "analysis.html" else "20261224-swr7"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-tradeplan1"' in loader
+    assert 'const moduleVersion = "20261224-tradeplan2"' in loader
     assert '?v=20261224-alerts6' in loader
 
 
@@ -611,3 +611,9 @@ def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_
     assert "tradePlanLastUpdatedAt + interval" in analysis
     assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
     assert 'ar ? "إعادة المحاولة: " : "Retry in: "' in analysis
+
+
+def test_trade_plan_crowding_relocalizes_when_language_changes():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'document.addEventListener("cryptoscope:language-changed"' in analysis
+    assert 'ar ? " · بديل" : " · FALLBACK"' in analysis

@@ -548,7 +548,7 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
     node.replaceChildren(document.createTextNode(messageText + (ar ? " · المصدر: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
     providerNode.dir = "ltr";
-    providerNode.textContent = provider + (data.funding.fallback ? " · FALLBACK" : "");
+    providerNode.textContent = provider + (data.funding.fallback ? (ar ? " · بديل" : " · FALLBACK") : "");
     const rateNode = document.createElement("bdi");
     rateNode.dir = "ltr";
     rateNode.className = "whitespace-nowrap";
@@ -1739,7 +1739,16 @@ document.querySelectorAll(".scanner-table thead th[data-sort]").forEach(header =
   else { scannerSortKey = key; scannerSortDirection = key === "symbol" ? "asc" : "desc"; }
   renderScannerResults();
 }));
-document.addEventListener("cryptoscope:language-changed", () => { syncScannerLanguage(); renderScannerResults(); });
+document.addEventListener("cryptoscope:language-changed", () => {
+  syncScannerLanguage();
+  renderScannerResults();
+  syncTradePlanLivebarLanguage();
+  if (latestTradePlan) {
+    renderTradePlan(latestTradePlan);
+    syncTradePlanTools(latestTradePlan);
+    void refreshTradePlanCrowding(latestTradePlan);
+  }
+});
 if (byId("scanner")) {
   syncScannerLanguage(); refreshScanner();
   window.setInterval(() => { if (document.visibilityState === "visible") refreshScanner(); }, 60_000);

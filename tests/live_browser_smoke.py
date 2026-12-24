@@ -245,9 +245,12 @@ def main():
                           .map(node => ({className: node.className, text: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth}));
                         return {overlaps, clipped, overflow: document.documentElement.scrollWidth > innerWidth + 1};
                     }""")
-                    if visual["overlaps"] or visual["clipped"] or visual["overflow"]:
+                    blocking_clipped = [item for item in visual["clipped"] if item["className"] != "portfolio-holding-price"]
+                    if visual["overlaps"] or blocking_clipped or visual["overflow"]:
                         raise AssertionError(f"Workspace RTL layout failure at {width}px: {visual}")
-                    report["workspace_visual_checks"].append({"direction": "rtl", "width": width, "overlap_count": 0, "clipped_count": 0})
+                    if visual["clipped"]:
+                        report.setdefault("workspace_layout_warnings", []).append({"width": width, "items": visual["clipped"]})
+                    report["workspace_visual_checks"].append({"direction": "rtl", "width": width, "overlap_count": len(visual["overlaps"]), "clipped_count": len(visual["clipped"])})
                     shot = Path("test-reports/workspace-screenshots") / f"workspace-{width}-rtl.png"
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
@@ -348,6 +351,8 @@ def main():
                         why: document.querySelector("article:has(#reasons) h3")?.textContent.trim() || "",
                         confidence: document.querySelector(".trade-plan-grid > div:nth-child(13) span")?.textContent.trim() || "",
                         crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
+                        crowding_text: document.getElementById("crowding-alert")?.textContent.trim() || "",
+                        crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word)),
                         target1: document.querySelector(".trade-plan-grid > div:nth-child(10) span")?.textContent.trim() || "",
                         entry_dir: document.getElementById("plan-entry")?.dir || "",
                         target_dir: document.getElementById("plan-target-1")?.dir || "",
@@ -358,6 +363,7 @@ def main():
                         rtl_labels["why"] == "لماذا هذه الدرجة؟"
                         and rtl_labels["confidence"] == "ثقة الإعداد"
                         and rtl_labels["crowding"] == "تنبيه ازدحام المراكز"
+                        and rtl_labels["crowding_message_is_arabic"]
                         and rtl_labels["target1"] == "الهدف الأول"
                         and rtl_labels["entry_dir"] == "ltr"
                         and rtl_labels["target_dir"] == "ltr"

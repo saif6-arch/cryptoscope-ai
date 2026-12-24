@@ -50,7 +50,7 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261224-tradeplan1";
+    const moduleVersion = "20261224-tradeplan2";
     script.async = false;
     const versionParam = file === "pages/alerts.js" ? "?v=20261224-alerts6" : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
