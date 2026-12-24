@@ -364,6 +364,10 @@ def main():
                     raise AssertionError(f"Notification permission remained pending: {permission_status}")
                 page.locator("#language-toggle").click()
                 page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
+                # Radar mode intentionally accepts only verified new-opportunity alerts.
+                # Use single-pair scope for the bullish persistence smoke test.
+                page.locator("#alert-scope").select_option("single")
+                page.wait_for_function("document.querySelector('#alert-symbol-field')?.hidden === false", timeout=3000)
                 page.locator("#alert-type").select_option("bullish")
                 page.locator("#add-alert").click()
                 page.wait_for_function("document.querySelectorAll('#alerts-list .alert-item').length === 1", timeout=3000)
