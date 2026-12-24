@@ -555,10 +555,12 @@ def test_scanner_retries_only_failed_symbols_and_classifies_provider_errors():
     assert "new Map(scannerItems.filter" in analysis
     assert "failureSummary" in analysis
 
-def test_paused_alert_state_is_verified_after_reload_in_browser_smoke():
+def test_new_active_alert_is_verified_after_reload_in_browser_smoke():
     smoke = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'page.locator("#alert-type").select_option("bullish")' in smoke
-    assert "paused_alert_reload_check" in smoke
+    assert "new_alert_reload_check" in smoke
+    assert "stored_after_reload" in smoke and "visible_count" in smoke
+    assert "=== 'Active'" in smoke
 
 
 def test_scanner_preserves_initial_failure_causes_after_retry():
