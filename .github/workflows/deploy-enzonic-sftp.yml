@@ -84,6 +84,7 @@ jobs:
           put -r app
           put -r static
           # Explicitly overwrite root-level assets after recursive folder upload.
+          rm static/style.css
           put static/style.css static/style.css
           put static/app.js static/app.js
           put static/config.js static/config.js
