@@ -337,6 +337,7 @@ let seenRadarOpportunityIds = readStored(ALERT_RADAR_SEEN_KEY, []);
 if (!Array.isArray(seenRadarOpportunityIds)) seenRadarOpportunityIds = [];
 async function checkLiquidityRadarAlert(alert) {
   const scanStarted = performance.now();
+  const baselineScan = !alert.radarBaselineReady;
   const limit = 50;
   const offset = Math.max(0, Number(alert.radarOffset) || 0);
   const query = new URLSearchParams({
@@ -370,7 +371,7 @@ async function checkLiquidityRadarAlert(alert) {
         exchange: payload.exchange, market: alert.market };
       const reason = `Verified radar opportunity · score ${Number(item.strategy_score).toFixed(1)}/100 · alignment ${Number(item.directional_alignment_percent).toFixed(1)}% · 24h quote volume ${Number(item.quote_volume_24h).toFixed(0)} USDT`;
       const recorded = addVerifiedEvent({ ...alert, symbol: item.symbol }, ticker, reason, {
-        mode: "liquid_radar", radarMinVolume: Number(alert.minVolume),
+        mode: "liquid_radar", radarMinVolume: Number(alert.minVolume), cacheUsed: false,
         opportunityScore: Number(item.strategy_score), confluence: Number(item.directional_alignment_percent),
         quoteVolume24h: Number(item.quote_volume_24h), opportunityId: id
       });
@@ -391,9 +392,11 @@ async function checkLiquidityRadarAlert(alert) {
   const latency = Math.round(performance.now() - scanStarted);
   const checkedAbove = aboveLiquidity.length;
   const totalEligible = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : checkedAbove;
-  const reason = candidates.length
-    ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ تُسجل الفرصة الجديدة فقط بعد تحققها وعدم تكرارها.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
-    : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
+  const reason = baselineScan
+    ? (currentLanguage === "ar" ? `فحص تأسيسي: تم تسجيل ${candidates.length} مرشحًا كخط أساس؛ لن تُطلق تنبيهات عن فرص سابقة.` : `Baseline scan: ${candidates.length} candidates recorded as baseline; no historical alerts are emitted.`)
+    : candidates.length
+      ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ يُسجل الجديد فقط بعد تحقق الشروط وعدم التكرار.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
+      : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
   if (status) status.textContent = currentLanguage === "ar"
     ? `ملخص الفحص الحي: ${checkedAbove.toLocaleString("en-US")} زوجًا فوق حد السيولة في هذه الدفعة · إجمالي المؤهل ${totalEligible.toLocaleString("en-US")} · زمن الاستجابة ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} / استجابة منصة مباشرة بلا كاش`
     : `Live scan summary: ${checkedAbove.toLocaleString("en-US")} pairs above liquidity floor in this batch · ${totalEligible.toLocaleString("en-US")} eligible overall · response time ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} / direct uncached venue response`;
