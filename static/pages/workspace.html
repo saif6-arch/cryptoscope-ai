@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261224-tradeplan5"></script>
+  <script defer src="/static/app.js?v=20261224-canonical-grid1"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -167,14 +167,16 @@
             <span id="trade-plan-stale-badge" class="trade-plan-stale-badge" hidden></span>
             <div class="trade-plan-livebar"><span id="trade-plan-source">Source: —</span><span class="trade-plan-separator" aria-hidden="true">·</span><span id="trade-plan-updated">Last updated: —</span><span class="trade-plan-separator" aria-hidden="true">·</span><span id="trade-plan-countdown">Next refresh: —</span><button type="button" class="chart-tool" id="trade-plan-refresh">Refresh now</button></div>
             <p class="muted section-description" id="trade-plan-reason">Levels remain hidden until the strict long/short ordering validator passes.</p>
-            <div class="trade-plan-grid">
-              <div><span>Support</span><strong id="plan-support">—</strong></div>
-              <div><span>Resistance</span><strong id="plan-resistance">—</strong></div>
-              <div><span>Entry</span><strong id="plan-entry">—</strong></div>
-              <div><span>Stop Loss</span><strong id="plan-stop">—</strong></div>
-              <div><span>TP1</span><strong id="plan-target-1">—</strong></div>
-              <div><span>TP2</span><strong id="plan-target-2">—</strong></div>
-              <div><span>Risk / Reward</span><strong id="plan-risk-reward">—</strong></div>
+            <div class="trade-plan-grid" id="trade-plan-canonical-grid" aria-label="Canonical trading plan levels">
+              <div data-plan-key="direction"><span id="plan-label-direction">الاتجاه</span><strong id="plan-direction">—</strong></div>
+              <div data-plan-key="entry-zone"><span id="plan-label-entry-zone">منطقة الدخول</span><strong id="plan-entry">—</strong></div>
+              <div data-plan-key="support"><span id="plan-label-support">الدعم</span><strong id="plan-support">—</strong></div>
+              <div data-plan-key="resistance"><span id="plan-label-resistance">المقاومة</span><strong id="plan-resistance">—</strong></div>
+              <div data-plan-key="stop-loss"><span id="plan-label-stop">وقف الخسارة</span><strong id="plan-stop">—</strong></div>
+              <div data-plan-key="tp1"><span id="plan-label-tp1">الهدف الأول</span><strong id="plan-target-1">—</strong></div>
+              <div data-plan-key="tp2"><span id="plan-label-tp2">الهدف الثاني</span><strong id="plan-target-2">—</strong></div>
+              <div data-plan-key="risk-reward"><span id="plan-label-risk-reward">العائد إلى المخاطرة</span><strong id="plan-risk-reward">—</strong></div>
+              <div data-plan-key="confidence"><span id="plan-label-confidence">ثقة الإعداد</span><strong id="plan-confidence">—</strong></div>
             </div>
             <section class="crowding-panel"><h3>تنبيه ازدحام المراكز</h3><p id="crowding-alert" class="muted">بانتظار بيانات التمويل والاتجاه.</p></section>
             <div class="trade-plan-activation"><strong id="trade-plan-conditions-title">Activation conditions</strong><ul id="trade-plan-conditions"></ul></div>
