@@ -41,15 +41,28 @@ def inspect_alerts_layout(page, width, direction):
             columns:getComputedStyle(root).gridTemplateColumns.trim().split(/\\s+/).length,
             texts,fields,overlaps,documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};
     }""")
-    expected = {
+    expected = ({
+        "alert-scope": "نطاق المراقبة",
         "alert-min-volume": "حد السيولة (حجم 24 ساعة USDT)",
         "alert-min-score": "الحد الأدنى للتقييم الفني / الدرجة",
+        "alert-min-alignment": "الحد الأدنى للتوافق الاتجاهي / الدرجة",
+        "alert-interval": "الإطار الزمني",
         "alert-market": "نوع السوق",
         "alert-exchange": "المنصة"
-    }
+    } if direction == "rtl" else {
+        "alert-scope": "MONITORING SCOPE",
+        "alert-min-volume": "24H USDT LIQUIDITY FLOOR",
+        "alert-min-score": "MINIMUM TECHNICAL SCORE",
+        "alert-min-alignment": "MINIMUM DIRECTIONAL ALIGNMENT",
+        "alert-interval": "TIMEFRAME",
+        "alert-market": "MARKET TYPE",
+        "alert-exchange": "EXCHANGE"
+    })
     if result["display"] != "grid" or result["overlaps"] or result["documentWidth"] > result["viewportWidth"] + 1:
         raise AssertionError(f"Smart Alerts grid overlaps or overflows at {width}px/{direction}: {result}")
-    if result["texts"].count("نوع السوق") != 1 or result["texts"].count("المنصة") != 1:
+    market_label = "نوع السوق" if direction == "rtl" else "MARKET TYPE"
+    exchange_label = "المنصة" if direction == "rtl" else "EXCHANGE"
+    if result["texts"].count(market_label) != 1 or result["texts"].count(exchange_label) != 1:
         raise AssertionError(f"Smart Alerts has duplicate/missing market labels at {width}px/{direction}: {result['texts']}")
     for field in result["fields"]:
         if field.get("missing"):
