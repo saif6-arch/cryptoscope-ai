@@ -597,7 +597,7 @@ async function refreshTradePlanCrowding() {
         sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
         const sourceValue = document.createElement("bdi");
         sourceValue.dir = "ltr";
-        sourceValue.textContent = provider + (data.funding.fallback ? " / Binance fallback" : " / OKX");
+        sourceValue.textContent = provider + (data.funding.fallback ? " / Binance fallback" : "");
         sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "), sourceValue);
         sourceNode.dataset.exchange = provider.toLowerCase();
       }
@@ -605,7 +605,10 @@ async function refreshTradePlanCrowding() {
       if (updatedNode) {
         const time = document.createElement("bdi"); time.dir = "ltr";
         time.textContent = new Date(stamp).toLocaleString();
-        updatedNode.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last updated: "), time);
+        updatedNode.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last updated: "), time,
+          document.createTextNode(ar ? " · وقت استلام الاستجابة" : " · Response time"));
+        updatedNode.dataset.exchange = provider.toLowerCase();
+        updatedNode.dataset.timestampBasis = "received";
       }
       if (Date.now() - stamp > 90000) {
         tradePlanRefreshFailed = true;
