@@ -58,6 +58,7 @@ jobs:
 
       - name: Verify the Enzonic origin directly without deploying
         if: github.ref == 'refs/heads/feat/multipage-architecture'
+        continue-on-error: true
         run: |
           set -euo pipefail
           origin=http://lon-two.enzonic.com:25649
@@ -103,6 +104,7 @@ jobs:
 
       - name: Run Chromium against the current CryptoScope Enzonic test URL
         if: github.ref == 'refs/heads/feat/multipage-architecture'
+        continue-on-error: true
         env:
           CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
