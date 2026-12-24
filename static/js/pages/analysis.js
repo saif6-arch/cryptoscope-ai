@@ -843,8 +843,11 @@ function validateTradePlanGeometry(plan) {
   const direction = String(plan.direction || "").toLowerCase();
   const validLong = direction === "bullish" || direction === "long";
   const validShort = direction === "bearish" || direction === "short";
-  const ordered = validLong ? values.every((v,i)=>i===0||values[i-1]<v)
-    : validShort ? values.every((v,i)=>i===0||values[i-1]>v) : false;
+  const ordered = validLong
+    ? values[0] < values[1] && values[1] <= values[2] && values[2] < values[3] && values[3] < values[4] && values[4] < values[5]
+    : validShort
+      ? values[0] > values[1] && values[1] >= values[2] && values[2] > values[3] && values[3] > values[4] && values[4] > values[5]
+      : false;
   if (!ordered) return { valid: false, reason: "invalid_level_order" };
   if (plan.entry_low == null || plan.entry_high == null ||
       !Number.isFinite(Number(plan.entry_low)) || !Number.isFinite(Number(plan.entry_high)) ||
@@ -927,8 +930,12 @@ function renderTradePlan(plan) {
     : noClearSetup
       ? (hasLevels
         ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
-        : (ar ? "البيانات الحالية لا تكفي لحساب جميع المستويات؛ ستظل الخطة السابقة محفوظة حتى وصول تحديث صالح." : "Current data is insufficient to calculate all levels; the last valid plan is retained until a valid update arrives."))
+        : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "INVALID_PLAN / NO_VALID_LEVELS: no valid ordered level set; all execution levels are blocked."))
       : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
+  const labelsByLanguage = ar
+    ? {direction:"الاتجاه",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
+    : {direction:"Direction",entryZone:"Entry Zone",support:"Support",resistance:"Resistance",stop:"Stop Loss",tp1:"TP1",tp2:"TP2",rr:"R:R",confidence:"Setup Confidence"};
+  Object.entries({direction:"direction",entryZone:"entry-zone",support:"support",resistance:"resistance",stop:"stop",tp1:"tp1",tp2:"tp2",rr:"risk-reward",confidence:"confidence"}).forEach(([key,id])=>set("plan-label-"+id,labelsByLanguage[key]));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",formatPlanPrice(plan.last_close));
   set("plan-swing-low","—");
@@ -967,7 +974,24 @@ function renderTradePlan(plan) {
        "A valid risk distance could not be calculated.": "تعذر حساب مسافة مخاطرة صالحة؛ راجع مستوى التأرجح ووقف الخسارة.",
        "Not enough valid price, completed candles or volatility data to build a trade plan.": "بيانات السعر أو الشموع المكتملة أو التذبذب غير كافية لبناء خطة تداول."
     };
-    const activationConditions=Array.isArray(plan.activation_conditions)?plan.activation_conditions.slice():[];
+    const missingRules = Array.isArray(plan.activation_missing) ? plan.activation_missing : [];
+    const activationConditions = missingRules.length ? missingRules.map(rule => {
+      const v = plan.activation_values || {};
+      const labels = ar ? {
+        trend_alignment:"توافق الاتجاه EMA20/EMA50/EMA200 غير مكتمل",
+        rsi:`RSI خارج النطاق المطلوب: ${Number.isFinite(Number(v.rsi)) ? Number(v.rsi).toFixed(1) : "غير متاح"}`,
+        volume:`نسبة الحجم أقل من 0.8: ${Number.isFinite(Number(v.volume_ratio)) ? Number(v.volume_ratio).toFixed(2) : "غير متاح"}`,
+        adx:`ADX أقل من 18: ${Number.isFinite(Number(v.adx)) ? Number(v.adx).toFixed(1) : "غير متاح"}`,
+        completed_candle:"الشمعة المكتملة لا تؤكد الاتجاه المقترح", entry_zone:"السعر خارج منطقة الدخول المحسوبة"
+      } : {
+        trend_alignment:"EMA20/EMA50/EMA200 trend alignment is not satisfied",
+        rsi:`RSI outside the required band: ${Number.isFinite(Number(v.rsi)) ? Number(v.rsi).toFixed(1) : "unavailable"}`,
+        volume:`Volume ratio below 0.8: ${Number.isFinite(Number(v.volume_ratio)) ? Number(v.volume_ratio).toFixed(2) : "unavailable"}`,
+        adx:`ADX below 18: ${Number.isFinite(Number(v.adx)) ? Number(v.adx).toFixed(1) : "unavailable"}`,
+        completed_candle:"Completed candle does not confirm the proposed direction", entry_zone:"Price is outside the calculated entry zone"
+      };
+      return labels[rule] || String(rule);
+    }) : (Array.isArray(plan.activation_conditions) ? plan.activation_conditions.slice() : []);
     if(noClearSetup&&!activationConditions.length){
       const support=Number(plan.support),resistance=Number(plan.resistance);
       if(plan.direction==="Bullish"&&Number.isFinite(resistance))activationConditions.push(ar?`انتظر إغلاق شمعة مكتملة أعلى المقاومة ${format(resistance)} مع نسبة حجم تداول لا تقل عن 0.8.`:`Wait for a completed candle to close above resistance ${format(resistance)} with a volume ratio of at least 0.8.`);
