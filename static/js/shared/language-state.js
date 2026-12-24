@@ -136,7 +136,7 @@ const uiTranslations = {
     "#portfolio > p": "قوائم المراقبة وتتبع المحفظة الافتراضية وتحليل مخاطرها.",
     "#portfolio .module-status": "وحدة قيد التخطيط",
     "#enable-alert-notifications": "تفعيل إشعارات المتصفح",
-    "#alerts-monitoring-note": "يتم فحص التنبيهات كل دقيقة أثناء فتح هذه الصفحة. إشعارات الدفع في الخلفية غير مفعّلة.",
+    "#alerts-monitoring-note": "يُفحص التنبيه كل دقيقة ما دامت الصفحة مفتوحة وظاهرة. لا تتوفر مراقبة أو إشعارات في الخلفية.",
     ".section-block[aria-label=\"Market overview\"] .section-caption": "الأصل المحدد · تحليل مباشر",
     "#dashboard-chart .section-title .eyebrow": "هيكل السعر",
     "#dashboard-chart .section-title h2": "الرسم البياني للسوق",
@@ -453,7 +453,7 @@ function applyAlertLanguage(lang) {
   set("clear-alert-events",ar?"مسح السجل":"Clear history"); set("alerts-events-heading",ar?"التنبيهات التي تحققت":"Triggered alerts");
   text(".section-block .eyebrow",ar?"سجل التنبيهات الموثقة":"VERIFIED TRIGGER LOG");
   set("alerts-monitoring-note",ar
-    ?"يعمل فحص المتصفح كل 60 ثانية أثناء فتح الصفحة وظهورها فقط؛ ولا يمثل خدمة إشعارات خلفية على الخادم. يُمنع التنبيه إذا غابت بيانات السعر المباشرة أو كانت غير صالحة أو أقدم من 90 ثانية."
+    ?"يعمل الفحص كل 60 ثانية ما دامت الصفحة مفتوحة وظاهرة؛ ولا تتوفر مراقبة أو إشعارات في الخلفية. لا يصدر تنبيه عند غياب بيانات السعر المباشرة أو عدم صلاحيتها أو تجاوز عمرها 90 ثانية."
     :"Browser checks run every 60 seconds only while this page is open and visible. This is not a server-side background push service. Alerts are suppressed if the live ticker is missing, invalid or older than 90 seconds.");
   const live=byId("alerts-live-status");
   if(live&&/Waiting for verified live data|في انتظار بيانات السوق/.test(live.textContent)) live.textContent=ar?"في انتظار بيانات السوق المباشرة الموثقة.":"Waiting for verified live market data.";
