@@ -1506,6 +1506,7 @@ async function refreshScanner() {
     let sourceItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.results) ? data.results : []);
     let validItems = sourceItems.filter(item => item && typeof item === "object" && item.status !== "failed");
     let failedRows = Array.isArray(data.failures) ? data.failures.slice() : sourceItems.filter(item => item?.status === "failed");
+    const initialFailureRows = failedRows.slice();
     const retainedRows = new Map(scannerItems.filter(item => item && item.status !== "failed").map(item => [item.symbol, item]));
     validItems.forEach(item => retainedRows.set(item.symbol, item));
     // Retry only failed symbols; never clear the successful rows while retrying.
@@ -1539,7 +1540,7 @@ async function refreshScanner() {
     syncScannerLanguage(); renderScannerResults();
     const failed = failedRows.length || (retrySymbols.length ? Math.max(0, Number(data.failed || 0) - retrySucceeded) : Number(data.failed || 0));
     const completed = scannerItems.length;
-    const failureKinds = failedRows.reduce((counts, item) => {
+    const failureKinds = initialFailureRows.reduce((counts, item) => {
       const errorText = String(item.error || item.retry_error || "");
       const kind = item.failure_kind || (/429|rate.?limit|too many/i.test(errorText) ? "rate_limit"
         : /timeout|timed out|deadline/i.test(errorText) ? "timeout"
@@ -1548,14 +1549,18 @@ async function refreshScanner() {
       return counts;
     }, {});
     const failureSummary = Object.entries(failureKinds).map(([kind, count]) => kind.replaceAll("_", " ") + ": " + count).join(", ");
-    const failureExamples = failedRows.slice(0, 2).map(item => String(item.symbol || "?") + ": " + String(item.error || item.retry_error || "provider did not return details")).join(" · ");
+    const failureExamples = initialFailureRows.slice(0, 2).map(item => String(item.symbol || "?") + ": " + String(item.error || item.retry_error || "provider did not return details")).join(" · ");
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
     const failureNote = failed > 0
       ? (currentLanguage === "ar"
-        ? " · تعذر تحليل " + failed + " بعد إعادة المحاولة (" + (failureSummary || "سبب غير محدد") + ") · " + failureExamples
-        : " · " + failed + " still failed after retry (" + (failureSummary || "provider error") + ") · " + failureExamples)
-      : (retrySucceeded > 0 ? (currentLanguage === "ar" ? " · نجحت إعادة محاولة " + retrySucceeded + " زوجًا" : " · retried " + retrySucceeded + " failed pairs successfully") : "");
+        ? " · بقي " + failed + " بعد إعادة المحاولة؛ أسباب الإخفاق الأولي: " + (failureSummary || "سبب غير محدد") + " · " + failureExamples
+        : " · " + failed + " remain after retry; initial causes: " + (failureSummary || "provider error") + " · " + failureExamples)
+      : (retrySucceeded > 0
+        ? (currentLanguage === "ar"
+          ? " · نجحت إعادة محاولة " + retrySucceeded + "/" + retrySymbols.length + "؛ أسباب الإخفاق الأولي: " + (failureSummary || "غير محدد") + " · " + failureExamples
+          : " · retry recovered " + retrySucceeded + "/" + retrySymbols.length + "; initial causes: " + (failureSummary || "provider error") + " · " + failureExamples)
+        : "");
     const emptyReason = data.empty_reason === "no_pairs_above_min_volume"
       ? (currentLanguage === "ar" ? "الأزواج النشطة موجودة، لكن لا زوج تجاوز حد حجم التداول." : "Active pairs were found, but none met the minimum quote-volume threshold.")
       : data.empty_reason === "no_eligible_usdt_pairs"

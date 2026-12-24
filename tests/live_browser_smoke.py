@@ -207,6 +207,9 @@ def main():
                     page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
+            if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true":
+                page.locator("#sidebar-backdrop").click(force=True)
+                page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
             if slug == "portfolio":
                 page.wait_for_function("document.querySelectorAll('#portfolio-pair-select option').length > 2", timeout=30000)
                 pair_count = page.locator("#portfolio-pair-select option").count()

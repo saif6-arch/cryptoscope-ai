@@ -1138,7 +1138,7 @@ async def opportunity_radar(
                     "method": intelligence["method"],
                 }
             except Exception as exc:
-                return {"symbol": symbol, "status": "failed", "error": str(exc)[:240], "source_exchange": provider}
+                return {"symbol": symbol, "status": "failed", "error": (type(exc).__name__ + ": " + str(exc))[:240], "source_exchange": provider}
 
     async def analyze_symbol(symbol: str):
         result = await analyze_symbol_for_provider(symbol, exchange)
@@ -1151,7 +1151,7 @@ async def opportunity_radar(
 
     settled = await asyncio.gather(*(analyze_symbol(symbol) for symbol in symbols), return_exceptions=True)
     results = [
-        ({"symbol": symbols[index], "status": "failed", "error": str(result)[:240]}
+        ({"symbol": symbols[index], "status": "failed", "error": (type(result).__name__ + ": " + str(result))[:240]}
          if isinstance(result, BaseException) else result)
         for index, result in enumerate(settled)
     ]
@@ -1168,7 +1168,7 @@ async def opportunity_radar(
     )
     def classify_scan_failure(error: str) -> str:
         message = str(error or "").lower()
-        if "429" in message or "rate limit" in message or "too many requests" in message:
+        if "429" in message or "rate limit" in message or "ratelimit" in message or "too many requests" in message:
             return "rate_limit"
         if "timeout" in message or "timed out" in message or "deadline" in message:
             return "timeout"

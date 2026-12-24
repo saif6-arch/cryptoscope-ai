@@ -260,10 +260,10 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
         assert f"/static/style.css?v={expected_style_version}" in source
-        assert "/static/app.js?v=20261224-swr6" in source
+        assert "/static/app.js?v=20261224-swr7" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr6"' in loader
+    assert 'const moduleVersion = "20261224-swr7"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -389,7 +389,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr6" in dashboard
+    assert "/static/app.js?v=20261224-swr7" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -557,3 +557,12 @@ def test_paused_alert_state_is_verified_after_reload_in_browser_smoke():
     smoke = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'page.locator("#alert-type").select_option("bullish")' in smoke
     assert "paused_alert_reload_check" in smoke
+
+
+def test_scanner_preserves_initial_failure_causes_after_retry():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "const initialFailureRows = failedRows.slice()" in analysis
+    assert "initial causes:" in analysis
+    assert "type(exc).__name__ + ": " + str(exc)" in backend
+    assert '"ratelimit" in message' in backend
