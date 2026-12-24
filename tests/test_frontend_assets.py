@@ -666,3 +666,15 @@ def test_trade_plan_context_change_clears_old_levels_and_source_metadata():
     assert 'sourceNode.dataset.exchange = ""' in analysis
     assert 'updatedNode.dataset.exchange = ""' in analysis
     assert 'syncTradePlanTools(latestTradePlan)' in analysis
+
+
+def test_asset_build_preserves_explicit_cache_busters():
+    build = (ROOT / "scripts" / "build_assets.sh").read_text(encoding="utf-8")
+    assert "20261223-performance1" not in build
+    assert "for asset in (\"style.css\", \"app.js\", \"config.js\")" not in build
+
+
+def test_deploy_verifies_analysis_engine_market_data_and_analysis_page_assets():
+    workflow = (ROOT / ".github" / "workflows" / "deploy-enzonic-sftp.yml").read_text(encoding="utf-8")
+    for path in ("app/analysis_engine.py", "app/market_data.py", "static/pages/analysis.html", "static/js/pages/analysis.js"):
+        assert path in workflow

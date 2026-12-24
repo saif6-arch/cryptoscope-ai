@@ -35,6 +35,8 @@ jobs:
           cp static/app.js /tmp/enzonic-source/static/app.js
           cp static/pages/strategy-lab.html /tmp/enzonic-source/static/pages/strategy-lab.html
           cp static/pages/alerts.html /tmp/enzonic-source/static/pages/alerts.html
+          cp static/pages/analysis.html /tmp/enzonic-source/static/pages/analysis.html
+          cp static/js/pages/analysis.js /tmp/enzonic-source/static/js/pages/analysis.js
           cp static/js/pages/strategy-backtest.js /tmp/enzonic-source/static/js/pages/strategy-backtest.js
           cp static/js/pages/alerts.js /tmp/enzonic-source/static/js/pages/alerts.js
           cp static/js/shared/language-state.js /tmp/enzonic-source/static/js/shared/language-state.js
@@ -98,6 +100,10 @@ jobs:
           rm static/js/pages/alerts.js
           put static/js/pages/alerts.js static/js/pages/alerts.js
           put static/pages/strategy-lab.html static/pages/strategy-lab.html
+          rm static/pages/analysis.html
+          put static/pages/analysis.html static/pages/analysis.html
+          rm static/js/pages/analysis.js
+          put static/js/pages/analysis.js static/js/pages/analysis.js
           put static/js/pages/strategy-backtest.js static/js/pages/strategy-backtest.js
           put requirements.txt
           bye
@@ -126,7 +132,11 @@ jobs:
           get static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
           get static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
           get static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
+          get static/pages/analysis.html /tmp/enzonic-verify/analysis.html
+          get static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js
           get static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
+          get app/analysis_engine.py /tmp/enzonic-verify/analysis_engine.py
+          get app/market_data.py /tmp/enzonic-verify/market_data.py
           get app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
           bye
           SFTP_COMMANDS
@@ -145,7 +155,11 @@ jobs:
           cmp -s static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js || cmp -s /tmp/enzonic-source/static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
           cmp -s static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js || cmp -s /tmp/enzonic-source/static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
           cmp -s static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html || cmp -s /tmp/enzonic-source/static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
+          cmp -s static/pages/analysis.html /tmp/enzonic-verify/analysis.html || cmp -s /tmp/enzonic-source/static/pages/analysis.html /tmp/enzonic-verify/analysis.html
+          cmp -s static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js || cmp -s /tmp/enzonic-source/static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js
           cmp -s static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js || cmp -s /tmp/enzonic-source/static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
+          cmp -s app/analysis_engine.py /tmp/enzonic-verify/analysis_engine.py
+          cmp -s app/market_data.py /tmp/enzonic-verify/market_data.py
           cmp -s app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
           test "$(cat /tmp/enzonic-verify/build_commit.txt)" = "$GITHUB_SHA"
           echo "Verified: Strategy Lab page, engine, minified CSS/JS, and runtime build marker match this GitHub commit."
