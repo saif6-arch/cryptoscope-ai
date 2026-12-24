@@ -50,7 +50,7 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261224-swr3";
+    const moduleVersion = "20261224-swr4";
     script.async = false;
     script.src = `${new URL(file, moduleBase).href}?v=${moduleVersion}`;
     script.onload = resolve;
@@ -100,6 +100,7 @@
         }
         if (path === "/opportunities") return ["/api/opportunities/live", "/api/opportunities/history?limit=100"];
         if (path === "/workspace") return [
+          `/api/analyze?${analysis}`, `/api/evidence-intelligence?${evidence}`,
           `/api/market-intelligence?${new URLSearchParams({ market, exchange })}`,
           `/api/derivatives?${pair}`, `/api/order-book?${book}`,
           `/api/opportunity-radar?${scanner}`, `/api/market-universe?${universe}`
@@ -139,6 +140,14 @@
         });
         return Promise.allSettled(jobs);
       };
+      // Warm workspace evidence immediately on direct entry as well as on navigation hover.
+      if (page === "workspace" && typeof window.fetchJson === "function") {
+        routeDataUrls("/workspace").forEach(url => {
+          if (prefetchedData.has(url)) return;
+          prefetchedData.add(url);
+          schedulePrefetch(url);
+        });
+      }
       document.querySelectorAll("#primary-sidebar .nav-link[href^='/'], .sidebar .nav-link[href^='/']").forEach(link => {
         ["pointerenter", "focus", "touchstart"].forEach(type => link.addEventListener(type, () => prefetchRoute(link), { passive: true }));
       });

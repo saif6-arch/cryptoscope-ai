@@ -940,8 +940,10 @@ async def opportunity_radar(
     source_fallback = None
     validate_request("BTCUSDT", interval, market, exchange)
     universe_ticker_failures = 0
+    discovered_universe_size = 0
     try:
         universe = await market_instruments(market, exchange)
+        discovered_universe_size = len(universe)
         usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
         universe_ticker_failures = len(universe) - len(usable_universe)
         if not usable_universe:
@@ -952,6 +954,7 @@ async def opportunity_radar(
             raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
         try:
             universe = await market_instruments(market, "binance")
+            discovered_universe_size = len(universe)
             usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
             universe_ticker_failures = len(universe) - len(usable_universe)
             if not usable_universe:
@@ -976,7 +979,24 @@ async def opportunity_radar(
     eligible.sort(key=lambda item: float(item.get("volume") or 0), reverse=True)
     symbols = [item["symbol"] for item in eligible[:limit]]
     if not symbols:
-        raise HTTPException(status_code=502, detail="No markets meet the requested liquidity threshold")
+        eligible_usdt = [
+            item for item in universe
+            if str(item.get("symbol", "")).endswith("USDT")
+            and str(item.get("baseAsset") or str(item.get("symbol", ""))[:-4]).upper() not in stablecoin_bases
+        ]
+        empty_reason = "no_pairs_above_min_volume" if eligible_usdt else "no_eligible_usdt_pairs"
+        return {
+            "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+            "market": market, "interval": interval, "as_of": __import__("time").time(),
+            "universe_source": "live_active_usdt_quote_volume",
+            "discovered_universe_size": discovered_universe_size,
+            "usable_universe_size": len(universe),
+            "eligible_universe_size": len(eligible),
+            "min_volume": min_volume, "empty_reason": empty_reason,
+            "requested": 0, "successful": 0, "failed": 0,
+            "universe_ticker_failures": universe_ticker_failures,
+            "items": [], "failures": [],
+        }
 
     market_by_symbol = {item["symbol"]: item for item in eligible}
     semaphore = asyncio.Semaphore(5)
@@ -1129,6 +1149,9 @@ async def opportunity_radar(
         "ranking_warning": "Alignment is evidence agreement, not probability of profit or a guaranteed opportunity.",
         "requested": len(symbols), "successful": len(successful),
         "failed": len(results) - len(successful),
+        "discovered_universe_size": discovered_universe_size,
+        "usable_universe_size": len(universe),
+        "eligible_universe_size": len(eligible), "min_volume": min_volume,
         "universe_ticker_failures": universe_ticker_failures,
         "items": successful,
         "failures": [item for item in results if item.get("status") == "failed"],
@@ -1255,7 +1278,7 @@ async def live_opportunities():
             "SELECT * FROM opportunity_signals WHERE status = 'open' ORDER BY created_at DESC"
         ).fetchall()
     return {
-        "items": [dict(row) for row in rows],
+        "items": [{**dict(row), "source_exchange": str(row["exchange"]).lower()} for row in rows],
         "count": len(rows),
         "as_of": __import__("time").time(),
         "note": "Open signals are marked using completed candles; data gaps never count as a win or loss.",
@@ -1270,7 +1293,7 @@ async def opportunity_history(limit: int = Query(default=100, ge=1, le=500)):
         rows = connection.execute(
             "SELECT * FROM opportunity_signals ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
-    return {"items": [dict(row) for row in rows], "count": len(rows)}
+    return {"items": [{**dict(row), "source_exchange": str(row["exchange"]).lower()} for row in rows], "count": len(rows)}
 
 
 async def scan_one(symbol: str, interval: str, market: str, exchange: str = "binance"):

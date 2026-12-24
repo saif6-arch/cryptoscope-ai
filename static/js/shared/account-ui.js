@@ -146,26 +146,31 @@
     if (!currentUser) return;
     for (const [namespace, storageKey] of Object.entries(ACCOUNT_DATA_KEYS)) {
       const remote = await request("/api/account/data/" + namespace);
-      if (remote.payload === null) {
-        let local = null;
-        try {
-          const raw = localStorage.getItem(storageKey);
-          if (raw !== null) local = JSON.parse(raw);
-        } catch (_) {}
-        if (local !== null) await saveAccountData(namespace, local);
-        continue;
-      }
-      const serialized = JSON.stringify(remote.payload);
       let localPayload = null;
       try {
         const localRaw = localStorage.getItem(storageKey);
         if (localRaw !== null) localPayload = JSON.parse(localRaw);
       } catch (_) {}
-      lastSavedAccountData.set(namespace, serialized);
-      localStorage.setItem(storageKey, serialized);
+      const localPortfolio = namespace === "portfolio"
+        ? (Array.isArray(localPayload) ? localPayload : Array.isArray(localPayload?.holdings) ? localPayload.holdings : [])
+        : null;
+      if (remote.payload === null) {
+        if (localPayload !== null) await saveAccountData(namespace, namespace === "portfolio" ? localPortfolio : localPayload);
+        continue;
+      }
+      // A fresh/empty cloud account must not replace a populated browser portfolio.
+      const resolvedPayload = namespace === "portfolio" && Array.isArray(remote.payload) &&
+        remote.payload.length === 0 && localPortfolio?.length ? localPortfolio : remote.payload;
+      const serialized = JSON.stringify(resolvedPayload);
+      if (resolvedPayload === remote.payload) lastSavedAccountData.set(namespace, serialized);
+      else lastSavedAccountData.delete(namespace);
+      localStorage.setItem(storageKey, namespace === "portfolio"
+        ? JSON.stringify({version: 1, holdings: resolvedPayload})
+        : serialized);
       window.dispatchEvent(new CustomEvent("cryptoscope:account-data-loaded", {
-        detail: {namespace, payload: remote.payload, localPayload}
+        detail: {namespace, payload: resolvedPayload, localPayload}
       }));
+      if (resolvedPayload !== remote.payload) await saveAccountData(namespace, resolvedPayload);
     }
   }
   window.CryptoScopeAccountData = {save: saveAccountData};

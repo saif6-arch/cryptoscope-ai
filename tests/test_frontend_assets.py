@@ -260,7 +260,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
         assert f"/static/style.css?v={expected_style_version}" in source
-        assert "/static/app.js?v=20261224-swr3" in source
+        assert "/static/app.js?v=20261224-swr4" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
     assert 'const moduleVersion = "20261224-swr3"' in loader
@@ -468,3 +468,34 @@ def test_workspace_swr_cache_parallel_loading_and_source_badges_are_wired():
     assert "pruneApiCacheStorage" in core
     assert ".professional-workspace-shell .derivatives-metrics .metric-card h3{font-size:clamp(11px,.88vw,12px)" in css
     assert 'value.dir = "ltr"' in core and '"whitespace-nowrap"' in core
+
+
+
+def test_scanner_reports_real_endpoint_failures_and_restores_last_valid_rows():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    assert "SCANNER_SNAPSHOT_STORAGE_KEY" in analysis
+    assert "persistScannerSnapshot(snapshotIdentity, validItems)" in analysis
+    assert "restoreScannerSnapshot(snapshotIdentity)" in analysis
+    assert "error?.message" in analysis
+    assert "HTTP ${response.status}" in core
+    assert "endpoint" in core
+
+
+def test_empty_cloud_portfolio_cannot_replace_local_holdings_and_source_exchange_is_explicit():
+    account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
+    portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    opportunities = (ROOT / "static" / "js" / "pages" / "opportunities.js").read_text(encoding="utf-8")
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "remote.payload.length === 0 && localPortfolio?.length" in account
+    assert "recoveredLocal" in portfolio and "if (!next.length && portfolioHoldings.length) return" in portfolio
+    assert "source_exchange" in main
+    assert "item.source_exchange || item.exchange" in opportunities
+
+
+def test_workspace_prefetches_technical_and_context_feeds_on_direct_entry():
+    loader = APP.read_text(encoding="utf-8")
+    assert "`/api/analyze?${analysis}`" in loader
+    assert "`/api/evidence-intelligence?${evidence}`" in loader
+    assert 'routeDataUrls("/workspace")' in loader
+    assert "schedulePrefetch(url)" in loader

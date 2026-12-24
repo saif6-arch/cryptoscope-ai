@@ -218,9 +218,15 @@ async function fetchJson(url, options = {}) {
       if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
       continue;
     }
-    if (payload?.detail && response.status < 500) throw new Error(payload.detail);
-    if (retryableStatuses.has(response.status) || !payload) throw new Error(message("Market data service is temporarily unavailable. Please try again."));
-    throw new Error(message("The server could not complete this request. Please try again."));
+    const endpoint = (() => { try { return new URL(url, location.href).pathname; } catch { return String(url); } })();
+    if (payload?.detail) {
+      const detail = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail);
+      throw new Error(`${detail} (HTTP ${response.status} · ${endpoint})`);
+    }
+    if (retryableStatuses.has(response.status) || !payload) {
+      throw new Error(`${message("Market data service is temporarily unavailable. Please try again.")} (HTTP ${response.status} · ${endpoint})`);
+    }
+    throw new Error(`${message("The server could not complete this request. Please try again.")} (HTTP ${response.status} · ${endpoint})`);
   }
   throw new Error(message("Market data service is temporarily unavailable. Please try again."));
 }

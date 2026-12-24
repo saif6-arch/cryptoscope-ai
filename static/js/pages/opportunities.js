@@ -34,7 +34,7 @@ async function refreshLiveOpportunities() {
     } else {
       liveItems.forEach(item => {
         const row = document.createElement("tr");
-        [item.symbol, String(item.exchange || "—").toUpperCase(), format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
+        [item.symbol, String(item.source_exchange || item.exchange || "—").toUpperCase(), format(item.entry_price), format(item.stop_price), format(item.target_price), format(item.last_price),
           ar ? "مفتوحة" : "OPEN"].forEach((value, index) => {
           const cell = document.createElement("td"); cell.textContent = value;
           if (index === 6) cell.classList.add("neutral");
@@ -59,7 +59,7 @@ async function refreshLiveOpportunities() {
         const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
           : (ar ? "مفتوحة" : "OPEN");
-        [item.symbol, String(item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach((value, index) => {
+        [item.symbol, String(item.source_exchange || item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach((value, index) => {
           const cell = document.createElement("td");
           if (index === 2 || index === 3 || index === 4) {
             const isolated = document.createElement("bdi");

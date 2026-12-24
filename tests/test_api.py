@@ -825,3 +825,26 @@ def test_spot_evidence_intelligence_includes_perpetual_funding(monkeypatch):
     funding=next(item for item in payload["unified"]["evidence"] if item["module"]=="funding")
     assert funding["status"]=="context_only"
     assert funding["funding_rate"]==0.0003
+
+
+
+def test_opportunity_radar_returns_filter_diagnostics_for_discovered_but_illiquid_pairs(monkeypatch):
+    async def fake_universe(market, exchange):
+        return [
+            {"symbol": f"COIN{index:03d}USDT", "baseAsset": f"COIN{index:03d}", "volume": 25_000.0, "tickerAvailable": True}
+            for index in range(541)
+        ]
+
+    monkeypatch.setattr(main, "market_instruments", fake_universe)
+    response = client.get(
+        "/api/opportunity-radar",
+        params={"exchange": "binance", "market": "spot", "interval": "1h", "min_volume": 1_000_000},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["discovered_universe_size"] == 541
+    assert data["usable_universe_size"] == 541
+    assert data["eligible_universe_size"] == 0
+    assert data["min_volume"] == 1_000_000
+    assert data["empty_reason"] == "no_pairs_above_min_volume"
+    assert data["items"] == [] and data["failures"] == []

@@ -37,6 +37,7 @@ window.addEventListener("storage", event => {
   if (event.key !== PORTFOLIO_STORAGE_KEY || event.newValue == null) return;
   try {
     const next = normalizePortfolioHoldings(JSON.parse(event.newValue));
+    if (!next.length && portfolioHoldings.length) return;
     portfolioHoldings = next;
     try { window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY, event.newValue); } catch {}
     renderPortfolio();
@@ -45,14 +46,20 @@ window.addEventListener("storage", event => {
 });
 window.addEventListener("cryptoscope:account-data-loaded", (event) => {
   if (event.detail?.namespace !== "portfolio" || !Array.isArray(event.detail.payload)) return;
-  const cloudHoldings = event.detail.payload.filter(item =>
-    item && /^[A-Z0-9]{1,16}USDT$/.test(item.symbol) &&
-    Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0 &&
-    Number.isFinite(Number(item.entryPrice)) && Number(item.entryPrice) > 0
-  ).slice(0, 20);
-  // An empty account snapshot must not erase a locally added virtual holding.
-  if (!cloudHoldings.length && portfolioHoldings.length) return;
+  const cloudHoldings = normalizePortfolioHoldings(event.detail.payload);
+  const recoveredLocal = normalizePortfolioHoldings(event.detail.localPayload);
+  // Empty cloud snapshots and reinitialization events are never authoritative over local holdings.
+  if (!cloudHoldings.length && (recoveredLocal.length || portfolioHoldings.length)) {
+    const preserved = new Map(recoveredLocal.map(item => [item.symbol, item]));
+    portfolioHoldings.forEach(item => preserved.set(item.symbol, item));
+    portfolioHoldings = [...preserved.values()].slice(0, 20);
+    savePortfolio();
+    renderPortfolio();
+    refreshPortfolioPrices();
+    return;
+  }
   const merged = new Map(cloudHoldings.map(item => [item.symbol, item]));
+  recoveredLocal.forEach(item => merged.set(item.symbol, item));
   portfolioHoldings.forEach(item => merged.set(item.symbol, item));
   portfolioHoldings = [...merged.values()].slice(0, 20);
   savePortfolio();

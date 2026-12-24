@@ -1259,8 +1259,34 @@ async function analyzeMarket() {
 }
 
 
+const SCANNER_SNAPSHOT_STORAGE_KEY = "cryptoscope-scanner-last-valid-v1";
 let scannerItems = [];
 let scannerHasValidSnapshot = false;
+let scannerSnapshotKey = null;
+function scannerSnapshotIdentity(exchange, market, interval) {
+  return [exchange, market, interval].join(":");
+}
+function restoreScannerSnapshot(identity) {
+  if (scannerSnapshotKey === identity) return;
+  scannerSnapshotKey = identity;
+  scannerItems = [];
+  scannerHasValidSnapshot = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SCANNER_SNAPSHOT_STORAGE_KEY) || "null");
+    if (saved?.identity === identity && Array.isArray(saved.items) && saved.items.length) {
+      scannerItems = saved.items.filter(item => item && typeof item === "object" && item.status !== "failed");
+      scannerHasValidSnapshot = scannerItems.length > 0;
+    }
+  } catch {}
+}
+function persistScannerSnapshot(identity, items) {
+  if (!Array.isArray(items) || !items.length) return;
+  try {
+    localStorage.setItem(SCANNER_SNAPSHOT_STORAGE_KEY, JSON.stringify({
+      identity, savedAt: Date.now(), items: items.filter(item => item && typeof item === "object" && item.status !== "failed")
+    }));
+  } catch {}
+}
 let scannerRequestSequence = 0;
 let scannerRequestController = null;
 let scannerFilter = "all";
@@ -1436,6 +1462,8 @@ async function refreshScanner() {
   const exchange = byId("scanner-exchange")?.value || "okx";
   const interval = byId("scanner-interval")?.value || "4h";
   const limit = byId("scanner-limit")?.value || "10";
+  const snapshotIdentity = scannerSnapshotIdentity(exchange, market, interval);
+  restoreScannerSnapshot(snapshotIdentity);
   setLoading(button, true, "Refreshing…");
   status.classList.remove("is-error");
   status.dataset.refreshing = "true";
@@ -1452,6 +1480,7 @@ async function refreshScanner() {
     if (validItems.length) {
       scannerItems = sourceItems.filter(item => item && typeof item === "object");
       scannerHasValidSnapshot = true;
+      persistScannerSnapshot(snapshotIdentity, validItems);
     }
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
@@ -1460,14 +1489,26 @@ async function refreshScanner() {
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
     const failureNote = failed > 0 ? (currentLanguage === "ar" ? ` · تعذر تحليل ${failed}` : ` · ${failed} failed`) : "";
+    const emptyReason = data.empty_reason === "no_pairs_above_min_volume"
+      ? (currentLanguage === "ar" ? "الأزواج النشطة موجودة، لكن لا زوج تجاوز حد حجم التداول." : "Active pairs were found, but none met the minimum quote-volume threshold.")
+      : data.empty_reason === "no_eligible_usdt_pairs"
+        ? (currentLanguage === "ar" ? "لم توجد أزواج USDT مؤهلة بعد استبعاد العملات المستقرة." : "No eligible USDT pairs remained after stablecoin filtering.")
+        : (currentLanguage === "ar" ? "لم يعثر الفحص على نتائج صالحة." : "The scan returned no valid results.");
+    const universeCount = Number(data.discovered_universe_size ?? 0);
+    const eligibleCount = Number(data.eligible_universe_size ?? 0);
+    const diagnostic = data.empty_reason
+      ? (currentLanguage === "ar"
+        ? ` · الكون: ${universeCount} · المؤهل للسيولة: ${eligibleCount} · الحد الأدنى: ${Number(data.min_volume || 0).toLocaleString("en-US")} USDT`
+        : ` · Universe: ${universeCount} · liquidity-eligible: ${eligibleCount} · minimum: ${Number(data.min_volume || 0).toLocaleString("en-US")} USDT`)
+      : "";
     const emptyStatus = scannerHasValidSnapshot
       ? (currentLanguage === "ar" ? "لم تصل نتائج جديدة صالحة؛ نحتفظ بآخر صفوف سليمة." : "No new valid rows; keeping the last valid scanner results.")
-      : (currentLanguage === "ar" ? "لم يعثر الفحص على نتائج صالحة." : "The scan returned no valid results.");
+      : emptyReason;
     status.textContent = validItems.length
       ? (currentLanguage === "ar"
         ? `اكتمل فحص ${completed} من ${data.requested ?? limit} زوجًا · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"}${failureNote}${fallbackNote}.`
         : `${completed} of ${data.requested ?? limit} pairs analyzed · ${actualExchange} · ${market}${failureNote}${fallbackNote}.`)
-      : `${emptyStatus}${failureNote}${fallbackNote}.`;
+      : `${emptyStatus}${diagnostic}${failureNote}${fallbackNote}.`;
     const cacheInfo = getApiCacheInfo(requestUrl);
     setDataStatusBadge(status, cacheInfo.stale ? "cached" : "live", cacheInfo.stale ? (currentLanguage === "ar" ? "لقطة محفوظة" : "CACHED") : "LIVE");
     if (data.source_fallback) setSourceFallbackBadge(status, data.requested_exchange || exchange, data.exchange || actualExchange, currentLanguage === "ar");
@@ -1477,9 +1518,10 @@ async function refreshScanner() {
     console.warn("Market scanner request failed:", error);
     status.classList.add("is-error");
     status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
+    const detail = error?.message || (currentLanguage === "ar" ? "سبب غير محدد" : "Unknown error");
     status.textContent = scannerHasValidSnapshot
-      ? (currentLanguage === "ar" ? "تعذر تحديث الفحص؛ نحتفظ بآخر الأزواج المعروضة." : "Refresh unavailable; keeping the last displayed pairs.")
-      : (currentLanguage === "ar" ? "بيانات الماسح غير متاحة حاليًا؛ أعد المحاولة." : "Scanner data is currently unavailable; retry shortly.");
+      ? (currentLanguage === "ar" ? `تعذر التحديث؛ نحتفظ بآخر الأزواج المعروضة. السبب: ${detail}` : `Refresh unavailable; keeping the last displayed pairs. Cause: ${detail}`)
+      : (currentLanguage === "ar" ? `تعذر تحميل الماسح. السبب: ${detail}` : `Scanner request failed. Cause: ${detail}`);
   } finally {
     if (requestId === scannerRequestSequence) {
       status.dataset.refreshing = "false";
