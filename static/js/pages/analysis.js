@@ -586,11 +586,32 @@ async function refreshTradePlanCrowding() {
       node.append(document.createTextNode(ar ? " · تفاصيل المصدر: " : " · Provider detail: "), reasonNode);
     }
     const stamp = Number(data.as_of);
-    if (Number.isFinite(stamp)) {
+    if (Number.isFinite(stamp) && stamp > 0) {
       const timeNode = document.createElement("bdi");
       timeNode.dir = "ltr";
-      timeNode.textContent = new Date(stamp).toLocaleTimeString();
+      timeNode.textContent = new Date(stamp).toLocaleString();
       node.append(document.createTextNode(ar ? " · " : " · "), timeNode);
+      tradePlanLastUpdatedAt = stamp;
+      const sourceNode = byId("trade-plan-source");
+      if (sourceNode) {
+        sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
+        const sourceValue = document.createElement("bdi");
+        sourceValue.dir = "ltr";
+        sourceValue.textContent = provider + (data.funding.fallback ? " / Binance fallback" : " / OKX");
+        sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "), sourceValue);
+        sourceNode.dataset.exchange = provider.toLowerCase();
+      }
+      const updatedNode = byId("trade-plan-updated");
+      if (updatedNode) {
+        const time = document.createElement("bdi"); time.dir = "ltr";
+        time.textContent = new Date(stamp).toLocaleString();
+        updatedNode.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last updated: "), time);
+      }
+      if (Date.now() - stamp > 90000) {
+        tradePlanRefreshFailed = true;
+        renderTradePlan({status:"stale_data",direction:"Unknown",activation_conditions:[]});
+      }
+      updateTradePlanCountdown();
     }
     node.dataset.source = provider.toLowerCase();
     node.dataset.direction = direction;
@@ -610,6 +631,13 @@ async function refreshTradePlanCrowding() {
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
+    tradePlanRefreshFailed = true;
+    const sourceNode = byId("trade-plan-source");
+    if (sourceNode) sourceNode.textContent = ar ? "المصدر: ERROR" : "Source: ERROR";
+    const updatedNode = byId("trade-plan-updated");
+    if (updatedNode) updatedNode.textContent = ar ? "آخر تحديث: فشل المصدر الحي" : "Last update: live source error";
+    renderTradePlan({status:"error",direction:"Unknown",activation_conditions:[]});
+    updateTradePlanCountdown();
   } finally {
     if (activeCrowdingController === controller) activeCrowdingController = null;
   }
