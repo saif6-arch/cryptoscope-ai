@@ -42,10 +42,30 @@ window.addEventListener("cryptoscope:account-data-loaded", event => {
 });
 
 function saveAlerts() {
-  writeStored(ALERTS_STORAGE_KEY, smartAlerts);
-  window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
+  const persisted = writeStored(ALERTS_STORAGE_KEY, smartAlerts);
+  if (persisted) window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
+  return persisted;
 }
-function saveAlertEvents() { writeStored(ALERT_EVENTS_KEY, alertEvents.slice(0, ALERT_EVENT_LIMIT)); }
+function saveAlertEvents() { return writeStored(ALERT_EVENTS_KEY, alertEvents.slice(0, ALERT_EVENT_LIMIT)); }
+function alertSymbolNode(symbol) {
+  const node = document.createElement("bdi");
+  node.dir = "ltr"; node.className = "alert-symbol-ltr"; node.textContent = String(symbol || "—");
+  return node;
+}
+function translateAlertReason(reason) {
+  if (currentLanguage !== "ar") return reason;
+  let match;
+  if ((match = /^New verified opportunity · (.+?) · entry (.+)$/.exec(reason))) {
+    const strategy = ({scalping:"مضاربة سريعة",intraday:"تداول يومي",swing:"تداول متوسط المدى"})[match[1].toLowerCase()] || match[1];
+    return `فرصة تداول جديدة موثقة · الاستراتيجية: ${strategy} · سعر الدخول: ${match[2]}`;
+  }
+  if ((match = /^Verified directional confluence ([\d.]+)% \(threshold ([\d.]+)%\)$/.exec(reason))) return `توافق اتجاهي موثق ${match[1]}٪ (الحد المحدد ${match[2]}٪)`;
+  if ((match = /^Technical score ([\d.]+) \/ 100 \(threshold ([\d.]+)\)$/.exec(reason))) return `التقييم الفني ${match[1]} من 100 (الحد المحدد ${match[2]})`;
+  if (reason === "Bullish technical signal") return "إشارة فنية صعودية";
+  if (reason === "Bearish technical signal") return "إشارة فنية هبوطية";
+  if ((match = /^Verified live price (above|below) (.+)$/.exec(reason))) return `السعر المباشر الموثق ${match[1] === "above" ? "أعلى من" : "أقل من"} ${match[2]}`;
+  return reason;
+}
 function alertText(type) {
   const labels = {
     score: ["Technical score reaches", "وصول التقييم الفني إلى"],
@@ -84,7 +104,7 @@ function renderAlerts() {
   smartAlerts.forEach(alert => {
     const row = document.createElement("div"); row.className = "alert-item";
     const details = document.createElement("div"); details.className = "alert-details";
-    const title = document.createElement("strong"); title.textContent = `${alert.symbol} · ${alertText(alert.type)}`;
+    const title = document.createElement("strong"); title.append(alertSymbolNode(alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
     const meta = document.createElement("span");
     meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, alert.market,
       alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
@@ -116,14 +136,18 @@ function renderAlertEvents() {
   alertEvents.slice(0, ALERT_EVENT_LIMIT).forEach(item => {
     const row = document.createElement("article"); row.className = "alert-item alert-event-item";
     const details = document.createElement("div"); details.className = "alert-details";
-    const title = document.createElement("strong"); title.textContent = `${item.symbol} · ${item.reason}`;
+    const title = document.createElement("strong"); title.append(alertSymbolNode(item.symbol), document.createTextNode(` · ${translateAlertReason(item.reason)}`));
     const meta = document.createElement("span");
-    const time = new Date(item.detectedAt);
-    const price = Number(item.price);
+    const time = new Date(item.detectedAt), price = Number(item.price);
     const sourceTime = new Date(item.sourceAsOf || item.detectedAt);
-    meta.textContent = `Price ${Number.isFinite(price) ? format(price) : "—"} · ${item.source} · source time ${Number.isNaN(sourceTime.getTime()) ? "unavailable" : sourceTime.toLocaleString()} · detected ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString()}`;
+    const locale = currentLanguage === "ar" ? "ar-EG" : "en-US";
+    meta.textContent = currentLanguage === "ar"
+      ? `السعر وقت الرصد: ${Number.isFinite(price) ? format(price) : "—"} · المصدر: ${item.source} · وقت بيانات المصدر: ${Number.isNaN(sourceTime.getTime()) ? "غير متاح" : sourceTime.toLocaleString(locale)} · وقت الرصد: ${Number.isNaN(time.getTime()) ? "غير متاح" : time.toLocaleString(locale)}`
+      : `Price at detection: ${Number.isFinite(price) ? format(price) : "—"} · Source: ${item.source} · Source time: ${Number.isNaN(sourceTime.getTime()) ? "unavailable" : sourceTime.toLocaleString(locale)} · Detected: ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString(locale)}`;
     const state = document.createElement("span"); state.className = "alert-state";
-    state.textContent = `LIVE VERIFIED · ${String(item.sourceStatus || "direct").toUpperCase()} · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
+    state.textContent = currentLanguage === "ar"
+      ? `موثق من مصدر مباشر · ${item.sourceStatus === "fallback" ? "مصدر بديل" : "مباشر"} · ${String(item.exchange).toUpperCase()} · ${item.market === "futures" ? "العقود الآجلة" : "السوق الفوري"}`
+      : `LIVE VERIFIED · ${String(item.sourceStatus || "direct").toUpperCase()} · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
     details.append(title, meta, state);
     const action = document.createElement("div"); action.className = "alert-actions";
     const open = document.createElement("a"); open.className = "secondary-button";
@@ -134,15 +158,18 @@ function renderAlertEvents() {
 function updateNotificationStatus() {
   const status = byId("alerts-notification-status"), button = byId("enable-alert-notifications");
   if (!status) return;
-  let label = "Unsupported";
-  if (typeof Notification !== "undefined") {
-    label = Notification.permission === "granted" ? "Enabled" : Notification.permission === "denied" ? "Blocked in browser settings" : "Permission not granted";
-    if (currentLanguage === "ar") label = Notification.permission === "granted" ? "مفعّلة" : Notification.permission === "denied" ? "محظورة من إعدادات المتصفح" : "لم يُمنح الإذن";
+  const supported = typeof Notification !== "undefined";
+  const permission = supported ? Notification.permission : "unsupported";
+  const labels = currentLanguage === "ar"
+    ? {granted:"مفعّلة",denied:"مرفوضة من إعدادات المتصفح",default:"غير مفعّلة",unsupported:"المتصفح لا يدعم الإشعارات"}
+    : {granted:"Enabled",denied:"Blocked in browser settings",default:"Not enabled",unsupported:"Not supported by this browser"};
+  status.textContent = `${currentLanguage === "ar" ? "حالة إشعارات المتصفح: " : "Browser notification status: "}${labels[permission] || labels.default}`;
+  if (button) {
+    button.disabled = !supported || permission === "granted";
+    button.textContent = permission === "granted"
+      ? (currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled")
+      : (currentLanguage === "ar" ? "تفعيل إشعارات المتصفح" : "Enable browser notifications");
   }
-  status.textContent = (currentLanguage === "ar" ? "إشعارات المتصفح: " : "Browser notifications: ") + label;
-  if (button) button.textContent = typeof Notification !== "undefined" && Notification.permission === "granted"
-    ? (currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled")
-    : (currentLanguage === "ar" ? "تفعيل إشعارات المتصفح" : "Enable browser notifications");
 }
 function createSmartAlert() {
   if (smartAlerts.length >= 20) { setStatus(currentLanguage === "ar" ? "الحد الأقصى 20 تنبيهًا." : "You have reached the 20-alert limit.", true); return; }
@@ -155,8 +182,13 @@ function createSmartAlert() {
   }
   smartAlerts.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, ...context, type,
     value: needsValue ? value : null, active: true, triggered: false, createdAt: new Date().toISOString() });
-  saveAlerts(); renderAlerts(); monitorSmartAlerts();
-  setStatus(currentLanguage === "ar" ? "تم حفظ التنبيه. سيعمل الفحص ما دامت الصفحة مفتوحة." : "Alert saved. Checks run while this page remains open.");
+  if (!saveAlerts()) {
+    smartAlerts.pop();
+    setStatus(currentLanguage === "ar" ? "تعذر حفظ التنبيه في هذا المتصفح؛ لم يُضف إلى العداد." : "Could not save this alert in browser storage; it was not added to the count.", true);
+    return;
+  }
+  renderAlerts(); monitorSmartAlerts();
+  setStatus(currentLanguage === "ar" ? "تم حفظ التنبيه محليًا. يستمر الفحص أثناء فتح الصفحة وظهورها." : "Alert saved locally. Checks continue while this page is open and visible.");
 }
 function handleAlertAction(event) {
   const button = event.target.closest("button[data-alert-action]"); if (!button) return;
@@ -184,8 +216,10 @@ function addVerifiedEvent(alert, ticker, reason, extra = {}) {
     analysisUrl: `/analysis?symbol=${encodeURIComponent(alert.symbol)}&exchange=${encodeURIComponent(ticker.exchange || alert.exchange)}&market=${encodeURIComponent(ticker.market || alert.market)}&interval=${encodeURIComponent(alert.interval)}`,
     ...extra
   };
-  alertEvents.unshift(event); alertEvents = alertEvents.slice(0, ALERT_EVENT_LIMIT);
-  saveAlertEvents(); renderAlertEvents(); notifySmartAlert(event); return true;
+  const previous = alertEvents;
+  alertEvents = [event, ...alertEvents].slice(0, ALERT_EVENT_LIMIT);
+  if (!saveAlertEvents()) { alertEvents = previous; return false; }
+  renderAlertEvents(); notifySmartAlert(event); return true;
 }
 async function fetchVerifiedTicker(context) {
   const query = new URLSearchParams({ symbol: context.symbol, market: context.market, exchange: context.exchange });
@@ -288,22 +322,29 @@ async function monitorSmartAlerts() {
       }
     }
     saveAlerts();
-    if (status && !active.length) status.textContent = "No active alerts.";
-    else if (status && status.textContent.includes("Checking")) status.textContent = currentLanguage === "ar"
-      ? "تم الفحص؛ لا يوجد شرط مؤكد جديد." : "Checked. No new verified condition.";
+    if (status && !active.length) status.textContent = currentLanguage === "ar" ? "لا توجد تنبيهات نشطة." : "No active alerts.";
+    else if (status && (status.textContent.includes("Checking") || status.textContent.startsWith("جارٍ التحقق"))) status.textContent = currentLanguage === "ar"
+      ? "اكتمل الفحص؛ لم يتحقق شرط جديد موثق." : "Check complete; no new verified condition.";
   } finally {
     alertMonitorRunning = false;
   }
 }
 async function enableAlertNotifications() {
-  if (typeof Notification === "undefined") { setStatus(currentLanguage === "ar" ? "المتصفح لا يدعم الإشعارات." : "This browser does not support notifications.", true); return; }
+  if (typeof Notification === "undefined") { updateNotificationStatus(); setStatus(currentLanguage === "ar" ? "المتصفح لا يدعم الإشعارات." : "This browser does not support notifications.", true); return; }
+  const status = byId("alerts-notification-status");
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ طلب إذن الإشعارات…" : "Requesting notification permission…";
   try {
     const permission = await Notification.requestPermission();
     updateNotificationStatus();
     setStatus(permission === "granted"
       ? (currentLanguage === "ar" ? "تم تفعيل الإشعارات الفورية." : "Instant browser notifications enabled.")
-      : (currentLanguage === "ar" ? "لم يُمنح إذن الإشعارات." : "Notification permission was not granted."), permission !== "granted");
-  } catch { setStatus(currentLanguage === "ar" ? "تعذر طلب إذن الإشعارات." : "Could not request notification permission.", true); }
+      : permission === "denied"
+        ? (currentLanguage === "ar" ? "رفض المتصفح الإذن؛ غيّر ذلك من إعدادات الموقع." : "Permission was denied; change it in site settings.")
+        : (currentLanguage === "ar" ? "لم يتم منح الإذن؛ يمكنك المحاولة مجددًا." : "Permission was not granted; you can try again."), permission !== "granted");
+  } catch {
+    updateNotificationStatus();
+    setStatus(currentLanguage === "ar" ? "تعذر طلب إذن الإشعارات." : "Could not request notification permission.", true);
+  }
 }
 function updateAlertValueField() {
   const type = byId("alert-type")?.value;
@@ -317,7 +358,7 @@ function updateAlertValueField() {
     ? (currentLanguage === "ar" ? "حد التوافق من 100" : "CONFLUENCE THRESHOLD / 100")
     : type === "score" ? (currentLanguage === "ar" ? "الحد الأدنى للتقييم" : "MINIMUM SCORE")
     : type === "price_above" ? (currentLanguage === "ar" ? "السعر أعلى من" : "PRICE ABOVE")
-    : type === "price_below" ? (currentLanguage === "ar" ? "السعر أقل من" : "PRICE BELOW") : "VALUE";
+    : type === "price_below" ? (currentLanguage === "ar" ? "السعر أقل من" : "PRICE BELOW") : (currentLanguage === "ar" ? "القيمة" : "VALUE");
 }
 function startAlertMonitoring() {
   renderAlerts(); renderAlertEvents(); updateNotificationStatus(); updateAlertValueField();
@@ -337,5 +378,10 @@ function startAlertMonitoring() {
     if (event.key === ALERTS_STORAGE_KEY) { smartAlerts = loadAlerts(); renderAlerts(); }
     if (event.key === ALERT_EVENTS_KEY) { alertEvents = readStored(ALERT_EVENTS_KEY, []); renderAlertEvents(); }
   });
+  window.addEventListener("focus", updateNotificationStatus);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") updateNotificationStatus(); });
+  if (navigator.permissions?.query) navigator.permissions.query({ name: "notifications" }).then(permission => {
+    permission.addEventListener?.("change", updateNotificationStatus);
+  }).catch(() => {});
 }
 startAlertMonitoring();
