@@ -236,8 +236,7 @@ async function checkThresholdAlert(alert) {
     }
   }
   if (matched && !alert.triggered) {
-    alert.triggered = true;
-    addVerifiedEvent(alert, ticker, reason, evidence);
+    if (addVerifiedEvent(alert, ticker, reason, evidence)) alert.triggered = true;
   } else if (!matched) alert.triggered = false;
 }
 async function checkNewOpportunityAlert(alert) {
@@ -263,8 +262,8 @@ async function checkNewOpportunityAlert(alert) {
     const ticker = await fetchVerifiedTicker(context);
     const entry = Number(item.entry_price);
     if (!Number.isFinite(entry) || entry <= 0) continue;
-    addVerifiedEvent(alert, ticker, `New verified opportunity · ${item.strategy || "strategy"} · entry ${format(entry)}`, { opportunityId: id, strategy: item.strategy || null, entryPrice: entry });
-    seenOpportunityIds.push(id);
+    const recorded = addVerifiedEvent(alert, ticker, `New verified opportunity · ${item.strategy || "strategy"} · entry ${format(entry)}`, { opportunityId: id, strategy: item.strategy || null, entryPrice: entry });
+    if (recorded) seenOpportunityIds.push(id);
   }
   seenOpportunityIds = [...new Set(seenOpportunityIds)].slice(-ALERT_OPPORTUNITY_LIMIT);
   writeStored(ALERT_OPPORTUNITY_SEEN_KEY, seenOpportunityIds);
