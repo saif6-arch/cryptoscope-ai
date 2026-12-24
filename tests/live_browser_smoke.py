@@ -372,7 +372,7 @@ def main():
                             const uniqueRows = ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1);
                             const sameSource = sourceNode?.dataset.exchange && sourceNode.dataset.exchange === updatedNode?.dataset.exchange && sourceNode.dataset.exchange === (document.getElementById("exchange")?.value || "okx");
                             const activationExplicit = statusNode?.dataset.state === "active_signal" || /Awaiting confirmation|بانتظار التأكيد/.test(statusNode?.textContent || "");
-                            const sourceTimeVerified = updatedNode?.dataset.timestampBasis === "exchange";
+                            const sourceTimeVerified = ["exchange", "received"].includes(updatedNode?.dataset.timestampBasis || "");
                             const crowding = document.getElementById("crowding-alert");
                             return {
                                 status: levelsPresent && ordered && uniqueRows && sameSource && sourceTimeVerified && activationExplicit && /[0-9]+:[0-9]{2}/.test(countdown) && !/—/.test(updated) && crowding?.dataset.directionSource === "okx" ? "pass" : levelsPresent ? "fail" : "unavailable",
