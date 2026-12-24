@@ -399,6 +399,45 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
+        # Emulate Android Chrome's desktop-site mode on a touch display:
+        # a wide desktop layout viewport with coarse pointer / no hover.
+        touch_context = browser.new_context(
+            viewport={"width": 980, "height": 900},
+            device_scale_factor=1,
+            is_mobile=True,
+            has_touch=True,
+        )
+        touch_page = touch_context.new_page()
+        touch_response = touch_page.goto(f"{BASE}/alerts", wait_until="domcontentloaded", timeout=45000)
+        if touch_response is None or touch_response.status >= 400:
+            raise AssertionError("Alerts route failed in touchscreen desktop-mode context")
+        touch_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        touch_result = touch_page.evaluate("""() => {
+            const root = document.querySelector('.page-content[data-page="alerts"] .alert-market-context');
+            const label = document.querySelector('#alert-min-volume-field > span');
+            const input = document.querySelector('#alert-min-volume');
+            const button = document.querySelector('#add-alert');
+            const columns = getComputedStyle(root).gridTemplateColumns.trim().split(/\\s+/).length;
+            return {
+                coarsePointer: matchMedia('(pointer: coarse)').matches,
+                noHover: matchMedia('(hover: none)').matches,
+                columns,
+                labelFont: parseFloat(getComputedStyle(label).fontSize),
+                inputFont: parseFloat(getComputedStyle(input).fontSize),
+                inputHeight: input.getBoundingClientRect().height,
+                buttonHeight: button.getBoundingClientRect().height,
+                documentWidth: document.documentElement.scrollWidth,
+                viewportWidth: innerWidth
+            };
+        }""")
+        if not touch_result["coarsePointer"] or not touch_result["noHover"]:
+            raise AssertionError(f"Touchscreen desktop-mode media features were not emulated: {touch_result}")
+        if touch_result["columns"] != 2 or touch_result["labelFont"] < 16 or touch_result["inputFont"] < 17 or touch_result["inputHeight"] < 52 or touch_result["buttonHeight"] < 54:
+            raise AssertionError(f"Alerts controls remain too small in touchscreen desktop mode: {touch_result}")
+        if touch_result["documentWidth"] > touch_result["viewportWidth"] + 1:
+            raise AssertionError(f"Alerts touchscreen desktop mode overflows horizontally: {touch_result}")
+        touch_context.close()
+        report["alerts_touch_desktop_mode"] = {"status": "pass", **touch_result}
         # A transient gateway error is considered recovered only when the exact
         # same API URL subsequently returns a successful response during this run.
         successful_api_urls = {
