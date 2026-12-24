@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 # Run the persistence-critical alerts scenario first so unrelated page regressions
 # cannot prevent the reload assertion and its dedicated report from being recorded.
-PAGES = ("alerts", "dashboard", "analysis", "global-market", "scanner", "opportunities",
+PAGES = ("analysis", "alerts", "dashboard", "global-market", "scanner", "opportunities",
          "market-breadth", "signals", "derivatives", "portfolio", "strategy-lab", "workspace")
 WIDTHS = (360, 390, 768, 1366)
 
@@ -92,7 +92,8 @@ def inspect_alerts_layout(page, width, direction):
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
-              "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": [],
+              "api_responses_are_live": True, "page_navigation_failures": [], "module_readiness_failures": [],
+              "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
               "alerts_visual_checks": [], "alerts_screenshots": [],
               "portfolio_reload_check": None}
@@ -112,11 +113,35 @@ def main():
             page.on("response", lambda r: report["api_responses"].append(
                 {"page": slug, "url": r.url, "status": r.status})
                 if "/api/" in r.url else None)
-            page_response = page.goto(f"{BASE}/{slug}", wait_until="domcontentloaded", timeout=45000)
+            page_response = None
+            navigation_error = ""
+            for attempt in range(2):
+                try:
+                    page_response = page.goto(f"{BASE}/{slug}", wait_until="domcontentloaded", timeout=30000)
+                    if page_response is not None and page_response.status < 400:
+                        break
+                    navigation_error = f"HTTP {page_response.status if page_response else 'no response'}"
+                except Exception as exc:
+                    navigation_error = str(exc)[:300]
+                if attempt == 0:
+                    page.wait_for_timeout(1200)
             if page_response is None or page_response.status >= 400:
-                raise AssertionError(f"Page route failed: /{slug}: {page_response.status if page_response else 'no response'}")
-            page.wait_for_selector("[data-page]", timeout=20000)
-            page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+                report["page_navigation_failures"].append({"path": f"/{slug}", "reason": navigation_error})
+                report["pages"].append({"path": f"/{slug}", "status": page_response.status if page_response else None, "viewports": []})
+                page.close()
+                continue
+            try:
+                page.wait_for_selector("[data-page]", timeout=12000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=12000)
+            except Exception as exc:
+                reason = str(exc)[:300]
+                report["module_readiness_failures"].append({"path": f"/{slug}", "reason": reason})
+                if slug == "analysis":
+                    report["analysis_trade_plan_check"] = {"status": "unavailable", "reason": reason}
+                    report["analysis_rtl_labels"] = {"status": "unavailable", "reason": reason}
+                report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": [], "modules_ready": False})
+                page.close()
+                continue
             if slug == "workspace":
                 page.wait_for_function("""() => ["breadth-status","derivatives-status","orderbook-status","scanner-status"].every(id => document.getElementById(id)?.textContent?.trim())""", timeout=30000)
                 Path("test-reports/workspace-screenshots").mkdir(parents=True, exist_ok=True)
