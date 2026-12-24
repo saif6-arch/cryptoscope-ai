@@ -70,7 +70,7 @@ def test_unified_intelligence_survives_optional_source_failure(monkeypatch):
 
 
 def test_opportunity_radar_returns_explainable_ranked_items(monkeypatch):
-    async def fake_universe(market, exchange):
+    async def fake_universe(market, exchange, force_refresh=False):
         return [
             {"symbol": "BTCUSDT", "volume": 50_000_000, "change24h": 2.0},
             {"symbol": "ETHUSDT", "volume": 25_000_000, "change24h": 1.0},
@@ -100,7 +100,7 @@ def test_opportunity_radar_returns_explainable_ranked_items(monkeypatch):
 
 
 def test_opportunity_radar_keeps_optional_source_failures_visible(monkeypatch):
-    async def fake_universe(market, exchange):
+    async def fake_universe(market, exchange, force_refresh=False):
         return [{"symbol": "BTCUSDT", "volume": 50_000_000, "change24h": 2.0}]
 
     async def fake_klines(*args, **kwargs):
