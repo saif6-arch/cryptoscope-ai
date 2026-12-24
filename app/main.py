@@ -962,7 +962,7 @@ async def opportunity_radar(
                 raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
             universe = usable_universe
             exchange = fallback_exchange
-            source_fallback = f"{requested_exchange}_unavailable"
+            source_fallback = ("okx_unavailable_or_without_usable_tickers" if requested_exchange == "okx" else f"{requested_exchange}_unavailable")
         except Exception as fallback_exc:
             raise HTTPException(status_code=502, detail=f"{requested_exchange.upper()} and {fallback_exchange.upper()} opportunity universes are unavailable") from fallback_exc
 
