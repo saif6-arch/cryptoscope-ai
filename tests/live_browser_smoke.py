@@ -260,6 +260,7 @@ def main():
                 page.wait_for_function("""() => document.documentElement.dir === "rtl" &&
                     document.querySelector("#alert-symbol")?.dir === "ltr" &&
                     document.querySelector("#clear-alert-events")?.textContent === "مسح السجل" &&
+                    document.querySelector(".topbar h1")?.textContent === "التنبيهات الذكية" &&
                     document.querySelector("#alerts-events-heading")?.textContent === "التنبيهات التي تحققت" &&
                     document.querySelector("#alert-type option[value='new_opportunity']")?.textContent.includes("ظهور فرصة تداول جديدة")""", timeout=5000)
                 permission_status = page.locator("#alerts-notification-status").inner_text()
