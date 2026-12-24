@@ -787,12 +787,16 @@ def test_strategy_analysis_endpoint_returns_deferred_assessment(monkeypatch):
     assert "strategies" in response.json()
 
 
-def test_live_evidence_endpoint_returns_funding_and_quote_depth(monkeypatch):
+def test_live_evidence_endpoint_returns_funding_okx_direction_and_quote_depth(monkeypatch):
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 300, "spot", "okx")
+        return raw_klines()
     async def fake_funding(symbol):
         return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
     async def fake_book(symbol, market, exchange, limit):
         assert (symbol, market, exchange, limit) == ("BTCUSDT", "spot", "okx", 20)
         return {"bestBid": 99.0, "bestAsk": 101.0, "bidDepthQuoteNormalized": 6000.0, "askDepthQuoteNormalized": 4000.0, "bidDepthQuote": 6000.0, "askDepthQuote": 4000.0, "depthUnit": "USDT"}
+    monkeypatch.setattr(main, "klines", fake_klines)
     monkeypatch.setattr(main, "funding_snapshot", fake_funding)
     monkeypatch.setattr(main, "order_book", fake_book)
     response = client.get("/api/live-evidence", params={"symbol": "BTCUSDT", "market": "spot"})
@@ -800,6 +804,10 @@ def test_live_evidence_endpoint_returns_funding_and_quote_depth(monkeypatch):
     payload = response.json()
     assert payload["funding"]["fundingRate"] == 0.0002
     assert payload["funding"]["context"] == "neutral"
+    assert payload["direction"]["exchange"] == "okx"
+    assert payload["direction"]["trend"] == "bullish"
+    assert payload["direction"]["timeframe"] == "1h"
+    assert payload["direction"]["source"] == "OKX public spot completed candles"
     assert payload["order_book"]["bidDepthUSDT"] == 6000.0
     assert payload["order_book"]["askDepthUSDT"] == 4000.0
     assert payload["order_book"]["imbalancePercent"] == 20.0
@@ -848,3 +856,19 @@ def test_opportunity_radar_returns_filter_diagnostics_for_discovered_but_illiqui
     assert data["min_volume"] == 1_000_000
     assert data["empty_reason"] == "no_pairs_above_min_volume"
     assert data["items"] == [] and data["failures"] == []
+
+
+def test_live_evidence_keeps_funding_and_reports_precise_okx_direction_gap(monkeypatch):
+    async def fake_funding(symbol):
+        return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
+    async def unavailable_okx_klines(*args, **kwargs):
+        raise main.MarketDataError("OKX API error: Instrument ID does not exist")
+    monkeypatch.setattr(main, "funding_snapshot", fake_funding)
+    monkeypatch.setattr(main, "klines", unavailable_okx_klines)
+    response = client.get("/api/live-evidence", params={"symbol": "ABCUSDT", "market": "spot", "kind": "funding"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["funding"]["exchange"] == "okx"
+    assert payload["direction"]["exchange"] == "okx"
+    assert payload["direction"]["trend"] == "unavailable"
+    assert "Instrument ID does not exist" in payload["direction"]["reason"]

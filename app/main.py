@@ -1563,19 +1563,50 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
     }
 
 
+async def _okx_direction_snapshot(symbol: str, interval: str, market: str) -> dict:
+    """Derive a directional regime only from completed candles fetched directly from OKX."""
+    source = f"OKX public {market} completed candles"
+    try:
+        raw = await klines(symbol, interval, 300, market, exchange="okx")
+        frame = completed_candles_frame(raw, interval, "okx")
+        indicators = calculate(frame)
+        price = float(indicators["price"])
+        ema20 = indicators.get("ema20")
+        ema50 = indicators.get("ema50")
+        ema200 = indicators.get("ema200")
+        if any(value is None or not math.isfinite(float(value)) for value in (ema20, ema50, ema200, price)):
+            raise MarketDataError("Insufficient completed OKX candles to calculate EMA20, EMA50 and EMA200.")
+        ema20, ema50, ema200 = float(ema20), float(ema50), float(ema200)
+        trend = "bullish" if ema20 > ema50 and price > ema200 else "bearish" if ema20 < ema50 and price < ema200 else "mixed"
+        return {
+            "exchange": "okx", "market": market, "timeframe": interval, "trend": trend,
+            "price": price, "ema20": ema20, "ema50": ema50, "ema200": ema200,
+            "source": source, "as_of": int(time.time() * 1000),
+        }
+    except Exception as exc:
+        return {
+            "exchange": "okx", "market": market, "timeframe": interval, "trend": "unavailable",
+            "reason": str(exc)[:180], "source": source, "as_of": int(time.time() * 1000),
+        }
+
+
 @app.get("/api/live-evidence", tags=["market intelligence"])
-async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", kind: str = Query(default="all", pattern="^(all|funding|book)$")):
-    """Live OKX USDT order-book depth and perpetual funding, with Binance funding fallback."""
-    normalized = validate_request(symbol, "1h", market, "okx")
-    payload = {"symbol": normalized, "market": market, "as_of": int(time.time() * 1000)}
+async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", interval: str = "1h", kind: str = Query(default="all", pattern="^(all|funding|book)$")):
+    """Live OKX direction and order-book context, plus perpetual funding with explicit provider fallback."""
+    normalized = validate_request(symbol, interval, market, "okx")
+    if interval not in {"15m", "1h", "4h", "1d"}:
+        raise HTTPException(status_code=400, detail="Live direction evidence supports 15m, 1h, 4h and 1d")
+    payload = {"symbol": normalized, "market": market, "interval": interval, "as_of": int(time.time() * 1000)}
     if kind in {"all", "funding"}:
         try:
             funding = await funding_snapshot(normalized)
         except MarketDataError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+        direction = await _okx_direction_snapshot(normalized, interval, market)
         rate = float(funding["fundingRate"])
         funding["context"] = "buy_crowded" if rate > 0.0005 else "sell_crowded" if rate < -0.0005 else "neutral"
         payload["funding"] = funding
+        payload["direction"] = direction
     if kind in {"all", "book"}:
         try:
             book = await order_book(normalized, market, "okx", 20)

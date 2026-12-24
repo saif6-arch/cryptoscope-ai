@@ -336,11 +336,14 @@ def main():
                             const countdown = text("trade-plan-countdown");
                             const crowding = document.getElementById("crowding-alert");
                             return {
-                                status: levelsPresent && ordered && /[0-9]+:[0-9]{2}/.test(countdown) && !/—|—/.test(updated) ? "pass" : levelsPresent ? "fail" : "unavailable",
+                                status: levelsPresent && ordered && /[0-9]+:[0-9]{2}/.test(countdown) && !/—|—/.test(updated) && crowding?.dataset.directionSource === "okx" ? "pass" : levelsPresent ? "fail" : "unavailable",
                                 direction, support, resistance, entry_low: entry[0] ?? null, entry_high: entry[1] ?? null,
                                 stop_loss: stop, target_1: target1, target_2: target2, ordered,
                                 source: text("trade-plan-source"), last_updated: updated, next_refresh: countdown,
                                 crowding_source: crowding?.dataset.source || "",
+                                crowding_direction: crowding?.dataset.direction || "",
+                                crowding_direction_source: crowding?.dataset.directionSource || "",
+                                crowding_timeframe: crowding?.dataset.timeframe || "",
                                 crowding_text: crowding?.textContent.trim() || "",
                                 crowding_bdi_ltr: [...(crowding?.querySelectorAll("bdi") || [])].every(node => node.dir === "ltr")
                             };

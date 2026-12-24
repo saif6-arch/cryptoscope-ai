@@ -617,3 +617,14 @@ def test_trade_plan_crowding_relocalizes_when_language_changes():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'document.addEventListener("cryptoscope:language-changed"' in analysis
     assert 'ar ? " · بديل" : " · FALLBACK"' in analysis
+
+
+def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "async def _okx_direction_snapshot" in main
+    assert 'exchange="okx"' in main
+    assert 'interval: str = "1h"' in main
+    assert 'data?.direction?.trend' in analysis
+    assert 'new URLSearchParams({symbol, market, interval, kind:"funding"})' in analysis
+    assert 'node.dataset.directionSource = "okx"' in analysis

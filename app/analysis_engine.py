@@ -78,14 +78,14 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     # Keep the plan near the current market price. Swing levels remain context;
     # a distant historical swing must never create an outsized stop distance.
     if is_long:
-        support = min(support, price - 0.10 * atr)
-        resistance = max(resistance, price + 0.10 * atr)
-        entry = min(price, max(support + 0.10 * atr, ema20 if ema20 is not None else support + 0.10 * atr))
+        support = min(support, price - 0.25 * atr)
+        resistance = max(resistance, price + 0.25 * atr)
+        entry = min(price, max(support + 0.25 * atr, ema20 if ema20 is not None else support + 0.25 * atr))
         stop = max(support - 0.10 * atr, entry - 1.50 * atr)
     else:
         support = min(support, price - 0.10 * atr)
         resistance = max(resistance, price + 0.10 * atr)
-        entry = max(price, min(resistance - 0.10 * atr, ema20 if ema20 is not None else resistance - 0.10 * atr))
+        entry = max(price, min(resistance - 0.25 * atr, ema20 if ema20 is not None else resistance - 0.25 * atr))
         stop = min(resistance + 0.10 * atr, entry + 1.50 * atr)
     risk = abs(entry - stop)
     invalid_geometry = (

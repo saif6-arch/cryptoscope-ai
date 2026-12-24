@@ -503,18 +503,18 @@ function syncTradePlanTools(plan=latestTradePlan) {
 }
 let activeCrowdingController = null;
 let crowdingContextKey = "";
-async function refreshTradePlanCrowding(plan = latestTradePlan) {
+async function refreshTradePlanCrowding() {
   const node = byId("crowding-alert");
   if (!node) return;
   const ar = currentLanguage === "ar";
   const symbol = byId("symbol")?.value?.trim().toUpperCase();
   const market = byId("market")?.value || "spot";
-  const direction = String(plan?.direction || "").toLowerCase();
+  const interval = byId("interval")?.value || "1h";
   if (!symbol) {
     node.textContent = ar ? "اختر زوجًا لطلب بيانات التمويل." : "Select a pair to request funding data.";
     return;
   }
-  const key = [symbol, market, direction].join("|");
+  const key = [symbol, market, interval].join("|");
   crowdingContextKey = key;
   activeCrowdingController?.abort();
   const controller = new AbortController();
@@ -523,27 +523,41 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
   node.style.unicodeBidi = "plaintext";
   node.textContent = ar ? "جارٍ جلب معدل التمويل المباشر من OKX…" : "Loading live OKX funding…";
   try {
-    const query = new URLSearchParams({symbol, market, kind:"funding"});
+    const query = new URLSearchParams({symbol, market, interval, kind:"funding"});
     const data = await fetchJson(apiUrl("/api/live-evidence?" + query), {signal:controller.signal});
-    const currentKey = [byId("symbol")?.value?.trim().toUpperCase(), byId("market")?.value || "spot", String(latestTradePlan?.direction || "").toLowerCase()].join("|");
+    const currentKey = [byId("symbol")?.value?.trim().toUpperCase(), byId("market")?.value || "spot", byId("interval")?.value || "1h"].join("|");
     if (controller.signal.aborted || activeCrowdingController !== controller || key !== currentKey || key !== crowdingContextKey) return;
     const funding = Number(data?.funding?.fundingRate);
     if (!Number.isFinite(funding)) throw new Error("The provider returned no valid funding rate.");
     const provider = String(data.funding.exchange || "okx").toUpperCase();
+    const direction = String(data?.direction?.trend || "unavailable").toLowerCase();
+    const timeframe = String(data?.direction?.timeframe || interval);
     const threshold = 0.0005;
     let messageText;
-    if (Math.abs(funding) < threshold) {
+    const rawDirectionReason = String(data?.direction?.reason || "");
+    const reasonArabic = /51001|does not exist|instrument not found/i.test(rawDirectionReason)
+      ? "الزوج غير مدرج على OKX في السوق المحدد."
+      : /insufficient|not enough/i.test(rawDirectionReason)
+        ? "شموع OKX المكتملة غير كافية لحساب المتوسطات."
+        : "تعذر جلب شموع OKX المكتملة.";
+    if (direction === "unavailable") {
+      messageText = ar
+        ? "اتجاه OKX غير متاح على إطار " + timeframe + "؛ " + reasonArabic
+        : "OKX direction unavailable on " + timeframe + ": " + (rawDirectionReason || "No completed candle data");
+    } else if (direction === "mixed") {
+      messageText = ar ? "اتجاه OKX مختلط؛ لا توجد إشارة ازدحام اتجاهي مؤكدة." : "OKX direction is mixed; no directional crowding signal is confirmed.";
+    } else if (Math.abs(funding) < threshold) {
       messageText = ar ? "معدل التمويل قريب من الحياد؛ لا يظهر ازدحام واضح." : "Funding is near neutral; no clear crowding signal.";
-    } else if (direction.includes("bull")) {
+    } else if (direction === "bullish") {
       messageText = funding > 0
-        ? (ar ? "التمويل موجب ومتوافق مع الاتجاه الصاعد؛ احتمال ازدحام مراكز الشراء." : "Positive funding aligns with the bullish plan; long-side crowding is possible.")
-        : (ar ? "التمويل سالب ولا يؤكد ازدحام مراكز الشراء مع الاتجاه الصاعد." : "Negative funding does not confirm long-side crowding for the bullish plan.");
-    } else if (direction.includes("bear")) {
+        ? (ar ? "التمويل موجب ومتوافق مع اتجاه OKX الصاعد؛ احتمال ازدحام مراكز الشراء." : "Positive funding aligns with OKX's bullish direction; long-side crowding is possible.")
+        : (ar ? "التمويل سالب ولا يؤكد ازدحام مراكز الشراء مع اتجاه OKX الصاعد." : "Negative funding does not confirm long-side crowding against OKX's bullish direction.");
+    } else if (direction === "bearish") {
       messageText = funding < 0
-        ? (ar ? "التمويل سالب ومتوافق مع الاتجاه الهابط؛ احتمال ازدحام مراكز البيع." : "Negative funding aligns with the bearish plan; short-side crowding is possible.")
-        : (ar ? "التمويل موجب ولا يؤكد ازدحام مراكز البيع مع الاتجاه الهابط." : "Positive funding does not confirm short-side crowding for the bearish plan.");
+        ? (ar ? "التمويل سالب ومتوافق مع اتجاه OKX الهابط؛ احتمال ازدحام مراكز البيع." : "Negative funding aligns with OKX's bearish direction; short-side crowding is possible.")
+        : (ar ? "التمويل موجب ولا يؤكد ازدحام مراكز البيع مع اتجاه OKX الهابط." : "Positive funding does not confirm short-side crowding against OKX's bearish direction.");
     } else {
-      messageText = ar ? "بيانات التمويل متاحة، لكن اتجاه الخطة غير محدد للمقارنة." : "Funding is available, but the plan direction is not defined.";
+      messageText = ar ? "اتجاه OKX غير محدد؛ لا يمكن تأكيد ازدحام المراكز." : "OKX direction is undefined; crowding cannot be confirmed.";
     }
     node.replaceChildren(document.createTextNode(messageText + (ar ? " · المصدر: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
@@ -554,6 +568,23 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
     rateNode.className = "whitespace-nowrap";
     rateNode.textContent = (funding * 100).toFixed(4) + "%";
     node.append(providerNode, document.createTextNode(ar ? " · معدل التمويل: " : " · Funding: "), rateNode);
+    node.append(document.createTextNode(ar ? " · اتجاه OKX: " : " · OKX trend: "));
+    const trendNode = document.createElement("bdi");
+    trendNode.dir = ar ? "rtl" : "ltr";
+    trendNode.textContent = ar
+      ? (direction === "bullish" ? "صاعد" : direction === "bearish" ? "هابط" : direction === "mixed" ? "مختلط" : "غير متاح")
+      : direction.toUpperCase();
+    node.append(trendNode, document.createTextNode(ar ? " · الإطار: " : " · Timeframe: "));
+    const timeframeNode = document.createElement("bdi");
+    timeframeNode.dir = "ltr";
+    timeframeNode.textContent = timeframe;
+    node.append(timeframeNode);
+    if (direction === "unavailable" && rawDirectionReason) {
+      const reasonNode = document.createElement("bdi");
+      reasonNode.dir = "ltr";
+      reasonNode.textContent = rawDirectionReason;
+      node.append(document.createTextNode(ar ? " · تفاصيل المصدر: " : " · Provider detail: "), reasonNode);
+    }
     const stamp = Number(data.as_of);
     if (Number.isFinite(stamp)) {
       const timeNode = document.createElement("bdi");
@@ -562,6 +593,10 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
       node.append(document.createTextNode(ar ? " · " : " · "), timeNode);
     }
     node.dataset.source = provider.toLowerCase();
+    node.dataset.direction = direction;
+    node.dataset.directionSource = "okx";
+    node.dataset.timeframe = timeframe;
+    node.dataset.directionReason = rawDirectionReason;
     node.dataset.updatedAt = String(Date.now());
   } catch (error) {
     if (error?.name === "AbortError" || controller.signal.aborted) return;
@@ -574,6 +609,7 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
             : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمصدر البديل.")
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
+    node.dataset.direction = "unavailable";
   } finally {
     if (activeCrowdingController === controller) activeCrowdingController = null;
   }
@@ -1036,7 +1072,7 @@ async function refreshTradePlan() {
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
     renderTradePlan(incoming);
     syncTradePlanTools(latestTradePlan || incoming);
-    void refreshTradePlanCrowding(latestTradePlan || incoming);
+    void refreshTradePlanCrowding();
     if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
       console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
@@ -1284,7 +1320,7 @@ async function analyzeMarket() {
       renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+market+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
     }
     renderTradePlan(data.trade_plan);
-    void refreshTradePlanCrowding(data.trade_plan);
+    void refreshTradePlanCrowding();
     syncTradePlanTools(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
       const regime = data.market_regime;
@@ -1746,7 +1782,7 @@ document.addEventListener("cryptoscope:language-changed", () => {
   if (latestTradePlan) {
     renderTradePlan(latestTradePlan);
     syncTradePlanTools(latestTradePlan);
-    void refreshTradePlanCrowding(latestTradePlan);
+    void refreshTradePlanCrowding();
   }
 });
 if (byId("scanner")) {
