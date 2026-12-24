@@ -1100,7 +1100,7 @@ async function refreshTradePlan() {
         updated.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: "));
         const stamp = document.createElement("bdi");
         stamp.dir = "ltr";
-        stamp.textContent = new Date(data.as_of * 1000).toLocaleTimeString();
+        stamp.textContent = new Date(data.as_of * 1000).toLocaleString();
         updated.dataset.exchange = data.source_exchange || "";
         updated.dataset.timestampBasis = data.timestamp_basis || "received";
         updated.append(stamp, document.createTextNode(data.timestamp_basis === "exchange"

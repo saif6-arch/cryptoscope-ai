@@ -651,6 +651,7 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
     assert 'updated.dataset.exchange = data.source_exchange || ""' in analysis
     assert 'updated.dataset.timestampBasis = data.timestamp_basis || "received"' in analysis
+    assert 'new Date(data.as_of * 1000).toLocaleString()' in analysis
     assert 'Awaiting confirmation · conditions incomplete' in analysis
     assert 'بانتظار التأكيد · غير مكتمل الشروط' in analysis
     assert 'const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now())' in analysis
