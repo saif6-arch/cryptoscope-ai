@@ -258,13 +258,17 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
-        expected_app_version = "20261224-swr10" if page.name == "alerts.html" else "20261224-swr7"
+        expected_style_version = (
+            "20261224-swr2" if page.name == "workspace.html"
+            else "20261224-alerts-layout2" if page.name == "alerts.html"
+            else "20261224-swr1"
+        )
+        expected_app_version = "20261224-alerts5" if page.name == "alerts.html" else "20261224-swr7"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr10"' in loader
+    assert 'const moduleVersion = "20261224-alerts5"' in loader
     assert '?v=20261224-alerts4' in loader
 
 
