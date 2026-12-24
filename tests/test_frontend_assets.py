@@ -269,7 +269,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
     assert 'const moduleVersion = "20261224-alerts6"' in loader
-    assert '?v=20261224-alerts4' in loader
+    assert '?v=20261224-alerts6' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
