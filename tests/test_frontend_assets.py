@@ -263,12 +263,12 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-tradeplan4"
+        expected_app_version = "20261224-tradeplan5"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-tradeplan4"' in loader
+    assert 'const moduleVersion = "20261224-tradeplan5"' in loader
     assert '?v=20261224-alerts6' in loader
 
 
@@ -395,7 +395,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-tradeplan4" in dashboard
+    assert "/static/app.js?v=20261224-tradeplan5" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -633,15 +633,15 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261224-tradeplan4"' in loader
-    assert "/static/app.js?v=20261224-tradeplan4" in page
+    assert 'const moduleVersion = "20261224-tradeplan5"' in loader
+    assert "/static/app.js?v=20261224-tradeplan5" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
     paths = [INDEX, *PAGES]
     for page in paths:
         source = page.read_text(encoding="utf-8")
-        assert "/static/app.js?v=20261224-tradeplan4" in source, page.name
+        assert "/static/app.js?v=20261224-tradeplan5" in source, page.name
 
 
 def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting_badge():
