@@ -190,6 +190,10 @@ function createSmartAlert() {
   if (smartAlerts.length >= 20) { setStatus(currentLanguage === "ar" ? "الحد الأقصى 20 تنبيهًا." : "You have reached the 20-alert limit.", true); return; }
   const type = byId("alert-type").value, context = currentAlertContext();
   const scope = currentAlertScope();
+  if (scope === "liquid_radar" && type !== "new_opportunity") {
+    setStatus(currentLanguage === "ar" ? "الرادار الذكي مخصص للفرص الجديدة؛ اختر «زوج محدد» لأنواع التنبيه الأخرى." : "Smart radar monitors new opportunities; choose Single pair for other alert types.", true);
+    return;
+  }
   const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
   const value = Number(byId("alert-value").value);
   const minVolume = Number(byId("alert-min-volume")?.value);
@@ -446,7 +450,6 @@ function startAlertMonitoring() {
   byId("alerts-list")?.addEventListener("click", handleAlertAction);
   byId("alert-type")?.addEventListener("change", updateAlertValueField);
   byId("alert-scope")?.addEventListener("change", updateAlertScope);
-  byId("alert-exchange")?.addEventListener("change", () => { smartAlerts.filter(alert => alert.mode === "liquid_radar").forEach(alert => { alert.exchange = byId("alert-exchange").value; alert.radarOffset = 0; alert.radarBaselineReady = false; }); saveAlerts(); });
   document.addEventListener("cryptoscope:language-changed", updateAlertScope);
   updateAlertScope();
   byId("enable-alert-notifications")?.addEventListener("click", enableAlertNotifications);
