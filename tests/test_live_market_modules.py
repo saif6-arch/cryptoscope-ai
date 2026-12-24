@@ -247,7 +247,7 @@ def test_binance_exchange_info_failure_keeps_order_book(monkeypatch):
 
 
 def test_binance_pair_discovery_survives_ticker_feed_failure(monkeypatch):
-    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False, force_refresh=False):
         if path == "/api/v3/exchangeInfo":
             return {"symbols": [{
                 "symbol": "BTCUSDT", "status": "TRADING", "quoteAsset": "USDT",
@@ -266,7 +266,7 @@ def test_binance_pair_discovery_survives_ticker_feed_failure(monkeypatch):
 
 
 def test_bybit_pair_discovery_survives_ticker_feed_failure(monkeypatch):
-    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False, force_refresh=False):
         if path == "/v5/market/instruments-info":
             return {"retCode": 0, "result": {"list": [{
                 "symbol": "BTCUSDT", "status": "Trading", "quoteCoin": "USDT",
@@ -283,7 +283,7 @@ def test_bybit_pair_discovery_survives_ticker_feed_failure(monkeypatch):
 
 
 def test_okx_pair_discovery_survives_ticker_feed_failure(monkeypatch):
-    async def fake_get(path, params, market, exchange="binance", stale_if_error=False):
+    async def fake_get(path, params, market, exchange="binance", stale_if_error=False, force_refresh=False):
         if path == "/api/v5/public/instruments":
             return {"code": "0", "data": [{
                 "instId": "BTC-USDT", "state": "live", "quoteCcy": "USDT",
