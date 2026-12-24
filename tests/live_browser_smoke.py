@@ -359,12 +359,22 @@ def main():
                                 : target2 < target1 && target1 < entry[0] && entry[0] <= entry[1] && entry[1] < stop && support < entry[0] && resistance > entry[1]);
                             const updated = text("trade-plan-updated");
                             const countdown = text("trade-plan-countdown");
+                            const sourceNode = document.getElementById("trade-plan-source");
+                            const updatedNode = document.getElementById("trade-plan-updated");
+                            const statusNode = document.getElementById("trade-plan-status");
+                            const uniqueRows = ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1);
+                            const sameSource = sourceNode?.dataset.exchange && sourceNode.dataset.exchange === updatedNode?.dataset.exchange;
+                            const activationExplicit = statusNode?.dataset.state === "active_signal" || /Awaiting confirmation|بانتظار التأكيد/.test(statusNode?.textContent || "");
                             const crowding = document.getElementById("crowding-alert");
                             return {
-                                status: levelsPresent && ordered && /[0-9]+:[0-9]{2}/.test(countdown) && !/—|—/.test(updated) && crowding?.dataset.directionSource === "okx" ? "pass" : levelsPresent ? "fail" : "unavailable",
+                                status: levelsPresent && ordered && uniqueRows && sameSource && activationExplicit && /[0-9]+:[0-9]{2}/.test(countdown) && !/—/.test(updated) && crowding?.dataset.directionSource === "okx" ? "pass" : levelsPresent ? "fail" : "unavailable",
                                 direction, support, resistance, entry_low: entry[0] ?? null, entry_high: entry[1] ?? null,
                                 stop_loss: stop, target_1: target1, target_2: target2, ordered,
                                 source: text("trade-plan-source"), last_updated: updated, next_refresh: countdown,
+                                source_exchange: sourceNode?.dataset.exchange || "",
+                                updated_exchange: updatedNode?.dataset.exchange || "",
+                                timestamp_basis: updatedNode?.dataset.timestampBasis || "",
+                                unique_rows: uniqueRows, activation_state: statusNode?.dataset.state || "", activation_label: statusNode?.textContent || "",
                                 crowding_source: crowding?.dataset.source || "",
                                 crowding_direction: crowding?.dataset.direction || "",
                                 crowding_direction_source: crowding?.dataset.directionSource || "",

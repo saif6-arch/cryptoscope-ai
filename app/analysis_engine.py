@@ -59,8 +59,8 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     candle_bull = float(last.close) > float(last.open) and float(last.close) >= float(previous.close)
     candle_bear = float(last.close) < float(last.open) and float(last.close) <= float(previous.close)
 
-    trend_up = ema20 is not None and ema50 is not None and ema20 > ema50
-    trend_down = ema20 is not None and ema50 is not None and ema20 < ema50
+    trend_up = ema20 is not None and ema50 is not None and ema20 > ema50 and price >= ema20
+    trend_down = ema20 is not None and ema50 is not None and ema20 < ema50 and price <= ema20
     if ema200 is not None:
         trend_up = trend_up and price > ema200
         trend_down = trend_down and price < ema200
@@ -75,17 +75,22 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         if not is_long and market != "futures":
             is_long, direction = True, "Bullish"
 
-    # Keep the plan near the current market price. Swing levels remain context;
-    # a distant historical swing must never create an outsized stop distance.
+    # Bound reference levels to the recent market structure around the live close.
+    # This prevents remote historical extrema (and malformed values) from leaking
+    # into an otherwise current plan.
+    support = min(price - 0.25 * atr, max(support, price - 2.0 * atr))
+    resistance = max(price + 0.25 * atr, min(resistance, price + 2.0 * atr))
+    entry_floor = support + 0.20 * atr
+    entry_ceiling = resistance - 0.20 * atr
+    if entry_floor >= entry_ceiling:
+        plan = empty_plan("no_setup", direction, "Recent support and resistance do not leave a valid entry area.", support, resistance)
+        plan["activation_conditions"] = ["Wait for a wider, confirmed support/resistance range before calculating levels."]
+        return plan
+    reference_entry = ema20 if ema20 is not None else (entry_floor + entry_ceiling) / 2
+    entry = min(entry_ceiling, max(entry_floor, reference_entry))
     if is_long:
-        support = min(support, price - 0.25 * atr)
-        resistance = max(resistance, price + 0.25 * atr)
-        entry = min(price, max(support + 0.25 * atr, ema20 if ema20 is not None else support + 0.25 * atr))
         stop = max(support - 0.10 * atr, entry - 1.50 * atr)
     else:
-        support = min(support, price - 0.25 * atr)
-        resistance = max(resistance, price + 0.25 * atr)
-        entry = max(price, min(resistance - 0.25 * atr, ema20 if ema20 is not None else resistance - 0.25 * atr))
         stop = min(resistance + 0.10 * atr, entry + 1.50 * atr)
     risk = abs(entry - stop)
     invalid_geometry = (
@@ -99,7 +104,7 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
 
     sign = 1 if is_long else -1
     target1, target2 = entry + sign * risk * 1.5, entry + sign * risk * 2.5
-    entry_low, entry_high = sorted((entry - 0.15 * atr, entry + 0.15 * atr))
+    entry_low, entry_high = sorted((entry - 0.10 * atr, entry + 0.10 * atr))
     near_entry = entry_low <= price <= entry_high
     ema_aligned = trend_up if is_long else trend_down
     rsi_ok = rsi is not None and (48 <= rsi <= 68 if is_long else 32 <= rsi <= 52)
@@ -116,7 +121,16 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     confidence += 5 if candle_ok else 0
     confidence = min(100, confidence)
 
-    active = bool(ema_aligned and rsi_ok and volume_ok and adx_ok and candle_ok and near_entry)
+    activation_checks = {
+        "trend_alignment": bool(ema_aligned),
+        "rsi": bool(rsi_ok),
+        "volume": bool(volume_ok),
+        "adx": bool(adx_ok),
+        "completed_candle": bool(candle_ok),
+        "entry_zone": bool(near_entry),
+    }
+    activation_missing = [key for key, passed in activation_checks.items() if not passed]
+    active = not activation_missing
     status = "active_signal" if active else "watchlist_candidate"
     reason = ("All strict trend, momentum, volatility, volume and completed-candle conditions are aligned."
               if active else "Watchlist setup: levels are estimated from current swings and ATR; wait for the listed confirmation.")
@@ -140,6 +154,7 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         "risk_reward_2": round(abs(target2-entry)/risk, 3),
         "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
         "confidence": confidence, "activation_conditions": conditions,
+        "activation_checks": activation_checks, "activation_missing": activation_missing,
         "market": market, "interval": interval,
         "method": "Completed candles, EMA trend, RSI, ADX, volume, confirmed swing support/resistance and ATR.",
         "disclaimer": "Analytical scenario only; not a recommendation or instruction. Levels are estimates, not guaranteed. No orders are executed.",

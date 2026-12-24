@@ -642,3 +642,18 @@ def test_every_html_entrypoint_uses_the_current_shared_module_loader():
     for page in paths:
         source = page.read_text(encoding="utf-8")
         assert "/static/app.js?v=20261224-tradeplan3" in source, page.name
+
+
+def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting_badge():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
+    assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
+    assert 'updated.dataset.exchange = data.source_exchange || ""' in analysis
+    assert 'updated.dataset.timestampBasis = data.timestamp_basis || "received"' in analysis
+    assert 'Awaiting confirmation · conditions incomplete' in analysis
+    assert 'بانتظار التأكيد · غير مكتمل الشروط' in analysis
+    assert 'const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now())' in analysis
+    assert 'activation_missing' in engine
+    for item in ("plan-stop", "plan-target-1", "plan-target-2"):
+        assert page.count(f'id="{item}"') == 1

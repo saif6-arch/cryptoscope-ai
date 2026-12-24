@@ -362,6 +362,7 @@ async def ticker(
                 "lastPrice": item["lastPrice"],
                 "priceChangePercent": float(item["price24hPcnt"]) * 100,
                 "quoteVolume": item["turnover24h"],
+                "as_of": int(data.get("time") or item.get("ts") or 0) or None,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise MarketDataError("Invalid Bybit ticker data") from exc
@@ -396,6 +397,7 @@ async def ticker(
                 "lastPrice": item["last"],
                 "priceChangePercent": (last - opened) / opened * 100,
                 "quoteVolume": volume,
+                "as_of": int(item.get("ts") or 0) or None,
             }
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise MarketDataError("Invalid OKX ticker data") from exc

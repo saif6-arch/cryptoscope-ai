@@ -865,8 +865,8 @@ function renderTradePlan(plan) {
   syncTradePlanLivebarLanguage();
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"إعداد مرشح للمراقبة",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Watchlist setup",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const formatPlanPrice = (value) => {
      if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
      const n = Number(value);
@@ -966,7 +966,11 @@ function renderTradePlan(plan) {
       conditions.append(item);
     });
   }
-  const status=byId("trade-plan-status"); if(status) status.dataset.state=plan.status || "unknown";
+  const status=byId("trade-plan-status");
+  if(status) {
+    status.dataset.state = rawStatus === "active_signal" ? "active_signal" : (hasLevels ? "waiting_confirmation" : (plan.status || "unknown"));
+    status.setAttribute("aria-label", status.textContent);
+  }
 }
 
 let activeMarketAnalysisController = null;
@@ -1062,7 +1066,8 @@ async function refreshTradePlan() {
   const key = [symbol, interval, market].join("|");
   const timeout = window.setTimeout(() => controller.abort(), 12000);
   try {
-    const query = new URLSearchParams({symbol, interval, market});
+    const exchange = byId("exchange")?.value || "okx";
+    const query = new URLSearchParams({symbol, interval, market, exchange});
     const data = await fetchJson(apiUrl("/api/trade-plan?" + query), {signal:controller.signal});
     const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot"].join("|");
     if (controller.signal.aborted || activeTradePlanController !== controller || key !== current || !data?.plan) return false;
@@ -1083,6 +1088,8 @@ async function refreshTradePlan() {
       const sourceValue = document.createElement("bdi");
       sourceValue.dir = "ltr";
       sourceValue.textContent = data.source || "—";
+      sourceNode.dataset.exchange = data.source_exchange || "";
+      sourceNode.dataset.timestampBasis = data.timestamp_basis || "received";
       sourceNode.append(sourceValue);
     }
     if (incomingValid || confirmedExpired) {
@@ -1094,7 +1101,11 @@ async function refreshTradePlan() {
         const stamp = document.createElement("bdi");
         stamp.dir = "ltr";
         stamp.textContent = new Date(data.as_of * 1000).toLocaleTimeString();
-        updated.append(stamp);
+        updated.dataset.exchange = data.source_exchange || "";
+        updated.dataset.timestampBasis = data.timestamp_basis || "received";
+        updated.append(stamp, document.createTextNode(data.timestamp_basis === "exchange"
+          ? (currentLanguage === "ar" ? " · وقت البورصة" : " · Exchange time")
+          : (currentLanguage === "ar" ? " · وقت استلام البيانات" : " · Response time")));
       }
     }
     if (!incomingValid && !confirmedExpired) tradePlanRefreshFailed = true;
@@ -1119,10 +1130,11 @@ function scheduleTradePlanRefresh(delay = null) {
     : (tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt + interval : Date.now() + interval);
   if (tradePlanNextRefreshAt <= Date.now()) tradePlanNextRefreshAt = Date.now() + 1000;
   updateTradePlanCountdown();
+  const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now());
   tradePlanRefreshTimer = window.setTimeout(async () => {
     await refreshTradePlan();
     scheduleTradePlanRefresh();
-  }, interval);
+  }, waitMs);
 }
 function startTradePlanAutoRefresh() {
   if (!byId("trade-plan") || tradePlanAutoRefreshStarted) return;

@@ -412,9 +412,15 @@ async def api_analyze(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str):
-    """Fail over from OKX to Binance Spot and Coinbase Exchange on errors/timeouts."""
-    attempts = (("okx", "OKX", market), ("binance", "Binance Spot", "spot"), ("coinbase", "Coinbase Exchange", "spot"))
+async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
+    """Build plan and quote from one venue; expose the quote's exchange timestamp when supplied."""
+    labels = {"okx": "OKX", "binance": "Binance", "bybit": "Bybit"}
+    attempts = [(preferred_exchange, labels[preferred_exchange], market)]
+    for provider in ("okx", "binance", "bybit"):
+        if provider != preferred_exchange:
+            attempts.append((provider, labels[provider], market))
+    if market == "spot":
+        attempts.append(("coinbase", "Coinbase Exchange", "spot"))
     errors = []
     for provider, label, provider_market in attempts:
         try:
@@ -429,10 +435,21 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str)
             live_price = float(live["lastPrice"])
             completed_close = float(frame.iloc[-1]["close"])
             plan = invalidate_trade_plan_for_live_price(plan, completed_close)
-            plan["source"], plan["live_price"] = label, live_price
-            return {"symbol": symbol, "interval": interval, "market": provider_market, "source": label,
+            received_at = time.time()
+            raw_source_time = live.get("as_of") or live.get("closeTime")
+            try:
+                source_as_of = float(raw_source_time) / (1000 if float(raw_source_time) > 10_000_000_000 else 1) if raw_source_time else None
+            except (TypeError, ValueError):
+                source_as_of = None
+            timestamp_basis = "exchange" if source_as_of and 1_600_000_000 <= source_as_of <= received_at + 60 else "received"
+            as_of = source_as_of if timestamp_basis == "exchange" else received_at
+            market_label = "Spot" if provider_market == "spot" else "Futures"
+            source_label = f"{label} · {market_label}"
+            plan["source"], plan["live_price"] = source_label, live_price
+            return {"symbol": symbol, "interval": interval, "market": provider_market, "source": source_label,
                     "source_exchange": provider, "price": live_price,
-                    "change24h": float(live.get("priceChangePercent", 0)), "as_of": time.time(),
+                    "change24h": float(live.get("priceChangePercent", 0)), "as_of": as_of,
+                    "timestamp_basis": timestamp_basis, "received_at": received_at,
                     "candle_count": len(frame), "plan": plan}
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])
@@ -440,11 +457,14 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str)
 
 
 @app.get("/api/trade-plan", tags=["analysis"])
-async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot"):
-    normalized = validate_request(symbol, interval, market, "okx")
+async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "okx"):
+    exchange = exchange.strip().lower()
+    if exchange not in {"okx", "binance", "bybit"}:
+        raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
+    normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
         raise HTTPException(status_code=400, detail="Trade-plan auto-refresh supports 15m, 1h, 4h and 1d")
-    return await _trade_plan_provider_snapshot(normalized, interval, market)
+    return await _trade_plan_provider_snapshot(normalized, interval, market, exchange)
 
 
 @app.get("/api/trade-plan-price", tags=["market data"])

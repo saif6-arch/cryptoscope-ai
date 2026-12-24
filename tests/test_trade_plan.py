@@ -38,7 +38,7 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
     assert plan["stop_loss"] < plan["entry_low"]
     assert plan["entry_high"] < plan["last_close"]
-    assert plan["entry"] == indicators["ema20"]
+    assert abs(plan["entry"] - indicators["ema20"]) < 1e-7
     assert abs(plan["risk_distance"] - (plan["entry"] - plan["stop_loss"])) < 1e-7
     assert abs(plan["take_profit_1"] - (plan["entry"] + 1.5 * plan["risk_distance"])) < 1e-7
     assert abs(plan["take_profit_2"] - (plan["entry"] + 2.5 * plan["risk_distance"])) < 1e-7
@@ -50,6 +50,9 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["take_profit_1"] is not None
     assert plan["take_profit_2"] is not None
     assert plan["activation_conditions"]
+    assert set(plan["activation_checks"]) == {"trend_alignment","rsi","volume","adx","completed_candle","entry_zone"}
+    assert plan["activation_missing"]
+    assert plan["status"] == "watchlist_candidate"
     assert "not a recommendation" in plan["disclaimer"].lower()
 
 
@@ -131,3 +134,33 @@ def test_bearish_trade_plan_keeps_entry_band_inside_support_and_resistance():
     assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
     assert plan["stop_loss"] > plan["entry_high"]
     assert plan["take_profit_2"] < plan["take_profit_1"] < plan["entry_low"]
+
+
+def test_trade_plan_clamps_remote_swing_levels_and_keeps_bullish_geometry_ordered():
+    frame = sample_frame()
+    frame.loc[0, "low"] = 0.01
+    frame.loc[0, "high"] = 999999.0
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 158.0, "ema50": 150.0,
+        "ema200": 140.0, "rsi14": 61.0, "adx14": 24.0,
+        "volume_ratio": 1.2,
+    }
+    plan = build_trade_plan(indicators, frame, "spot", "1h")
+    assert plan["support"] >= 160.0 - 4.0
+    assert plan["resistance"] <= 160.0 + 4.0
+    assert plan["stop_loss"] < plan["entry_low"] < plan["entry_high"]
+    assert plan["entry_high"] < plan["take_profit_1"] < plan["take_profit_2"]
+    assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
+
+
+def test_trade_plan_does_not_activate_when_rsi_is_outside_directional_band():
+    frame = sample_frame()
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 158.0, "ema50": 150.0,
+        "ema200": 140.0, "rsi14": 75.0, "adx14": 28.0,
+        "volume_ratio": 1.4,
+    }
+    plan = build_trade_plan(indicators, frame, "spot", "1h")
+    assert plan["status"] == "watchlist_candidate"
+    assert plan["activation_checks"]["rsi"] is False
+    assert "rsi" in plan["activation_missing"]
