@@ -2,7 +2,7 @@
 
 const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts";
 const ALERT_EVENTS_KEY = "cryptoscope-alert-events-v1";
-const ALERT_OPPORTUNITY_SEEN_KEY = "cryptoscope-alert-opportunities-seen-v1";
+const ALERT_OPPORTUNITY_SEEN_KEY = "cryptoscope-alert-opportunities-seen-v1";\nconst ALERT_OPPORTUNITY_BASELINE_KEY = "cryptoscope-alert-opportunities-baseline-v1";
 const ALERT_MAX_AGE_MS = 90_000;
 const ALERT_POLL_MS = 60_000;
 const ALERT_EVENT_LIMIT = 100;
@@ -26,7 +26,7 @@ if (!Array.isArray(alertEvents)) alertEvents = [];
 let seenOpportunityIds = readStored(ALERT_OPPORTUNITY_SEEN_KEY, []);
 if (!Array.isArray(seenOpportunityIds)) seenOpportunityIds = [];
 let alertMonitorRunning = false;
-let opportunityBaselineReady = seenOpportunityIds.length > 0;
+let opportunityBaselineReady = readStored(ALERT_OPPORTUNITY_BASELINE_KEY, false) === true;
 let alertTimerStarted = false;
 
 window.addEventListener("cryptoscope:account-data-loaded", event => {
@@ -192,27 +192,45 @@ async function fetchVerifiedTicker(context) {
 }
 async function checkThresholdAlert(alert) {
   const context = { symbol: alert.symbol, interval: alert.interval, market: alert.market, exchange: alert.exchange };
-  const query = new URLSearchParams({ ...context, include_strategy: "false" });
-  const [analysis, ticker] = await Promise.all([
-    fetchJson(apiUrl(`/api/analyze?${query}`)), fetchVerifiedTicker(context)
-  ]);
-  const score = Number(analysis?.score);
-  if (!Number.isFinite(score) || score < 0 || score > 100) throw new Error("Analysis score unavailable or invalid.");
-  let matched = false, reason = "";
-  if (alert.type === "confluence_threshold" || alert.type === "score") {
-    matched = score >= Number(alert.value);
-    reason = `${alert.type === "confluence_threshold" ? "Market / pair confluence" : "Technical score"} ${score.toFixed(1)} / 100 (threshold ${Number(alert.value)})`;
-  } else if (alert.type === "bullish" || alert.type === "bearish") {
-    if (!["Bullish", "Bearish", "Neutral"].includes(analysis.bias)) throw new Error("Signal direction unavailable.");
-    matched = analysis.bias === (alert.type === "bullish" ? "Bullish" : "Bearish");
-    reason = `${analysis.bias} technical signal`;
-  } else if (alert.type === "price_above" || alert.type === "price_below") {
-    matched = alert.type === "price_above" ? ticker.price > alert.value : ticker.price < alert.value;
-    reason = `Verified live price ${alert.type === "price_above" ? "above" : "below"} ${format(alert.value)}`;
+  const ticker = await fetchVerifiedTicker(context);
+  let matched = false, reason = "", evidence = {};
+  if (alert.type === "confluence_threshold") {
+    const query = new URLSearchParams(context);
+    const snapshot = await fetchJson(apiUrl(`/api/evidence-intelligence?${query}`));
+    const snapshotAt = Number(snapshot?.as_of);
+    if (!Number.isFinite(snapshotAt) || Math.abs(Date.now() - snapshotAt) > ALERT_MAX_AGE_MS ||
+        snapshot?.source_status?.technical !== "available") {
+      throw new Error("Fresh multi-source confluence evidence is unavailable.");
+    }
+    const alignment = Number(snapshot?.unified?.directional_alignment_percent);
+    if (!Number.isFinite(alignment) || alignment < 0 || alignment > 100) {
+      throw new Error("Directional confluence requires at least two verified directional modules.");
+    }
+    matched = alignment >= Number(alert.value);
+    reason = `Verified directional confluence ${alignment}% (threshold ${Number(alert.value)}%)`;
+    evidence = { confluence: alignment, dataQuality: snapshot.unified.data_quality };
+  } else {
+    const query = new URLSearchParams({ ...context, include_strategy: "false" });
+    const analysis = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    if (alert.type === "score") {
+      const score = Number(analysis?.score);
+      if (!Number.isFinite(score) || score < 0 || score > 100) throw new Error("Technical score unavailable or invalid.");
+      matched = score >= Number(alert.value);
+      reason = `Technical score ${score.toFixed(1)} / 100 (threshold ${Number(alert.value)})`;
+      evidence.score = score;
+    } else if (alert.type === "bullish" || alert.type === "bearish") {
+      if (!["Bullish", "Bearish", "Neutral"].includes(analysis.bias)) throw new Error("Signal direction unavailable.");
+      matched = analysis.bias === (alert.type === "bullish" ? "Bullish" : "Bearish");
+      reason = `${analysis.bias} technical signal`;
+      evidence.bias = analysis.bias;
+    } else if (alert.type === "price_above" || alert.type === "price_below") {
+      matched = alert.type === "price_above" ? ticker.price > alert.value : ticker.price < alert.value;
+      reason = `Verified live price ${alert.type === "price_above" ? "above" : "below"} ${format(alert.value)}`;
+    }
   }
   if (matched && !alert.triggered) {
     alert.triggered = true;
-    addVerifiedEvent(alert, ticker, reason, { score, bias: analysis.bias || null });
+    addVerifiedEvent(alert, ticker, reason, evidence);
   } else if (!matched) alert.triggered = false;
 }
 async function checkNewOpportunityAlert(alert) {
