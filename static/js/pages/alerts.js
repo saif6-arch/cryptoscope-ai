@@ -2,7 +2,8 @@
 
 const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts";
 const ALERT_EVENTS_KEY = "cryptoscope-alert-events-v1";
-const ALERT_OPPORTUNITY_SEEN_KEY = "cryptoscope-alert-opportunities-seen-v1";\nconst ALERT_OPPORTUNITY_BASELINE_KEY = "cryptoscope-alert-opportunities-baseline-v1";
+const ALERT_OPPORTUNITY_SEEN_KEY = "cryptoscope-alert-opportunities-seen-v1";
+const ALERT_OPPORTUNITY_BASELINE_KEY = "cryptoscope-alert-opportunities-baseline-v1";
 const ALERT_MAX_AGE_MS = 90_000;
 const ALERT_POLL_MS = 60_000;
 const ALERT_EVENT_LIMIT = 100;
