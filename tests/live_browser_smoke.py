@@ -5,9 +5,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
-PAGES = ("dashboard", "analysis", "global-market", "scanner", "opportunities",
-         "market-breadth", "signals", "derivatives", "alerts", "portfolio",
-         "strategy-lab", "workspace")
+# Run the persistence-critical alerts scenario first so unrelated page regressions
+# cannot prevent the reload assertion and its dedicated report from being recorded.
+PAGES = ("alerts", "dashboard", "analysis", "global-market", "scanner", "opportunities",
+         "market-breadth", "signals", "derivatives", "portfolio", "strategy-lab", "workspace")
 WIDTHS = (360, 390, 768, 1366)
 
 
@@ -284,6 +285,17 @@ def main():
                 report["new_alert_reload_check"] = {"survived_reload": True, "state": "active", "stored_count": 1, "visible_count": 1}
             report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
+            if slug == "alerts":
+                checkpoint = {
+                    "new_alert_reload_check": report.get("new_alert_reload_check"),
+                    "alert_storage_key": "cryptoscope-smart-alerts",
+                    "page": "/alerts"
+                }
+                Path("test-reports").mkdir(parents=True, exist_ok=True)
+                Path("test-reports/alerts-reload-check.json").write_text(
+                    json.dumps(checkpoint, indent=2), encoding="utf-8"
+                )
+                print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
         # A transient gateway error is considered recovered only when the exact
         # same API URL subsequently returns a successful response during this run.
         successful_api_urls = {
