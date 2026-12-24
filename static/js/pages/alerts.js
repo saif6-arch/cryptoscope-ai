@@ -86,6 +86,20 @@ function currentAlertContext() {
     exchange: byId("alert-exchange")?.value || "okx"
   };
 }
+function currentAlertScope() { return byId("alert-scope")?.value || "liquid_radar"; }
+function updateAlertScope() {
+  const single = currentAlertScope() === "single";
+  const field = byId("alert-symbol-field");
+  if (field) field.hidden = !single;
+  const radar = currentLanguage === "ar" ? "الرادار الذكي (أزواج عالية السيولة)" : "Smart radar (high-liquidity pairs)";
+  const pair = currentLanguage === "ar" ? "زوج محدد" : "Single pair";
+  const select = byId("alert-scope");
+  if (select) {
+    const options = select.options;
+    if (options[0]) options[0].textContent = radar;
+    if (options[1]) options[1].textContent = pair;
+  }
+}
 function renderAlerts() {
   const list = byId("alerts-list"), status = byId("alerts-status");
   if (!list || !status) return;
@@ -175,14 +189,22 @@ function updateNotificationStatus() {
 function createSmartAlert() {
   if (smartAlerts.length >= 20) { setStatus(currentLanguage === "ar" ? "الحد الأقصى 20 تنبيهًا." : "You have reached the 20-alert limit.", true); return; }
   const type = byId("alert-type").value, context = currentAlertContext();
+  const scope = currentAlertScope();
   const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
   const value = Number(byId("alert-value").value);
-  if (!context.symbol) { setStatus(currentLanguage === "ar" ? "اختر زوج التداول أولًا." : "Choose a trading pair first.", true); return; }
+  const minVolume = Number(byId("alert-min-volume")?.value);
+  const minScore = Number(byId("alert-min-score")?.value);
+  const minAlignment = Number(byId("alert-min-alignment")?.value);
+  if (scope === "single" && !context.symbol) { setStatus(currentLanguage === "ar" ? "اختر زوج التداول أولًا." : "Choose a trading pair first.", true); return; }
+  if (scope === "liquid_radar" && (!Number.isFinite(minVolume) || minVolume < 100000 || !Number.isFinite(minScore) || minScore < 0 || minScore > 100 || !Number.isFinite(minAlignment) || minAlignment < 0 || minAlignment > 100)) {
+    setStatus(currentLanguage === "ar" ? "تحقق من حدود السيولة والدرجة والتوافق." : "Check liquidity, score and alignment thresholds.", true); return;
+  }
   if (needsValue && (!Number.isFinite(value) || value <= 0 || value > 100 && ["score", "confluence_threshold"].includes(type))) {
     setStatus(currentLanguage === "ar" ? "أدخل حدًا صالحًا." : "Enter a valid threshold.", true); return;
   }
-  smartAlerts.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, ...context, type,
-    value: needsValue ? value : null, active: true, triggered: false, createdAt: new Date().toISOString() });
+  smartAlerts.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, ...context, mode: scope, minVolume: scope === "liquid_radar" ? minVolume : null,
+    minScore: scope === "liquid_radar" ? minScore : null, minAlignment: scope === "liquid_radar" ? minAlignment : null,
+    radarOffset: 0, type, value: needsValue ? value : null, active: true, triggered: false, createdAt: new Date().toISOString() });
   if (!saveAlerts()) {
     smartAlerts.pop();
     setStatus(currentLanguage === "ar" ? "تعذر حفظ التنبيه في هذا المتصفح؛ لم يُضف إلى العداد." : "Could not save this alert in browser storage; it was not added to the count.", true);
@@ -274,6 +296,59 @@ async function checkThresholdAlert(alert) {
     if (addVerifiedEvent(alert, ticker, reason, evidence)) alert.triggered = true;
   } else if (!matched) alert.triggered = false;
 }
+const ALERT_RADAR_SEEN_KEY = "cryptoscope-alert-radar-seen-v1";
+let seenRadarOpportunityIds = readStored(ALERT_RADAR_SEEN_KEY, []);
+if (!Array.isArray(seenRadarOpportunityIds)) seenRadarOpportunityIds = [];
+async function checkLiquidityRadarAlert(alert) {
+  const limit = 50;
+  const offset = Math.max(0, Number(alert.radarOffset) || 0);
+  const query = new URLSearchParams({
+    market: alert.market, exchange: alert.exchange, interval: alert.interval,
+    limit: String(limit), offset: String(offset), min_volume: String(alert.minVolume || 1000000)
+  });
+  const payload = await fetchJson(apiUrl(`/api/opportunity-radar?${query}`));
+  const tickerAsOf = Number(payload?.ticker_as_of);
+  const now = Date.now();
+  if (!Number.isFinite(tickerAsOf) || Math.abs(now - tickerAsOf * 1000) > ALERT_MAX_AGE_MS ||
+      !Array.isArray(payload.items) || payload.exchange !== alert.exchange) {
+    throw new Error("Radar ticker batch is unavailable, mismatched or older than 90 seconds.");
+  }
+  const candidates = payload.items.filter(item => item?.opportunity_status === "candidate" &&
+    Number.isFinite(Number(item.strategy_score)) && Number(item.strategy_score) >= Number(alert.minScore) &&
+    Number.isFinite(Number(item.directional_alignment_percent)) && Number(item.directional_alignment_percent) >= Number(alert.minAlignment) &&
+    Number.isFinite(Number(item.quote_volume_24h)) && Number(item.quote_volume_24h) >= Number(alert.minVolume) &&
+    Number.isFinite(Number(item.price)) && Number(item.price) > 0);
+  if (!alert.radarBaselineReady) {
+    const ids = candidates.map(item => `${payload.exchange}:${alert.market}:${item.symbol}:${item.strategy_score}:${item.directional_alignment_percent}`);
+    seenRadarOpportunityIds = [...new Set([...seenRadarOpportunityIds, ...ids])].slice(-ALERT_OPPORTUNITY_LIMIT);
+    writeStored(ALERT_RADAR_SEEN_KEY, seenRadarOpportunityIds);
+    alert.radarBaselineReady = true;
+  } else {
+    for (const item of candidates) {
+      const id = `${payload.exchange}:${alert.market}:${item.symbol}:${item.strategy_score}:${item.directional_alignment_percent}`;
+      if (seenRadarOpportunityIds.includes(id)) continue;
+      const ticker = { price: Number(item.price), asOf: tickerAsOf, source: payload.universe_source || "Live exchange all-tickers batch",
+        exchange: payload.exchange, market: alert.market };
+      const reason = `Verified radar opportunity · score ${Number(item.strategy_score).toFixed(1)}/100 · alignment ${Number(item.directional_alignment_percent).toFixed(1)}% · 24h quote volume ${Number(item.quote_volume_24h).toFixed(0)} USDT`;
+      const recorded = addVerifiedEvent({ ...alert, symbol: item.symbol }, ticker, reason, {
+        opportunityScore: Number(item.strategy_score), confluence: Number(item.directional_alignment_percent),
+        quoteVolume24h: Number(item.quote_volume_24h), opportunityId: id
+      });
+      if (recorded) {
+        seenRadarOpportunityIds.push(id);
+        seenRadarOpportunityIds = [...new Set(seenRadarOpportunityIds)].slice(-ALERT_OPPORTUNITY_LIMIT);
+        writeStored(ALERT_RADAR_SEEN_KEY, seenRadarOpportunityIds);
+      }
+    }
+  }
+  alert.radarOffset = Number(payload.next_offset) || 0;
+  if (payload.has_more !== true) alert.radarOffset = 0;
+  saveAlerts();
+  const status = byId("alerts-live-status");
+  if (status) status.textContent = currentLanguage === "ar"
+    ? `الرادار يفحص الدفعة ${offset + 1}–${Math.min(offset + limit, Number(payload.total_eligible) || 0)} من ${Number(payload.total_eligible) || 0} زوج مؤهل · حد السيولة ${Number(alert.minVolume).toLocaleString("en-US")} USDT/24h · ${payload.exchange.toUpperCase()}`
+    : `Radar batch ${offset + 1}–${Math.min(offset + limit, Number(payload.total_eligible) || 0)} of ${Number(payload.total_eligible) || 0} eligible pairs · liquidity floor ${Number(alert.minVolume).toLocaleString("en-US")} USDT/24h · ${payload.exchange.toUpperCase()}`;
+}
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
   const snapshotAt = Number(payload?.as_of) * 1000;
@@ -316,7 +391,8 @@ async function monitorSmartAlerts() {
   try {
     for (const alert of active) {
       try {
-        if (alert.type === "new_opportunity") await checkNewOpportunityAlert(alert);
+        if (alert.mode === "liquid_radar" && alert.type === "new_opportunity") await checkLiquidityRadarAlert(alert);
+        else if (alert.type === "new_opportunity") await checkNewOpportunityAlert(alert);
         else await checkThresholdAlert(alert);
       } catch (error) {
         console.warn(`Smart alert suppressed for ${alert.symbol}:`, error);
@@ -369,6 +445,10 @@ function startAlertMonitoring() {
   byId("add-alert")?.addEventListener("click", createSmartAlert);
   byId("alerts-list")?.addEventListener("click", handleAlertAction);
   byId("alert-type")?.addEventListener("change", updateAlertValueField);
+  byId("alert-scope")?.addEventListener("change", updateAlertScope);
+  byId("alert-exchange")?.addEventListener("change", () => { smartAlerts.filter(alert => alert.mode === "liquid_radar").forEach(alert => { alert.exchange = byId("alert-exchange").value; alert.radarOffset = 0; alert.radarBaselineReady = false; }); saveAlerts(); });
+  document.addEventListener("cryptoscope:language-changed", updateAlertScope);
+  updateAlertScope();
   byId("enable-alert-notifications")?.addEventListener("click", enableAlertNotifications);
   byId("clear-alert-events")?.addEventListener("click", () => { alertEvents = []; saveAlertEvents(); renderAlertEvents(); });
   byId("clear-alerts")?.addEventListener("click", () => { if (!confirm(currentLanguage === "ar" ? "حذف جميع التنبيهات المحفوظة؟" : "Delete all saved alerts?")) return; smartAlerts = []; saveAlerts(); renderAlerts(); });
