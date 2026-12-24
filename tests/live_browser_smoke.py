@@ -38,7 +38,7 @@ def inspect_alerts_layout(page, width, direction):
         }
         const texts = [...root.querySelectorAll(':scope > label.field > span')].map(x=>x.textContent.trim());
         return {display:getComputedStyle(root).display,direction:getComputedStyle(root).direction,htmlDirection:document.documentElement.dir,
-            columns:getComputedStyle(root).gridTemplateColumns.trim().split(/\\s+/).length,
+            columns:getComputedStyle(root).gridTemplateColumns.trim().split(/\s+/).length,
             texts,fields,overlaps,symbolHidden:document.querySelector('#alert-symbol-field')?.hidden === true,
             visibleFieldIds:[...root.querySelectorAll(':scope > label.field:not([hidden])')].map(x=>x.querySelector('input,select')?.id || ''),
             documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};
