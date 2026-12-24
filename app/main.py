@@ -946,7 +946,7 @@ async def opportunity_radar(
     discovered_universe_size = 0
     ticker_as_of = None
     try:
-        universe = await market_instruments(market, exchange)
+        universe = await market_instruments(market, exchange, force_refresh=True)
         discovered_universe_size = len(universe)
         usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
         universe_ticker_failures = len(universe) - len(usable_universe)
@@ -958,7 +958,7 @@ async def opportunity_radar(
         # OKX is the first public-data fallback; Binance is reciprocal for OKX.
         fallback_exchange = "okx" if exchange != "okx" else "binance"
         try:
-            universe = await market_instruments(market, fallback_exchange)
+            universe = await market_instruments(market, fallback_exchange, force_refresh=True)
             discovered_universe_size = len(universe)
             usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
             universe_ticker_failures = len(universe) - len(usable_universe)
@@ -1011,7 +1011,7 @@ async def opportunity_radar(
         return {
             "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
             "market": market, "interval": interval, "as_of": __import__("time").time(),
-            "ticker_as_of": ticker_as_of, "total_eligible": total_eligible, "offset": offset,
+            "ticker_as_of": ticker_as_of, "ticker_source": "live_exchange_response", "ticker_cache_used": False, "total_eligible": total_eligible, "offset": offset,
             "next_offset": next_offset, "has_more": has_more,
             "universe_source": "live_active_usdt_quote_volume",
             "discovered_universe_size": discovered_universe_size,
@@ -1197,7 +1197,7 @@ async def opportunity_radar(
         "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
         "market": market, "interval": interval,
         "as_of": __import__("time").time(),
-        "ticker_as_of": ticker_as_of, "total_eligible": total_eligible, "offset": offset,
+        "ticker_as_of": ticker_as_of, "ticker_source": "live_exchange_response", "ticker_cache_used": False, "total_eligible": total_eligible, "offset": offset,
         "next_offset": next_offset, "has_more": has_more,
         "universe_source": "live_active_usdt_quote_volume",
         "ranking_basis": ["directional_alignment_percent", "available_modules", "quote_volume_24h"],
