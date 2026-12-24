@@ -1741,3 +1741,96 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     min-height: 0;
   }
 }
+
+/* Touchscreen desktop-mode support: keep the desktop information hierarchy,
+   but size the Alerts workspace for the physical touch display. */
+@media (pointer: coarse) and (hover: none) {
+  .page-content[data-page="alerts"] .alert-panel {
+    padding: clamp(18px, 2.2vw, 28px);
+  }
+  .page-content[data-page="alerts"] .alert-market-context {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 18px 16px;
+  }
+  .page-content[data-page="alerts"] .alert-market-context > .field > span {
+    min-height: 0;
+    font-size: 17px !important;
+    line-height: 1.45;
+    letter-spacing: 0;
+  }
+  .page-content[data-page="alerts"] .alert-market-context input,
+  .page-content[data-page="alerts"] .alert-market-context select,
+  .page-content[data-page="alerts"] .alert-form input,
+  .page-content[data-page="alerts"] .alert-form select {
+    min-height: 54px;
+    padding-inline: 14px;
+    font-size: 18px;
+  }
+  .page-content[data-page="alerts"] .alert-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .page-content[data-page="alerts"] .alert-form .field > span,
+  .page-content[data-page="alerts"] #alert-value-label {
+    font-size: 17px;
+    line-height: 1.45;
+    letter-spacing: 0;
+  }
+  .page-content[data-page="alerts"] .alert-form .primary-button {
+    min-height: 56px;
+    font-size: 17px;
+  }
+  .page-content[data-page="alerts"] .alert-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+  }
+  .page-content[data-page="alerts"] .alert-actions {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .page-content[data-page="alerts"] .alert-actions button,
+  .page-content[data-page="alerts"] #clear-alert-events,
+  .page-content[data-page="alerts"] #enable-alert-notifications {
+    min-height: 48px;
+    padding-inline: 15px;
+    font-size: 15px;
+  }
+  .page-content[data-page="alerts"] #alerts-monitoring-note,
+  .page-content[data-page="alerts"] #alerts-notification-status,
+  .page-content[data-page="alerts"] #alerts-live-status,
+  .page-content[data-page="alerts"] #alerts-status,
+  .page-content[data-page="alerts"] #alerts-events-status,
+  .page-content[data-page="alerts"] .alerts-list {
+    font-size: 16px;
+    line-height: 1.75;
+  }
+  .page-content[data-page="alerts"] .section-heading h3,
+  .page-content[data-page="alerts"] .section-panel h3 {
+    font-size: 21px;
+    line-height: 1.4;
+  }
+  .page-content[data-page="alerts"] .eyebrow {
+    font-size: 12px;
+    letter-spacing: .5px;
+  }
+  .topbar .topbar-heading h1,
+  .topbar h1 {
+    font-size: 25px;
+  }
+  .topbar .topbar-heading .eyebrow,
+  .topbar .eyebrow {
+    font-size: 12px;
+    letter-spacing: .5px;
+  }
+  .topbar-right #language-toggle,
+  .topbar-right .market-status,
+  .topbar-right .user-mode {
+    min-height: 42px;
+    padding: 8px 11px;
+    font-size: 12px;
+  }
+}
