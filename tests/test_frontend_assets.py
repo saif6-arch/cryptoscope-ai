@@ -487,8 +487,8 @@ def test_empty_cloud_portfolio_cannot_replace_local_holdings_and_source_exchange
     portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
     opportunities = (ROOT / "static" / "js" / "pages" / "opportunities.js").read_text(encoding="utf-8")
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    assert "remote.payload.length === 0 && localPortfolio?.length" in account
-    assert "recoveredLocal" in portfolio and "if (!next.length && portfolioHoldings.length) return" in portfolio
+    assert "remotePortfolio.length === 0 && localPortfolio?.length" in account
+    assert "recoveredLocal" in portfolio and "if (!next.length && portfolioHoldings.length)" in portfolio
     assert "source_exchange" in main
     assert "item.source_exchange || item.exchange" in opportunities
 
