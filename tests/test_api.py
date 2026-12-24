@@ -527,7 +527,7 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()
 
-    async def fake_universe(market, exchange):
+    async def fake_universe(market, exchange, force_refresh=False):
         if exchange == "okx":
             return [{"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 0.0, "tickerAvailable": False}]
         return [
@@ -829,7 +829,7 @@ def test_spot_evidence_intelligence_includes_perpetual_funding(monkeypatch):
 
 
 def test_opportunity_radar_returns_filter_diagnostics_for_discovered_but_illiquid_pairs(monkeypatch):
-    async def fake_universe(market, exchange):
+    async def fake_universe(market, exchange, force_refresh=False):
         return [
             {"symbol": f"COIN{index:03d}USDT", "baseAsset": f"COIN{index:03d}", "volume": 25_000.0, "tickerAvailable": True}
             for index in range(541)
