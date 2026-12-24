@@ -380,7 +380,7 @@ def main():
                     raise AssertionError(f"New alert was not persisted before reload: {stored_before_reload}")
                 page.reload(wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
-                page.wait_for_function("document.querySelector('#alerts-list .alert-state')?.textContent === 'Active'", timeout=8000)
+                page.wait_for_function("document.querySelector('#alerts-list .alert-details > .alert-state:last-child')?.textContent === 'Spot · Active'", timeout=8000)
                 stored_after_reload = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope-smart-alerts') || '[]')")
                 visible_count = page.locator("#alerts-list .alert-item").count()
                 if len(stored_after_reload) != 1 or visible_count != 1:
