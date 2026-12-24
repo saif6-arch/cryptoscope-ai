@@ -215,7 +215,7 @@ def main():
                     "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
                 )
                 page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=8000)
-                page.wait_for_function("'BTCUSDT'.includes(document.querySelector('#portfolio-holdings')?.textContent || '')", timeout=3000)
+                page.wait_for_function("() => (document.querySelector('#portfolio-holdings')?.textContent || '').includes('BTCUSDT')", timeout=3000)
                 page.reload(wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
                 page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=8000)
