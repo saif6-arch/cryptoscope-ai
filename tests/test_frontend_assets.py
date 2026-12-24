@@ -263,7 +263,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan3" if page.name == "analysis.html" else "20261224-swr7"
+        expected_app_version = "20261224-tradeplan3"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
@@ -395,7 +395,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr7" in dashboard
+    assert "/static/app.js?v=20261224-tradeplan3" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -635,3 +635,10 @@ def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'const moduleVersion = "20261224-tradeplan3"' in loader
     assert "/static/app.js?v=20261224-tradeplan3" in page
+
+
+def test_every_html_entrypoint_uses_the_current_shared_module_loader():
+    paths = [INDEX, *PAGES]
+    for page in paths:
+        source = page.read_text(encoding="utf-8")
+        assert "/static/app.js?v=20261224-tradeplan3" in source, page.name
