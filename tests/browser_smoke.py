@@ -272,11 +272,19 @@ def main() -> None:
                 if not page.evaluate("window.__notificationPermissionRequested"):
                     raise AssertionError("Notification permission must require explicit user action")
                 page.evaluate("""() => {
-                    smartAlerts = [{ id: "smoke-alert", symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", type: "price_above", value: 100, active: true, triggered: false }];
-                    checkSmartAlerts({ symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance", indicators: { price: 101 }, score: 80, bias: "Bullish" });
+                    if (typeof checkSmartAlerts !== "undefined") {
+                        throw new Error("Legacy unverified alert evaluator must not be exposed");
+                    }
+                    const alert = { id: "smoke-alert", symbol: "BTCUSDT", interval: "1h", market: "spot", exchange: "binance" };
+                    const recorded = addVerifiedEvent(alert, {
+                        price: 101, asOf: Date.now() / 1000, source: "binance", exchange: "binance", market: "spot"
+                    }, "Verified test trigger");
+                    if (!recorded) throw new Error("A fresh, valid ticker snapshot should be recorded");
                 }""")
                 if page.evaluate("window.__notifications.length") != 1:
-                    raise AssertionError("A matching smart alert should issue one browser notification")
+                    raise AssertionError("A recorded fresh verified trigger should issue one browser notification")
+                if page.evaluate("alertEvents.length") != 1:
+                    raise AssertionError("A verified browser notification must also enter the persistent trigger log")
             if slug == "signals":
                 if not page.locator("#mtf-title").is_visible() or not page.locator("#mtf-refresh").is_visible():
                     raise AssertionError("Multi-timeframe controls are missing")
