@@ -258,7 +258,8 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert "/static/style.css?v=20261224-swr1" in source
+        expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
+        assert f"/static/style.css?v={expected_style_version}" in source
         assert "/static/app.js?v=20261224-swr3" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
@@ -449,6 +450,7 @@ def test_workspace_swr_cache_parallel_loading_and_source_badges_are_wired():
     bootstrap = (ROOT / "static" / "js" / "shared" / "bootstrap.js").read_text(encoding="utf-8")
     intelligence = (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
     portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
     assert "API_CACHE_PREFIX" in core and "API_CACHE_MAX_AGE" in core
     assert "window.localStorage.setItem(storageKey, serialized)" in core
     assert "window.sessionStorage.setItem(storageKey, serialized)" in core
