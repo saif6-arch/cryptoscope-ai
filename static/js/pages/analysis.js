@@ -592,6 +592,8 @@ async function refreshTradePlanCrowding() {
       timeNode.textContent = new Date(stamp).toLocaleString();
       node.append(document.createTextNode(ar ? " · " : " · "), timeNode);
       tradePlanLastUpdatedAt = stamp;
+      const scheduledRefresh = tradePlanNextRefreshAt > stamp ? tradePlanNextRefreshAt : stamp + 90000;
+      tradePlanNextRefreshAt = Math.min(scheduledRefresh, stamp + 90000);
       const sourceNode = byId("trade-plan-source");
       if (sourceNode) {
         sourceNode.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
