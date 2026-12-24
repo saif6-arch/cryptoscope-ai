@@ -862,7 +862,7 @@ function syncTradePlanLivebarLanguage() {
 function renderTradePlan(plan) {
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
   const geometry = validateTradePlanGeometry(plan);
-  const confirmedStopBreak = plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
+  const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
   const incomingPlanIsValid = geometry.valid;
   tradePlanUsingPreviousData = false;
   if (incomingPlanIsValid || confirmedStopBreak) {
@@ -1084,7 +1084,8 @@ async function refreshTradePlan() {
   const controller = new AbortController(); activeTradePlanController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
   const key = [symbol, interval, market].join("|");
-  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  let requestTimedOut = false;
+  const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 12000);
   try {
     const exchange = byId("exchange")?.value || "okx";
     const query = new URLSearchParams({symbol, interval, market, exchange});
@@ -1132,7 +1133,7 @@ async function refreshTradePlan() {
     const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
     return incomingValid || confirmedExpired;
   } catch (error) {
-    if (error?.name !== "AbortError") {
+    if (requestTimedOut || error?.name !== "AbortError") {
       tradePlanRefreshFailed = true;
       console.warn("Trade plan refresh failed; blocking levels:", error);
       latestTradePlan = null;
