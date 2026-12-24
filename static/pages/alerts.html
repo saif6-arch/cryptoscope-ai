@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261224-swr7&alerts=1"></script>
+  <script defer src="/static/app.js?v=20261224-swr7"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -73,7 +73,7 @@
           <a class="user-mode" href="/workspace" aria-label="Open Professional Workspace">PRO WORKSPACE</a>
         </div>
       </header>
-<section class="market-toolbar panel" aria-label="Alert market settings">
+<section hidden class="market-toolbar panel" aria-label="Analysis settings">
         <label class="field pair-search-field">
           <span>SEARCH PAIRS</span>
           <input id="pair-search" type="search" placeholder="Search symbol or coin" autocomplete="off" aria-label="Search trading pairs">
@@ -146,6 +146,12 @@
           <h3>Smart Alerts</h3>
           <p class="muted section-description">Create alerts and monitor market conditions automatically.</p>
 
+          <div class="market-toolbar panel alert-market-context" aria-label="Alert market settings">
+            <label class="field"><span>TRADING PAIR</span><input id="alert-symbol" type="text" value="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span>TIMEFRAME</span><select id="alert-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>8h</option><option>12h</option><option>1d</option><option>3d</option><option>1w</option><option>1M</option></select></label>
+            <label class="field"><span>MARKET TYPE</span><select id="alert-market"><option value="spot">Spot</option><option value="futures">Futures</option></select></label>
+            <label class="field"><span>EXCHANGE</span><select id="alert-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx" selected>OKX</option></select></label>
+          </div>
           <div class="alert-form">
             <label class="field">
               <span>ALERT TYPE</span>
