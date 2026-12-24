@@ -140,7 +140,8 @@ def main():
                             }
                         }
                         const clipped = [...document.querySelectorAll(".metric-card h3, .portfolio-holding-price, .portfolio-asset-details")]
-                          .filter(node => node.getClientRects().length && node.scrollWidth > node.clientWidth + 2).length;
+                          .filter(node => node.getClientRects().length && node.scrollWidth > node.clientWidth + 2)
+                          .map(node => ({className: node.className, text: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth}));
                         return {overlaps, clipped, overflow: document.documentElement.scrollWidth > innerWidth + 1};
                     }""")
                     if visual["overlaps"] or visual["clipped"] or visual["overflow"]:
@@ -151,6 +152,7 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
             page.locator("#language-toggle").click()
             page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
+            page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#mobile-nav-toggle").click()
             page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'true'", timeout=3000)
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":
