@@ -91,7 +91,7 @@ function renderAlerts() {
   if (!list || !status) return;
   list.replaceChildren();
   const count = document.createElement("bdi");
-  count.dir = "ltr"; count.className = "whitespace-nowrap";
+  count.className = "whitespace-nowrap";
   count.textContent = String(smartAlerts.length);
   status.replaceChildren(count, document.createTextNode(currentLanguage === "ar"
     ? ` تنبيه محفوظ · ${alertEvents.length} تحقق فعلي`
