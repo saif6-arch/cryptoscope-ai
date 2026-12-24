@@ -183,7 +183,7 @@ function addVerifiedEvent(alert, ticker, reason, extra = {}) {
 }
 async function fetchVerifiedTicker(context) {
   const query = new URLSearchParams({ symbol: context.symbol, market: context.market, exchange: context.exchange });
-  const ticker = await fetchJson(apiUrl(`/api/ticker?${query}`));
+  const ticker = await fetchJson(apiUrl(`/api/ticker?${query}`), { forceNetwork: true });
   const asOf = Number(ticker?.asOf), price = Number(ticker?.price);
   if (!Number.isFinite(asOf) || !Number.isFinite(price) || price <= 0 || Math.abs(Date.now() - asOf * 1000) > ALERT_MAX_AGE_MS) {
     throw new Error("Ticker is missing or stale; alert suppressed.");
@@ -196,7 +196,7 @@ async function checkThresholdAlert(alert) {
   let matched = false, reason = "", evidence = {};
   if (alert.type === "confluence_threshold") {
     const query = new URLSearchParams(context);
-    const snapshot = await fetchJson(apiUrl(`/api/evidence-intelligence?${query}`));
+    const snapshot = await fetchJson(apiUrl(`/api/evidence-intelligence?${query}`), { forceNetwork: true });
     const snapshotAt = Number(snapshot?.as_of);
     if (!Number.isFinite(snapshotAt) || Math.abs(Date.now() - snapshotAt) > ALERT_MAX_AGE_MS ||
         snapshot?.source_status?.technical !== "available") {
@@ -211,7 +211,7 @@ async function checkThresholdAlert(alert) {
     evidence = { confluence: alignment, dataQuality: snapshot.unified.data_quality };
   } else {
     const query = new URLSearchParams({ ...context, include_strategy: "false" });
-    const analysis = await fetchJson(apiUrl(`/api/analyze?${query}`));
+    const analysis = await fetchJson(apiUrl(`/api/analyze?${query}`), { forceNetwork: true });
     if (alert.type === "score") {
       const score = Number(analysis?.score);
       if (!Number.isFinite(score) || score < 0 || score > 100) throw new Error("Technical score unavailable or invalid.");
@@ -234,7 +234,7 @@ async function checkThresholdAlert(alert) {
   } else if (!matched) alert.triggered = false;
 }
 async function checkNewOpportunityAlert(alert) {
-  const payload = await fetchJson(apiUrl("/api/opportunities/live"));
+  const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
   const snapshotAt = Number(payload?.as_of) * 1000;
   if (!Number.isFinite(snapshotAt) || Math.abs(Date.now() - snapshotAt) > ALERT_MAX_AGE_MS || !Array.isArray(payload.items)) {
     throw new Error("Live opportunity feed is unavailable or stale.");
