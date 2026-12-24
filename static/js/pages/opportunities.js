@@ -13,7 +13,8 @@ async function refreshLiveOpportunities() {
     const liveItems = Array.isArray(live.items) ? live.items : [];
     const historyItems = Array.isArray(history.items) ? history.items : [];
     const sourceLabel = byId("opportunity-source-label");
-    const actualExchange = String(liveItems[0]?.source_exchange || liveItems[0]?.exchange || byId("opportunity-exchange")?.value || "OKX").toUpperCase();
+    const sourceRow = liveItems[0] || historyItems[0];
+    const actualExchange = String(sourceRow?.source_exchange || sourceRow?.exchange || byId("opportunity-exchange")?.value || "OKX").toUpperCase();
     if (sourceLabel) sourceLabel.textContent = `${actualExchange} · SPOT · COMPLETED CANDLES`;
     liveRoot.replaceChildren();
     if (!liveItems.length) {

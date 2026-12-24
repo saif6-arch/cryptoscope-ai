@@ -105,30 +105,64 @@ function portfolioPercent(value) {
 
 function syncPortfolioPairOptions(options = []) {
   const select = byId("portfolio-pair-select");
-  if (!select) return;
+  const datalist = byId("portfolio-pair-options");
   const current = byId("portfolio-symbol")?.value?.trim().toUpperCase();
   const unique = new Map();
   options.forEach(item => {
     const symbol = String(item.symbol || "").toUpperCase();
     if (!/^[A-Z0-9]{1,16}USDT$/.test(symbol)) return;
     const base = item.baseAsset || coinBaseSymbol(symbol);
-    unique.set(symbol, `${coinDisplayName(base)} · ${symbol}`);
+    unique.set(symbol, coinDisplayName(base) + " · " + symbol);
   });
   if (current && /^[A-Z0-9]{1,16}USDT$/.test(current) && !unique.has(current)) {
-    const base = coinBaseSymbol(current);
-    unique.set(current, `${coinDisplayName(base)} · ${current}`);
+    unique.set(current, coinDisplayName(coinBaseSymbol(current)) + " · " + current);
   }
   const placeholder = document.createElement("option");
   placeholder.value = "";
   placeholder.textContent = currentLanguage === "ar" ? "اختر عملة متاحة للمحفظة…" : "Choose an available coin…";
-  select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
-    const option = document.createElement("option");
-    option.value = symbol;
-    option.textContent = label;
-    return option;
-  }));
-  select.value = unique.has(current) ? current : "";
+  if (select) {
+    select.replaceChildren(placeholder, ...[...unique.entries()].map(([symbol, label]) => {
+      const option = document.createElement("option"); option.value = symbol; option.textContent = label; return option;
+    }));
+    select.value = unique.has(current) ? current : "";
+  }
+  if (datalist) {
+    datalist.replaceChildren(...[...unique.entries()].map(([symbol, label]) => {
+      const option = document.createElement("option"); option.value = symbol; option.label = label; return option;
+    }));
+  }
+  const status = byId("portfolio-pairs-status");
+  if (status) status.textContent = currentLanguage === "ar"
+    ? "الأزواج المتاحة من المصدر النشط: " + options.length + " · يمكنك البحث بالرمز أو الاسم."
+    : options.length + " available pairs from the active venue · Search by symbol or asset name.";
 }
+
+let portfolioPairsRequestId = 0;
+async function loadPortfolioAvailablePairs() {
+  const exchange = byId("exchange")?.value || "binance";
+  const market = byId("market")?.value || "spot";
+  const requestId = ++portfolioPairsRequestId;
+  const query = new URLSearchParams({ exchange, market, search: "", page: "1", page_size: "100", sort: "volume", order: "desc" });
+  const url = apiUrl("/api/market-universe?" + query);
+  try {
+    const data = await fetchJsonCached(url, 45000);
+    if (requestId !== portfolioPairsRequestId || data.exchange !== exchange || data.market !== market) return;
+    syncPortfolioPairOptions(Array.isArray(data.items) ? data.items : []);
+  } catch (error) {
+    if (requestId === portfolioPairsRequestId) {
+      const status = byId("portfolio-pairs-status");
+      if (status) status.textContent = currentLanguage === "ar"
+        ? "تعذر تحميل قائمة الأزواج الآن؛ يمكنك كتابة رمز زوج USDT صالح يدويًا."
+        : "Pair list is temporarily unavailable; you can still type a valid USDT pair.";
+    }
+    console.warn("Portfolio pair universe unavailable:", error);
+  }
+}
+window.addEventListener("cryptoscope:api-refreshed", event => {
+  let path = "";
+  try { path = new URL(event.detail?.url || "", location.href).pathname; } catch {}
+  if (path === "/api/market-universe" && byId("portfolio-pair-select")) loadPortfolioAvailablePairs();
+});
 
 byId("portfolio-pair-select")?.addEventListener("change", event => {
   if (!event.target.value) return;
@@ -430,10 +464,11 @@ byId("portfolio-holdings")?.addEventListener("click", event => {
 
 byId("portfolio-refresh")?.addEventListener("click", refreshPortfolioPrices);
 if (byId("portfolio-holdings")) {
-  byId("exchange")?.addEventListener("change", refreshPortfolioPrices);
-  byId("market")?.addEventListener("change", refreshPortfolioPrices);
+  byId("exchange")?.addEventListener("change", () => { refreshPortfolioPrices(); loadPortfolioAvailablePairs(); });
+  byId("market")?.addEventListener("change", () => { refreshPortfolioPrices(); loadPortfolioAvailablePairs(); });
 }
 renderPortfolio();
+loadPortfolioAvailablePairs();
 refreshPortfolioPrices();
 window.setInterval(() => { if (document.visibilityState === "visible") refreshPortfolioPrices(); }, 60_000);
 

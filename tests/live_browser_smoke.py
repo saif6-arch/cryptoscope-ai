@@ -208,6 +208,14 @@ def main():
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if slug == "portfolio":
+                page.wait_for_function("document.querySelectorAll('#portfolio-pair-select option').length > 2", timeout=30000)
+                pair_count = page.locator("#portfolio-pair-select option").count()
+                if pair_count <= 2:
+                    raise AssertionError(f"Portfolio pair picker did not load venue markets: {pair_count}")
+                first_pair = page.locator("#portfolio-pair-select option").nth(2).get_attribute("value")
+                page.locator("#portfolio-pair-select").select_option(first_pair)
+                if page.locator("#portfolio-symbol").input_value() != first_pair:
+                    raise AssertionError(f"Quick pair selection failed: {first_pair}")
                 page.locator("#portfolio-symbol").fill("BTCUSDT")
                 page.locator("#portfolio-quantity").fill("0.125")
                 page.locator("#portfolio-entry").fill("60000")
@@ -239,6 +247,21 @@ def main():
                     "survived_reload": True,
                     "survived_empty_cloud_snapshot": True,
                 }
+            if slug == "workspace":
+                page.locator(".workspace-back-button").click()
+                page.wait_for_url("**/dashboard", timeout=8000)
+                page.wait_for_selector('[data-page="dashboard"]', timeout=8000)
+                report["workspace_back_navigation"] = {"clicked": True, "destination": "/dashboard"}
+            if slug == "alerts":
+                page.locator("#alert-type").select_option("bullish")
+                page.locator("#add-alert").click()
+                page.wait_for_function("document.querySelectorAll('#alerts-list .alert-item').length === 1", timeout=3000)
+                page.locator("#alerts-list button[data-alert-action='toggle']").click()
+                page.wait_for_function("document.querySelector('#alerts-list .alert-state')?.textContent === 'Paused'", timeout=3000)
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+                page.wait_for_function("document.querySelector('#alerts-list .alert-state')?.textContent === 'Paused'", timeout=8000)
+                report["paused_alert_reload_check"] = {"survived_reload": True, "state": "paused"}
             report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
         # A transient gateway error is considered recovered only when the exact

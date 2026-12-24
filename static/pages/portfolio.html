@@ -24,7 +24,7 @@
 
   <script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
   <script defer src="/static/config.js?v=20261214-portfolio1"></script>
-  <script defer src="/static/app.js?v=20261224-swr5"></script>
+  <script defer src="/static/app.js?v=20261224-swr6"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -148,7 +148,7 @@
           </div>
           <p class="section-description portfolio-description">Track a simulated portfolio using public market prices. Nothing is sent to an exchange.</p>
           <form id="portfolio-form" class="portfolio-form">
-            <label class="field portfolio-symbol-field"><span id="portfolio-symbol-label">TRADING PAIR</span><div class="portfolio-symbol-control"><span class="portfolio-symbol-logo"><img id="portfolio-symbol-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt=""><span id="portfolio-symbol-fallback">B</span></span><input id="portfolio-symbol" type="text" maxlength="20" value="BTCUSDT" list="portfolio-pair-options" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><small id="portfolio-symbol-name">Bitcoin · BTCUSDT</small><select id="portfolio-pair-select" aria-label="Choose a supported portfolio asset"><option value="">Choose an available coin…</option><option value="BTCUSDT">Bitcoin · BTCUSDT</option></select></label>
+            <label class="field portfolio-symbol-field"><span id="portfolio-symbol-label">TRADING PAIR</span><div class="portfolio-symbol-control"><span class="portfolio-symbol-logo"><img id="portfolio-symbol-logo" src="https://assets.coincap.io/assets/icons/btc@2x.png" alt=""><span id="portfolio-symbol-fallback">B</span></span><input id="portfolio-symbol" type="text" maxlength="20" value="BTCUSDT" list="portfolio-pair-options" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><datalist id="portfolio-pair-options"><option value="BTCUSDT" label="Bitcoin · BTCUSDT"></datalist><small id="portfolio-symbol-name">Bitcoin · BTCUSDT</small><small id="portfolio-pairs-status" class="muted" role="status" aria-live="polite">Loading available pairs…</small><select id="portfolio-pair-select" aria-label="Choose a supported portfolio asset"><option value="">Choose an available coin…</option><option value="BTCUSDT">Bitcoin · BTCUSDT</option></select></label>
             <label class="field"><span id="portfolio-quantity-label">QUANTITY</span><input id="portfolio-quantity" type="number" min="0.00000001" step="any" placeholder="0.25" required></label>
             <label class="field"><span id="portfolio-entry-label">AVERAGE BUY PRICE (USDT)</span><input id="portfolio-entry" type="number" min="0.00000001" step="any" placeholder="65000" required></label>
             <button id="portfolio-add" class="primary-button" type="submit">Add to portfolio</button>

@@ -1048,6 +1048,59 @@ function startTradePlanAutoRefresh() {
 }
 
 
+
+let marketCompatibilityRequestId = 0;
+let marketCompatibilityContext = "";
+
+function applyMarketCompatibility(evidenceData) {
+  renderMarketConfluence({
+    symbol: evidenceData.symbol || byId("symbol")?.value || "BTCUSDT",
+    confluence: { ...(evidenceData.confluence || {}), unified: evidenceData.unified || {} }
+  });
+  const updated = byId("unified-updated-at");
+  if (updated) {
+    const stamp = new Date(evidenceData.as_of).toLocaleString("en-US");
+    const ar = currentLanguage === "ar";
+    updated.dir = ar ? "rtl" : "ltr";
+    updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Updated: "));
+    const value = document.createElement("bdi");
+    value.dir = "ltr"; value.className = "whitespace-nowrap"; value.textContent = stamp;
+    updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + evidenceData.source));
+  }
+  const v = evidenceData.indicators || {};
+  const method = byId("unified-method");
+  if (method) method.textContent = currentLanguage === "ar"
+    ? "RSI " + (v.rsi14 == null ? "—" : Number(v.rsi14).toFixed(1)) + " · EMA20 " + (v.ema20 == null ? "—" : format(v.ema20)) + " · EMA50 " + (v.ema50 == null ? "—" : format(v.ema50)) + " · نسبة الحجم " + (v.volume_ratio == null ? "—" : Number(v.volume_ratio).toFixed(2) + "x")
+    : "RSI " + (v.rsi14 == null ? "—" : Number(v.rsi14).toFixed(1)) + " · EMA20 " + (v.ema20 == null ? "—" : format(v.ema20)) + " · EMA50 " + (v.ema50 == null ? "—" : format(v.ema50)) + " · Volume ratio " + (v.volume_ratio == null ? "—" : Number(v.volume_ratio).toFixed(2) + "x");
+}
+
+function loadMarketCompatibility(context = null) {
+  if (!byId("market-confluence-panel")) return;
+  const selected = context || {
+    symbol: byId("symbol")?.value?.trim().toUpperCase() || "BTCUSDT",
+    interval: byId("interval")?.value || "1h",
+    market: byId("market")?.value || "spot",
+    exchange: byId("exchange")?.value || "okx"
+  };
+  const key = [selected.symbol, selected.interval, selected.market, selected.exchange].join("|");
+  marketCompatibilityContext = key;
+  const requestId = ++marketCompatibilityRequestId;
+  const url = apiUrl("/api/evidence-intelligence?" + new URLSearchParams(selected));
+  // A cached snapshot paints immediately; stale data is refreshed in the background.
+  fetchJsonCached(url, 5000).then(data => {
+    if (requestId !== marketCompatibilityRequestId || marketCompatibilityContext !== key) return;
+    applyMarketCompatibility(data);
+  }).catch(error => {
+    if (requestId === marketCompatibilityRequestId) console.warn("Market compatibility refresh unavailable; retaining last snapshot:", error);
+  });
+}
+
+window.addEventListener("cryptoscope:api-refreshed", event => {
+  let path = "";
+  try { path = new URL(event.detail?.url || "", location.href).pathname; } catch {}
+  if (path === "/api/evidence-intelligence" && byId("market-confluence-panel")) loadMarketCompatibility();
+});
+
 async function analyzeMarket() {
   activeMarketAnalysisController?.abort();
   const requestController = new AbortController();
@@ -1071,6 +1124,7 @@ async function analyzeMarket() {
     const hasDeferredStrategyPanel = Boolean(byId("strategy-intelligence"));
     const selectedStrategy = byId("strategy").value;
     const contextKey = [symbol, interval, market, exchange].join("|");
+    loadMarketCompatibility({ symbol, interval, market, exchange });
     if (chartHistoryContextKey !== contextKey) {
       activeChartHistoryController?.abort();
       chartHistoryContextKey = contextKey;
@@ -1215,32 +1269,7 @@ async function analyzeMarket() {
           : "Candlestick data is unavailable for this pair and timeframe.";
       }
     }
-    if (byId("market-confluence-panel")) {
-      const unifiedQuery = new URLSearchParams({symbol, interval: byId("interval").value, market: byId("market").value, exchange: byId("exchange").value});
-      fetchJson(apiUrl(`/api/evidence-intelligence?${unifiedQuery}`))
-        .then((evidenceData) => {
-          data.confluence = {...(data.confluence || {}), ...(evidenceData.confluence || {}), unified: evidenceData.unified || {}};
-          renderMarketConfluence(data);
-          const updated = byId("unified-updated-at");
-          if (updated) {
-            const stamp = new Date(evidenceData.as_of).toLocaleString("en-US");
-            const ar = currentLanguage === "ar";
-            updated.dir = ar ? "rtl" : "ltr";
-            updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Updated: "));
-            const value = document.createElement("bdi");
-            value.dir = "ltr";
-            value.className = "whitespace-nowrap";
-            value.textContent = stamp;
-            updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + evidenceData.source));
-          }
-          const v = evidenceData.indicators || {};
-          const method = byId("unified-method");
-          if (method) method.textContent = currentLanguage === "ar"
-            ? `RSI ${v.rsi14 == null ? "—" : Number(v.rsi14).toFixed(1)} · EMA20 ${v.ema20 == null ? "—" : format(v.ema20)} · EMA50 ${v.ema50 == null ? "—" : format(v.ema50)} · نسبة الحجم ${v.volume_ratio == null ? "—" : Number(v.volume_ratio).toFixed(2) + "x"}`
-            : `RSI ${v.rsi14 == null ? "—" : Number(v.rsi14).toFixed(1)} · EMA20 ${v.ema20 == null ? "—" : format(v.ema20)} · EMA50 ${v.ema50 == null ? "—" : format(v.ema50)} · Volume ratio ${v.volume_ratio == null ? "—" : Number(v.volume_ratio).toFixed(2) + "x"}`;
-        })
-        .catch((evidenceError) => console.warn("Evidence intelligence unavailable:", evidenceError));
-    }
+    loadMarketCompatibility({ symbol, interval, market, exchange });
     setStatus(message(`Analysis updated for ${data.symbol}.`));
   } catch (error) {
     if (requestSignal.aborted || activeMarketAnalysisController !== requestController || error?.name === "AbortError") return;
@@ -1472,23 +1501,61 @@ async function refreshScanner() {
   try {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
     const requestUrl = apiUrl("/api/opportunity-radar?" + q);
-    const data = await fetchJson(requestUrl, { signal: controller.signal });
+    let data = await fetchJson(requestUrl, { signal: controller.signal });
     if (requestId !== scannerRequestSequence) return;
-    const scannerItemsPayload = Array.isArray(data.items) ? data.items : [];
-    const sourceItems = scannerItemsPayload.length ? scannerItemsPayload : (Array.isArray(data.results) ? data.results : []);
-    const validItems = sourceItems.filter(item => item && typeof item === "object" && item.status !== "failed");
+    let sourceItems = Array.isArray(data.items) ? data.items : (Array.isArray(data.results) ? data.results : []);
+    let validItems = sourceItems.filter(item => item && typeof item === "object" && item.status !== "failed");
+    let failedRows = Array.isArray(data.failures) ? data.failures.slice() : sourceItems.filter(item => item?.status === "failed");
+    const retainedRows = new Map(scannerItems.filter(item => item && item.status !== "failed").map(item => [item.symbol, item]));
+    validItems.forEach(item => retainedRows.set(item.symbol, item));
+    // Retry only failed symbols; never clear the successful rows while retrying.
+    const retrySymbols = [...new Set(failedRows.map(item => String(item.symbol || "").toUpperCase()).filter(Boolean))];
+    let retrySucceeded = 0;
+    if (retrySymbols.length) {
+      status.textContent = currentLanguage === "ar"
+        ? "نحتفظ بالصفوف السليمة؛ إعادة محاولة " + retrySymbols.length + " أزواج متعثرة فقط…"
+        : "Keeping valid rows; retrying only " + retrySymbols.length + " failed pairs…";
+      const retryQuery = new URLSearchParams({ interval, market, limit: String(retrySymbols.length), min_volume: "1000000", exchange, symbols: retrySymbols.join(",") });
+      try {
+        const retryData = await fetchJson(apiUrl("/api/opportunity-radar?" + retryQuery), { signal: controller.signal, forceNetwork: true });
+        if (requestId !== scannerRequestSequence) return;
+        const retried = Array.isArray(retryData.items) ? retryData.items.filter(item => item && item.status !== "failed") : [];
+        retried.forEach(item => retainedRows.set(item.symbol, item));
+        retrySucceeded = retried.length;
+        failedRows = Array.isArray(retryData.failures) ? retryData.failures.slice() : [];
+        data = { ...data, exchange: retryData.exchange || data.exchange, source_fallback: retryData.source_fallback || data.source_fallback };
+      } catch (retryError) {
+        if (controller.signal.aborted || requestId !== scannerRequestSequence) return;
+        failedRows = failedRows.map(item => ({ ...item, retry_error: retryError?.message || String(retryError) }));
+      }
+    }
+    scannerItems = [...retainedRows.values()];
+    validItems = scannerItems;
     if (validItems.length) {
-      scannerItems = sourceItems.filter(item => item && typeof item === "object");
       scannerHasValidSnapshot = true;
       persistScannerSnapshot(snapshotIdentity, validItems);
     }
     status.dataset.loaded = "true";
     syncScannerLanguage(); renderScannerResults();
-    const failed = Number(data.failed ?? sourceItems.filter(item => item?.status === "failed").length);
-    const completed = Number(data.successful ?? sourceItems.filter(item => item && item.status !== "failed").length);
+    const failed = failedRows.length || (retrySymbols.length ? Math.max(0, Number(data.failed || 0) - retrySucceeded) : Number(data.failed || 0));
+    const completed = scannerItems.length;
+    const failureKinds = failedRows.reduce((counts, item) => {
+      const errorText = String(item.error || item.retry_error || "");
+      const kind = item.failure_kind || (/429|rate.?limit|too many/i.test(errorText) ? "rate_limit"
+        : /timeout|timed out|deadline/i.test(errorText) ? "timeout"
+        : /symbol|instrument|not found/i.test(errorText) ? "invalid_symbol" : "provider_error");
+      counts[kind] = (counts[kind] || 0) + 1;
+      return counts;
+    }, {});
+    const failureSummary = Object.entries(failureKinds).map(([kind, count]) => kind.replaceAll("_", " ") + ": " + count).join(", ");
+    const failureExamples = failedRows.slice(0, 2).map(item => String(item.symbol || "?") + ": " + String(item.error || item.retry_error || "provider did not return details")).join(" · ");
     const actualExchange = String(data.exchange || exchange).toUpperCase();
     const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
-    const failureNote = failed > 0 ? (currentLanguage === "ar" ? ` · تعذر تحليل ${failed}` : ` · ${failed} failed`) : "";
+    const failureNote = failed > 0
+      ? (currentLanguage === "ar"
+        ? " · تعذر تحليل " + failed + " بعد إعادة المحاولة (" + (failureSummary || "سبب غير محدد") + ") · " + failureExamples
+        : " · " + failed + " still failed after retry (" + (failureSummary || "provider error") + ") · " + failureExamples)
+      : (retrySucceeded > 0 ? (currentLanguage === "ar" ? " · نجحت إعادة محاولة " + retrySucceeded + " زوجًا" : " · retried " + retrySucceeded + " failed pairs successfully") : "");
     const emptyReason = data.empty_reason === "no_pairs_above_min_volume"
       ? (currentLanguage === "ar" ? "الأزواج النشطة موجودة، لكن لا زوج تجاوز حد حجم التداول." : "Active pairs were found, but none met the minimum quote-volume threshold.")
       : data.empty_reason === "no_eligible_usdt_pairs"
@@ -1584,3 +1651,4 @@ function restoreSignalAnalysisContext(){
   } catch {}
 }
 restoreSignalAnalysisContext();
+if (byId("market-confluence-panel")) loadMarketCompatibility();

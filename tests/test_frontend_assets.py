@@ -260,10 +260,10 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
         assert f"/static/style.css?v={expected_style_version}" in source
-        assert "/static/app.js?v=20261224-swr5" in source
+        assert "/static/app.js?v=20261224-swr6" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr5"' in loader
+    assert 'const moduleVersion = "20261224-swr6"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -389,7 +389,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr5" in dashboard
+    assert "/static/app.js?v=20261224-swr6" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -517,3 +517,43 @@ def test_opportunity_radar_has_okx_fallback_swr_and_rtl_guards():
     assert 'id="opportunity-source-label"' in html
     assert "remotePortfolio.length === 0 && localPortfolio?.length" in account
     assert "window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, preserved)" in portfolio
+
+
+def test_market_compatibility_uses_cached_swr_and_starts_before_primary_analysis():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "function loadMarketCompatibility(context = null)" in analysis
+    assert "fetchJsonCached(url, 5000)" in analysis
+    assert 'path === "/api/evidence-intelligence"' in analysis
+    start = analysis.index("loadMarketCompatibility({ symbol, interval, market, exchange })")
+    primary = analysis.index("const analysisPromise = fetchJsonCached")
+    assert start < primary
+
+def test_workspace_back_link_and_portfolio_pair_picker_use_live_market_universe():
+    workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
+    portfolio_html = (ROOT / "static" / "pages" / "portfolio.html").read_text(encoding="utf-8")
+    portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    smoke = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert 'class="workspace-back-button" href="/dashboard"' in workspace
+    assert 'id="portfolio-pair-options"' in portfolio_html
+    assert 'id="portfolio-pairs-status"' in portfolio_html
+    assert 'page_size: "100"' in portfolio
+    assert "loadPortfolioAvailablePairs();" in portfolio
+    assert "workspace_back_navigation" in smoke
+    assert "pair_count <= 2" in smoke
+
+def test_scanner_retries_only_failed_symbols_and_classifies_provider_errors():
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'symbols: str = ""' in backend
+    assert "requested_symbols" in backend
+    assert "classify_scan_failure" in backend
+    assert '"rate_limit"' in backend and '"timeout"' in backend
+    assert "Retry only failed symbols" in analysis
+    assert 'symbols: retrySymbols.join(",")' in analysis
+    assert "new Map(scannerItems.filter" in analysis
+    assert "failureSummary" in analysis
+
+def test_paused_alert_state_is_verified_after_reload_in_browser_smoke():
+    smoke = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert 'page.locator("#alert-type").select_option("bullish")' in smoke
+    assert "paused_alert_reload_check" in smoke

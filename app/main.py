@@ -930,6 +930,7 @@ async def opportunity_radar(
     exchange: str = "binance",
     limit: int = Query(default=10, ge=1, le=50),
     min_volume: float = Query(default=1_000_000, ge=0),
+    symbols: str = "",
 ):
     """Rank live markets by explainable cross-module alignment, never by win probability.
 
@@ -985,7 +986,14 @@ async def opportunity_radar(
         and str(item.get("baseAsset") or str(item.get("symbol", ""))[:-4]).upper() not in stablecoin_bases
     ]
     eligible.sort(key=quote_volume, reverse=True)
-    symbols = [item["symbol"] for item in eligible[:limit]]
+    requested_symbols = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
+    if len(requested_symbols) > 50:
+        raise HTTPException(status_code=400, detail="A retry may include at most 50 symbols")
+    if requested_symbols:
+        eligible_symbols = {item["symbol"] for item in eligible}
+        symbols = [symbol for symbol in requested_symbols if symbol in eligible_symbols]
+    else:
+        symbols = [item["symbol"] for item in eligible[:limit]]
     if not symbols:
         eligible_usdt = [
             item for item in universe
@@ -1158,6 +1166,22 @@ async def opportunity_radar(
         ),
         reverse=True,
     )
+    def classify_scan_failure(error: str) -> str:
+        message = str(error or "").lower()
+        if "429" in message or "rate limit" in message or "too many requests" in message:
+            return "rate_limit"
+        if "timeout" in message or "timed out" in message or "deadline" in message:
+            return "timeout"
+        if "symbol" in message or "instrument" in message or "not found" in message or "does not exist" in message:
+            return "invalid_symbol"
+        if "418" in message or "403" in message or "451" in message:
+            return "provider_blocked"
+        return "provider_error"
+
+    failure_items = [
+        {**item, "failure_kind": classify_scan_failure(item.get("error", ""))}
+        for item in results if item.get("status") == "failed"
+    ]
     return {
         "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback,
         "market": market, "interval": interval,
@@ -1172,7 +1196,7 @@ async def opportunity_radar(
         "eligible_universe_size": len(eligible), "min_volume": min_volume,
         "universe_ticker_failures": universe_ticker_failures,
         "items": successful,
-        "failures": [item for item in results if item.get("status") == "failed"],
+        "failures": failure_items,
     }
 
 
