@@ -263,7 +263,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         assert "/static/app.js?v=20261224-swr4" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr3"' in loader
+    assert 'const moduleVersion = "20261224-swr4"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -389,7 +389,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr3" in dashboard
+    assert "/static/app.js?v=20261224-swr4" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
