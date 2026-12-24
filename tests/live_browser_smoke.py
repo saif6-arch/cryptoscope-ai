@@ -39,7 +39,9 @@ def inspect_alerts_layout(page, width, direction):
         const texts = [...root.querySelectorAll(':scope > label.field > span')].map(x=>x.textContent.trim());
         return {display:getComputedStyle(root).display,direction:getComputedStyle(root).direction,htmlDirection:document.documentElement.dir,
             columns:getComputedStyle(root).gridTemplateColumns.trim().split(/\\s+/).length,
-            texts,fields,overlaps,documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};
+            texts,fields,overlaps,symbolHidden:document.querySelector('#alert-symbol-field')?.hidden === true,
+            visibleFieldIds:[...root.querySelectorAll(':scope > label.field:not([hidden])')].map(x=>x.querySelector('input,select')?.id || ''),
+            documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};
     }""")
     expected = ({
         "alert-scope": "نطاق المراقبة",
@@ -79,8 +81,10 @@ def inspect_alerts_layout(page, width, direction):
             raise AssertionError(f"Numeric Smart Alerts field is not LTR at {width}px/{direction}: {actual}")
     if next(item for item in result["fields"] if item["id"] == "alert-min-volume")["value"] != "1,000,000":
         raise AssertionError(f"Liquidity threshold thousands separators are missing: {result}")
-    if result["htmlDirection"] != direction:
+    if result["htmlDirection"] != direction or result["direction"] != direction:
         raise AssertionError(f"Smart Alerts direction mismatch at {width}px: {result}")
+    if not result["symbolHidden"] or "alert-symbol" in result["visibleFieldIds"]:
+        raise AssertionError(f"Single-pair symbol input must remain hidden in radar mode: {result}")
     return {"width":width,"direction":direction,"columns":result["columns"],"overlap_count":0,
             "label_bindings":expected,"numeric_fields_ltr":True}
 
