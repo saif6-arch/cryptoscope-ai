@@ -434,6 +434,8 @@ function applyAlertLanguage(lang) {
   if (!root) return;
   const set = (id, value) => { const node = byId(id); if (node) node.textContent = value; };
   const text = (selector, value) => { const node = root.querySelector(selector); if (node) node.textContent = value; };
+  const pageHeading = document.querySelector(".topbar h1");
+  if (pageHeading) pageHeading.textContent = ar ? "التنبيهات الذكية" : "Alerts";
   text(".section-description", ar ? "أنشئ تنبيهات موثقة وراقب شروط السوق أثناء فتح الصفحة." : "Create verified alerts and monitor market conditions while this page is open.");
   const labels = ar ? ["زوج التداول","الإطار الزمني","نوع السوق","المنصة"] : ["TRADING PAIR","TIMEFRAME","MARKET TYPE","EXCHANGE"];
   root.querySelectorAll(".alert-market-context .field > span").forEach((node,index) => { if(labels[index]) node.textContent=labels[index]; });
