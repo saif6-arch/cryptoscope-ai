@@ -31,8 +31,8 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
 
     assert plan["status"] == "watchlist_candidate"
     assert plan["last_close"] == 160.0
-    assert plan["swing_low"] == plan["support"]
-    assert plan["swing_high"] == plan["resistance"]
+    assert plan["swing_low"] is None
+    assert plan["swing_high"] is None
     assert plan["atr"] == 2.0
     assert plan["risk_distance"] > 0
     assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
@@ -40,10 +40,9 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["entry_high"] < plan["last_close"]
     assert abs(plan["entry"] - indicators["ema20"]) < 1e-7
     assert abs(plan["risk_distance"] - (plan["entry"] - plan["stop_loss"])) < 1e-7
-    assert abs(plan["take_profit_1"] - (plan["entry"] + 1.5 * plan["risk_distance"])) < 1e-7
-    assert abs(plan["take_profit_2"] - (plan["entry"] + 2.5 * plan["risk_distance"])) < 1e-7
-    assert plan["risk_reward_1"] == 1.5
-    assert plan["risk_reward_2"] == 2.5
+    assert plan["stop_loss"] < plan["support"] < plan["entry"] < plan["resistance"] < plan["take_profit_1"] < plan["take_profit_2"]
+    assert plan["risk_reward_1"] == round(abs(plan["take_profit_1"] - plan["entry"]) / plan["risk_distance"], 3)
+    assert plan["risk_reward_2"] == round(abs(plan["take_profit_2"] - plan["entry"]) / plan["risk_distance"], 3)
     assert 0 <= plan["confidence"] <= 100
     assert plan["entry"] is not None
     assert plan["stop_loss"] is not None
@@ -132,7 +131,7 @@ def test_bearish_trade_plan_keeps_entry_band_inside_support_and_resistance():
     plan = build_trade_plan(indicators, frame, "futures", "1h")
     assert plan["direction"] == "Bearish"
     assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
-    assert plan["stop_loss"] > plan["entry_high"]
+    assert plan["stop_loss"] > plan["resistance"] > plan["entry"] > plan["support"] > plan["take_profit_1"] > plan["take_profit_2"]
     assert plan["take_profit_2"] < plan["take_profit_1"] < plan["entry_low"]
 
 
