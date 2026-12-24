@@ -564,7 +564,7 @@ def test_new_active_alert_is_verified_after_reload_in_browser_smoke():
     assert 'page.locator("#alert-type").select_option("bullish")' in smoke
     assert "new_alert_reload_check" in smoke
     assert "stored_after_reload" in smoke and "visible_count" in smoke
-    assert "=== 'Active'" in smoke
+    assert "=== 'Spot · Active'" in smoke
     assert 'PAGES = ("alerts", "dashboard"' in smoke
     assert 'Path("test-reports/alerts-reload-check.json")' in smoke
 
