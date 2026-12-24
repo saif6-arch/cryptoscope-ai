@@ -30,11 +30,14 @@ jobs:
 
       - name: Preserve source assets for post-deploy verification
         run: |
-          mkdir -p /tmp/enzonic-source/static/pages /tmp/enzonic-source/static/js/pages
+          mkdir -p /tmp/enzonic-source/static/pages /tmp/enzonic-source/static/js/pages /tmp/enzonic-source/static/js/shared
           cp static/style.css /tmp/enzonic-source/static/style.css
           cp static/app.js /tmp/enzonic-source/static/app.js
           cp static/pages/strategy-lab.html /tmp/enzonic-source/static/pages/strategy-lab.html
+          cp static/pages/alerts.html /tmp/enzonic-source/static/pages/alerts.html
           cp static/js/pages/strategy-backtest.js /tmp/enzonic-source/static/js/pages/strategy-backtest.js
+          cp static/js/pages/alerts.js /tmp/enzonic-source/static/js/pages/alerts.js
+          cp static/js/shared/language-state.js /tmp/enzonic-source/static/js/shared/language-state.js
 
       - name: Build minified frontend assets
         run: bash scripts/build_assets.sh
@@ -88,6 +91,12 @@ jobs:
           put static/style.css static/style.css
           put static/app.js static/app.js
           put static/config.js static/config.js
+          rm static/pages/alerts.html
+          put static/pages/alerts.html static/pages/alerts.html
+          rm static/js/shared/language-state.js
+          put static/js/shared/language-state.js static/js/shared/language-state.js
+          rm static/js/pages/alerts.js
+          put static/js/pages/alerts.js static/js/pages/alerts.js
           put static/pages/strategy-lab.html static/pages/strategy-lab.html
           put static/js/pages/strategy-backtest.js static/js/pages/strategy-backtest.js
           put requirements.txt
@@ -113,6 +122,9 @@ jobs:
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
           get static/style.css /tmp/enzonic-verify/style.css
           get static/app.js /tmp/enzonic-verify/app.js
+          get static/pages/alerts.html /tmp/enzonic-verify/alerts.html
+          get static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
+          get static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
           get static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
           get static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
           get app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
@@ -129,6 +141,9 @@ jobs:
           sha256sum static/app.js /tmp/enzonic-verify/app.js
           cmp -s static/style.css /tmp/enzonic-verify/style.css || cmp -s /tmp/enzonic-source/static/style.css /tmp/enzonic-verify/style.css
           cmp -s static/app.js /tmp/enzonic-verify/app.js || cmp -s /tmp/enzonic-source/static/app.js /tmp/enzonic-verify/app.js
+          cmp -s static/pages/alerts.html /tmp/enzonic-verify/alerts.html || cmp -s /tmp/enzonic-source/static/pages/alerts.html /tmp/enzonic-verify/alerts.html
+          cmp -s static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js || cmp -s /tmp/enzonic-source/static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
+          cmp -s static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js || cmp -s /tmp/enzonic-source/static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
           cmp -s static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html || cmp -s /tmp/enzonic-source/static/pages/strategy-lab.html /tmp/enzonic-verify/strategy-lab.html
           cmp -s static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js || cmp -s /tmp/enzonic-source/static/js/pages/strategy-backtest.js /tmp/enzonic-verify/strategy-backtest.js
           cmp -s app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
