@@ -702,7 +702,7 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     """Return public perpetual-swap positioning metrics where the venue exposes them."""
     if exchange == "binance":
         premium, interest = await asyncio.gather(
-            _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures"),
+            _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures", force_refresh=True, stale_if_error=False),
             _get("/fapi/v1/openInterest", {"symbol": symbol}, "futures"),
         )
         try:
@@ -753,7 +753,7 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     if exchange == "okx":
         inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
         funding, interest = await asyncio.gather(
-            _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx"),
+            _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx", force_refresh=True, stale_if_error=False),
             _get("/api/v5/public/open-interest", {"instType": "SWAP", "instId": inst_id}, "futures", exchange="okx"),
         )
         if not isinstance(funding, dict) or funding.get("code") != "0" or not isinstance(interest, dict) or interest.get("code") != "0":
@@ -838,6 +838,8 @@ async def funding_snapshot(symbol: str) -> dict[str, Any]:
         binance_missing = any(token in lowered for token in ("-1121", "invalid symbol", "unknown symbol", "symbol not found"))
         if okx_missing and binance_missing:
             raise MarketDataError(f"No listed USDT perpetual contract was found for {symbol} on OKX or Binance Futures.") from exc
+        if okx_missing:
+            raise MarketDataError(f"OKX has no listed USDT perpetual contract for {symbol}; Binance Futures funding fallback failed: {binance_error[:140]}") from exc
         raise MarketDataError(f"Perpetual funding is temporarily unavailable; OKX: {okx_error[:140] or 'no response'}; Binance: {binance_error[:140]}") from exc
 
 

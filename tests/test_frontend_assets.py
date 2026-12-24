@@ -603,3 +603,11 @@ def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
     assert "لا يوجد عقد دائم مدرج لهذا الزوج" in analysis
     assert "Crowding Alert" not in page
     assert "TP1" not in page and "SL</span>" not in page
+
+
+def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_on_failure():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "tradePlanLastUpdatedAt = Number(data.as_of) * 1000" in analysis
+    assert "tradePlanLastUpdatedAt + interval" in analysis
+    assert "tradePlanRefreshFailed ? Date.now() + 30000" in analysis
+    assert 'ar ? "إعادة المحاولة: " : "Retry in: "' in analysis

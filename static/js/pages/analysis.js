@@ -569,7 +569,9 @@ async function refreshTradePlanCrowding(plan = latestTradePlan) {
     node.textContent = ar
       ? (detail.includes("No listed USDT perpetual contract")
           ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
-          : "تعذر جلب معدل التمويل المباشر: " + detail)
+          : detail.includes("OKX has no listed USDT perpetual contract")
+            ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب تمويل Binance كبديل."
+            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمصدر البديل.")
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
   } finally {
@@ -791,6 +793,8 @@ let tradePlanRefreshTimer = null;
 let tradePlanPriceTimer = null;
 let tradePlanCountdownTimer = null;
 let tradePlanNextRefreshAt = 0;
+let tradePlanLastUpdatedAt = 0;
+let tradePlanRefreshFailed = false;
 let tradePlanContextKey = "";
 let tradePlanAutoRefreshStarted = false;
 
@@ -1005,7 +1009,9 @@ function updateTradePlanCountdown() {
   }
   const remaining = Math.max(0, Math.ceil((tradePlanNextRefreshAt - Date.now()) / 1000));
   const label = Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
-  node.replaceChildren(document.createTextNode(ar ? "التحديث التالي: " : "Next refresh: "));
+  node.replaceChildren(document.createTextNode(tradePlanRefreshFailed
+    ? (ar ? "إعادة المحاولة: " : "Retry in: ")
+    : (ar ? "التحديث التالي: " : "Next refresh: ")));
   const value = document.createElement("bdi");
   value.dir = "ltr";
   value.className = "whitespace-nowrap";
@@ -1044,6 +1050,8 @@ async function refreshTradePlan() {
       sourceNode.append(sourceValue);
     }
     if (incomingValid || confirmedExpired) {
+      tradePlanLastUpdatedAt = Number(data.as_of) * 1000;
+      tradePlanRefreshFailed = false;
       const updated = byId("trade-plan-updated");
       if (updated) {
         updated.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: "));
@@ -1053,10 +1061,14 @@ async function refreshTradePlan() {
         updated.append(stamp);
       }
     }
+    if (!incomingValid && !confirmedExpired) tradePlanRefreshFailed = true;
     const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
-    return true;
+    return incomingValid || confirmedExpired;
   } catch (error) {
-    if (error?.name !== "AbortError") console.warn("Trade plan refresh failed; preserving displayed plan:", error);
+    if (error?.name !== "AbortError") {
+      tradePlanRefreshFailed = true;
+      console.warn("Trade plan refresh failed; preserving displayed plan:", error);
+    }
     return false;
   } finally {
     window.clearTimeout(timeout);
@@ -1066,7 +1078,10 @@ async function refreshTradePlan() {
 function scheduleTradePlanRefresh(delay = null) {
   if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
   const interval = delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h");
-  tradePlanNextRefreshAt = Date.now() + interval;
+  tradePlanNextRefreshAt = tradePlanRefreshFailed
+    ? Date.now() + 30000
+    : (tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt + interval : Date.now() + interval);
+  if (tradePlanNextRefreshAt <= Date.now()) tradePlanNextRefreshAt = Date.now() + 1000;
   updateTradePlanCountdown();
   tradePlanRefreshTimer = window.setTimeout(async () => {
     await refreshTradePlan();
@@ -1129,6 +1144,8 @@ function startTradePlanAutoRefresh() {
     latestTradePlan = null;
     tradePlanUsingPreviousData = false;
     tradePlanNextRefreshAt = 0;
+    tradePlanLastUpdatedAt = 0;
+    tradePlanRefreshFailed = false;
     updateTradePlanCountdown();
     void run();
   }));
