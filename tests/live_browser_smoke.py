@@ -193,6 +193,10 @@ def main():
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
                 if slug == "analysis":
+                    loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
+                    if "20261224-tradeplan5" not in loader_src:
+                        raise AssertionError(f"Stale analysis loader/cache key served: {loader_src}")
+                    report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
                         const rect = selector => {
                             const element = node.querySelector(selector);

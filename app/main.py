@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pandas as pd
-from fastapi import Cookie, FastAPI, HTTPException, Query
+from fastapi import Cookie, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -76,6 +76,21 @@ SCAN_SYMBOLS = [
     "LINKUSDT", "AVAXUSDT", "LTCUSDT", "TRXUSDT", "DOTUSDT", "BCHUSDT", "ATOMUSDT",
     "NEARUSDT", "APTUSDT", "ARBUSDT", "OPUSDT", "SUIUSDT", "ETCUSDT",
 ]
+
+HTML_NO_CACHE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
+@app.middleware("http")
+async def prevent_stale_html_cache(request: Request, call_next):
+    response = await call_next(request)
+    if response.headers.get("content-type", "").lower().startswith("text/html"):
+        response.headers.update(HTML_NO_CACHE_HEADERS)
+    return response
+
 
 app = FastAPI(
     title="CryptoScope AI",
@@ -204,8 +219,20 @@ async def page_dashboard():
     return FileResponse(STATIC_DIR / "pages" / "dashboard.html")
 
 @app.get("/analysis", include_in_schema=False)
-async def page_analysis():
-    return FileResponse(STATIC_DIR / "pages" / "analysis.html")
+async def page_analysis(request: Request):
+    page_path = STATIC_DIR / "pages" / "analysis.html"
+    source = page_path.read_text(encoding="utf-8")
+    match = re.search(r'/static/app\.js\?v=([^"\s]+)', source)
+    build_key = match.group(1) if match else "current"
+    query = dict(request.query_params)
+    if query.get("_build") != build_key:
+        query["_build"] = build_key
+        return RedirectResponse(
+            url="/analysis?" + urllib.parse.urlencode(query),
+            status_code=307,
+            headers=HTML_NO_CACHE_HEADERS,
+        )
+    return FileResponse(page_path, headers=HTML_NO_CACHE_HEADERS)
 
 @app.get("/global-market", include_in_schema=False)
 async def page_global_market():

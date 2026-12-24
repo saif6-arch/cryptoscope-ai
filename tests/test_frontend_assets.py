@@ -678,3 +678,10 @@ def test_deploy_verifies_analysis_engine_market_data_and_analysis_page_assets():
     workflow = (ROOT / ".github" / "workflows" / "deploy-enzonic-sftp.yml").read_text(encoding="utf-8")
     for path in ("app/analysis_engine.py", "app/market_data.py", "static/pages/analysis.html", "static/js/pages/analysis.js"):
         assert path in workflow
+
+
+def test_analysis_page_uses_a_versioned_redirect_to_prevent_stale_proxy_html():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert 'query.get("_build") != build_key' in main
+    assert 'headers=HTML_NO_CACHE_HEADERS' in main
+    assert '"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"' in main
