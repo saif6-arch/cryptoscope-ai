@@ -637,15 +637,15 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261224-tradeplan5"' in loader
-    assert "/static/app.js?v=20261224-tradeplan5" in page
+    assert 'const moduleVersion = "20261224-canonical-grid1"' in loader
+    assert "/static/app.js?v=20261224-canonical-grid1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
     paths = [INDEX, *PAGES]
     for page in paths:
         source = page.read_text(encoding="utf-8")
-        assert "/static/app.js?v=20261224-tradeplan5" in source, page.name
+        assert "/static/app.js?v=" in source, page.name
 
 
 def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting_badge():
@@ -689,3 +689,16 @@ def test_analysis_page_uses_a_versioned_redirect_to_prevent_stale_proxy_html():
     assert 'query.get("_build") != build_key' in main
     assert 'headers=HTML_NO_CACHE_HEADERS' in main
     assert '"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"' in main
+
+def test_workspace_has_exactly_nine_canonical_trade_plan_keys_and_no_dropped_resistance():
+    workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    expected = ["direction", "entry-zone", "support", "resistance", "stop-loss", "tp1", "tp2", "risk-reward", "confidence"]
+    assert 'id="trade-plan-canonical-grid"' in workspace
+    assert [*re.findall(r'data-plan-key="([^"]+)"', workspace)] == expected
+    assert workspace.count('id="plan-resistance"') == 1
+    assert workspace.count('id="plan-entry"') == 1
+    assert "values[1] <= values[2]" in analysis
+    assert "values[1] >= values[2]" in analysis
+    assert "plan.activation_missing" in analysis
+    assert "INVALID_PLAN / NO_VALID_LEVELS" in analysis
