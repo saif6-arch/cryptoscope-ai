@@ -564,5 +564,5 @@ def test_scanner_preserves_initial_failure_causes_after_retry():
     backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     assert "const initialFailureRows = failedRows.slice()" in analysis
     assert "initial causes:" in analysis
-    assert "type(exc).__name__ + ": " + str(exc)" in backend
+    assert 'type(exc).__name__ + ": " + str(exc)' in backend
     assert '"ratelimit" in message' in backend
