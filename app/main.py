@@ -415,12 +415,8 @@ async def api_analyze(
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
     """Build plan and quote from one venue; expose the quote's exchange timestamp when supplied."""
     labels = {"okx": "OKX", "binance": "Binance", "bybit": "Bybit"}
+    # Do not silently mix venues: the selected exchange must supply both candles and quote.
     attempts = [(preferred_exchange, labels[preferred_exchange], market)]
-    for provider in ("okx", "binance", "bybit"):
-        if provider != preferred_exchange:
-            attempts.append((provider, labels[provider], market))
-    if market == "spot":
-        attempts.append(("coinbase", "Coinbase Exchange", "spot"))
     errors = []
     for provider, label, provider_market in attempts:
         try:

@@ -363,7 +363,7 @@ def main():
                             const updatedNode = document.getElementById("trade-plan-updated");
                             const statusNode = document.getElementById("trade-plan-status");
                             const uniqueRows = ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1);
-                            const sameSource = sourceNode?.dataset.exchange && sourceNode.dataset.exchange === updatedNode?.dataset.exchange;
+                            const sameSource = sourceNode?.dataset.exchange && sourceNode.dataset.exchange === updatedNode?.dataset.exchange && sourceNode.dataset.exchange === (document.getElementById("exchange")?.value || "okx");
                             const activationExplicit = statusNode?.dataset.state === "active_signal" || /Awaiting confirmation|بانتظار التأكيد/.test(statusNode?.textContent || "");
                             const crowding = document.getElementById("crowding-alert");
                             return {

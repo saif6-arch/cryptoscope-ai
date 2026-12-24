@@ -968,7 +968,7 @@ function renderTradePlan(plan) {
   }
   const status=byId("trade-plan-status");
   if(status) {
-    status.dataset.state = rawStatus === "active_signal" ? "active_signal" : (hasLevels ? "waiting_confirmation" : (plan.status || "unknown"));
+    status.dataset.state = rawStatus === "active_signal" ? "active_signal" : (rawStatus === "expired_setup" ? "expired_setup" : (hasLevels ? "watchlist_candidate" : (plan.status || "unknown")));
     status.setAttribute("aria-label", status.textContent);
   }
 }
