@@ -812,7 +812,7 @@ async def funding_snapshot(symbol: str) -> dict[str, Any]:
         if not isinstance(data, dict) or data.get("code") != "0" or not data.get("data"):
             code = str(data.get("code", "")) if isinstance(data, dict) else ""
             message = str(data.get("msg", "")) if isinstance(data, dict) else ""
-            okx_missing = code == "51001" or "does not exist" in message.lower() or not isinstance(data, dict) or not data.get("data")
+            okx_missing = code == "51001" or "does not exist" in message.lower() or "instrument not found" in message.lower()
             raise MarketDataError(f"OKX perpetual {inst_id} unavailable ({code or 'empty response'}): {message or 'no funding record'}")
         item = data["data"][0]
         rate = float(item["fundingRate"])
@@ -823,7 +823,7 @@ async def funding_snapshot(symbol: str) -> dict[str, Any]:
     except (MarketDataError, KeyError, IndexError, TypeError, ValueError, httpx.HTTPError) as exc:
         okx_error = str(exc)
         lowered = okx_error.lower()
-        okx_missing = okx_missing or any(token in lowered for token in ("51001", "does not exist", "instrument not found", "no funding record"))
+        okx_missing = okx_missing or any(token in lowered for token in ("51001", "does not exist", "instrument not found"))
 
     try:
         data = await _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures")
