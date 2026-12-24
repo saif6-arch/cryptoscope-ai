@@ -32,8 +32,10 @@ let alertTimerStarted = false;
 
 window.addEventListener("cryptoscope:account-data-loaded", event => {
   if (event.detail?.namespace !== "alerts" || !Array.isArray(event.detail.payload)) return;
-  const localSnapshot = Array.isArray(event.detail.localPayload) ? event.detail.localPayload : loadAlerts();
-  const localById = new Map(localSnapshot.map(alert => [String(alert.id), alert]));
+  // Never let an empty account-sync payload erase alerts already persisted on this device.
+  const storedSnapshot = loadAlerts();
+  const eventSnapshot = Array.isArray(event.detail.localPayload) ? event.detail.localPayload : [];
+  const localById = new Map([...storedSnapshot, ...eventSnapshot].map(alert => [String(alert.id), alert]));
   const merged = event.detail.payload.map(remote => ({ ...(localById.get(String(remote.id)) || {}), ...remote }));
   const remoteIds = new Set(merged.map(alert => String(alert.id)));
   localById.forEach((local, id) => { if (!remoteIds.has(id)) merged.push(local); });
@@ -143,9 +145,18 @@ function renderAlerts() {
     const marketLabel = currentLanguage === "ar" ? (alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري") : alert.market;
     meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, marketLabel,
       alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
-    const state = document.createElement("span"); state.className = "alert-state";
-    state.textContent = alert.active ? (currentLanguage === "ar" ? "نشط" : "Active") : (currentLanguage === "ar" ? "متوقف" : "Paused");
-    details.append(title, meta, state);
+    if (alert.mode === "liquid_radar") {
+      const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
+      scopeBadge.textContent = currentLanguage === "ar"
+        ? `الرادار الذكي · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`
+        : `Smart radar · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`;
+      details.append(scopeBadge);
+    }
+    const marketState = document.createElement("span"); marketState.className = "alert-state";
+    marketState.textContent = currentLanguage === "ar"
+      ? `${alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري"} · ${alert.active ? "نشط" : "متوقف"}`
+      : `${alert.market === "futures" ? "Futures" : "Spot"} · ${alert.active ? "Active" : "Paused"}`;
+    details.append(title, meta, marketState);
     const actions = document.createElement("div"); actions.className = "alert-actions";
     const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "secondary-button";
     toggle.dataset.alertAction = "toggle"; toggle.dataset.alertId = alert.id;
@@ -389,6 +400,7 @@ async function checkLiquidityRadarAlert(alert) {
   }
   saveAlerts();
   const status = byId("alerts-live-status");
+  const summary = byId("alerts-live-summary");
   const latency = Math.round(performance.now() - scanStarted);
   const checkedAbove = aboveLiquidity.length;
   const totalEligible = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : checkedAbove;
@@ -398,8 +410,11 @@ async function checkLiquidityRadarAlert(alert) {
       ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ يُسجل الجديد فقط بعد تحقق الشروط وعدم التكرار.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
       : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
   if (status) status.textContent = currentLanguage === "ar"
-    ? `ملخص الفحص الحي: ${checkedAbove.toLocaleString("en-US")} زوجًا فوق حد السيولة في هذه الدفعة · إجمالي المؤهل ${totalEligible.toLocaleString("en-US")} · زمن الاستجابة ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} / استجابة منصة مباشرة بلا كاش`
-    : `Live scan summary: ${checkedAbove.toLocaleString("en-US")} pairs above liquidity floor in this batch · ${totalEligible.toLocaleString("en-US")} eligible overall · response time ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} / direct uncached venue response`;
+    ? "اكتمل الفحص؛ تم التحقق من استجابة منصة مباشرة."
+    : "Check complete; a direct exchange response was verified.";
+  if (summary) summary.textContent = currentLanguage === "ar"
+    ? `الأزواج فوق حد السيولة: ${checkedAbove.toLocaleString("en-US")} في الدفعة · إجمالي المؤهل: ${totalEligible.toLocaleString("en-US")} · آخر زمن استجابة حية: ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} · كاش: لا`
+    : `Pairs above liquidity floor: ${checkedAbove.toLocaleString("en-US")} in batch · eligible overall: ${totalEligible.toLocaleString("en-US")} · last live response: ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} · cache: no`;
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
@@ -448,9 +463,12 @@ async function monitorSmartAlerts() {
         else await checkThresholdAlert(alert);
       } catch (error) {
         console.warn(`Smart alert suppressed for ${alert.symbol}:`, error);
-        if (status) status.textContent = currentLanguage === "ar"
+        const message = currentLanguage === "ar"
           ? `تعذر التحقق الحي: ${String(error?.message || "مصدر مباشر غير متاح")} · لم يُطلق تنبيه.`
           : `Live verification failed: ${String(error?.message || "live source unavailable")} · no alert fired.`;
+        if (status) status.textContent = currentLanguage === "ar" ? "تعذر إكمال الفحص الحي." : "Live check could not be completed.";
+        const summary = byId("alerts-live-summary");
+        if (summary) summary.textContent = message;
       }
     }
     saveAlerts();
@@ -493,6 +511,10 @@ function updateAlertValueField() {
     : type === "price_below" ? (currentLanguage === "ar" ? "السعر أقل من" : "PRICE BELOW") : (currentLanguage === "ar" ? "القيمة" : "VALUE");
 }
 function startAlertMonitoring() {
+  // Restore local state synchronously before any account sync or network request.
+  smartAlerts = loadAlerts();
+  alertEvents = readStored(ALERT_EVENTS_KEY, []);
+  if (!Array.isArray(alertEvents)) alertEvents = [];
   renderAlerts(); renderAlertEvents(); updateNotificationStatus(); updateAlertValueField();
   byId("add-alert")?.addEventListener("click", createSmartAlert);
   byId("alerts-list")?.addEventListener("click", handleAlertAction);
