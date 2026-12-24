@@ -118,7 +118,7 @@ function renderAlerts() {
   smartAlerts.forEach(alert => {
     const row = document.createElement("div"); row.className = "alert-item";
     const details = document.createElement("div"); details.className = "alert-details";
-    const title = document.createElement("strong"); title.append(alertSymbolNode(alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
+    const title = document.createElement("strong"); title.append(alertSymbolNode(alert.mode === "liquid_radar" ? (currentLanguage === "ar" ? "جميع الأزواج عالية السيولة" : "All high-liquidity pairs") : alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
     const meta = document.createElement("span");
     const marketLabel = currentLanguage === "ar" ? (alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري") : alert.market;
     meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, marketLabel,
@@ -319,15 +319,15 @@ async function checkLiquidityRadarAlert(alert) {
     Number.isFinite(Number(item.quote_volume_24h)) && Number(item.quote_volume_24h) >= Number(alert.minVolume) &&
     Number.isFinite(Number(item.price)) && Number(item.price) > 0);
   if (!alert.radarBaselineReady) {
-    const ids = candidates.map(item => `${payload.exchange}:${alert.market}:${item.symbol}:${item.strategy_score}:${item.directional_alignment_percent}`);
+    const ids = candidates.map(item => `${payload.exchange}:${alert.market}:${alert.interval}:${item.symbol}:${item.strategy}:${item.signal_candle_close_time}`);
     seenRadarOpportunityIds = [...new Set([...seenRadarOpportunityIds, ...ids])].slice(-ALERT_OPPORTUNITY_LIMIT);
     writeStored(ALERT_RADAR_SEEN_KEY, seenRadarOpportunityIds);
     alert.radarBaselineReady = true;
   } else {
     for (const item of candidates) {
-      const id = `${payload.exchange}:${alert.market}:${item.symbol}:${item.strategy_score}:${item.directional_alignment_percent}`;
+      const id = `${payload.exchange}:${alert.market}:${alert.interval}:${item.symbol}:${item.strategy}:${item.signal_candle_close_time}`;
       if (seenRadarOpportunityIds.includes(id)) continue;
-      const ticker = { price: Number(item.price), asOf: tickerAsOf, source: payload.universe_source || "Live exchange all-tickers batch",
+      const ticker = { price: Number(item.price), asOf: tickerAsOf, source: `${String(payload.exchange).toUpperCase()} live all-tickers 24h batch`,
         exchange: payload.exchange, market: alert.market };
       const reason = `Verified radar opportunity · score ${Number(item.strategy_score).toFixed(1)}/100 · alignment ${Number(item.directional_alignment_percent).toFixed(1)}% · 24h quote volume ${Number(item.quote_volume_24h).toFixed(0)} USDT`;
       const recorded = addVerifiedEvent({ ...alert, symbol: item.symbol }, ticker, reason, {
