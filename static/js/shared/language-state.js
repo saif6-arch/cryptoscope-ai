@@ -437,8 +437,21 @@ function applyAlertLanguage(lang) {
   const pageHeading = document.querySelector(".topbar h1");
   if (pageHeading) pageHeading.textContent = ar ? "التنبيهات الذكية" : "Alerts";
   text(".section-description", ar ? "أنشئ تنبيهات موثقة وراقب شروط السوق أثناء فتح الصفحة." : "Create verified alerts and monitor market conditions while this page is open.");
-  const labels = ar ? ["زوج التداول","الإطار الزمني","نوع السوق","المنصة"] : ["TRADING PAIR","TIMEFRAME","MARKET TYPE","EXCHANGE"];
-  root.querySelectorAll(".alert-market-context .field > span").forEach((node,index) => { if(labels[index]) node.textContent=labels[index]; });
+  const fieldLabels = {
+    "alert-scope": ar ? "نطاق المراقبة" : "MONITORING SCOPE",
+    "alert-symbol": ar ? "زوج التداول" : "TRADING PAIR",
+    "alert-min-volume": ar ? "حد السيولة (حجم 24 ساعة USDT)" : "24H USDT LIQUIDITY FLOOR",
+    "alert-min-score": ar ? "الحد الأدنى للتقييم الفني / الدرجة" : "MINIMUM TECHNICAL SCORE",
+    "alert-min-alignment": ar ? "الحد الأدنى للتوافق الاتجاهي / الدرجة" : "MINIMUM DIRECTIONAL ALIGNMENT",
+    "alert-interval": ar ? "الإطار الزمني" : "TIMEFRAME",
+    "alert-market": ar ? "نوع السوق" : "MARKET TYPE",
+    "alert-exchange": ar ? "المنصة" : "EXCHANGE"
+  };
+  Object.entries(fieldLabels).forEach(([id, label]) => {
+    const control = byId(id);
+    const fieldLabel = control?.closest("label.field")?.querySelector(":scope > span");
+    if (fieldLabel) fieldLabel.textContent = label;
+  });
   const typeLabel=byId("alert-type")?.previousElementSibling; if(typeLabel) typeLabel.textContent=ar?"نوع التنبيه":"ALERT TYPE";
   const options={
     new_opportunity:["ظهور فرصة تداول جديدة","New verified trading opportunity"],
