@@ -142,22 +142,22 @@
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="alerts">
 <article class="panel section-panel alert-panel" id="alerts">
-          <p class="eyebrow">SIGNAL MONITORING</p>
-          <h3>Smart Alerts</h3>
+          <p class="eyebrow">مراقبة الإشارات</p>
+          <h3>التنبيهات الذكية</h3>
           <p class="muted section-description">Create alerts and monitor market conditions automatically.</p>
 
           <div class="market-toolbar panel alert-market-context" aria-label="Alert market settings">
-            <label class="field"><span>TRADING PAIR</span><input id="alert-symbol" type="text" value="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span>TIMEFRAME</span><select id="alert-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>8h</option><option>12h</option><option>1d</option><option>3d</option><option>1w</option><option>1M</option></select></label>
-            <label class="field"><span>MARKET TYPE</span><select id="alert-market"><option value="spot">Spot</option><option value="futures">Futures</option></select></label>
-            <label class="field"><span>EXCHANGE</span><select id="alert-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx" selected>OKX</option></select></label>
+            <label class="field"><span>زوج التداول</span><input id="alert-symbol" type="text" value="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false" dir="ltr" inputmode="latin"></label>
+            <label class="field"><span>الإطار الزمني</span><select id="alert-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>8h</option><option>12h</option><option>1d</option><option>3d</option><option>1w</option><option>1M</option></select></label>
+            <label class="field"><span>نوع السوق</span><select id="alert-market"><option value="spot">السوق الفوري</option><option value="futures">العقود الآجلة</option></select></label>
+            <label class="field"><span>المنصة</span><select id="alert-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx" selected>OKX</option></select></label>
           </div>
           <div class="alert-form">
             <label class="field">
-              <span>ALERT TYPE</span>
+              <span>نوع التنبيه</span>
               <select id="alert-type">
-                <option value="new_opportunity">New verified trading opportunity</option>
-                <option value="confluence_threshold">Market / pair confluence reaches</option>
+                <option value="new_opportunity">ظهور فرصة تداول جديدة</option>
+                <option value="confluence_threshold">وصول توافق السوق أو الزوج إلى حد معين</option>
                 <option value="score">Technical score reaches</option>
                 <option value="bullish">Bullish signal</option>
                 <option value="bearish">Bearish signal</option>
@@ -167,32 +167,32 @@
             </label>
 
             <label class="field" id="alert-value-field">
-              <span id="alert-value-label">MINIMUM SCORE</span>
+              <span id="alert-value-label">الحد الأدنى للتقييم</span>
               <input id="alert-value" type="number" min="0" max="100" value="70" step="1">
             </label>
 
-            <button id="add-alert" class="primary-button" type="button">Create alert</button>
+            <button id="add-alert" class="primary-button" type="button">إنشاء تنبيه</button>
           </div>
 
           <div class="alert-toolbar">
-            <span id="alerts-status" class="muted" role="status">No alerts created yet.</span>
-            <div class="alert-actions"><button id="enable-alert-notifications" class="secondary-button" type="button">Enable browser notifications</button><button id="clear-alerts" class="secondary-button" type="button">Clear all</button></div>
+            <span id="alerts-status" class="muted" role="status">لا توجد تنبيهات محفوظة بعد.</span>
+            <div class="alert-actions"><button id="enable-alert-notifications" class="secondary-button" type="button">تفعيل إشعارات المتصفح</button><button id="clear-alerts" class="secondary-button" type="button">مسح الكل</button></div>
           </div>
 
-          <p class="muted" id="alerts-monitoring-note">Browser checks run every 60 seconds only while this page is open and visible. This is not a server-side background push service. Alerts are suppressed if the live ticker is missing, invalid or older than 90 seconds.</p>
-          <p class="muted" id="alerts-notification-status" role="status" aria-live="polite">Browser notifications: checking permission…</p>
-          <p class="muted" id="alerts-live-status" role="status" aria-live="polite">Waiting for verified live data.</p>
+          <p class="muted" id="alerts-monitoring-note">يعمل فحص المتصفح كل 60 ثانية أثناء فتح الصفحة وظهورها فقط؛ ولا يمثل خدمة إشعارات خلفية على الخادم. يُمنع التنبيه إذا غابت بيانات السعر المباشرة أو كانت غير صالحة أو أقدم من 90 ثانية.</p>
+          <p class="muted" id="alerts-notification-status" role="status" aria-live="polite">حالة إشعارات المتصفح: غير مفعّلة</p>
+          <p class="muted" id="alerts-live-status" role="status" aria-live="polite">في انتظار بيانات السوق المباشرة الموثقة.</p>
           <div id="alerts-list" class="alerts-list">
-            <p class="muted">Your alerts will appear here.</p>
+            <p class="muted">ستظهر التنبيهات المحفوظة هنا.</p>
           </div>
           <section class="section-block" aria-labelledby="alerts-events-heading">
             <div class="section-heading">
-              <div><p class="eyebrow">VERIFIED TRIGGER LOG</p><h3 id="alerts-events-heading">Triggered alerts</h3></div>
-              <button id="clear-alert-events" class="secondary-button" type="button">Clear history</button>
+              <div><p class="eyebrow">سجل التنبيهات الموثقة</p><h3 id="alerts-events-heading">التنبيهات التي تحققت</h3></div>
+              <button id="clear-alert-events" class="secondary-button" type="button">مسح السجل</button>
             </div>
-            <p id="alerts-events-status" class="muted" role="status">No verified triggers yet.</p>
+            <p id="alerts-events-status" class="muted" role="status">لم يتحقق أي تنبيه موثق بعد.</p>
             <div id="alerts-events-list" class="alerts-list">
-              <p class="muted">Real triggers will appear here with the observed price, source and time.</p>
+              <p class="muted">ستظهر هنا التنبيهات الحقيقية مع السعر المرصود والمصدر ووقت الرصد.</p>
             </div>
           </section>
         </article>
