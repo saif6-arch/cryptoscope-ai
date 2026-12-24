@@ -1681,7 +1681,7 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   grid-auto-flow: row;
-  align-items: end;
+  align-items: stretch;
   gap: 12px;
   direction: rtl;
 }
