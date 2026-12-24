@@ -87,6 +87,26 @@ function currentAlertContext() {
   };
 }
 function currentAlertScope() { return byId("alert-scope")?.value || "liquid_radar"; }
+function readAlertInteger(id) {
+  const raw = String(byId(id)?.value ?? "").replace(/[，,\s]/g, "");
+  return raw === "" ? NaN : Number(raw);
+}
+function formatAlertIntegerInput(input) {
+  if (!input) return;
+  const value = readAlertInteger(input.id);
+  if (Number.isFinite(value)) input.value = Math.trunc(value).toLocaleString("en-US");
+}
+function bindAlertNumberFormatting() {
+  ["alert-min-volume", "alert-min-score", "alert-min-alignment"].forEach(id => {
+    const input = byId(id);
+    if (!input) return;
+    input.dir = "ltr";
+    input.inputMode = "numeric";
+    input.addEventListener("blur", () => formatAlertIntegerInput(input));
+    input.addEventListener("focus", () => { input.value = input.value.replace(/[，,\s]/g, ""); });
+    formatAlertIntegerInput(input);
+  });
+}
 function updateAlertScope() {
   const single = currentAlertScope() === "single";
   const field = byId("alert-symbol-field");
@@ -196,9 +216,9 @@ function createSmartAlert() {
   }
   const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
   const value = Number(byId("alert-value").value);
-  const minVolume = Number(byId("alert-min-volume")?.value);
-  const minScore = Number(byId("alert-min-score")?.value);
-  const minAlignment = Number(byId("alert-min-alignment")?.value);
+  const minVolume = readAlertInteger("alert-min-volume");
+  const minScore = readAlertInteger("alert-min-score");
+  const minAlignment = readAlertInteger("alert-min-alignment");
   if (scope === "single" && !context.symbol) { setStatus(currentLanguage === "ar" ? "اختر زوج التداول أولًا." : "Choose a trading pair first.", true); return; }
   if (scope === "liquid_radar" && (!Number.isFinite(minVolume) || minVolume < 100000 || !Number.isFinite(minScore) || minScore < 0 || minScore > 100 || !Number.isFinite(minAlignment) || minAlignment < 0 || minAlignment > 100)) {
     setStatus(currentLanguage === "ar" ? "تحقق من حدود السيولة والدرجة والتوافق." : "Check liquidity, score and alignment thresholds.", true); return;
@@ -454,6 +474,7 @@ function startAlertMonitoring() {
   byId("alert-scope")?.addEventListener("change", updateAlertScope);
   document.addEventListener("cryptoscope:language-changed", updateAlertScope);
   updateAlertScope();
+  bindAlertNumberFormatting();
   byId("enable-alert-notifications")?.addEventListener("click", enableAlertNotifications);
   byId("clear-alert-events")?.addEventListener("click", () => { alertEvents = []; saveAlertEvents(); renderAlertEvents(); });
   byId("clear-alerts")?.addEventListener("click", () => { if (!confirm(currentLanguage === "ar" ? "حذف جميع التنبيهات المحفوظة؟" : "Delete all saved alerts?")) return; smartAlerts = []; saveAlerts(); renderAlerts(); });
