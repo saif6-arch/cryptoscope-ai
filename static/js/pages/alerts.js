@@ -202,8 +202,9 @@ async function checkThresholdAlert(alert) {
         snapshot?.source_status?.technical !== "available") {
       throw new Error("Fresh multi-source confluence evidence is unavailable.");
     }
-    const alignment = Number(snapshot?.unified?.directional_alignment_percent);
-    if (!Number.isFinite(alignment) || alignment < 0 || alignment > 100) {
+    const rawAlignment = snapshot?.unified?.directional_alignment_percent;
+    const alignment = Number(rawAlignment);
+    if (rawAlignment == null || !Number.isFinite(alignment) || alignment < 0 || alignment > 100) {
       throw new Error("Directional confluence requires at least two verified directional modules.");
     }
     matched = alignment >= Number(alert.value);
