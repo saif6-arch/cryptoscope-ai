@@ -109,3 +109,25 @@ def test_analysis_rsi_explanation_matches_trade_plan_activation_bands():
     }
     result = analyze(indicators, frame, "BTCUSDT", "1h", "spot")
     assert any("48–68 bullish and 32–52 bearish" in reason for reason in result["reasons"])
+
+
+def test_bearish_trade_plan_keeps_entry_band_inside_support_and_resistance():
+    length = 140
+    close = np.linspace(160.0, 100.0, length)
+    frame = pd.DataFrame({
+        "open_time": np.arange(length, dtype=np.int64) * 3_600_000,
+        "open": close + 0.2,
+        "high": close + 1.0,
+        "low": close - 1.0,
+        "close": close,
+        "volume": np.full(length, 1500.0),
+    })
+    indicators = {
+        "price": 100.0, "atr14": 2.0, "ema20": 102.0, "ema50": 110.0,
+        "ema200": 130.0, "volume_ratio": 1.2,
+    }
+    plan = build_trade_plan(indicators, frame, "futures", "1h")
+    assert plan["direction"] == "Bearish"
+    assert plan["support"] < plan["entry_low"] < plan["entry_high"] < plan["resistance"]
+    assert plan["stop_loss"] > plan["entry_high"]
+    assert plan["take_profit_2"] < plan["take_profit_1"] < plan["entry_low"]

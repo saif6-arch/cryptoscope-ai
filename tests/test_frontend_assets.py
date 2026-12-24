@@ -263,12 +263,12 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan2" if page.name == "analysis.html" else "20261224-swr7"
+        expected_app_version = "20261224-alerts6" if page.name == "alerts.html" else "20261224-tradeplan3" if page.name == "analysis.html" else "20261224-swr7"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-tradeplan2"' in loader
+    assert 'const moduleVersion = "20261224-tradeplan3"' in loader
     assert '?v=20261224-alerts6' in loader
 
 
@@ -628,3 +628,10 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
     assert 'data?.direction?.trend' in analysis
     assert 'new URLSearchParams({symbol, market, interval, kind:"funding"})' in analysis
     assert 'node.dataset.directionSource = "okx"' in analysis
+
+
+def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
+    loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert 'const moduleVersion = "20261224-tradeplan3"' in loader
+    assert "/static/app.js?v=20261224-tradeplan3" in page
