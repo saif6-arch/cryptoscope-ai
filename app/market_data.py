@@ -74,6 +74,7 @@ async def _get(
     market: str,
     exchange: str = "binance",
     stale_if_error: bool = False,
+    force_refresh: bool = False,
 ) -> Any:
     if exchange == "bybit":
         base_url = BYBIT_BASE_URL
@@ -92,7 +93,7 @@ async def _get(
     cached = _cache.get(key)
 
     fresh_okx_market_data = exchange == "okx" and path in {"/api/v5/market/ticker", "/api/v5/market/candles", "/api/v5/market/history-candles"}
-    if not fresh_okx_market_data and cached and now - cached[0] < CACHE_TTL_SECONDS:
+    if not force_refresh and not fresh_okx_market_data and cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
 
     try:
@@ -500,6 +501,7 @@ async def coinbase_ticker(symbol: str) -> dict[str, Any]:
 async def market_instruments(
     market: str,
     exchange: str = "binance",
+    force_refresh: bool = False,
 ) -> list[dict[str, Any]]:
     """Return active USDT trading pairs with their 24h market data."""
     if market not in {"spot", "futures"}:
@@ -516,9 +518,9 @@ async def market_instruments(
         info_path = "/fapi/v1/exchangeInfo" if futures else "/api/v3/exchangeInfo"
         ticker_path = "/fapi/v1/ticker/24hr" if futures else "/api/v3/ticker/24hr"
 
-        info = await _get(info_path, {}, market, stale_if_error=True)
+        info = await _get(info_path, {}, market, stale_if_error=not force_refresh, force_refresh=force_refresh)
         try:
-            prices = await _get(ticker_path, {}, market, stale_if_error=True)
+            prices = await _get(ticker_path, {}, market, stale_if_error=not force_refresh, force_refresh=force_refresh)
         except MarketDataError:
             # Pair discovery must remain available even when the 24h ticker feed is down.
             prices = []
@@ -552,7 +554,7 @@ async def market_instruments(
                 params,
                 market,
                 exchange="bybit",
-                stale_if_error=True,
+                stale_if_error=not force_refresh, force_refresh=force_refresh,
             )
 
             if not isinstance(data, dict) or data.get("retCode") != 0:
@@ -582,7 +584,7 @@ async def market_instruments(
                 {"category": category},
                 market,
                 exchange="bybit",
-                stale_if_error=True,
+                stale_if_error=not force_refresh, force_refresh=force_refresh,
             )
         except MarketDataError:
             data = None
@@ -603,7 +605,7 @@ async def market_instruments(
             {"instType": inst_type},
             market,
             exchange="okx",
-            stale_if_error=True,
+            stale_if_error=not force_refresh, force_refresh=force_refresh,
         )
         if not isinstance(info, dict) or info.get("code") != "0":
             raise MarketDataError("Invalid OKX instruments response")
@@ -628,7 +630,7 @@ async def market_instruments(
                 {"instType": inst_type},
                 market,
                 exchange="okx",
-                stale_if_error=True,
+                stale_if_error=not force_refresh, force_refresh=force_refresh,
             )
         except MarketDataError:
             data = None
