@@ -199,7 +199,7 @@ function handleAlertAction(event) {
 }
 function notifySmartAlert(item) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  try { new Notification(`CryptoScope AI · \\u2066${item.symbol}\\u2069`, { body: currentLanguage === "ar" ? `${translateAlertReason(item.reason)} · السعر: ${format(item.price)} · المصدر: ${item.source}` : `${item.reason} · ${format(item.price)} · ${item.source}`, tag: `cryptoscope-event-${item.id}` }); }
+  try { new Notification(`CryptoScope AI · \u2066${item.symbol}\u2069`, { body: currentLanguage === "ar" ? `${translateAlertReason(item.reason)} · السعر: ${format(item.price)} · المصدر: ${item.source}` : `${item.reason} · ${format(item.price)} · ${item.source}`, tag: `cryptoscope-event-${item.id}` }); }
   catch (error) { console.warn("Browser notification failed:", error); }
 }
 function addVerifiedEvent(alert, ticker, reason, extra = {}) {
