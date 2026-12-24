@@ -50,9 +50,9 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261224-swr7";
+    const moduleVersion = "20261224-swr8";
     script.async = false;
-    const versionParam = file === "pages/alerts.js" ? "?v=20261224-alerts1" : `?v=${moduleVersion}`;
+    const versionParam = file === "pages/alerts.js" ? "?v=20261224-alerts2" : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
