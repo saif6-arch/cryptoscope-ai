@@ -150,6 +150,8 @@
             <label class="field">
               <span>ALERT TYPE</span>
               <select id="alert-type">
+                <option value="new_opportunity">New verified trading opportunity</option>
+                <option value="confluence_threshold">Market / pair confluence reaches</option>
                 <option value="score">Technical score reaches</option>
                 <option value="bullish">Bullish signal</option>
                 <option value="bearish">Bearish signal</option>
@@ -171,10 +173,22 @@
             <div class="alert-actions"><button id="enable-alert-notifications" class="secondary-button" type="button">Enable browser notifications</button><button id="clear-alerts" class="secondary-button" type="button">Clear all</button></div>
           </div>
 
-          <p class="muted" id="alerts-monitoring-note">Alerts are checked every minute while this page is open. Background push alerts are not enabled.</p>
+          <p class="muted" id="alerts-monitoring-note">Browser checks run every 60 seconds only while this page is open and visible. This is not a server-side background push service. Alerts are suppressed if the live ticker is missing, invalid or older than 90 seconds.</p>
+          <p class="muted" id="alerts-notification-status" role="status" aria-live="polite">Browser notifications: checking permission…</p>
+          <p class="muted" id="alerts-live-status" role="status" aria-live="polite">Waiting for verified live data.</p>
           <div id="alerts-list" class="alerts-list">
             <p class="muted">Your alerts will appear here.</p>
           </div>
+          <section class="section-block" aria-labelledby="alerts-events-heading">
+            <div class="section-heading">
+              <div><p class="eyebrow">VERIFIED TRIGGER LOG</p><h3 id="alerts-events-heading">Triggered alerts</h3></div>
+              <button id="clear-alert-events" class="secondary-button" type="button">Clear history</button>
+            </div>
+            <p id="alerts-events-status" class="muted" role="status">No verified triggers yet.</p>
+            <div id="alerts-events-list" class="alerts-list">
+              <p class="muted">Real triggers will appear here with the observed price, source and time.</p>
+            </div>
+          </section>
         </article>
 </div>
 <footer class="disclaimer">
