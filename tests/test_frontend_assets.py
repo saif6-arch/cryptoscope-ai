@@ -594,7 +594,11 @@ def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert "entry - 1.50 * atr" in engine and "entry + 1.50 * atr" in engine
+    assert "stop = support - 0.10 * atr" in engine
+    assert "stop = resistance + 0.10 * atr" in engine
+    assert "stop < support < entry < resistance < target1 < target2" in engine
+    assert "stop > resistance > entry > support > target1 > target2" in engine
+    assert "validateTradePlanGeometry" in analysis
     assert "trade-plan activation bands are 48–68 bullish and 32–52 bearish" in engine
     assert 'apiUrl("/api/live-evidence?" + query)' in analysis
     assert 'kind:"funding"' in analysis
