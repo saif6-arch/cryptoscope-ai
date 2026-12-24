@@ -834,11 +834,26 @@ let tradePlanRefreshFailed = false;
 let tradePlanContextKey = "";
 let tradePlanAutoRefreshStarted = false;
 
-function hasTradePlanLevels(plan) {
-  if (!plan || typeof plan !== "object") return false;
-  return ["support", "resistance", "entry_low", "entry_high", "stop_loss", "take_profit_1", "take_profit_2", "risk_reward_1", "risk_reward_2"]
-    .every(key => plan[key] != null && Number.isFinite(Number(plan[key])));
+function validateTradePlanGeometry(plan) {
+  if (!plan || typeof plan !== "object") return { valid: false, reason: "missing_plan" };
+  const keys = ["stop_loss", "support", "entry", "resistance", "take_profit_1", "take_profit_2"];
+  const values = keys.map(key => Number(plan[key]));
+  if (keys.some((key, index) => plan[key] == null || !Number.isFinite(values[index]) || values[index] <= 0))
+    return { valid: false, reason: "missing_or_non_positive_level" };
+  const direction = String(plan.direction || "").toLowerCase();
+  const validLong = direction === "bullish" || direction === "long";
+  const validShort = direction === "bearish" || direction === "short";
+  const ordered = validLong ? values.every((v,i)=>i===0||values[i-1]<v)
+    : validShort ? values.every((v,i)=>i===0||values[i-1]>v) : false;
+  if (!ordered) return { valid: false, reason: "invalid_level_order" };
+  if (plan.entry_low == null || plan.entry_high == null ||
+      !Number.isFinite(Number(plan.entry_low)) || !Number.isFinite(Number(plan.entry_high)) ||
+      Number(plan.entry_low) > Number(plan.entry_high)) return { valid: false, reason: "invalid_entry_zone" };
+  if (![plan.risk_reward_1,plan.risk_reward_2].every(v=>Number.isFinite(Number(v))&&Number(v)>0))
+    return { valid: false, reason: "invalid_risk_reward" };
+  return { valid: true, reason: null };
 }
+function hasTradePlanLevels(plan) { return validateTradePlanGeometry(plan).valid; }
 let tradePlanUsingPreviousData = false;
 function syncTradePlanLivebarLanguage() {
   const button = byId("trade-plan-refresh");
@@ -846,21 +861,20 @@ function syncTradePlanLivebarLanguage() {
 }
 function renderTradePlan(plan) {
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
-  const sameContext = tradePlanContextKey === currentKey;
-  const previousPlanIsValid = sameContext && hasTradePlanLevels(latestTradePlan);
+  const geometry = validateTradePlanGeometry(plan);
   const confirmedStopBreak = plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
-  const incomingPlanIsValid = hasTradePlanLevels(plan);
-  if (plan && !incomingPlanIsValid && !confirmedStopBreak && previousPlanIsValid) {
-    plan = latestTradePlan;
-    tradePlanUsingPreviousData = true;
-  } else if (plan && (incomingPlanIsValid || confirmedStopBreak)) {
+  const incomingPlanIsValid = geometry.valid;
+  tradePlanUsingPreviousData = false;
+  if (incomingPlanIsValid || confirmedStopBreak) {
     latestTradePlan = plan;
     tradePlanContextKey = currentKey;
-    tradePlanUsingPreviousData = false;
-  } else if (plan && !previousPlanIsValid) {
-    latestTradePlan = plan;
+  } else {
+    latestTradePlan = null;
     tradePlanContextKey = currentKey;
-    tradePlanUsingPreviousData = false;
+    if (plan && typeof plan === "object") plan = { ...plan, status: "INVALID_DATA",
+      validation_reason: geometry.reason, support:null, resistance:null, swing_low:null, swing_high:null,
+      entry:null, entry_low:null, entry_high:null, stop_loss:null, take_profit_1:null, take_profit_2:null,
+      risk_reward_1:null, risk_reward_2:null };
   }
   syncTradePlanLivebarLanguage();
   const ar = currentLanguage === "ar";
@@ -893,7 +907,7 @@ function renderTradePlan(plan) {
   const hasLevels = hasTradePlanLevels(plan);
   const displayStatus = hasLevels && ["no_setup", "insufficient_data", "waiting_for_signal"].includes(rawStatus)
     ? "watchlist_candidate" : rawStatus;
-  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup"].includes(displayStatus);
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup", "INVALID_DATA", "stale_data", "error"].includes(displayStatus);
   set("trade-plan-status", displayStatus === "expired_setup"
     ? labels.expired_setup
     : noClearSetup ? (ar ? "بانتظار بيانات كافية لإعادة الحساب" : "Awaiting sufficient data to recalculate")
@@ -917,8 +931,8 @@ function renderTradePlan(plan) {
       : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",formatPlanPrice(plan.last_close));
-  set("plan-swing-low",formatPlanPrice(plan.swing_low));
-  set("plan-swing-high",formatPlanPrice(plan.swing_high));
+  set("plan-swing-low","—");
+  set("plan-swing-high","—");
   set("plan-atr",formatPlanPrice(plan.atr));
   set("plan-support",formatPlanPrice(plan.support)); set("plan-resistance",formatPlanPrice(plan.resistance));
   set("plan-entry",plan.entry_low == null || plan.entry_high == null ? "—" : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
@@ -1043,6 +1057,12 @@ function updateTradePlanCountdown() {
   const node = byId("trade-plan-countdown");
   if (!node) return;
   const ar = currentLanguage === "ar";
+  if (tradePlanLastUpdatedAt && Date.now() - tradePlanLastUpdatedAt > 90000) {
+    tradePlanRefreshFailed = true; tradePlanNextRefreshAt = 0;
+    renderTradePlan({status:"stale_data",direction:"Unknown",activation_conditions:[]});
+    node.textContent = ar ? "STALE · تم إيقاف مستويات الخطة" : "STALE · plan levels blocked";
+    return;
+  }
   if (!tradePlanNextRefreshAt) {
     node.textContent = ar ? "التحديث التالي: —" : "Next refresh: —";
     return;
@@ -1114,7 +1134,11 @@ async function refreshTradePlan() {
   } catch (error) {
     if (error?.name !== "AbortError") {
       tradePlanRefreshFailed = true;
-      console.warn("Trade plan refresh failed; preserving displayed plan:", error);
+      console.warn("Trade plan refresh failed; blocking levels:", error);
+      latestTradePlan = null;
+      renderTradePlan({status:"error",direction:"Unknown",activation_conditions:[]});
+      const updated = byId("trade-plan-updated");
+      if (updated) updated.textContent = currentLanguage === "ar" ? "آخر تحديث: فشل الطلب" : "Last update: request failed";
     }
     return false;
   } finally {

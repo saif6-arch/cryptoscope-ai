@@ -143,15 +143,13 @@ function renderAlerts() {
     const title = document.createElement("strong"); title.append(alertSymbolNode(alert.mode === "liquid_radar" ? (currentLanguage === "ar" ? "جميع الأزواج عالية السيولة" : "All high-liquidity pairs") : alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
     const meta = document.createElement("span");
     const marketLabel = currentLanguage === "ar" ? (alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري") : alert.market;
-    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, marketLabel,
+    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval,
       alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
-    if (alert.mode === "liquid_radar") {
-      const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
-      scopeBadge.textContent = currentLanguage === "ar"
-        ? `الرادار الذكي · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`
-        : `Smart radar · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`;
-      details.append(scopeBadge);
-    }
+    const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
+    scopeBadge.textContent = alert.mode === "liquid_radar"
+      ? (currentLanguage === "ar" ? `الرادار الذكي · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT` : `Smart radar · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`)
+      : (currentLanguage === "ar" ? `الزوج المحدد · ${String(alert.symbol || "").toUpperCase()}` : `Pair scope · ${String(alert.symbol || "").toUpperCase()}`);
+    details.append(scopeBadge);
     const marketState = document.createElement("span"); marketState.className = "alert-state";
     marketState.textContent = currentLanguage === "ar"
       ? `${alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري"} · ${alert.active ? "نشط" : "متوقف"}`
@@ -404,17 +402,26 @@ async function checkLiquidityRadarAlert(alert) {
   const latency = Math.round(performance.now() - scanStarted);
   const checkedAbove = aboveLiquidity.length;
   const totalEligible = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : checkedAbove;
+  const liveResponseAt = new Date(tickerAsOf * 1000).toISOString();
+  const rejectionCounts = {
+    not_candidate: aboveLiquidity.filter(item => item?.opportunity_status !== "candidate").length,
+    score: aboveLiquidity.filter(item => item?.opportunity_status === "candidate" && Number(item.strategy_score) < Number(alert.minScore)).length,
+    alignment: aboveLiquidity.filter(item => item?.opportunity_status === "candidate" && Number(item.strategy_score) >= Number(alert.minScore) && Number(item.directional_alignment_percent) < Number(alert.minAlignment)).length,
+    price: aboveLiquidity.filter(item => item?.opportunity_status === "candidate" && Number(item.strategy_score) >= Number(alert.minScore) && Number(item.directional_alignment_percent) >= Number(alert.minAlignment) && !(Number(item.price) > 0)).length
+  };
   const reason = baselineScan
     ? (currentLanguage === "ar" ? `فحص تأسيسي: تم تسجيل ${candidates.length} مرشحًا كخط أساس؛ لن تُطلق تنبيهات عن فرص سابقة.` : `Baseline scan: ${candidates.length} candidates recorded as baseline; no historical alerts are emitted.`)
     : candidates.length
       ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ يُسجل الجديد فقط بعد تحقق الشروط وعدم التكرار.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
-      : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
+      : (currentLanguage === "ar"
+        ? `صفر تنبيهات: غير مرشح ${rejectionCounts.not_candidate} · الدرجة ${rejectionCounts.score} · التوافق ${rejectionCounts.alignment} · السعر ${rejectionCounts.price} · ${baselineScan ? "فحص تأسيسي" : "لا توجد فرصة جديدة"}.`
+        : `0 alerts: not-candidate ${rejectionCounts.not_candidate} · score ${rejectionCounts.score} · alignment ${rejectionCounts.alignment} · price ${rejectionCounts.price} · ${baselineScan ? "baseline scan" : "no new candidate"}.`);
   if (status) status.textContent = currentLanguage === "ar"
     ? "اكتمل الفحص؛ تم التحقق من استجابة منصة مباشرة."
     : "Check complete; a direct exchange response was verified.";
   if (summary) summary.textContent = currentLanguage === "ar"
-    ? `الأزواج فوق حد السيولة: ${checkedAbove.toLocaleString("en-US")} في الدفعة · إجمالي المؤهل: ${totalEligible.toLocaleString("en-US")} · آخر زمن استجابة حية: ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} · كاش: لا`
-    : `Pairs above liquidity floor: ${checkedAbove.toLocaleString("en-US")} in batch · eligible overall: ${totalEligible.toLocaleString("en-US")} · last live response: ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} · cache: no`;
+    ? `البورصة: ${payload.exchange.toUpperCase()} · الأزواج فوق حد السيولة: ${checkedAbove} · آخر استجابة حية: ${liveResponseAt} · زمن الطلب: ${latency} ms · ${reason} · كاش: لا`
+    : `Exchange: ${payload.exchange.toUpperCase()} · pairs above liquidity threshold: ${checkedAbove} · last live response: ${liveResponseAt} · request latency: ${latency} ms · ${reason} · cache: no`;
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });

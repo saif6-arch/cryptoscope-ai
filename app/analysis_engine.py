@@ -89,21 +89,17 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     reference_entry = ema20 if ema20 is not None else (entry_floor + entry_ceiling) / 2
     entry = min(entry_ceiling, max(entry_floor, reference_entry))
     if is_long:
-        stop = max(support - 0.10 * atr, entry - 1.50 * atr)
+        stop = support - 0.10 * atr
+        target1, target2 = resistance + 0.25 * atr, resistance + 1.00 * atr
     else:
-        stop = min(resistance + 0.10 * atr, entry + 1.50 * atr)
+        stop = resistance + 0.10 * atr
+        target1, target2 = support - 0.25 * atr, support - 1.00 * atr
     risk = abs(entry - stop)
-    invalid_geometry = (
-        (is_long and (stop <= 0 or stop >= entry))
-        or (not is_long and stop <= entry)
-    )
-    if not risk or risk <= 0 or invalid_geometry:
-        plan = empty_plan("no_setup", direction, "A valid risk distance could not be calculated.", support, resistance)
-        plan["activation_conditions"] = ["Wait for a valid swing level and ATR-based stop distance."]
+    ordered_levels = (stop < support < entry < resistance < target1 < target2) if is_long else (stop > resistance > entry > support > target1 > target2)
+    if not ordered_levels or stop <= 0 or risk <= 0:
+        plan = empty_plan("INVALID_DATA", direction, "Strict trade-plan level ordering failed; execution levels are blocked.", support, resistance)
+        plan["activation_conditions"] = ["Wait for a fresh completed candle and a strictly ordered level structure."]
         return plan
-
-    sign = 1 if is_long else -1
-    target1, target2 = entry + sign * risk * 1.5, entry + sign * risk * 2.5
     entry_low, entry_high = sorted((entry - 0.10 * atr, entry + 0.10 * atr))
     near_entry = entry_low <= price <= entry_high
     ema_aligned = trend_up if is_long else trend_down
@@ -144,8 +140,8 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     return {
         "status": status, "direction": direction, "reason": reason,
         "last_close": round(price, 8), "support": round(support, 8),
-        "resistance": round(resistance, 8), "swing_low": round(support, 8),
-        "swing_high": round(resistance, 8), "atr": round(atr, 8),
+        "resistance": round(resistance, 8), "swing_low": None,
+        "swing_high": None, "atr": round(atr, 8),
         "entry_low": round(entry_low, 8), "entry_high": round(entry_high, 8),
         "entry": round(entry, 8), "stop_loss": round(stop, 8),
         "take_profit_1": round(target1, 8), "take_profit_2": round(target2, 8),

@@ -162,8 +162,13 @@
       const remotePortfolio = namespace === "portfolio"
         ? (Array.isArray(remote.payload) ? remote.payload : Array.isArray(remote.payload?.holdings) ? remote.payload.holdings : [])
         : null;
+      const localAlerts = namespace === "alerts" && Array.isArray(localPayload) ? localPayload : [];
+      const remoteAlerts = namespace === "alerts" && Array.isArray(remote.payload) ? remote.payload : null;
       const resolvedPayload = namespace === "portfolio" && remotePortfolio.length === 0 && localPortfolio?.length
-        ? localPortfolio : (namespace === "portfolio" ? remotePortfolio : remote.payload);
+        ? localPortfolio
+        : namespace === "alerts" && remoteAlerts && remoteAlerts.length === 0 && localAlerts.length
+          ? localAlerts
+          : (namespace === "portfolio" ? remotePortfolio : remote.payload);
       const serialized = JSON.stringify(resolvedPayload);
       if (resolvedPayload === remote.payload) lastSavedAccountData.set(namespace, serialized);
       else lastSavedAccountData.delete(namespace);
