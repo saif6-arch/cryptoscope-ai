@@ -106,7 +106,8 @@ function renderAlerts() {
     const details = document.createElement("div"); details.className = "alert-details";
     const title = document.createElement("strong"); title.append(alertSymbolNode(alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
     const meta = document.createElement("span");
-    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, alert.market,
+    const marketLabel = currentLanguage === "ar" ? (alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري") : alert.market;
+    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, marketLabel,
       alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
     const state = document.createElement("span"); state.className = "alert-state";
     state.textContent = alert.active ? (currentLanguage === "ar" ? "نشط" : "Active") : (currentLanguage === "ar" ? "متوقف" : "Paused");
@@ -305,9 +306,12 @@ async function checkNewOpportunityAlert(alert) {
 async function monitorSmartAlerts() {
   if (alertMonitorRunning || document.visibilityState !== "visible") return;
   const active = smartAlerts.filter(alert => alert.active);
-  if (!active.length) return;
-  alertMonitorRunning = true;
   const status = byId("alerts-live-status");
+  if (!active.length) {
+    if (status) status.textContent = currentLanguage === "ar" ? "لا توجد تنبيهات نشطة؛ أضف تنبيهًا لبدء الفحص." : "No active alerts; add one to start checks.";
+    return;
+  }
+  alertMonitorRunning = true;
   if (status) status.textContent = currentLanguage === "ar" ? "جارٍ التحقق من المصادر المباشرة…" : "Checking verified live sources…";
   try {
     for (const alert of active) {
