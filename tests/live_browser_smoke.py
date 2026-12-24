@@ -15,7 +15,8 @@ def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
               "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": [],
-              "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": []}
+              "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
+              "portfolio_reload_check": None}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -206,6 +207,38 @@ def main():
                     page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
+            if slug == "portfolio":
+                page.locator("#portfolio-symbol").fill("BTCUSDT")
+                page.locator("#portfolio-quantity").fill("0.125")
+                page.locator("#portfolio-entry").fill("60000")
+                page.locator("#portfolio-form").evaluate(
+                    "form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))"
+                )
+                page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=8000)
+                page.wait_for_function("'BTCUSDT'.includes(document.querySelector('#portfolio-holdings')?.textContent || '')", timeout=3000)
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+                page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=8000)
+                symbols_after_reload = page.locator("#portfolio-holdings").inner_text()
+                if "BTCUSDT" not in symbols_after_reload:
+                    raise AssertionError(f"BTCUSDT holding was lost after reload: {symbols_after_reload}")
+                page.evaluate("""() => window.dispatchEvent(new CustomEvent("cryptoscope:account-data-loaded", {
+                    detail: { namespace: "portfolio", payload: [], localPayload: [] }
+                }))""")
+                page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=3000)
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+                page.wait_for_function("document.querySelector('#portfolio-assets')?.textContent === '1'", timeout=8000)
+                symbols_after_empty_snapshot = page.locator("#portfolio-holdings").inner_text()
+                if "BTCUSDT" not in symbols_after_empty_snapshot:
+                    raise AssertionError(
+                        f"BTCUSDT holding was lost after an empty cloud snapshot and reload: {symbols_after_empty_snapshot}"
+                    )
+                report["portfolio_reload_check"] = {
+                    "symbol": "BTCUSDT",
+                    "survived_reload": True,
+                    "survived_empty_cloud_snapshot": True,
+                }
             report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
         # A transient gateway error is considered recovered only when the exact
