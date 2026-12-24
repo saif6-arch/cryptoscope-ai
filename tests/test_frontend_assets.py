@@ -658,3 +658,11 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     assert 'activation_missing' in engine
     for item in ("plan-stop", "plan-target-1", "plan-target-2"):
         assert page.count(f'id="{item}"') == 1
+
+
+def test_trade_plan_context_change_clears_old_levels_and_source_metadata():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'renderTradePlan({status:"insufficient_data", direction:"Unknown"' in analysis
+    assert 'sourceNode.dataset.exchange = ""' in analysis
+    assert 'updatedNode.dataset.exchange = ""' in analysis
+    assert 'syncTradePlanTools(latestTradePlan)' in analysis

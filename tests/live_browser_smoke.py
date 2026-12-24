@@ -330,7 +330,10 @@ def main():
                         else:
                             raise AssertionError(f"Pair picker did not settle for {exchange}/{market}: {result}")
                 report["pair_universe_ui_checks"] = pair_checks
-                available_pair = next((item for item in pair_checks if item["status"] == "success"), None)
+                available_pair = next((item for item in pair_checks if item["exchange"] == "okx" and item["market"] == "spot" and item["status"] == "success"), None)
+                if available_pair is None:
+                    available_pair = next((item for item in pair_checks if item["status"] == "success"), None)
+                report["trade_plan_test_venue"] = available_pair["exchange"] if available_pair else "unavailable"
                 if available_pair:
                     page.locator("#exchange").select_option(available_pair["exchange"])
                     page.locator("#market").select_option(available_pair["market"])

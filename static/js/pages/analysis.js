@@ -1194,6 +1194,20 @@ function startTradePlanAutoRefresh() {
     tradePlanNextRefreshAt = 0;
     tradePlanLastUpdatedAt = 0;
     tradePlanRefreshFailed = false;
+    const sourceNode = byId("trade-plan-source");
+    if (sourceNode) {
+      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: —" : "Source: —"));
+      sourceNode.dataset.exchange = "";
+      sourceNode.dataset.timestampBasis = "";
+    }
+    const updatedNode = byId("trade-plan-updated");
+    if (updatedNode) {
+      updatedNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: —" : "Last updated: —"));
+      updatedNode.dataset.exchange = "";
+      updatedNode.dataset.timestampBasis = "";
+    }
+    renderTradePlan({status:"insufficient_data", direction:"Unknown", activation_conditions:["Wait for a fresh snapshot from the selected exchange."]});
+    syncTradePlanTools(latestTradePlan);
     updateTradePlanCountdown();
     void run();
   }));
