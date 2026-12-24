@@ -1595,6 +1595,7 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", kind:
             "sellStrengthPercent": (asks / total * 100) if total > 0 else 50.0,
             "bestBid": best_bid, "bestAsk": best_ask,
         }
+    payload["as_of"] = int(time.time() * 1000)
     return payload
 
 
