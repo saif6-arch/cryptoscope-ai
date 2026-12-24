@@ -37,7 +37,8 @@ def test_trade_plan_exposes_real_market_basis_and_calculated_risk_reward():
     assert plan["risk_distance"] > 0
     assert plan["support"] < plan["entry"] < plan["resistance"]
     assert plan["stop_loss"] < plan["entry_low"] < plan["entry_high"]
-    assert plan["entry_low"] <= plan["last_close"] <= plan["entry_high"]
+    assert plan["entry_high"] < plan["last_close"]
+    assert plan["last_close"] - plan["entry_high"] <= 0.25 * plan["atr"]
     assert abs(plan["risk_distance"] - (plan["entry"] - plan["stop_loss"])) < 1e-7
     assert abs(plan["take_profit_1"] - (plan["entry"] + 1.5 * plan["risk_distance"])) < 1e-7
     assert abs(plan["take_profit_2"] - (plan["entry"] + 2.5 * plan["risk_distance"])) < 1e-7

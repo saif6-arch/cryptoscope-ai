@@ -80,12 +80,12 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     if is_long:
         support = min(support, price - 0.10 * atr)
         resistance = max(resistance, price + 0.10 * atr)
-        entry = max(price - 0.15 * atr, support + 0.10 * atr)
+        entry = max(price - 0.35 * atr, support + 0.10 * atr)
         stop = max(support - 0.10 * atr, entry - 1.50 * atr)
     else:
         support = min(support, price - 0.10 * atr)
         resistance = max(resistance, price + 0.10 * atr)
-        entry = min(price + 0.15 * atr, resistance - 0.10 * atr)
+        entry = min(price + 0.35 * atr, resistance - 0.10 * atr)
         stop = min(resistance + 0.10 * atr, entry + 1.50 * atr)
     risk = abs(entry - stop)
     invalid_geometry = (
@@ -99,8 +99,8 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
 
     sign = 1 if is_long else -1
     target1, target2 = entry + sign * risk * 1.5, entry + sign * risk * 2.5
-    entry_low, entry_high = sorted((entry - 0.2 * atr, entry + 0.2 * atr))
-    near_entry = entry_low <= price <= entry_high or abs(price - entry) <= 0.5 * atr
+    entry_low, entry_high = sorted((entry - 0.15 * atr, entry + 0.15 * atr))
+    near_entry = entry_low <= price <= entry_high
     ema_aligned = trend_up if is_long else trend_down
     rsi_ok = rsi is not None and (48 <= rsi <= 68 if is_long else 32 <= rsi <= 52)
     volume_ok = volume_ratio is not None and volume_ratio >= 0.8
