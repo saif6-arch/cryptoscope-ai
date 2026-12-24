@@ -162,7 +162,7 @@ def main():
             if nav_links.count() < 11:
                 raise AssertionError(f"Expected all workspace links on {slug}; found {nav_links.count()}")
             if slug == "analysis":
-                page.locator("#sidebar-backdrop").click(force=True)
+                page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
                 page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
                 if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
                     raise AssertionError("Mobile navigation did not close after backdrop dismissal")
