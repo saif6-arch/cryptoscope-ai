@@ -877,9 +877,9 @@ def test_live_evidence_keeps_funding_and_reports_precise_okx_direction_gap(monke
 def test_analysis_page_redirects_to_versioned_nocache_html():
     response = client.get("/analysis", follow_redirects=False)
     assert response.status_code == 307
-    assert "_build=20261224-canonical-grid1" in response.headers["location"]
+    assert "_build=20261224-live-sync2" in response.headers["location"]
     assert response.headers["cache-control"].startswith("no-store")
     page = client.get(response.headers["location"])
     assert page.status_code == 200
     assert page.headers["cache-control"].startswith("no-store")
-    assert "/static/app.js?v=20261224-canonical-grid1" in page.text
+    assert "/static/app.js?v=20261224-live-sync2" in page.text
