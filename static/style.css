@@ -1671,3 +1671,6 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .metric-card h3,.portfolio-metrics strong{max-width:100%;font-variant-numeric:tabular-nums}
 .whitespace-nowrap{white-space:nowrap}
 .portfolio-holding-price,.portfolio-asset-details{min-width:0;max-width:100%}
+
+/* Keep long LTR derivative figures fully visible in the compact workspace metric cards. */
+.professional-workspace-shell .derivatives-metrics .metric-card h3{font-size:clamp(11px,.88vw,12px);letter-spacing:-.25px}

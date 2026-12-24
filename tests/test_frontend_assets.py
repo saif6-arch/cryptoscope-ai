@@ -464,4 +464,5 @@ def test_workspace_swr_cache_parallel_loading_and_source_badges_are_wired():
     language_ui = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
     assert "try { localStorage.setItem(\"cryptoscope-language\", lang); } catch {}" in language_ui
     assert "pruneApiCacheStorage" in core
+    assert ".professional-workspace-shell .derivatives-metrics .metric-card h3{font-size:clamp(11px,.88vw,12px)" in css
     assert 'value.dir = "ltr"' in core and '"whitespace-nowrap"' in core
