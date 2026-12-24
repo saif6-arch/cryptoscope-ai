@@ -1101,6 +1101,7 @@ async def opportunity_radar(
                     "symbol": symbol,
                     "source_exchange": provider,
                     "market": market, "interval": interval, "price": price,
+                    "signal_candle_close_time": int(frame.iloc[-1]["close_time"]),
                     "change24h": float(ticker_data.get("change24h") or 0),
                     "quote_volume_24h": float(ticker_data.get("volume") or 0),
                     "funding_rate": (derivatives_data or {}).get("fundingRate") if market == "futures" else None,
