@@ -259,11 +259,13 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
+        expected_app_version = "20261224-swr10" if page.name == "alerts.html" else "20261224-swr7"
         assert f"/static/style.css?v={expected_style_version}" in source
-        assert "/static/app.js?v=20261224-swr7" in source
+        assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr7"' in loader
+    assert 'const moduleVersion = "20261224-swr10"' in loader
+    assert '?v=20261224-alerts4' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -566,3 +568,15 @@ def test_scanner_preserves_initial_failure_causes_after_retry():
     assert "initial causes:" in analysis
     assert 'type(exc).__name__ + ": " + str(exc)' in backend
     assert '"ratelimit" in message' in backend
+
+def test_smart_alerts_localization_notification_state_and_storage_safety():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    html = (ROOT / "static" / "pages" / "alerts.html").read_text(encoding="utf-8")
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    assert 'id="alert-symbol"' in html and 'dir="ltr"' in html
+    assert 'node.dir = "ltr"' in alerts and 'count.dir = "ltr"' not in alerts
+    assert "function applyAlertLanguage(lang)" in language
+    assert "وصول توافق السوق أو الزوج إلى حد معين" in language
+    assert 'default:"غير مفعّلة"' in alerts
+    assert 'denied:"مرفوضة من إعدادات المتصفح"' in alerts
+    assert "if (!saveAlerts())" in alerts and "if (!saveAlertEvents())" in alerts
