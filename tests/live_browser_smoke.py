@@ -468,6 +468,23 @@ def main():
                     "survived_empty_cloud_snapshot": True,
                 }
             if slug == "workspace":
+                expected_plan_keys = ["direction", "entry-zone", "support", "resistance", "stop-loss", "tp1", "tp2", "risk-reward", "confidence"]
+                plan_grid = page.locator("#trade-plan-canonical-grid")
+                if plan_grid.count() != 1:
+                    raise AssertionError("Workspace canonical trading plan grid is missing or duplicated")
+                keys_before_reload = plan_grid.locator(":scope > [data-plan-key]").evaluate_all("(nodes) => nodes.map(node => node.dataset.planKey)")
+                if keys_before_reload != expected_plan_keys:
+                    raise AssertionError(f"Workspace trading plan key map mismatch: {keys_before_reload}")
+                value_ids = ["plan-direction", "plan-entry", "plan-support", "plan-resistance", "plan-stop", "plan-target-1", "plan-target-2", "plan-risk-reward", "plan-confidence"]
+                duplicate_value_ids = [value_id for value_id in value_ids if page.locator(f'[id="{value_id}"]').count() != 1]
+                if duplicate_value_ids:
+                    raise AssertionError(f"Duplicate or missing canonical plan fields: {duplicate_value_ids}")
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_selector("#trade-plan-canonical-grid", timeout=15000)
+                keys_after_reload = page.locator("#trade-plan-canonical-grid > [data-plan-key]").evaluate_all("(nodes) => nodes.map(node => node.dataset.planKey)")
+                if keys_after_reload != expected_plan_keys:
+                    raise AssertionError(f"Workspace plan keys changed after reload: {keys_after_reload}")
+                report["workspace_trade_plan_grid_check"] = {"status": "pass", "keys_before_reload": keys_before_reload, "keys_after_reload": keys_after_reload, "unique_field_ids": True}
                 page.locator(".workspace-back-button").click()
                 page.wait_for_url("**/dashboard", timeout=8000)
                 page.wait_for_selector('[data-page="dashboard"]', timeout=8000)
