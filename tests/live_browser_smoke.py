@@ -259,12 +259,19 @@ def main():
                 page.locator("#alert-type").select_option("bullish")
                 page.locator("#add-alert").click()
                 page.wait_for_function("document.querySelectorAll('#alerts-list .alert-item').length === 1", timeout=3000)
+                stored_before_reload = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope-smart-alerts') || '[]')")
+                if len(stored_before_reload) != 1 or stored_before_reload[0].get("type") != "bullish":
+                    raise AssertionError(f"New alert was not persisted before reload: {stored_before_reload}")
                 page.locator("#alerts-list button[data-alert-action='toggle']").click()
                 page.wait_for_function("document.querySelector('#alerts-list .alert-state')?.textContent === 'Paused'", timeout=3000)
                 page.reload(wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
                 page.wait_for_function("document.querySelector('#alerts-list .alert-state')?.textContent === 'Paused'", timeout=8000)
-                report["paused_alert_reload_check"] = {"survived_reload": True, "state": "paused"}
+                stored_after_reload = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope-smart-alerts') || '[]')")
+                visible_count = page.locator("#alerts-list .alert-item").count()
+                if len(stored_after_reload) != 1 or visible_count != 1:
+                    raise AssertionError(f"Alert count changed silently after reload: stored={len(stored_after_reload)}, visible={visible_count}")
+                report["paused_alert_reload_check"] = {"survived_reload": True, "state": "paused", "stored_count": 1, "visible_count": 1}
             report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
         # A transient gateway error is considered recovered only when the exact
