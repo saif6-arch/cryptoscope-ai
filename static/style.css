@@ -1683,9 +1683,12 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
   grid-auto-flow: row;
   align-items: stretch;
   gap: 12px;
-  direction: rtl;
+  direction: inherit;
 }
-.page-content[data-page="alerts"] .alert-market-context > .field {
+.page-content[data-page="alerts"] .alert-market-context > .field[hidden] {
+  display: none !important;
+}
+.page-content[data-page="alerts"] .alert-market-context > .field:not([hidden]) {
   display: flex !important;
   flex-direction: column;
   align-items: stretch;
@@ -1694,7 +1697,7 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
   min-width: 0;
   width: 100%;
   flex: initial;
-  direction: rtl;
+  direction: inherit;
 }
 .page-content[data-page="alerts"] .alert-market-context > .field > span {
   display: block;
@@ -1702,7 +1705,7 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
   min-height: 2.8em;
   line-height: 1.5;
   white-space: normal;
-  text-align: right;
+  text-align: start;
 }
 .page-content[data-page="alerts"] .alert-market-context > .field > input,
 .page-content[data-page="alerts"] .alert-market-context > .field > select {
@@ -1722,8 +1725,8 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
   letter-spacing: 0;
 }
 .page-content[data-page="alerts"] .alert-market-context select {
-  direction: rtl;
-  text-align: right;
+  direction: inherit;
+  text-align: start;
 }
 @media (max-width: 900px) {
   .page-content[data-page="alerts"] .alert-market-context {
