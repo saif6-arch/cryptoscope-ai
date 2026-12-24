@@ -84,14 +84,6 @@ HTML_NO_CACHE_HEADERS = {
 }
 
 
-@app.middleware("http")
-async def prevent_stale_html_cache(request: Request, call_next):
-    response = await call_next(request)
-    if response.headers.get("content-type", "").lower().startswith("text/html"):
-        response.headers.update(HTML_NO_CACHE_HEADERS)
-    return response
-
-
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
@@ -119,6 +111,14 @@ async def protect_sensitive_api_responses(request, call_next):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+    return response
+
+
+@app.middleware("http")
+async def prevent_stale_html_cache(request: Request, call_next):
+    response = await call_next(request)
+    if response.headers.get("content-type", "").lower().startswith("text/html"):
+        response.headers.update(HTML_NO_CACHE_HEADERS)
     return response
 
 
