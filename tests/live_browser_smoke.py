@@ -12,11 +12,72 @@ PAGES = ("alerts", "dashboard", "analysis", "global-market", "scanner", "opportu
 WIDTHS = (360, 390, 768, 1366)
 
 
+def inspect_alerts_layout(page, width, direction):
+    result = page.evaluate("""() => {
+        const root = document.querySelector('.alert-market-context');
+        const ids = ['alert-scope','alert-min-volume','alert-min-score','alert-min-alignment','alert-interval','alert-market','alert-exchange'];
+        const fields = ids.map(id => {
+            const control = document.getElementById(id);
+            const field = control?.closest('label.field');
+            const label = field?.querySelector(':scope > span');
+            if (!control || !field || !label) return {id, missing: true};
+            const a = label.getBoundingClientRect(), b = control.getBoundingClientRect(), r = field.getBoundingClientRect();
+            return {id, label: label.textContent.trim(),
+                field: {left:r.left,right:r.right,top:r.top,bottom:r.bottom},
+                labelRect: {left:a.left,right:a.right,top:a.top,bottom:a.bottom},
+                controlRect: {left:b.left,right:b.right,top:b.top,bottom:b.bottom},
+                dir: control.dir || getComputedStyle(control).direction,
+                value: 'value' in control ? control.value : ''};
+        });
+        const visible = fields.filter(x => !x.missing);
+        const overlaps = [];
+        for (let i=0;i<visible.length;i++) for(let j=i+1;j<visible.length;j++) {
+            const a=visible[i].field,b=visible[j].field;
+            if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 &&
+               Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1) overlaps.push([visible[i].id,visible[j].id]);
+        }
+        const texts = [...root.querySelectorAll(':scope > label.field > span')].map(x=>x.textContent.trim());
+        return {display:getComputedStyle(root).display,direction:getComputedStyle(root).direction,
+            columns:getComputedStyle(root).gridTemplateColumns.trim().split(/\\s+/).length,
+            texts,fields,overlaps,documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth};
+    }""")
+    expected = {
+        "alert-min-volume": "حد السيولة (حجم 24 ساعة USDT)",
+        "alert-min-score": "الحد الأدنى للتقييم الفني / الدرجة",
+        "alert-market": "نوع السوق",
+        "alert-exchange": "المنصة"
+    }
+    if result["display"] != "grid" or result["overlaps"] or result["documentWidth"] > result["viewportWidth"] + 1:
+        raise AssertionError(f"Smart Alerts grid overlaps or overflows at {width}px/{direction}: {result}")
+    if result["texts"].count("نوع السوق") != 1 or result["texts"].count("المنصة") != 1:
+        raise AssertionError(f"Smart Alerts has duplicate/missing market labels at {width}px/{direction}: {result['texts']}")
+    for field in result["fields"]:
+        if field.get("missing"):
+            raise AssertionError(f"Smart Alerts field is missing at {width}px/{direction}: {field}")
+        if field["labelRect"]["bottom"] > field["controlRect"]["top"] + 2:
+            raise AssertionError(f"Smart Alerts label is not above its control at {width}px/{direction}: {field}")
+    for field_id, label in expected.items():
+        actual = next((item for item in result["fields"] if item["id"] == field_id), None)
+        if not actual or actual["label"] != label:
+            raise AssertionError(f"Wrong Smart Alerts label binding at {width}px/{direction}: {result}")
+    for field_id in ("alert-min-volume", "alert-min-score", "alert-min-alignment"):
+        actual = next(item for item in result["fields"] if item["id"] == field_id)
+        if actual["dir"] != "ltr":
+            raise AssertionError(f"Numeric Smart Alerts field is not LTR at {width}px/{direction}: {actual}")
+    if next(item for item in result["fields"] if item["id"] == "alert-min-volume")["value"] != "1,000,000":
+        raise AssertionError(f"Liquidity threshold thousands separators are missing: {result}")
+    if result["direction"] != direction:
+        raise AssertionError(f"Smart Alerts direction mismatch at {width}px: {result}")
+    return {"width":width,"direction":direction,"columns":result["columns"],"overlap_count":0,
+            "label_bindings":expected,"numeric_fields_ltr":True}
+
+
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
               "api_responses_are_live": True, "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
+              "alerts_visual_checks": [], "alerts_screenshots": [],
               "portfolio_reload_check": None}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -53,6 +114,15 @@ def main():
                 })""")
                 if metrics["page"] != slug or not metrics["modulesReady"] or metrics["horizontalOverflow"]:
                     raise AssertionError(f"UI layout/module failure: {slug}: {metrics}")
+                if slug == "alerts":
+                    check = inspect_alerts_layout(page, width, "ltr")
+                    report["alerts_visual_checks"].append(check)
+                    if width in (360, 1366):
+                        shot_dir = Path("test-reports/alerts-screenshots")
+                        shot_dir.mkdir(parents=True, exist_ok=True)
+                        shot = shot_dir / f"alerts-{width}-ltr.png"
+                        page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                        report["alerts_screenshots"].append(str(shot))
                 if slug == "workspace":
                     visual = page.evaluate("""() => {
                         const groups = [".breadth-metrics .metric-card", ".derivatives-metrics .metric-card", ".portfolio-metrics > *"];
@@ -127,6 +197,18 @@ def main():
             page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            if slug == "alerts":
+                for width in WIDTHS:
+                    page.set_viewport_size({"width": width, "height": 900})
+                    page.wait_for_timeout(150)
+                    check = inspect_alerts_layout(page, width, "rtl")
+                    report["alerts_visual_checks"].append(check)
+                    if width in (360, 1366):
+                        shot_dir = Path("test-reports/alerts-screenshots")
+                        shot_dir.mkdir(parents=True, exist_ok=True)
+                        shot = shot_dir / f"alerts-{width}-rtl.png"
+                        page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                        report["alerts_screenshots"].append(str(shot))
             if slug == "workspace":
                 for width in WIDTHS:
                     page.set_viewport_size({"width": width, "height": 900})
