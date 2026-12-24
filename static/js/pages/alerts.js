@@ -1,335 +1,315 @@
-
+"use strict";
 
 const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts";
+const ALERT_EVENTS_KEY = "cryptoscope-alert-events-v1";
+const ALERT_OPPORTUNITY_SEEN_KEY = "cryptoscope-alert-opportunities-seen-v1";
+const ALERT_MAX_AGE_MS = 90_000;
+const ALERT_POLL_MS = 60_000;
+const ALERT_EVENT_LIMIT = 100;
+const ALERT_OPPORTUNITY_LIMIT = 300;
 
-function loadAlerts() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(ALERTS_STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
-  }
+function readStored(key, fallback) {
+  try { const value = JSON.parse(localStorage.getItem(key) || "null"); return value == null ? fallback : value; }
+  catch { return fallback; }
 }
-
+function writeStored(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (error) { console.warn("Could not persist smart alerts:", error); return false; }
+}
+function loadAlerts() {
+  const value = readStored(ALERTS_STORAGE_KEY, []);
+  return Array.isArray(value) ? value : [];
+}
 let smartAlerts = loadAlerts();
+let alertEvents = readStored(ALERT_EVENTS_KEY, []);
+if (!Array.isArray(alertEvents)) alertEvents = [];
+let seenOpportunityIds = readStored(ALERT_OPPORTUNITY_SEEN_KEY, []);
+if (!Array.isArray(seenOpportunityIds)) seenOpportunityIds = [];
+let alertMonitorRunning = false;
+let opportunityBaselineReady = seenOpportunityIds.length > 0;
+let alertTimerStarted = false;
 
-window.addEventListener("cryptoscope:account-data-loaded", (event) => {
+window.addEventListener("cryptoscope:account-data-loaded", event => {
   if (event.detail?.namespace !== "alerts" || !Array.isArray(event.detail.payload)) return;
   const localSnapshot = Array.isArray(event.detail.localPayload) ? event.detail.localPayload : loadAlerts();
   const localById = new Map(localSnapshot.map(alert => [String(alert.id), alert]));
-  const remoteIds = new Set();
-  const merged = event.detail.payload.map(remote => {
-    const id = String(remote.id); remoteIds.add(id);
-    const local = localById.get(id);
-    return local ? { ...remote, ...local } : remote;
-  });
+  const merged = event.detail.payload.map(remote => ({ ...(localById.get(String(remote.id)) || {}), ...remote }));
+  const remoteIds = new Set(merged.map(alert => String(alert.id)));
   localById.forEach((local, id) => { if (!remoteIds.has(id)) merged.push(local); });
   smartAlerts = merged.slice(0, 20);
   saveAlerts(); renderAlerts(); monitorSmartAlerts();
 });
 
 function saveAlerts() {
-  localStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(smartAlerts));
+  writeStored(ALERTS_STORAGE_KEY, smartAlerts);
   window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
 }
-
+function saveAlertEvents() { writeStored(ALERT_EVENTS_KEY, alertEvents.slice(0, ALERT_EVENT_LIMIT)); }
 function alertText(type) {
   const labels = {
     score: ["Technical score reaches", "وصول التقييم الفني إلى"],
     bullish: ["Bullish signal", "إشارة صعودية"],
     bearish: ["Bearish signal", "إشارة هبوطية"],
     price_above: ["Price rises above", "ارتفاع السعر فوق"],
-    price_below: ["Price falls below", "هبوط السعر تحت"]
+    price_below: ["Price falls below", "هبوط السعر تحت"],
+    confluence_threshold: ["Market / pair confluence reaches", "وصول توافق السوق أو الزوج إلى"],
+    new_opportunity: ["New verified trading opportunity", "ظهور فرصة تداول جديدة"]
   };
   return labels[type]?.[currentLanguage === "ar" ? 1 : 0] || type;
 }
-
-function renderAlerts() {
-  const list = byId("alerts-list");
-  const status = byId("alerts-status");
-  if (!list || !status) return;
-
-  list.replaceChildren();
-
-  status.replaceChildren();
-  const count = document.createElement("bdi"); count.dir = "ltr"; count.className = "whitespace-nowrap"; count.textContent = String(smartAlerts.length);
-  status.append(count, document.createTextNode(currentLanguage === "ar" ? " تنبيه محفوظ" : ` saved alert${smartAlerts.length === 1 ? "" : "s"}`));
-
-  if (!smartAlerts.length) {
-    const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = currentLanguage === "ar"
-      ? "لا توجد تنبيهات حتى الآن."
-      : "Your alerts will appear here.";
-    list.append(empty);
-    return;
-  }
-
-  smartAlerts.forEach((alert) => {
-    const row = document.createElement("div");
-    row.className = "alert-item";
-
-    const details = document.createElement("div");
-    details.className = "alert-details";
-
-    const title = document.createElement("strong");
-    title.textContent = `${alert.symbol} · ${alertText(alert.type)}`;
-
-    const meta = document.createElement("span");
-    const value = alert.value == null ? "" : ` · ${format(alert.value)}`;
-    meta.textContent = `${alert.exchange.toUpperCase()} · ${alert.interval} · ${alert.market}${value}`;
-
-    const state = document.createElement("span");
-    state.className = "alert-state";
-    state.textContent = alert.active
-      ? (currentLanguage === "ar" ? "نشط" : "Active")
-      : (currentLanguage === "ar" ? "متوقف" : "Paused");
-
-    details.append(title, meta, state);
-
-    const actions = document.createElement("div");
-    actions.className = "alert-actions";
-
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "secondary-button";
-    toggle.dataset.alertAction = "toggle";
-    toggle.dataset.alertId = alert.id;
-    toggle.textContent = alert.active
-      ? (currentLanguage === "ar" ? "إيقاف" : "Pause")
-      : (currentLanguage === "ar" ? "تفعيل" : "Activate");
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "secondary-button";
-    remove.dataset.alertAction = "remove";
-    remove.dataset.alertId = alert.id;
-    remove.textContent = currentLanguage === "ar" ? "حذف" : "Delete";
-
-    actions.append(toggle, remove);
-    row.append(details, actions);
-    list.append(row);
-  });
-}
-
-function createSmartAlert() {
-  if (smartAlerts.length >= 20) {
-    setStatus(currentLanguage === "ar"
-      ? "وصلت للحد الأقصى: 20 تنبيهًا محفوظًا."
-      : "You have reached the 20-alert limit.", true);
-    return;
-  }
-
-  const type = byId("alert-type").value;
-  const value = Number(byId("alert-value").value);
-  const needsValue = ["score", "price_above", "price_below"].includes(type);
-
-  if (needsValue && (!Number.isFinite(value) || value <= 0 || (type === "score" && value > 100))) {
-    setStatus(currentLanguage === "ar"
-      ? "أدخل قيمة صحيحة للتنبيه."
-      : "Enter a valid alert value.", true);
-    return;
-  }
-
-  const symbol = byId("symbol").value.trim().toUpperCase();
-  if (!symbol) {
-    setStatus(currentLanguage === "ar" ? "أدخل زوج التداول أولًا." : "Enter a trading pair first.", true);
-    return;
-  }
-
-  smartAlerts.push({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    symbol,
-    interval: byId("interval").value,
-    market: byId("market").value,
-    exchange: byId("exchange").value,
-    type,
-    value: needsValue ? value : null,
-    active: true,
-    triggered: false
-  });
-
-  saveAlerts();
-  renderAlerts();
-  monitorSmartAlerts();
-  setStatus(currentLanguage === "ar" ? "تم إنشاء التنبيه وحفظه." : "Alert created and saved.");
-}
-
-function handleAlertAction(event) {
-  const button = event.target.closest("button[data-alert-action]");
-  if (!button) return;
-
-  const alert = smartAlerts.find((item) => item.id === button.dataset.alertId);
-  if (!alert) return;
-
-  if (button.dataset.alertAction === "toggle") {
-    alert.active = !alert.active;
-    if (alert.active) alert.triggered = false;
-  } else if (button.dataset.alertAction === "remove") {
-    smartAlerts = smartAlerts.filter((item) => item.id !== alert.id);
-  }
-
-  saveAlerts();
-  renderAlerts();
-}
-
-function notifySmartAlert(alert) {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  try {
-    new Notification(`CryptoScope AI · ${alert.symbol}`, {
-      body: alertText(alert.type) + (alert.value == null ? "" : ` · ${format(alert.value)}`),
-      tag: `cryptoscope-alert-${alert.id}`
-    });
-  } catch (error) {
-    console.warn("Browser notification could not be displayed:", error);
-  }
-}
-
-function checkSmartAlerts(data) {
-  let changed = false;
-  smartAlerts.forEach((alert) => {
-    if (!alert.active ||
-        alert.symbol !== data.symbol ||
-        alert.interval !== data.interval ||
-        alert.market !== data.market ||
-        alert.exchange !== (data.exchange || "binance")) return;
-
-    const rawPrice = data.indicators?.price;
-    const price = Number(rawPrice);
-    const rawScore = data.score;
-    const score = Number(rawScore);
-    let matched = false;
-    let conditionKnown = false;
-
-    // Missing or malformed provider fields are unknown, never a signal or a re-arm.
-    if (alert.type === "score" && rawScore != null && Number.isFinite(score)) {
-      conditionKnown = true;
-      matched = score >= alert.value;
-    }
-    if (alert.type === "bullish" || alert.type === "bearish") {
-      conditionKnown = ["Bullish", "Bearish", "Neutral"].includes(data.bias);
-      matched = alert.type === "bullish" ? data.bias === "Bullish" : data.bias === "Bearish";
-    }
-    if ((alert.type === "price_above" || alert.type === "price_below") &&
-        rawPrice != null && Number.isFinite(price) && price > 0) {
-      conditionKnown = true;
-      matched = alert.type === "price_above" ? price > alert.value : price < alert.value;
-    }
-
-    if (matched && !alert.triggered) {
-      alert.triggered = true;
-      changed = true;
-      notifySmartAlert(alert);
-      setStatus(currentLanguage === "ar"
-        ? `تحقق تنبيه ${alert.symbol}: ${alertText(alert.type)}`
-        : `Alert triggered for ${alert.symbol}: ${alertText(alert.type)}`);
-    } else if (conditionKnown && !matched && alert.triggered) {
-      alert.triggered = false;
-      changed = true;
-    }
-  });
-
-  if (changed) saveAlerts();
-  renderAlerts();
-}
-
-function updateAlertValueField() {
-  const type = byId("alert-type").value;
-  const needsValue = ["score", "price_above", "price_below"].includes(type);
-  byId("alert-value-field").hidden = !needsValue;
-
-  const labels = {
-    score: ["MINIMUM SCORE", "الحد الأدنى للتقييم"],
-    price_above: ["PRICE ABOVE", "السعر أعلى من"],
-    price_below: ["PRICE BELOW", "السعر أقل من"]
+function currentAlertContext() {
+  return {
+    symbol: byId("symbol")?.value?.trim().toUpperCase() || "",
+    interval: byId("interval")?.value || "1h",
+    market: byId("market")?.value || "spot",
+    exchange: byId("exchange")?.value || "binance"
   };
-
-  byId("alert-value-label").textContent =
-    labels[type]?.[currentLanguage === "ar" ? 1 : 0] || "VALUE";
 }
-
-let alertMonitorRunning = false;
-
+function renderAlerts() {
+  const list = byId("alerts-list"), status = byId("alerts-status");
+  if (!list || !status) return;
+  list.replaceChildren();
+  status.textContent = currentLanguage === "ar"
+    ? `${smartAlerts.length} تنبيه محفوظ · ${alertEvents.length} تحقق فعلي`
+    : `${smartAlerts.length} saved alerts · ${alertEvents.length} verified triggers`;
+  if (!smartAlerts.length) {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = currentLanguage === "ar" ? "لا توجد تنبيهات محفوظة." : "No saved alerts yet.";
+    list.append(empty); return;
+  }
+  smartAlerts.forEach(alert => {
+    const row = document.createElement("div"); row.className = "alert-item";
+    const details = document.createElement("div"); details.className = "alert-details";
+    const title = document.createElement("strong"); title.textContent = `${alert.symbol} · ${alertText(alert.type)}`;
+    const meta = document.createElement("span");
+    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval, alert.market,
+      alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
+    const state = document.createElement("span"); state.className = "alert-state";
+    state.textContent = alert.active ? (currentLanguage === "ar" ? "نشط" : "Active") : (currentLanguage === "ar" ? "متوقف" : "Paused");
+    details.append(title, meta, state);
+    const actions = document.createElement("div"); actions.className = "alert-actions";
+    const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "secondary-button";
+    toggle.dataset.alertAction = "toggle"; toggle.dataset.alertId = alert.id;
+    toggle.textContent = alert.active ? (currentLanguage === "ar" ? "إيقاف" : "Pause") : (currentLanguage === "ar" ? "تفعيل" : "Activate");
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary-button";
+    remove.dataset.alertAction = "remove"; remove.dataset.alertId = alert.id;
+    remove.textContent = currentLanguage === "ar" ? "حذف" : "Delete";
+    actions.append(toggle, remove); row.append(details, actions); list.append(row);
+  });
+}
+function renderAlertEvents() {
+  const list = byId("alerts-events-list"), status = byId("alerts-events-status");
+  if (!list) return;
+  list.replaceChildren();
+  if (status) status.textContent = currentLanguage === "ar"
+    ? `${alertEvents.length} فرصة أو شرط تحقق موثق`
+    : `${alertEvents.length} verified trigger event(s)`;
+  if (!alertEvents.length) {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = currentLanguage === "ar" ? "لم يتحقق أي تنبيه بعد." : "No alert has been triggered yet.";
+    list.append(empty); return;
+  }
+  alertEvents.slice(0, ALERT_EVENT_LIMIT).forEach(item => {
+    const row = document.createElement("article"); row.className = "alert-item alert-event-item";
+    const details = document.createElement("div"); details.className = "alert-details";
+    const title = document.createElement("strong"); title.textContent = `${item.symbol} · ${item.reason}`;
+    const meta = document.createElement("span");
+    const time = new Date(item.detectedAt);
+    const price = Number(item.price);
+    meta.textContent = `Price ${Number.isFinite(price) ? format(price) : "—"} · ${item.source} · ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString()}`;
+    const state = document.createElement("span"); state.className = "alert-state";
+    state.textContent = `LIVE VERIFIED · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
+    details.append(title, meta, state);
+    const action = document.createElement("div"); action.className = "alert-actions";
+    const open = document.createElement("a"); open.className = "secondary-button";
+    open.href = item.analysisUrl; open.textContent = currentLanguage === "ar" ? "فتح التحليل" : "Open analysis";
+    action.append(open); row.append(details, action); list.append(row);
+  });
+}
+function updateNotificationStatus() {
+  const status = byId("alerts-notification-status"), button = byId("enable-alert-notifications");
+  if (!status) return;
+  let label = "Unsupported";
+  if (typeof Notification !== "undefined") {
+    label = Notification.permission === "granted" ? "Enabled" : Notification.permission === "denied" ? "Blocked in browser settings" : "Permission not granted";
+    if (currentLanguage === "ar") label = Notification.permission === "granted" ? "مفعّلة" : Notification.permission === "denied" ? "محظورة من إعدادات المتصفح" : "لم يُمنح الإذن";
+  }
+  status.textContent = (currentLanguage === "ar" ? "إشعارات المتصفح: " : "Browser notifications: ") + label;
+  if (button) button.textContent = typeof Notification !== "undefined" && Notification.permission === "granted"
+    ? (currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled")
+    : (currentLanguage === "ar" ? "تفعيل إشعارات المتصفح" : "Enable browser notifications");
+}
+function createSmartAlert() {
+  if (smartAlerts.length >= 20) { setStatus(currentLanguage === "ar" ? "الحد الأقصى 20 تنبيهًا." : "You have reached the 20-alert limit.", true); return; }
+  const type = byId("alert-type").value, context = currentAlertContext();
+  const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
+  const value = Number(byId("alert-value").value);
+  if (!context.symbol) { setStatus(currentLanguage === "ar" ? "اختر زوج التداول أولًا." : "Choose a trading pair first.", true); return; }
+  if (needsValue && (!Number.isFinite(value) || value <= 0 || value > 100 && ["score", "confluence_threshold"].includes(type))) {
+    setStatus(currentLanguage === "ar" ? "أدخل حدًا صالحًا." : "Enter a valid threshold.", true); return;
+  }
+  smartAlerts.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, ...context, type,
+    value: needsValue ? value : null, active: true, triggered: false, createdAt: new Date().toISOString() });
+  saveAlerts(); renderAlerts(); monitorSmartAlerts();
+  setStatus(currentLanguage === "ar" ? "تم حفظ التنبيه. سيعمل الفحص ما دامت الصفحة مفتوحة." : "Alert saved. Checks run while this page remains open.");
+}
+function handleAlertAction(event) {
+  const button = event.target.closest("button[data-alert-action]"); if (!button) return;
+  const alert = smartAlerts.find(item => item.id === button.dataset.alertId); if (!alert) return;
+  if (button.dataset.alertAction === "toggle") { alert.active = !alert.active; alert.triggered = false; }
+  else if (button.dataset.alertAction === "remove") smartAlerts = smartAlerts.filter(item => item.id !== alert.id);
+  saveAlerts(); renderAlerts();
+}
+function notifySmartAlert(item) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  try { new Notification(`CryptoScope AI · ${item.symbol}`, { body: `${item.reason} · ${format(item.price)} · ${item.source}`, tag: `cryptoscope-event-${item.id}` }); }
+  catch (error) { console.warn("Browser notification failed:", error); }
+}
+function addVerifiedEvent(alert, ticker, reason, extra = {}) {
+  const price = Number(ticker?.price), asOf = Number(ticker?.asOf);
+  const now = Date.now();
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(asOf) || Math.abs(now - asOf * 1000) > ALERT_MAX_AGE_MS) return false;
+  const event = {
+    id: `${alert.id}-${now}-${Math.random().toString(36).slice(2,7)}`,
+    alertId: alert.id, symbol: alert.symbol, reason, price,
+    source: String(ticker.source || ticker.exchange || "Verified exchange ticker"),
+    exchange: String(ticker.exchange || alert.exchange), market: String(ticker.market || alert.market),
+    detectedAt: new Date(now).toISOString(), sourceAsOf: new Date(asOf * 1000).toISOString(),
+    analysisUrl: `/analysis?symbol=${encodeURIComponent(alert.symbol)}&exchange=${encodeURIComponent(ticker.exchange || alert.exchange)}&market=${encodeURIComponent(ticker.market || alert.market)}&interval=${encodeURIComponent(alert.interval)}`,
+    ...extra
+  };
+  alertEvents.unshift(event); alertEvents = alertEvents.slice(0, ALERT_EVENT_LIMIT);
+  saveAlertEvents(); renderAlertEvents(); notifySmartAlert(event); return true;
+}
+async function fetchVerifiedTicker(context) {
+  const query = new URLSearchParams({ symbol: context.symbol, market: context.market, exchange: context.exchange });
+  const ticker = await fetchJson(apiUrl(`/api/ticker?${query}`));
+  const asOf = Number(ticker?.asOf), price = Number(ticker?.price);
+  if (!Number.isFinite(asOf) || !Number.isFinite(price) || price <= 0 || Math.abs(Date.now() - asOf * 1000) > ALERT_MAX_AGE_MS) {
+    throw new Error("Ticker is missing or stale; alert suppressed.");
+  }
+  return ticker;
+}
+async function checkThresholdAlert(alert) {
+  const context = { symbol: alert.symbol, interval: alert.interval, market: alert.market, exchange: alert.exchange };
+  const query = new URLSearchParams({ ...context, include_strategy: "false" });
+  const [analysis, ticker] = await Promise.all([
+    fetchJson(apiUrl(`/api/analyze?${query}`)), fetchVerifiedTicker(context)
+  ]);
+  const score = Number(analysis?.score);
+  if (!Number.isFinite(score) || score < 0 || score > 100) throw new Error("Analysis score unavailable or invalid.");
+  let matched = false, reason = "";
+  if (alert.type === "confluence_threshold" || alert.type === "score") {
+    matched = score >= Number(alert.value);
+    reason = `${alert.type === "confluence_threshold" ? "Market / pair confluence" : "Technical score"} ${score.toFixed(1)} / 100 (threshold ${Number(alert.value)})`;
+  } else if (alert.type === "bullish" || alert.type === "bearish") {
+    if (!["Bullish", "Bearish", "Neutral"].includes(analysis.bias)) throw new Error("Signal direction unavailable.");
+    matched = analysis.bias === (alert.type === "bullish" ? "Bullish" : "Bearish");
+    reason = `${analysis.bias} technical signal`;
+  } else if (alert.type === "price_above" || alert.type === "price_below") {
+    matched = alert.type === "price_above" ? ticker.price > alert.value : ticker.price < alert.value;
+    reason = `Verified live price ${alert.type === "price_above" ? "above" : "below"} ${format(alert.value)}`;
+  }
+  if (matched && !alert.triggered) {
+    alert.triggered = true;
+    addVerifiedEvent(alert, ticker, reason, { score, bias: analysis.bias || null });
+  } else if (!matched) alert.triggered = false;
+}
+async function checkNewOpportunityAlert(alert) {
+  const payload = await fetchJson(apiUrl("/api/opportunities/live"));
+  const snapshotAt = Number(payload?.as_of) * 1000;
+  if (!Number.isFinite(snapshotAt) || Math.abs(Date.now() - snapshotAt) > ALERT_MAX_AGE_MS || !Array.isArray(payload.items)) {
+    throw new Error("Live opportunity feed is unavailable or stale.");
+  }
+  const matching = payload.items.filter(item => item?.symbol === alert.symbol);
+  const ids = matching.map(item => String(item.signal_key || item.id || `${item.symbol}:${item.created_at}:${item.strategy}`));
+  if (!opportunityBaselineReady) {
+    seenOpportunityIds = [...new Set([...seenOpportunityIds, ...ids])].slice(-ALERT_OPPORTUNITY_LIMIT);
+    writeStored(ALERT_OPPORTUNITY_SEEN_KEY, seenOpportunityIds);
+    opportunityBaselineReady = true;
+    return;
+  }
+  for (const item of matching) {
+    const id = String(item.signal_key || item.id || `${item.symbol}:${item.created_at}:${item.strategy}`);
+    if (seenOpportunityIds.includes(id)) continue;
+    const created = Date.parse(item.created_at || "");
+    if (!Number.isFinite(created) || Date.now() - created > ALERT_MAX_AGE_MS || created > Date.now() + 5000) continue;
+    const context = { symbol: item.symbol, market: item.market || alert.market, exchange: item.source_exchange || item.exchange || alert.exchange };
+    const ticker = await fetchVerifiedTicker(context);
+    const entry = Number(item.entry_price);
+    if (!Number.isFinite(entry) || entry <= 0) continue;
+    addVerifiedEvent(alert, ticker, `New verified opportunity · ${item.strategy || "strategy"} · entry ${format(entry)}`, { opportunityId: id, strategy: item.strategy || null, entryPrice: entry });
+    seenOpportunityIds.push(id);
+  }
+  seenOpportunityIds = [...new Set(seenOpportunityIds)].slice(-ALERT_OPPORTUNITY_LIMIT);
+  writeStored(ALERT_OPPORTUNITY_SEEN_KEY, seenOpportunityIds);
+}
 async function monitorSmartAlerts() {
-  if (alertMonitorRunning || (!API_BASE && window.location.hostname === "saif6-arch.github.io")) return;
-
-  const activeAlerts = smartAlerts.filter((alert) => alert.active);
-  if (!activeAlerts.length) return;
-
+  if (alertMonitorRunning || document.visibilityState !== "visible") return;
+  const active = smartAlerts.filter(alert => alert.active);
+  if (!active.length) return;
   alertMonitorRunning = true;
-
+  const status = byId("alerts-live-status");
+  if (status) status.textContent = currentLanguage === "ar" ? "جارٍ التحقق من المصادر المباشرة…" : "Checking verified live sources…";
   try {
-    const contexts = new Map();
-
-    activeAlerts.forEach((alert) => {
-      const key = [alert.symbol, alert.interval, alert.market, alert.exchange].join("|");
-      contexts.set(key, {
-        symbol: alert.symbol,
-        interval: alert.interval,
-        market: alert.market,
-        exchange: alert.exchange
-      });
-    });
-
-    for (const context of contexts.values()) {
+    for (const alert of active) {
       try {
-        const query = new URLSearchParams(context);
-        const data = await fetchJson(apiUrl(`/api/analyze?${query}`));
-        checkSmartAlerts(data);
+        if (alert.type === "new_opportunity") await checkNewOpportunityAlert(alert);
+        else await checkThresholdAlert(alert);
       } catch (error) {
-        console.error(`Smart Alert check failed for ${context.symbol}:`, error);
+        console.warn(`Smart alert suppressed for ${alert.symbol}:`, error);
+        if (status) status.textContent = currentLanguage === "ar"
+          ? `غير متاح — لم يُطلق تنبيه: ${alert.symbol}`
+          : `Unavailable — no alert fired for ${alert.symbol}`;
       }
     }
-  } catch (error) {
-    console.error("Smart Alerts monitoring failed:", error);
+    saveAlerts();
+    if (status && !active.length) status.textContent = "No active alerts.";
+    else if (status && status.textContent.includes("Checking")) status.textContent = currentLanguage === "ar"
+      ? "تم الفحص؛ لا يوجد شرط مؤكد جديد." : "Checked. No new verified condition.";
   } finally {
     alertMonitorRunning = false;
   }
 }
-
 async function enableAlertNotifications() {
-  const button = byId("enable-alert-notifications");
-  if (typeof Notification === "undefined") {
-    setStatus(currentLanguage === "ar"
-      ? "هذا المتصفح لا يدعم إشعارات المتصفح."
-      : "This browser does not support browser notifications.", true);
-    return;
-  }
+  if (typeof Notification === "undefined") { setStatus(currentLanguage === "ar" ? "المتصفح لا يدعم الإشعارات." : "This browser does not support notifications.", true); return; }
   try {
     const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      if (button) button.textContent = currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled";
-      setStatus(currentLanguage === "ar"
-        ? "تم تفعيل إشعارات المتصفح لهذا الجهاز."
-        : "Browser notifications are enabled on this device.");
-    } else {
-      setStatus(currentLanguage === "ar"
-        ? "لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح."
-        : "Notifications were not allowed. You can enable them in browser settings.", true);
-    }
-  } catch (_) {
-    setStatus(currentLanguage === "ar"
-      ? "تعذر طلب إذن الإشعارات."
-      : "Could not request notification permission.", true);
-  }
+    updateNotificationStatus();
+    setStatus(permission === "granted"
+      ? (currentLanguage === "ar" ? "تم تفعيل الإشعارات الفورية." : "Instant browser notifications enabled.")
+      : (currentLanguage === "ar" ? "لم يُمنح إذن الإشعارات." : "Notification permission was not granted."), permission !== "granted");
+  } catch { setStatus(currentLanguage === "ar" ? "تعذر طلب إذن الإشعارات." : "Could not request notification permission.", true); }
 }
-
+function updateAlertValueField() {
+  const type = byId("alert-type")?.value;
+  const needsValue = ["score", "price_above", "price_below", "confluence_threshold"].includes(type);
+  const field = byId("alert-value-field");
+  if (field) field.hidden = !needsValue;
+  const label = byId("alert-value-label");
+  if (label) label.textContent = type === "confluence_threshold"
+    ? (currentLanguage === "ar" ? "حد التوافق من 100" : "CONFLUENCE THRESHOLD / 100")
+    : type === "score" ? (currentLanguage === "ar" ? "الحد الأدنى للتقييم" : "MINIMUM SCORE")
+    : type === "price_above" ? (currentLanguage === "ar" ? "السعر أعلى من" : "PRICE ABOVE")
+    : type === "price_below" ? (currentLanguage === "ar" ? "السعر أقل من" : "PRICE BELOW") : "VALUE";
+}
 function startAlertMonitoring() {
-  renderAlerts();
+  renderAlerts(); renderAlertEvents(); updateNotificationStatus(); updateAlertValueField();
+  byId("add-alert")?.addEventListener("click", createSmartAlert);
+  byId("alerts-list")?.addEventListener("click", handleAlertAction);
+  byId("alert-type")?.addEventListener("change", updateAlertValueField);
   byId("enable-alert-notifications")?.addEventListener("click", enableAlertNotifications);
-  if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-    const button = byId("enable-alert-notifications");
-    if (button) button.textContent = currentLanguage === "ar" ? "الإشعارات مفعّلة" : "Notifications enabled";
-  }
+  byId("clear-alert-events")?.addEventListener("click", () => { alertEvents = []; saveAlertEvents(); renderAlertEvents(); });
+  byId("clear-alerts")?.addEventListener("click", () => { if (!confirm(currentLanguage === "ar" ? "حذف جميع التنبيهات المحفوظة؟" : "Delete all saved alerts?")) return; smartAlerts = []; saveAlerts(); renderAlerts(); });
   monitorSmartAlerts();
-  window.setInterval(() => {
-    if (document.visibilityState === "visible") monitorSmartAlerts();
-  }, 60_000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") monitorSmartAlerts();
+  if (!alertTimerStarted) {
+    alertTimerStarted = true;
+    window.setInterval(() => { if (document.visibilityState === "visible") monitorSmartAlerts(); }, ALERT_POLL_MS);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") monitorSmartAlerts(); });
+  }
+  window.addEventListener("storage", event => {
+    if (event.key === ALERTS_STORAGE_KEY) { smartAlerts = loadAlerts(); renderAlerts(); }
+    if (event.key === ALERT_EVENTS_KEY) { alertEvents = readStored(ALERT_EVENTS_KEY, []); renderAlertEvents(); }
   });
 }
-
 startAlertMonitoring();
-
-
