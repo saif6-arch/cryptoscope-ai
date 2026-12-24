@@ -256,6 +256,17 @@ def main():
                 page.wait_for_selector('[data-page="dashboard"]', timeout=8000)
                 report["workspace_back_navigation"] = {"clicked": True, "destination": "/dashboard"}
             if slug == "alerts":
+                page.locator("#language-toggle").click()
+                page.wait_for_function("""() => document.documentElement.dir === "rtl" &&
+                    document.querySelector("#alert-symbol")?.dir === "ltr" &&
+                    document.querySelector("#clear-alert-events")?.textContent === "مسح السجل" &&
+                    document.querySelector("#alerts-events-heading")?.textContent === "التنبيهات التي تحققت" &&
+                    document.querySelector("#alert-type option[value='new_opportunity']")?.textContent.includes("ظهور فرصة تداول جديدة")""", timeout=5000)
+                permission_status = page.locator("#alerts-notification-status").inner_text()
+                if "checking" in permission_status.lower() or "جارٍ" in permission_status:
+                    raise AssertionError(f"Notification permission remained pending: {permission_status}")
+                page.locator("#language-toggle").click()
+                page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
                 page.locator("#alert-type").select_option("bullish")
                 page.locator("#add-alert").click()
                 page.wait_for_function("document.querySelectorAll('#alerts-list .alert-item').length === 1", timeout=3000)
