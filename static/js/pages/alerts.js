@@ -59,10 +59,10 @@ function alertText(type) {
 }
 function currentAlertContext() {
   return {
-    symbol: byId("symbol")?.value?.trim().toUpperCase() || "",
-    interval: byId("interval")?.value || "1h",
-    market: byId("market")?.value || "spot",
-    exchange: byId("exchange")?.value || "binance"
+    symbol: byId("alert-symbol")?.value?.trim().toUpperCase() || "BTCUSDT",
+    interval: byId("alert-interval")?.value || "1h",
+    market: byId("alert-market")?.value || "spot",
+    exchange: byId("alert-exchange")?.value || "okx"
   };
 }
 function renderAlerts() {
