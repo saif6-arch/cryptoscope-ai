@@ -159,8 +159,11 @@
         continue;
       }
       // A fresh/empty cloud account must not replace a populated browser portfolio.
-      const resolvedPayload = namespace === "portfolio" && Array.isArray(remote.payload) &&
-        remote.payload.length === 0 && localPortfolio?.length ? localPortfolio : remote.payload;
+      const remotePortfolio = namespace === "portfolio"
+        ? (Array.isArray(remote.payload) ? remote.payload : Array.isArray(remote.payload?.holdings) ? remote.payload.holdings : [])
+        : null;
+      const resolvedPayload = namespace === "portfolio" && remotePortfolio.length === 0 && localPortfolio?.length
+        ? localPortfolio : (namespace === "portfolio" ? remotePortfolio : remote.payload);
       const serialized = JSON.stringify(resolvedPayload);
       if (resolvedPayload === remote.payload) lastSavedAccountData.set(namespace, serialized);
       else lastSavedAccountData.delete(namespace);

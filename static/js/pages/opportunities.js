@@ -12,6 +12,9 @@ async function refreshLiveOpportunities() {
     ]);
     const liveItems = Array.isArray(live.items) ? live.items : [];
     const historyItems = Array.isArray(history.items) ? history.items : [];
+    const sourceLabel = byId("opportunity-source-label");
+    const actualExchange = String(liveItems[0]?.source_exchange || liveItems[0]?.exchange || byId("opportunity-exchange")?.value || "OKX").toUpperCase();
+    if (sourceLabel) sourceLabel.textContent = `${actualExchange} · SPOT · COMPLETED CANDLES`;
     liveRoot.replaceChildren();
     if (!liveItems.length) {
       const row = document.createElement("tr");
@@ -54,13 +57,14 @@ async function refreshLiveOpportunities() {
     } else {
       historyItems.forEach(item => {
         const row = document.createElement("tr");
-        const created = item.created_at ? new Date(item.created_at).toLocaleString() : "—";
+        const created = item.created_at ? new Intl.DateTimeFormat("en-GB", {dateStyle:"medium", timeStyle:"medium", hour12:false}).format(new Date(item.created_at)) : "—";
         const exit = item.exit_price == null ? "—" : format(item.exit_price);
         const result = item.outcome === "win" ? (ar ? "هدف محقق" : "TARGET HIT")
           : item.outcome === "loss" ? (ar ? "وقف خسارة" : "STOPPED")
           : (ar ? "مفتوحة" : "OPEN");
         [item.symbol, String(item.source_exchange || item.exchange || "—").toUpperCase(), created, format(item.entry_price), exit, result].forEach((value, index) => {
           const cell = document.createElement("td");
+          if (index === 2) cell.dir = "ltr";
           if (index === 2 || index === 3 || index === 4) {
             const isolated = document.createElement("bdi");
             isolated.dir = "ltr"; isolated.className = "whitespace-nowrap"; isolated.style.unicodeBidi = "isolate";
@@ -299,18 +303,23 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       min_volume: byId("radar-min-volume")?.value || "1000000"
     });
     try {
-      const response = await fetch(apiUrl(`/api/opportunity-radar?${params.toString()}`), {
-        headers: { Accept: "application/json" }
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.detail || "Radar request failed");
-      lastPayload = payload;
-      const items = Array.isArray(payload.items) ? payload.items : [];
+      const radarUrl = apiUrl(`/api/opportunity-radar?${params.toString()}`);
+      const payload = await fetchJson(radarUrl, { ttlMs: 15000 });
+      if (!payload || !Array.isArray(payload.items)) throw new Error("Radar returned an invalid snapshot");
+      const incomingItems = Array.isArray(payload.items) ? payload.items : [];
+      const previousItems = Array.isArray(lastPayload?.items) ? lastPayload.items : [];
+      const items = incomingItems.length ? incomingItems : previousItems;
+      if (incomingItems.length) lastPayload = { ...payload, items: incomingItems };
       const failures = Array.isArray(payload.failures) ? payload.failures : [];
       render(items, failures);
-      status.textContent = c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length);
+      const retained = incomingItems.length === 0 && previousItems.length > 0;
+      status.textContent = retained
+        ? (currentLanguage === "ar" ? `تعذّر تحديث المصدر؛ نعرض آخر ${items.length} صفوف صالحة محفوظة.` : `Provider refresh failed; showing the last ${items.length} valid rows.`)
+        : c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length);
     } catch (_) {
-      status.textContent = c.error;
+      status.textContent = lastPayload?.items?.length
+        ? (currentLanguage === "ar" ? `تعذّر التحديث؛ ما زلنا نعرض آخر ${lastPayload.items.length} صفوف صالحة.` : `Refresh failed; keeping the last ${lastPayload.items.length} valid rows on screen.`)
+        : c.error;
     } finally {
       button.disabled = false;
       button.textContent = copy().run;

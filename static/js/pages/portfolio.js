@@ -37,7 +37,10 @@ window.addEventListener("storage", event => {
   if (event.key !== PORTFOLIO_STORAGE_KEY || event.newValue == null) return;
   try {
     const next = normalizePortfolioHoldings(JSON.parse(event.newValue));
-    if (!next.length && portfolioHoldings.length) return;
+    if (!next.length && portfolioHoldings.length) {
+      try { const preserved = JSON.stringify({version:1, holdings:portfolioHoldings}); window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, preserved); window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY, preserved); } catch {}
+      return;
+    }
     portfolioHoldings = next;
     try { window.sessionStorage.setItem(PORTFOLIO_STORAGE_KEY, event.newValue); } catch {}
     renderPortfolio();

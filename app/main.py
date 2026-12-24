@@ -922,6 +922,7 @@ async def markets(
     }
 
 
+@app.get("/api/opportunity", tags=["market intelligence"])
 @app.get("/api/opportunity-radar", tags=["market intelligence"])
 async def opportunity_radar(
     interval: str = "1h",
@@ -949,34 +950,41 @@ async def opportunity_radar(
         if not usable_universe:
             raise MarketDataError(f"No usable {exchange.upper()} ticker universe")
         universe = usable_universe
-    except MarketDataError as exc:
-        if exchange != "okx":
-            raise HTTPException(status_code=502, detail="Unable to load live opportunity universe") from exc
+    except Exception as primary_exc:
+        # OKX is the first public-data fallback; Binance is reciprocal for OKX.
+        fallback_exchange = "okx" if exchange != "okx" else "binance"
         try:
-            universe = await market_instruments(market, "binance")
+            universe = await market_instruments(market, fallback_exchange)
             discovered_universe_size = len(universe)
             usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
             universe_ticker_failures = len(universe) - len(usable_universe)
             if not usable_universe:
-                raise MarketDataError("No usable Binance ticker universe")
+                raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
             universe = usable_universe
-            exchange = "binance"
-            source_fallback = "okx_unavailable_or_without_usable_tickers"
-        except MarketDataError as fallback_exc:
-            raise HTTPException(status_code=502, detail="OKX and Binance opportunity universes are unavailable") from fallback_exc
+            exchange = fallback_exchange
+            source_fallback = f"{requested_exchange}_unavailable"
+        except Exception as fallback_exc:
+            raise HTTPException(status_code=502, detail=f"{requested_exchange.upper()} and {fallback_exchange.upper()} opportunity universes are unavailable") from fallback_exc
 
     stablecoin_bases = {
         "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDE",
         "USDS", "PYUSD", "USDP", "USD1", "USDD", "USTC", "EURC",
         "EURT", "EURI", "AEUR", "FRAX", "LUSD", "GUSD", "USDK",
     }
+    def quote_volume(item):
+        try:
+            value = float(item.get("volume") or 0)
+            return value if math.isfinite(value) and value > 0 else 0.0
+        except (TypeError, ValueError):
+            return 0.0
+
     eligible = [
         item for item in universe
-        if float(item.get("volume") or 0) >= min_volume
+        if quote_volume(item) >= min_volume
         and str(item.get("symbol", "")).endswith("USDT")
         and str(item.get("baseAsset") or str(item.get("symbol", ""))[:-4]).upper() not in stablecoin_bases
     ]
-    eligible.sort(key=lambda item: float(item.get("volume") or 0), reverse=True)
+    eligible.sort(key=quote_volume, reverse=True)
     symbols = [item["symbol"] for item in eligible[:limit]]
     if not symbols:
         eligible_usdt = [
@@ -1001,7 +1009,7 @@ async def opportunity_radar(
     market_by_symbol = {item["symbol"]: item for item in eligible}
     semaphore = asyncio.Semaphore(5)
 
-    async def analyze_symbol(symbol: str):
+    async def analyze_symbol_for_provider(symbol: str, provider: str):
         async with semaphore:
             async def optional(coro):
                 try:
@@ -1010,27 +1018,27 @@ async def opportunity_radar(
                     return None, str(exc)[:240]
 
             try:
-                candles_task = klines(symbol, interval, 300, market) if exchange == "binance" else klines(symbol, interval, 300, market, exchange=exchange)
+                candles_task = klines(symbol, interval, 300, market) if provider == "binance" else klines(symbol, interval, 300, market, exchange=provider)
                 derivatives_task = (
-                    optional(derivatives_snapshot(symbol, exchange))
+                    optional(derivatives_snapshot(symbol, provider))
                     if market == "futures"
                     else asyncio.sleep(0, result=(None, None))
                 )
                 raw, (derivatives_data, derivatives_error), (book_data, book_error) = await asyncio.gather(
                     candles_task,
                     derivatives_task,
-                    optional(order_book(symbol, market, exchange, 20)),
+                    optional(order_book(symbol, market, provider, 20)),
                 )
-                frame = completed_candles_frame(raw, interval, exchange)
+                frame = completed_candles_frame(raw, interval, provider)
                 indicators = calculate(frame)
                 technical = analyze(indicators, frame, symbol, interval, market)
-                technical["exchange"] = exchange
+                technical["exchange"] = provider
                 technical["market"] = market
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
                 strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
                 profiles = list(strategy_analysis["strategies"].values())
                 ticker_data = market_by_symbol.get(symbol, {})
-                price = float(ticker_data.get("price") or indicators.get("price") or 0)
+                price = float((ticker_data.get("price") if provider == exchange else None) or indicators.get("price") or 0)
                 ema20, ema50 = indicators.get("ema20"), indicators.get("ema50")
                 rsi14, volume_ratio = indicators.get("rsi14"), indicators.get("volume_ratio")
                 support = technical.get("support")
@@ -1073,6 +1081,7 @@ async def opportunity_radar(
                 }
                 return {
                     "symbol": symbol,
+                    "source_exchange": provider,
                     "market": market, "interval": interval, "price": price,
                     "change24h": float(ticker_data.get("change24h") or 0),
                     "quote_volume_24h": float(ticker_data.get("volume") or 0),
@@ -1121,7 +1130,16 @@ async def opportunity_radar(
                     "method": intelligence["method"],
                 }
             except Exception as exc:
-                return {"symbol": symbol, "status": "failed", "error": str(exc)[:240]}
+                return {"symbol": symbol, "status": "failed", "error": str(exc)[:240], "source_exchange": provider}
+
+    async def analyze_symbol(symbol: str):
+        result = await analyze_symbol_for_provider(symbol, exchange)
+        if result.get("status") == "failed" and exchange != "okx":
+            fallback = await analyze_symbol_for_provider(symbol, "okx")
+            if fallback.get("status") != "failed":
+                fallback["source_fallback"] = "okx"
+                return fallback
+        return result
 
     settled = await asyncio.gather(*(analyze_symbol(symbol) for symbol in symbols), return_exceptions=True)
     results = [

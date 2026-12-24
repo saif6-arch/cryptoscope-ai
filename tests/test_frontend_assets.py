@@ -260,10 +260,10 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = "20261224-swr2" if page.name == "workspace.html" else "20261224-swr1"
         assert f"/static/style.css?v={expected_style_version}" in source
-        assert "/static/app.js?v=20261224-swr4" in source
+        assert "/static/app.js?v=20261224-swr5" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-swr4"' in loader
+    assert 'const moduleVersion = "20261224-swr5"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -389,7 +389,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-swr4" in dashboard
+    assert "/static/app.js?v=20261224-swr5" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -499,3 +499,21 @@ def test_workspace_prefetches_technical_and_context_feeds_on_direct_entry():
     assert "`/api/evidence-intelligence?${evidence}`" in loader
     assert 'routeDataUrls("/workspace")' in loader
     assert "schedulePrefetch(url)" in loader
+
+
+
+def test_opportunity_radar_has_okx_fallback_swr_and_rtl_guards():
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    opportunities = (ROOT / "static" / "js" / "pages" / "opportunities.js").read_text(encoding="utf-8")
+    html = (ROOT / "static" / "pages" / "opportunities.html").read_text(encoding="utf-8")
+    account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
+    portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
+    assert '@app.get("/api/opportunity", tags=["market intelligence"])' in backend
+    assert 'fallback_exchange = "okx" if exchange != "okx" else "binance"' in backend
+    assert 'analyze_symbol_for_provider(symbol, "okx")' in backend
+    assert 'fetchJson(radarUrl, { ttlMs: 15000 })' in opportunities
+    assert "Provider refresh failed" in opportunities
+    assert 'cell.dir = "ltr"' in opportunities
+    assert 'id="opportunity-source-label"' in html
+    assert "remotePortfolio.length === 0 && localPortfolio?.length" in account
+    assert "window.localStorage.setItem(PORTFOLIO_STORAGE_KEY, preserved)" in portfolio
