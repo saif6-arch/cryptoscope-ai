@@ -347,8 +347,10 @@ async function checkLiquidityRadarAlert(alert) {
   const tickerAsOf = Number(payload?.ticker_as_of);
   const now = Date.now();
   if (!Number.isFinite(tickerAsOf) || Math.abs(now - tickerAsOf * 1000) > ALERT_MAX_AGE_MS ||
-      !Array.isArray(payload.items) || payload.exchange !== alert.exchange) {
-    throw new Error("Radar ticker batch is unavailable, mismatched or older than 90 seconds.");
+      !Array.isArray(payload.items) || payload.exchange !== alert.exchange ||
+      payload.ticker_source !== "live_exchange_response" || payload.ticker_cache_used !== false ||
+      payload.source_fallback) {
+    throw new Error("Radar response is stale, cached, fallback-sourced, mismatched or older than 90 seconds; no alert was emitted.");
   }
   const aboveLiquidity = payload.items.filter(item =>
     Number.isFinite(Number(item.quote_volume_24h)) && Number(item.quote_volume_24h) >= Number(alert.minVolume));
@@ -387,13 +389,14 @@ async function checkLiquidityRadarAlert(alert) {
   saveAlerts();
   const status = byId("alerts-live-status");
   const latency = Math.round(performance.now() - scanStarted);
-  const checkedAbove = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : aboveLiquidity.length;
+  const checkedAbove = aboveLiquidity.length;
+  const totalEligible = Number.isFinite(Number(payload.total_eligible)) ? Number(payload.total_eligible) : checkedAbove;
   const reason = candidates.length
     ? (currentLanguage === "ar" ? `فرص مطابقة: ${candidates.length} في هذه الدفعة؛ تُسجل الفرصة الجديدة فقط بعد تحققها وعدم تكرارها.` : `${candidates.length} matching candidates in this batch; only new, verified opportunities are recorded.`)
     : (currentLanguage === "ar" ? "لا توجد فرصة اجتازت الدرجة والتوافق والسعر في هذه الدفعة." : "No opportunity passed score, alignment and price checks in this batch.");
   if (status) status.textContent = currentLanguage === "ar"
-    ? `ملخص الفحص الحي: ${checkedAbove.toLocaleString("en-US")} زوجًا فوق حد السيولة · الدفعة ${offset + 1}–${Math.min(offset + limit, checkedAbove)} · آخر استجابة ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} / ticker_as_of حديث`
-    : `Live scan summary: ${checkedAbove.toLocaleString("en-US")} pairs above liquidity floor · batch ${offset + 1}–${Math.min(offset + limit, checkedAbove)} · last response ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} / fresh ticker_as_of`;
+    ? `ملخص الفحص الحي: ${checkedAbove.toLocaleString("en-US")} زوجًا فوق حد السيولة في هذه الدفعة · إجمالي المؤهل ${totalEligible.toLocaleString("en-US")} · زمن الاستجابة ${latency} ms · ${reason} · المصدر: ${payload.exchange.toUpperCase()} / استجابة منصة مباشرة بلا كاش`
+    : `Live scan summary: ${checkedAbove.toLocaleString("en-US")} pairs above liquidity floor in this batch · ${totalEligible.toLocaleString("en-US")} eligible overall · response time ${latency} ms · ${reason} · source: ${payload.exchange.toUpperCase()} / direct uncached venue response`;
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
