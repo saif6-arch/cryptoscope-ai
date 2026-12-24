@@ -305,6 +305,68 @@ def main():
                     page.locator("#market").select_option(available_pair["market"])
                     page.locator("#go").click()
                     page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
+                    try:
+                        page.wait_for_function("""() => {
+                            const text = id => document.getElementById(id)?.textContent.trim() || "";
+                            return text("plan-entry") && text("plan-stop") && text("plan-target-1") && text("plan-target-2");
+                        }""", timeout=20000)
+                        page.wait_for_function("document.getElementById('crowding-alert')?.dataset.source", timeout=10000)
+                        plan_check = page.evaluate("""() => {
+                            const text = id => document.getElementById(id)?.textContent.trim() || "";
+                            const values = id => (text(id).match(/-?[0-9][0-9,]*(?:\\.[0-9]+)?/g) || []).map(value => Number(value.replace(/,/g, "")));
+                            const entry = values("plan-entry");
+                            const stop = values("plan-stop")[0];
+                            const target1 = values("plan-target-1")[0];
+                            const target2 = values("plan-target-2")[0];
+                            const support = values("plan-support")[0];
+                            const resistance = values("plan-resistance")[0];
+                            const direction = text("plan-direction").toLowerCase();
+                            const bullish = direction.includes("bullish") || direction.includes("صاعد");
+                            const levelsPresent = entry.length >= 2 && [stop,target1,target2,support,resistance].every(Number.isFinite);
+                            const ordered = levelsPresent && (bullish
+                                ? stop < entry[0] && entry[0] <= entry[1] && entry[1] < target1 && target1 < target2 && support < entry[0] && resistance > entry[1]
+                                : target2 < target1 && target1 < entry[0] && entry[0] <= entry[1] && entry[1] < stop && support < entry[0] && resistance > entry[1]);
+                            const updated = text("trade-plan-updated");
+                            const countdown = text("trade-plan-countdown");
+                            const crowding = document.getElementById("crowding-alert");
+                            return {
+                                status: levelsPresent && ordered && /[0-9]+:[0-9]{2}/.test(countdown) && !/—|—/.test(updated) ? "pass" : levelsPresent ? "fail" : "unavailable",
+                                direction, support, resistance, entry_low: entry[0] ?? null, entry_high: entry[1] ?? null,
+                                stop_loss: stop, target_1: target1, target_2: target2, ordered,
+                                source: text("trade-plan-source"), last_updated: updated, next_refresh: countdown,
+                                crowding_source: crowding?.dataset.source || "",
+                                crowding_text: crowding?.textContent.trim() || "",
+                                crowding_bdi_ltr: [...(crowding?.querySelectorAll("bdi") || [])].every(node => node.dir === "ltr")
+                            };
+                        }""")
+                        report["analysis_trade_plan_check"] = plan_check
+                    except Exception as exc:
+                        report["analysis_trade_plan_check"] = {"status": "unavailable", "reason": str(exc)[:300]}
+                    page.locator("#language-toggle").click()
+                    page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
+                    rtl_labels = page.evaluate("""() => ({
+                        why: document.querySelector("article:has(#reasons) h3")?.textContent.trim() || "",
+                        confidence: document.querySelector(".trade-plan-grid > div:nth-child(13) span")?.textContent.trim() || "",
+                        crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
+                        target1: document.querySelector(".trade-plan-grid > div:nth-child(10) span")?.textContent.trim() || "",
+                        entry_dir: document.getElementById("plan-entry")?.dir || "",
+                        target_dir: document.getElementById("plan-target-1")?.dir || "",
+                        confidence_dir: document.getElementById("plan-confidence")?.dir || "",
+                        english_leaks: ["Why This Score", "Setup confidence", "Crowding Alert", "TP1"].filter(value => document.body.innerText.includes(value))
+                    })""")
+                    rtl_labels["status"] = "pass" if (
+                        rtl_labels["why"] == "لماذا هذه الدرجة؟"
+                        and rtl_labels["confidence"] == "ثقة الإعداد"
+                        and rtl_labels["crowding"] == "تنبيه ازدحام المراكز"
+                        and rtl_labels["target1"] == "الهدف الأول"
+                        and rtl_labels["entry_dir"] == "ltr"
+                        and rtl_labels["target_dir"] == "ltr"
+                        and rtl_labels["confidence_dir"] == "ltr"
+                        and not rtl_labels["english_leaks"]
+                    ) else "fail"
+                    report["analysis_rtl_labels"] = rtl_labels
+                    page.locator("#language-toggle").click()
+                    page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true":
