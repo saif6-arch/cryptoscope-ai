@@ -119,9 +119,10 @@ function renderAlertEvents() {
     const meta = document.createElement("span");
     const time = new Date(item.detectedAt);
     const price = Number(item.price);
-    meta.textContent = `Price ${Number.isFinite(price) ? format(price) : "—"} · ${item.source} · ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString()}`;
+    const sourceTime = new Date(item.sourceAsOf || item.detectedAt);
+    meta.textContent = `Price ${Number.isFinite(price) ? format(price) : "—"} · ${item.source} · source time ${Number.isNaN(sourceTime.getTime()) ? "unavailable" : sourceTime.toLocaleString()} · detected ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString()}`;
     const state = document.createElement("span"); state.className = "alert-state";
-    state.textContent = `LIVE VERIFIED · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
+    state.textContent = `LIVE VERIFIED · ${String(item.sourceStatus || "direct").toUpperCase()} · ${item.exchange.toUpperCase()} · ${item.market.toUpperCase()}`;
     details.append(title, meta, state);
     const action = document.createElement("div"); action.className = "alert-actions";
     const open = document.createElement("a"); open.className = "secondary-button";
@@ -175,7 +176,8 @@ function addVerifiedEvent(alert, ticker, reason, extra = {}) {
   const event = {
     id: `${alert.id}-${now}-${Math.random().toString(36).slice(2,7)}`,
     alertId: alert.id, symbol: alert.symbol, reason, price,
-    source: String(ticker.source || ticker.exchange || "Verified exchange ticker"),
+    source: String(ticker.source || ticker.exchange || "Verified exchange ticker") + (ticker.source_fallback ? ` (fallback from ${ticker.requested_exchange || alert.exchange})` : ""),
+    sourceStatus: ticker.source_fallback ? "fallback" : "direct",
     exchange: String(ticker.exchange || alert.exchange), market: String(ticker.market || alert.market),
     detectedAt: new Date(now).toISOString(), sourceAsOf: new Date(asOf * 1000).toISOString(),
     analysisUrl: `/analysis?symbol=${encodeURIComponent(alert.symbol)}&exchange=${encodeURIComponent(ticker.exchange || alert.exchange)}&market=${encodeURIComponent(ticker.market || alert.market)}&interval=${encodeURIComponent(alert.interval)}`,
