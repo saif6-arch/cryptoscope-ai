@@ -643,7 +643,7 @@ async function refreshTradePlanCrowding() {
   } catch (error) {
     if (error?.name === "AbortError" || controller.signal.aborted) return;
     const detail = String(error?.message || "Funding provider unavailable").replace(/^HTTP 502:\s*/i, "");
-    node.dir = ar ? "rtl" : "ltr";
+    node.dir = document.documentElement.dir === "rtl" ? "rtl" : "ltr";
     node.style.unicodeBidi = "plaintext";
     node.textContent = ar
       ? (/No listed USDT perpetual contract/i.test(detail)
