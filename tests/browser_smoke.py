@@ -160,7 +160,16 @@ def main() -> None:
                 if msg.type == "error" and not msg.text.startswith("Failed to load resource:") and not msg.text.startswith("Trading pair universe request failed {") else None,
             )
             page.on("pageerror", lambda error, s=slug: page_errors.append({"page": s, "text": str(error)}))
-            page.set_content(build_document(slug), wait_until="domcontentloaded", timeout=30000)
+            if slug == "analysis":
+                page.route(
+                    "https://cryptoscope.test/analysis-reload",
+                    lambda route: route.fulfill(
+                        status=200, content_type="text/html", body=build_document("analysis")
+                    ),
+                )
+                page.goto("https://cryptoscope.test/analysis-reload", wait_until="domcontentloaded", timeout=30000)
+            else:
+                page.set_content(build_document(slug), wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
             if slug == "opportunities":
                 page.wait_for_function(
@@ -195,9 +204,9 @@ def main() -> None:
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
                     timeout=10000,
                 )
-                # Rebuild the document to simulate a hard reload while the exchange
-                # continues returning the same outlier Trade Plan snapshot.
-                page.set_content(build_document("analysis"), wait_until="domcontentloaded", timeout=30000)
+                # Perform a real navigation reload while the exchange continues
+                # returning the same outlier Trade Plan snapshot.
+                page.reload(wait_until="domcontentloaded", timeout=30000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
                 page.wait_for_function(
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
