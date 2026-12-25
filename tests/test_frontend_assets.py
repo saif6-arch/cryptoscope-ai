@@ -804,3 +804,11 @@ def test_analysis_plan_labels_no_longer_duplicate_workspace_labels():
     assert 'id="trade-plan-canonical-grid"' in workspace
     assert '#trade-plan .trade-plan-grid:not(#trade-plan-canonical-grid)' in language
     assert '#trade-plan-canonical-grid > div:nth-child(9) span' in language
+
+def test_trade_plan_stale_transition_clears_levels_without_recursive_render():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    countdown = analysis.split("function updateTradePlanCountdown()", 1)[1].split("async function refreshTradePlanLivePrice()", 1)[0]
+    assert "function clearTradePlanExecutionLevels()" in analysis
+    assert "clearTradePlanExecutionLevels();" in countdown
+    assert 'renderTradePlan({status:"stale_data"' not in countdown
+    assert 'node.textContent = ar ? "STALE · تجاوز 90 ثانية؛ المستويات محجوبة" : "STALE · older than 90s; levels blocked";' in countdown

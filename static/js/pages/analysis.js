@@ -1183,6 +1183,19 @@ async function loadOlderChartCandles() {
 function tradePlanRefreshInterval(interval) {
   return interval === "15m" ? 120000 : interval === "1h" ? 300000 : (interval === "4h" || interval === "1d") ? 900000 : 300000;
 }
+function clearTradePlanExecutionLevels() {
+  const ids = ["plan-last-close","plan-swing-low","plan-swing-high","plan-atr","plan-support","plan-resistance","plan-entry","plan-stop","plan-target-1","plan-target-2","plan-risk-reward","plan-confidence"];
+  ids.forEach(id => {
+    const node = byId(id);
+    if (!node) return;
+    node.textContent = "";
+    node.dir = "ltr";
+    node.style.unicodeBidi = "isolate";
+    const card = node.closest(".trade-plan-grid > div");
+    if (card) card.hidden = true;
+  });
+  latestTradePlan = null;
+}
 function updateTradePlanCountdown() {
   const node = byId("trade-plan-countdown");
   if (!node) return;
@@ -1190,7 +1203,7 @@ function updateTradePlanCountdown() {
   const ageMs = tradePlanLastUpdatedAt ? Date.now() - tradePlanLastUpdatedAt : Infinity;
   if (tradePlanLastUpdatedAt && ageMs > 90000) {
     tradePlanRefreshFailed = true; tradePlanFreshnessState = "stale"; tradePlanNextRefreshAt = 0;
-    renderTradePlan({status:"stale_data",direction:"Unknown",activation_conditions:[]});
+    clearTradePlanExecutionLevels();
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
       ar ? "تجاوز عمر المصدر 90 ثانية" : "source age exceeds 90s");
     node.textContent = ar ? "STALE · تجاوز 90 ثانية؛ المستويات محجوبة" : "STALE · older than 90s; levels blocked";
@@ -1289,22 +1302,18 @@ async function refreshTradePlan() {
       latestTradePlan = null;
       tradePlanNextRefreshAt = Date.now() + 30000;
       const state = staleResponse ? "stale" : "error";
+      tradePlanFreshnessState = state;
+      tradePlanSourceLabel = data.source || tradePlanSourceLabel;
+      tradePlanTimestampBasis = data.timestamp_basis || "exchange";
       renderTradePlan({status: state === "stale" ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
-      setTradePlanHeader(state, data.source || tradePlanSourceLabel,
-        Number.isFinite(snapshotAsOf) ? snapshotAsOf : null, data.timestamp_basis || "exchange",
+      setTradePlanHeader(state, tradePlanSourceLabel,
+        Number.isFinite(snapshotAsOf) ? snapshotAsOf : null, tradePlanTimestampBasis,
         state === "stale" ? (currentLanguage === "ar" ? "عمر المصدر تجاوز 90 ثانية" : "source age exceeds 90s") : "invalid source timestamp");
       updateTradePlanCountdown();
       return false;
     }
     const incomingValid = hasTradePlanLevels(incoming);
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
-    renderTradePlan(incoming);
-    syncTradePlanTools(latestTradePlan || incoming);
-    void refreshTradePlanCrowding();
-    if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
-      console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
-    }
-
     const requestedExchange = String(data.source_exchange || byId("exchange")?.value || "").trim().toUpperCase();
     const rawSource = String(data.source || requestedExchange || "—").trim();
     const sourceParts = rawSource.split(/\s*[\/]\s*/).filter(Boolean);
@@ -1315,12 +1324,20 @@ async function refreshTradePlan() {
     tradePlanTimestampBasis = data.timestamp_basis || "exchange";
     tradePlanLastUpdatedAt = snapshotAsOf * 1000;
     tradePlanRefreshFailed = !incomingValid && !confirmedExpired;
+    tradePlanFreshnessState = incomingValid || confirmedExpired ? "live" : "error";
     tradePlanNextRefreshAt = tradePlanRefreshFailed
       ? Date.now() + 30000
       : tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000);
+    renderTradePlan(incoming);
+    syncTradePlanTools(latestTradePlan || incoming);
+    void refreshTradePlanCrowding();
+    if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
+      console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
+    }
     setTradePlanHeader(incomingValid || confirmedExpired ? "live" : "error",
       tradePlanSourceLabel, snapshotAsOf, tradePlanTimestampBasis,
       tradePlanRefreshFailed ? "invalid plan geometry; levels blocked" : "");
+    updateTradePlanCountdown();
     const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
     return incomingValid || confirmedExpired;
   } catch (error) {
