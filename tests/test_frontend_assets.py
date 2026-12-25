@@ -868,3 +868,25 @@ def test_scanner_requests_compact_opportunity_payload():
     assert 'compact: "true"' in app
     assert 'if compact:' in backend
     assert 'item.pop(field, None)' in backend
+
+
+def test_trade_plan_has_one_atr_context_outside_execution_level_grid():
+    html = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert html.count('id="plan-atr"') == 1
+    atr_position = html.index('id="plan-atr"')
+    grid_start = html.index('<div class="trade-plan-grid">')
+    grid_end = html.index("</div>", grid_start)
+    assert atr_position < grid_start or atr_position > grid_end
+    for level in ("plan-entry", "plan-stop", "plan-target-1", "plan-target-2", "plan-risk-reward"):
+        assert html.count(f'id="{level}"') == 1
+
+def test_trade_plan_context_switch_keeps_explicit_error_source():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "Awaiting fresh snapshot" in analysis
+    assert "updatedNode.dataset.freshness = \"error\"" in analysis
+
+def test_alert_storage_schema_version_and_normalization():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert 'cryptoscope-smart-alerts-schema-version' in alerts
+    assert 'ALERTS_SCHEMA_VERSION = 2' in alerts
+    assert 'symbol: normalizeAlertSymbol(alert.symbol || "BTCUSDT")' in alerts

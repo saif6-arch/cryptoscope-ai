@@ -24,6 +24,7 @@ _cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
 STALE_MARKET_CACHE_SECONDS = 90
 COINBASE_BASE_URL = "https://api.exchange.coinbase.com"
 _REQUEST_SEMAPHORE = asyncio.Semaphore(8)
+_EXCHANGE_SEMAPHORES = {"binance": asyncio.Semaphore(6), "bybit": asyncio.Semaphore(4), "okx": asyncio.Semaphore(3)}
 _HTTP_CLIENTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
@@ -117,18 +118,38 @@ async def _get(
     if not force_refresh and not fresh_okx_market_data and cached and now - cached[0] < CACHE_TTL_SECONDS:
         return cached[1]
 
-    try:
-        async with _REQUEST_SEMAPHORE:
-            client = await _get_http_client()
-            response = await client.get(f"{base_url}{path}", params=params)
-            response.raise_for_status()
-            data = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
+    last_error = None
+    for attempt in range(3):
+        try:
+            # Bound concurrent requests per venue; OKX public endpoints are especially
+            # sensitive to burst traffic during universe scans.
+            async with _REQUEST_SEMAPHORE:
+                async with _EXCHANGE_SEMAPHORES[exchange]:
+                    client = await _get_http_client()
+                    response = await client.get(f"{base_url}{path}", params=params)
+                    status_code = int(getattr(response, "status_code", 200))
+                    if status_code == 429 or status_code in {500, 502, 503, 504}:
+                        retry_after = getattr(response, "headers", {}).get("Retry-After")
+                        delay = min(2.0, max(0.15, float(retry_after))) if retry_after else 0.2 * (2 ** attempt)
+                        if attempt < 2:
+                            await asyncio.sleep(delay)
+                            continue
+                    response.raise_for_status()
+                    data = response.json()
+            break
+        except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError, ValueError) as exc:
+            last_error = exc
+            retryable = not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code == 429 or exc.response.status_code in {500, 502, 503, 504}
+            if attempt < 2 and retryable:
+                await asyncio.sleep(0.2 * (2 ** attempt))
+                continue
+            break
+    else:
+        data = None
+    if last_error is not None:
         if stale_if_error and cached and now - cached[0] <= STALE_MARKET_CACHE_SECONDS:
             return cached[1]
-        raise MarketDataError(
-            f"Unable to retrieve valid market data from {exchange}"
-        ) from exc
+        raise MarketDataError(f"Unable to retrieve valid market data from {exchange}: {str(last_error)[:160]}") from last_error
 
     if len(_cache) >= CACHE_MAX_ENTRIES:
         oldest_key = min(_cache, key=lambda item: _cache[item][0])
