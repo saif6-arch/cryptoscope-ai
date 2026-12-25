@@ -43,10 +43,22 @@ window.addEventListener("cryptoscope:account-data-loaded", event => {
   saveAlerts(); renderAlerts(); monitorSmartAlerts();
 });
 
+function alertsStorageMatches() {
+  try { const raw = localStorage.getItem(ALERTS_STORAGE_KEY); const stored = raw == null ? [] : JSON.parse(raw); return Array.isArray(stored) && JSON.stringify(stored) === JSON.stringify(smartAlerts); }
+  catch { return false; }
+}
+function renderAlertsStorageDiagnostic() {
+  const status = byId("alerts-status"); if (!status) return;
+  let node = byId("alerts-storage-diagnostic");
+  if (!node) { node = document.createElement("p"); node.id = "alerts-storage-diagnostic"; node.className = "alerts-storage-diagnostic muted"; node.setAttribute("role", "status"); node.setAttribute("aria-live", "polite"); status.after(node); }
+  const verified = alertsStorageMatches(); node.dataset.state = verified ? "verified" : "error";
+  node.textContent = verified ? (currentLanguage === "ar" ? `LOCAL STORAGE · تم التحقق من قراءة ${smartAlerts.length} تنبيه محليًا؛ ستُحمّل عند إعادة فتح الصفحة.` : `LOCAL STORAGE · verified ${smartAlerts.length} locally stored alert(s); loaded on page reopen.`) : (currentLanguage === "ar" ? "LOCAL STORAGE · تعذر التحقق من الحفظ المحلي." : "LOCAL STORAGE · persistence verification failed.");
+}
 function saveAlerts() {
   const persisted = writeStored(ALERTS_STORAGE_KEY, smartAlerts);
-  if (persisted) window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
-  return persisted;
+  const verified = persisted && alertsStorageMatches();
+  if (verified) window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
+  return verified;
 }
 function saveAlertEvents() { return writeStored(ALERT_EVENTS_KEY, alertEvents.slice(0, ALERT_EVENT_LIMIT)); }
 function alertSymbolNode(symbol) {
@@ -132,6 +144,7 @@ function renderAlerts() {
   status.replaceChildren(count, document.createTextNode(currentLanguage === "ar"
     ? ` تنبيه محفوظ · ${alertEvents.length} تحقق فعلي`
     : ` saved alerts · ${alertEvents.length} verified triggers`));
+  renderAlertsStorageDiagnostic();
   if (!smartAlerts.length) {
     const empty = document.createElement("p"); empty.className = "muted";
     empty.textContent = currentLanguage === "ar" ? "لا توجد تنبيهات محفوظة." : "No saved alerts yet.";

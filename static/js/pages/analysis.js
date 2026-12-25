@@ -146,6 +146,11 @@ function translateConfluenceTerm(value) {
     technical: "التحليل الفني",
     "order book": "دفتر الأوامر",
     "funding context": "سياق معدل التمويل",
+    "long-side funding elevated": "ازدحام مراكز الشراء مرتفع",
+    "short-side funding elevated": "ازدحام مراكز البيع مرتفع",
+    "slight positive funding": "تمويل إيجابي طفيف",
+    "slight negative funding": "تمويل سلبي طفيف",
+    "funding near neutral": "التمويل قريب من الحياد",
     context: "سياقي",
     "advanced signal context": "سياق الإشارات المتقدم",
     "unverified order-book depth is excluded from directional scoring.": "يُستبعد عمق دفتر الأوامر غير الموثّق من احتساب الاتجاه.",
@@ -236,6 +241,7 @@ function renderMarketConfluence(data) {
       const bits=[statusLabel(item.status)];if(item.direction)bits.push(directionLabel(item.direction));
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
+      if(item.crowding)bits.push(`${ar?"ازدحام المراكز":"Positioning"}: ${translateConfluenceTerm(item.crowding)}`);
       if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
       if(item.depth_unit&&!/^USD\s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
@@ -248,6 +254,12 @@ function renderMarketConfluence(data) {
   }
   if(conflictsRoot){
     conflictsRoot.replaceChildren();const entries=[];
+    const technicalEvidence = (Array.isArray(unified.evidence) ? unified.evidence : []).find(item => item.module === "technical");
+    const bookEvidence = (Array.isArray(unified.evidence) ? unified.evidence : []).find(item => item.module === "order_book" && item.status === "normalized");
+    if (technicalEvidence?.direction && bookEvidence?.direction && ["Bullish","Bearish"].includes(technicalEvidence.direction) && ["Bullish","Bearish"].includes(bookEvidence.direction) && technicalEvidence.direction !== bookEvidence.direction) {
+      const imbalanceText = `${(Number(bookEvidence.imbalance) * 100).toFixed(1)}%`;
+      entries.push({kind:"conflict", text: ar ? `التحليل الفني ${directionLabel(technicalEvidence.direction)}، بينما دفتر الأوامر ${directionLabel(bookEvidence.direction)} باختلال ${imbalanceText}. الأدلة متعارضة؛ ومعدل التمويل سياق ازدحام لا يصوّت للاتجاه.` : `Technical evidence is ${technicalEvidence.direction}, while normalized order-book depth is ${bookEvidence.direction} (${imbalanceText}). Treat the evidence as conflicting; funding is positioning context, not a directional vote.`});
+    }
     (Array.isArray(unified.conflicts)?unified.conflicts:[]).forEach(v=>entries.push({kind:"conflict",text:typeof v==="string"?v:JSON.stringify(v)}));
     (Array.isArray(risk.flags)?risk.flags:[]).forEach(v=>entries.push({kind:"risk",text:typeof v==="string"?v:JSON.stringify(v)}));
     if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
@@ -1135,7 +1147,7 @@ function updateTradePlanCountdown() {
     const source = byId("trade-plan-source");
     if (source) source.textContent = ar ? "المصدر: STALE" : "Source: STALE";
     const updated = byId("trade-plan-updated");
-    if (updated) updated.dataset.freshness = "stale";
+    if (updated) { updated.dataset.freshness = "stale"; updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last update: ")); if (tradePlanLastUpdatedAt) { const stamp = document.createElement("bdi"); stamp.dir = "ltr"; stamp.textContent = new Date(tradePlanLastUpdatedAt).toLocaleString(); updated.append(stamp); } updated.append(document.createTextNode(" · STALE")); }
     return;
   }
   if (!tradePlanNextRefreshAt) {
@@ -1203,14 +1215,15 @@ async function refreshTradePlan() {
   activeTradePlanController?.abort();
   const controller = new AbortController(); activeTradePlanController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
-  const key = [symbol, interval, market].join("|");
+  const exchange = byId("exchange")?.value || "okx";
+  const key = [symbol, interval, market, exchange].join("|");
   let requestTimedOut = false;
   const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 12000);
   try {
     const exchange = byId("exchange")?.value || "okx";
     const query = new URLSearchParams({symbol, interval, market, exchange});
     const data = await fetchJson(apiUrl("/api/trade-plan?" + query), {signal:controller.signal});
-    const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot"].join("|");
+    const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
     if (controller.signal.aborted || activeTradePlanController !== controller || key !== current || !data?.plan) return false;
 
     const incoming = data.plan;
@@ -1223,9 +1236,9 @@ async function refreshTradePlan() {
       latestTradePlan = null;
       renderTradePlan({status: snapshotAgeMs > 90000 ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
       const source = byId("trade-plan-source");
-      if (source) source.textContent = snapshotAgeMs > 90000 ? "Source: STALE" : "Source: ERROR";
+      if (source) source.textContent = snapshotAgeMs > 90000 ? (currentLanguage === "ar" ? "المصدر: STALE" : "Source: STALE") : (currentLanguage === "ar" ? "المصدر: ERROR" : "Source: ERROR");
       const updated = byId("trade-plan-updated");
-      if (updated) updated.textContent = currentLanguage === "ar" ? "آخر تحديث: لقطة غير صالحة أو قديمة" : "Last update: invalid or stale snapshot";
+      if (updated) { updated.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last update: ")); if (Number.isFinite(snapshotAsOf)) { const stamp = document.createElement("bdi"); stamp.dir = "ltr"; stamp.textContent = new Date(snapshotAsOf * 1000).toLocaleString(); updated.append(stamp); } updated.append(document.createTextNode(snapshotAgeMs > 90000 ? " · STALE" : " · ERROR")); updated.dataset.freshness = snapshotAgeMs > 90000 ? "stale" : "error"; }
       tradePlanNextRefreshAt = Date.now() + 30000;
       updateTradePlanCountdown();
       return false;
@@ -1258,7 +1271,7 @@ async function refreshTradePlan() {
     }
     if (incomingValid || confirmedExpired) {
       tradePlanLastUpdatedAt = Number(data.as_of) * 1000;
-      tradePlanNextRefreshAt = tradePlanLastUpdatedAt + tradePlanRefreshInterval(interval);
+      tradePlanNextRefreshAt = tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000);
       tradePlanRefreshFailed = false;
       const updated = byId("trade-plan-updated");
       if (updated) {
@@ -1300,7 +1313,7 @@ async function refreshTradePlan() {
 }
 function scheduleTradePlanRefresh(delay = null) {
   if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
-  const interval = delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h");
+  const interval = Math.min(delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h"), 75000);
   tradePlanNextRefreshAt = tradePlanRefreshFailed
     ? Date.now() + 30000
     : (tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt + interval : Date.now() + interval);
@@ -1757,7 +1770,7 @@ function renderScannerResults() {
       return;
     }
     const direction = scannerDirection(item), directionText = scannerLabel(direction);
-    const funding = market === "spot" ? scannerLabel("N/A · Spot")
+    const funding = market === "spot" ? (ar ? "غير متاح (فوري)" : "N/A (Spot)")
       : item.funding_rate == null ? "—" : (Number(item.funding_rate) * 100).toFixed(4) + "%";
     const change = Number(item.change24h);
     const changeText = Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
@@ -1826,6 +1839,8 @@ async function refreshScanner() {
   status.dataset.refreshing = "true";
   status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
   status.textContent = currentLanguage === "ar" ? "جارٍ فحص الأزواج الأعلى سيولة من بيانات المنصة…" : "Scanning the highest-liquidity venue pairs…";
+  let requestTimedOut = false;
+  const requestTimeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 20000);
   try {
     const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
     const requestUrl = apiUrl("/api/opportunity-radar?" + q);
@@ -1914,18 +1929,21 @@ async function refreshScanner() {
     if (data.source_fallback) setSourceFallbackBadge(status, data.requested_exchange || exchange, data.exchange || actualExchange, currentLanguage === "ar");
     else if (Number(data.universe_ticker_failures) > 0) setDataStatusBadge(status, "partial", currentLanguage === "ar" ? `بيانات جزئية · ${data.universe_ticker_failures} أزواج غير متاحة` : `PARTIAL · ${data.universe_ticker_failures} tickers unavailable`);
   } catch (error) {
-    if (requestId !== scannerRequestSequence || controller.signal.aborted) return;
+    if (requestId !== scannerRequestSequence || (controller.signal.aborted && !requestTimedOut)) return;
     console.warn("Market scanner request failed:", error);
     status.classList.add("is-error");
     status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
     const detail = error?.message || (currentLanguage === "ar" ? "سبب غير محدد" : "Unknown error");
-    status.textContent = scannerHasValidSnapshot
-      ? (currentLanguage === "ar" ? `تعذر التحديث؛ نحتفظ بآخر الأزواج المعروضة. السبب: ${detail}` : `Refresh unavailable; keeping the last displayed pairs. Cause: ${detail}`)
-      : (currentLanguage === "ar" ? `تعذر تحميل الماسح. السبب: ${detail}` : `Scanner request failed. Cause: ${detail}`);
+    status.textContent = requestTimedOut
+      ? (currentLanguage === "ar" ? "انتهت مهلة التحديث (20 ثانية)؛ تم إيقاف الطلب ويمكن إعادة المحاولة." : "Refresh timed out after 20 seconds; request stopped. Retry is available.")
+      : scannerHasValidSnapshot
+        ? (currentLanguage === "ar" ? `تعذر التحديث؛ نحتفظ بآخر الأزواج المعروضة. السبب: ${detail}` : `Refresh unavailable; keeping the last displayed pairs. Cause: ${detail}`)
+        : (currentLanguage === "ar" ? `تعذر تحميل الماسح. السبب: ${detail}` : `Scanner request failed. Cause: ${detail}`);
   } finally {
+    window.clearTimeout(requestTimeout);
     if (requestId === scannerRequestSequence) {
       status.dataset.refreshing = "false";
-      setLoading(button, false, "Refresh scanner");
+      setLoading(button, false, currentLanguage === "ar" ? "تحديث الماسح" : "Refresh scanner");
     }
   }
 }

@@ -50,10 +50,10 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261225-release-gates1";
+    const moduleVersion = "20261225-final-gates2";
     script.async = false;
-    const versionParam = moduleVersion === "20261225-release-gates1"
-      ? "?v=20261225-release-gates1"
+    const versionParam = moduleVersion === "20261225-final-gates2"
+      ? "?v=20261225-final-gates2"
       : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;

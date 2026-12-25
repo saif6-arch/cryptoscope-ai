@@ -1834,3 +1834,11 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
     font-size: 12px;
   }
 }
+
+
+/* Isolate all explicit LTR runs in mixed Arabic/English trading data. */
+:where([dir="ltr"], bdi[dir="ltr"], time[dir="ltr"]) { direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
+bdi { unicode-bidi:isolate; }
+.alerts-storage-diagnostic { margin:7px 0 0; font-size:10px; line-height:1.6; }
+.alerts-storage-diagnostic[data-state="verified"] { color:#20b987; }
+.alerts-storage-diagnostic[data-state="error"] { color:#e34d59; }
