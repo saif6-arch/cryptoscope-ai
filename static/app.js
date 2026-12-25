@@ -50,11 +50,9 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261225-rtl-labels2";
+    const moduleVersion = "20261225-rtl-labels3";
     script.async = false;
-    const versionParam = moduleVersion === "20261225-rtl-labels2"
-      ? "?v=20261225-rtl-labels2"
-      : `?v=${moduleVersion}`;
+    const versionParam = `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
