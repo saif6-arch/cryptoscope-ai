@@ -143,6 +143,7 @@
         });
         return Promise.allSettled(jobs);
       };
+      if (typeof window.prefetchMarketContexts === "function") window.prefetchMarketContexts().catch(error => console.warn("Market context prefetch unavailable:", error));
       // Warm workspace evidence immediately on direct entry as well as on navigation hover.
       if (page === "workspace" && typeof window.fetchJson === "function") {
         routeDataUrls("/workspace").forEach(url => {
