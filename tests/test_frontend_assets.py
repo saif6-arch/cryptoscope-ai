@@ -615,10 +615,11 @@ def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
 
 def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_on_failure():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert "tradePlanLastUpdatedAt = Number(data.as_of) * 1000" in analysis
-    assert "tradePlanLastUpdatedAt + interval" in analysis
+    assert "tradePlanLastUpdatedAt = snapshotAsOf * 1000" in analysis
+    assert "tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000)" in analysis
     assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
-    assert 'ar ? "إعادة المحاولة: " : "Retry in: "' in analysis
+    assert '"ERROR · retry in: "' in analysis
+    assert '"STALE · retry in: "' in analysis
 
 
 def test_trade_plan_crowding_relocalizes_when_language_changes():
