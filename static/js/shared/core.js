@@ -423,6 +423,7 @@ function abortApiContextRequests(reason = "market context changed") {
   activeApiContextControllers.forEach(controller => controller.abort(reason));
   activeApiContextControllers.clear();
   fetchJsonInFlight.clear();
+  fetchJsonContextInFlight.clear();
   dispatchApiCacheEvent("cryptoscope:api-context-invalidated",{generation:apiContextGeneration,reason});
 }
 function trackApiContextController(controller) {
@@ -441,22 +442,28 @@ document.addEventListener("click",event=>{
 },true);
 window.addEventListener("hashchange",()=>abortApiContextRequests("route hash changed"));
 window.addEventListener("pagehide",()=>abortApiContextRequests("page hidden"));
+
 const fetchJsonContextBase=fetchJson;
-fetchJson=async function(url,options={}) {
-  if(options.signal?.aborted) throw new DOMException("Request superseded","AbortError");
+const fetchJsonContextInFlight=new Map();
+fetchJson= function(url,options={}) {
+  const key=String(url);
+  if(options.signal?.aborted) return Promise.reject(new DOMException("Request superseded","AbortError"));
+  if(!options.signal&&fetchJsonContextInFlight.has(key)) return fetchJsonContextInFlight.get(key).promise;
   const controller=new AbortController(),tracked=trackApiContextController(controller);
   const abortFromCaller=()=>controller.abort(options.signal?.reason||"caller aborted");
   options.signal?.addEventListener("abort",abortFromCaller,{once:true});
-  try {
-    const value=await fetchJsonContextBase(url,{...options,signal:controller.signal});
+  const pending=fetchJsonContextBase(url,{...options,signal:controller.signal}).then(value=>{
     if(!tracked.isCurrent()) throw new DOMException("Stale market context response discarded","AbortError");
     const info=getApiCacheInfo(url);
-    if(info.cached) dispatchApiCacheEvent("cryptoscope:api-cache-served",{url:String(url),storedAt:info.storedAt,ageMs:info.ageMs,generation:tracked.generation});
+    if(info.cached) dispatchApiCacheEvent("cryptoscope:api-cache-served",{url:key,storedAt:info.storedAt,ageMs:info.ageMs,generation:tracked.generation});
     return value;
-  } finally {
+  }).finally(()=>{
     options.signal?.removeEventListener("abort",abortFromCaller);
     tracked.release();
-  }
+    if(fetchJsonContextInFlight.get(key)?.promise===pending) fetchJsonContextInFlight.delete(key);
+  });
+  if(!options.signal) fetchJsonContextInFlight.set(key,{controller,promise:pending});
+  return pending;
 };
 revalidateApiCache=function(key) {
   if(fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
