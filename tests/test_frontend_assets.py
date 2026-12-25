@@ -759,3 +759,15 @@ def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
     assert "function formatAlertTimestamp(value)" in alerts
     assert 'formatAlertTimestamp(sourceTime)' in alerts
     assert 'appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time))' in alerts
+
+def test_public_production_browser_hard_reload_is_a_blocking_release_gate():
+    workflow = (ROOT / ".github" / "workflows" / "live-diagnostics.yml").read_text(encoding="utf-8")
+    marker = "Require public production browser and Trading Plan hard-reload verification"
+    assert marker in workflow
+    section = workflow.split(marker, 1)[1].split("\n      - name:", 1)[0]
+    assert "continue-on-error: true" not in section
+    assert "CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev" in section
+    assert "test-reports/" in workflow
+    browser = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert "trade-plan-after-hard-reload.png" in browser
+    assert "analysis_trade_plan_hard_reload_check" in browser
