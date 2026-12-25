@@ -739,6 +739,7 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
     assert '"#trade-plan-updated"' not in language
     assert '"#trade-plan-countdown"' not in language
     assert "function setTradePlanHeader(" in analysis
+    assert 'if (byId("trade-plan")) startTradePlanAutoRefresh();' in analysis
     assert "tradePlanFreshnessState" in analysis
     assert "formatTradePlanTimestamp" in analysis
 

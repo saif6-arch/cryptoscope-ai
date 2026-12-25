@@ -2050,4 +2050,5 @@ function restoreSignalAnalysisContext(){
   } catch {}
 }
 restoreSignalAnalysisContext();
+if (byId("trade-plan")) startTradePlanAutoRefresh();
 if (byId("market-confluence-panel")) loadMarketCompatibility();
