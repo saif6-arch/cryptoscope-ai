@@ -95,7 +95,7 @@ async function loadDashboardSnapshot() {
     const riskNode=byId("risk");
     if(riskNode){const riskText=String(data.risk||"").toLowerCase(),bias=String(data.bias||"").toLowerCase();riskNode.dataset.level=riskText.includes("high")||riskText.includes("elevated")?"high":riskText.includes("moderate")?"medium":riskText.includes("lower")||riskText.includes("low")?"low":"unknown";riskNode.dataset.direction=bias.includes("bear")?"bearish":bias.includes("bull")?"bullish":"neutral";const note=byId("risk-context-note");if(note)note.textContent=currentLanguage==="ar"?(bias.includes("bear")?"الأحمر يوضح الاتجاه الهابط؛ مستوى المخاطر مصنف منفصلًا.":bias.includes("bull")?"الأخضر يوضح الاتجاه الصاعد؛ مستوى المخاطر مصنف منفصلًا.":"اللون يوضح اتجاه السوق وليس مستوى المخاطر وحده."):(bias.includes("bear")?"Red reflects bearish direction; risk level is stated separately.":bias.includes("bull")?"Green reflects bullish direction; risk level is stated separately.":"Color reflects market direction, not risk severity alone.");}
     renderStrategyAnalysis({...data.strategy_analysis,data_source:String(data.exchange||"").toUpperCase()+" "+(data.market||"spot")+" public completed candles",candle_count:data.candles?.length||0});
-    renderTradePlan(data.trade_plan);
+    if (!byId("trade-plan-source")) renderTradePlan(data.trade_plan);
     renderMarketRegime(buildMarketRegimeView(data));
   } catch (error) {
     setStatus(error.message || message("Market data is temporarily unavailable."), true);

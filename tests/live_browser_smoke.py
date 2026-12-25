@@ -1,6 +1,7 @@
 """Real-browser smoke test against a running FastAPI origin (no API interception)."""
 import json
 import os
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -96,7 +97,7 @@ def main():
               "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
               "alerts_visual_checks": [], "alerts_screenshots": [],
-              "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_screenshots": []}
+              "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -194,7 +195,7 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
                 if slug == "analysis":
                     loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                    if "20261226-hardblock1" not in loader_src:
+                    if "20261226-hardblock2" not in loader_src:
                         raise AssertionError(f"Stale analysis loader/cache key served: {loader_src}")
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
@@ -323,6 +324,12 @@ def main():
                         }""")
                         if result["selectedExchange"] != exchange or result["selectedMarket"] != market:
                             raise AssertionError(f"Selected venue/market changed unexpectedly: {exchange}/{market}: {result}")
+                        if exchange == "bybit" and market == "spot":
+                            page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.exchange === 'bybit' && ['live','error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '')",timeout=15000)
+                            bybit_state=page.evaluate("""() => {const s=document.getElementById("trade-plan-source"),u=document.getElementById("trade-plan-updated"),c=document.getElementById("trade-plan-countdown");const blocked=["plan-stop","plan-target-1","plan-target-2"].every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});return {freshness:s?.dataset.freshness||"",exchange:s?.dataset.exchange||"",updatedExchange:u?.dataset.exchange||"",countdown:c?.textContent||"",blocked};}""")
+                            bybit_ok=bybit_state["exchange"]=="bybit" and bybit_state["updatedExchange"]=="bybit" and (bybit_state["freshness"]=="live" or (bybit_state["freshness"] in ("error","stale") and bybit_state["blocked"] and any(x in bybit_state["countdown"] for x in ("ERROR","STALE"))))
+                            report["analysis_bybit_trade_plan_error_check"]={"status":"pass" if bybit_ok else "fail",**bybit_state}
+                            if not bybit_ok: raise AssertionError(f"Bybit Trade Plan failure was not surfaced safely: {bybit_state}")
                         if result["state"] == "success":
                             if result["options"] < 2:
                                 raise AssertionError(f"No selectable pairs for {exchange}/{market}: {result}")
@@ -449,24 +456,25 @@ def main():
                     });
                     const stamp = updated?.querySelector("bdi[dir='ltr']");
                     const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
+                    const cardLabel = id => document.getElementById(id)?.closest(".trade-plan-grid > div")?.querySelector("span")?.textContent.trim() || "";
+                    const cardLabels = {lastClose:cardLabel("plan-last-close"),atr:cardLabel("plan-atr"),support:cardLabel("plan-support"),resistance:cardLabel("plan-resistance"),stop:cardLabel("plan-stop"),target1:cardLabel("plan-target-1"),target2:cardLabel("plan-target-2"),riskReward:cardLabel("plan-risk-reward")};
+                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop loss" && cardLabels.target1 === "Target 1" && cardLabels.target2 === "Target 2" && cardLabels.riskReward === "Risk / reward";
                     const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
                     const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
-                    const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && !outlier;
+                    const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && atr > 0 && !outlier;
                     const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
                     const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
+                    const uniqueLevelLabels = ["Stop loss","Target 1","Target 2","Risk / reward"].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
                     return {
                         status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
-                            document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 &&
+                            document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && labelsCorrect && uniqueLevelLabels &&
                             ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
                             !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
                             (state === "live" ? livePlanValid && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
                             ? "pass" : "fail",
-                        freshness: state,
-                        source: source?.textContent || "",
-                        updated: updated?.textContent || "",
-                        countdown: countdown?.textContent || "",
-                        oneGrid: document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1,
-                        levelsBlocked, outlier, timestampIsolated: !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate"
+                        freshness:state,source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",
+                        oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,
+                        cardLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
                 report["analysis_trade_plan_hard_reload_check"] = hard_reload_check
@@ -477,6 +485,36 @@ def main():
                 shot = shot_dir / "trade-plan-after-hard-reload.png"
                 page.screenshot(path=str(shot), full_page=True, animations="disabled")
                 report["analysis_trade_plan_screenshots"].append(str(shot))
+                stale_page = context.new_page()
+                stale_page.add_init_script("localStorage.setItem('cryptoscope-language', 'en');")
+                stale_payload = {"symbol":"BTCUSDT","source":"OKX · Spot","source_exchange":"okx",
+                    "timestamp_basis":"exchange","as_of":int(time.time())-120,"price":49371.0,
+                    "status":"stale","cache_used":True,
+                    "plan":{"status":"active_signal","direction":"Bullish","last_close":49371.0,"atr":465.88,
+                        "support":48439.24,"resistance":49488.70,"entry_low":48711.40,"entry_high":48804.58,
+                        "stop_loss":48392.65,"take_profit_1":49605.17,"take_profit_2":49954.58,
+                        "risk_reward_1":2.319,"risk_reward_2":3.275,"confidence":83,"activation_conditions":[]}}
+                stale_page.route("**/api/trade-plan**", lambda route: route.fulfill(status=200,content_type="application/json",body=json.dumps(stale_payload)))
+                stale_page.goto(f"{BASE}/analysis",wait_until="domcontentloaded",timeout=45000)
+                stale_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'",timeout=20000)
+                stale_page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.freshness === 'stale'",timeout=20000)
+                stale_page.reload(wait_until="domcontentloaded",timeout=45000)
+                stale_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'",timeout=20000)
+                stale_page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.freshness === 'stale'",timeout=20000)
+                stale_check = stale_page.evaluate("""() => {
+                    const source=document.getElementById("trade-plan-source"),updated=document.getElementById("trade-plan-updated"),countdown=document.getElementById("trade-plan-countdown");
+                    const ids=["plan-stop","plan-target-1","plan-target-2"];
+                    const blocked=ids.every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});
+                    const stamp=updated?.querySelector("bdi[dir='ltr']");
+                    const unique=["Stop loss","Target 1","Target 2"].every(label=>[...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(n=>n.textContent.trim()===label).length===1);
+                    return {status:source?.dataset.freshness==="stale"&&updated?.dataset.freshness==="stale"&&/STALE/.test(countdown?.textContent||"")&&blocked&&unique&&document.querySelectorAll("#trade-plan .trade-plan-grid").length===1&&!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"?"pass":"fail",freshness:source?.dataset.freshness||"",source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",blocked,unique};
+                }""")
+                report["analysis_trade_plan_stale_check"]=stale_check
+                if stale_check["status"]!="pass": raise AssertionError(f"Stale Trade Plan levels were not blocked: {stale_check}")
+                stale_shot=shot_dir/"trade-plan-stale-after-hard-reload.png"
+                stale_page.screenshot(path=str(stale_shot),full_page=True,animations="disabled")
+                report["analysis_trade_plan_screenshots"].append(str(stale_shot))
+                stale_page.close()
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true":
                 page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
                 page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
@@ -646,15 +684,21 @@ def main():
             if item["status"] in (502, 503, 504) and "/api/market-universe?" in item["url"]
         ]
         report["provider_unavailable"] = provider_unavailable
-        report["http_errors"] = [
-            item for item in report["http_errors"] if item not in recovered and item not in provider_unavailable
-        ]
+        successful_page_urls = {f"{BASE}{item['path']}" for item in report["pages"] if item.get("status",500)<400}
+        recovered_page_errors = [item for item in report["http_errors"] if item["status"] in (502,503,504) and item["url"].split("?",1)[0] in successful_page_urls]
+        expected_source_errors = [item for item in report["http_errors"] if item["status"]==400 and "/api/trade-plan" in item["url"] and "exchange=bybit" in item["url"]]
+        bybit_check=report.get("analysis_bybit_trade_plan_error_check") or {}
+        if bybit_check.get("status")=="pass" and bybit_check.get("freshness") in ("error","stale"): report["expected_source_errors"]=expected_source_errors
+        else: expected_source_errors=[]
+        report["recovered_http_errors"]=report["recovered_http_errors"]+recovered_page_errors
+        report["http_errors"]=[item for item in report["http_errors"] if item not in recovered_page_errors and item not in expected_source_errors and item not in recovered and item not in provider_unavailable]
+        report["page_status_failures"]=[item for item in report["pages"] if item.get("status",500)>=400]
         browser.close()
     report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
-    if (report["http_errors"] or report["page_errors"] or
+    if (report["http_errors"] or report["page_errors"] or report.get("page_status_failures") or
         (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
         raise SystemExit(1)
 
