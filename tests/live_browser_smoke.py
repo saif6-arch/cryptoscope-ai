@@ -603,19 +603,40 @@ def main():
                 stored_before_reload = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope-smart-alerts') || '[]')")
                 if len(stored_before_reload) != 1 or stored_before_reload[0].get("type") != "bullish":
                     raise AssertionError(f"New alert was not persisted before reload: {stored_before_reload}")
+                # Seed a duplicated legacy ticker to prove the production renderer normalizes it.
+                stored_before_reload[0]["symbol"] = "BTCUSDTBTCUSDT"
+                page.evaluate("(value) => localStorage.setItem('cryptoscope-smart-alerts', JSON.stringify(value))", stored_before_reload)
                 page.reload(wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
                 page.wait_for_function("document.querySelector('#alerts-list .alert-details > .alert-state:last-child')?.textContent === 'Spot · Active'", timeout=8000)
                 stored_after_reload = page.evaluate("JSON.parse(localStorage.getItem('cryptoscope-smart-alerts') || '[]')")
                 visible_count = page.locator("#alerts-list .alert-item").count()
+                rendered_symbols = page.locator("#alerts-list .alert-symbol-ltr").all_text_contents()
+                alert_list_text = page.locator("#alerts-list").inner_text()
+                ticker_normalized = rendered_symbols == ["BTCUSDT"] and "BTCUSDTBTCUSDT" not in alert_list_text and "Pair scopeBTCUSDT" not in alert_list_text and "signalOKX" not in alert_list_text and "1hSpot" not in alert_list_text
                 if len(stored_after_reload) != 1 or visible_count != 1:
                     raise AssertionError(f"Alert count changed silently after reload: stored={len(stored_after_reload)}, visible={visible_count}")
-                report["new_alert_reload_check"] = {"survived_reload": True, "state": "active", "stored_count": 1, "visible_count": 1}
+                if not ticker_normalized:
+                    raise AssertionError(f"Duplicated ticker was not normalized in /alerts after reload: {rendered_symbols}")
+                report["alert_ticker_normalization_check"] = {
+                    "status": "pass", "stored_legacy_symbol": stored_after_reload[0].get("symbol"),
+                    "rendered_symbols": rendered_symbols, "duplicate_visible": False
+                }
+                report["new_alert_reload_check"] = {
+                    "survived_reload": True, "state": "active", "stored_count": 1, "visible_count": 1,
+                    "rendered_symbols": rendered_symbols, "ticker_normalized": ticker_normalized
+                }
+                page.set_viewport_size({"width": 1366, "height": 900})
+                ticker_shot = Path("test-reports/alerts-screenshots/alerts-1366-ltr-ticker-normalized.png")
+                ticker_shot.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(ticker_shot), full_page=True, animations="disabled")
+                report["alerts_screenshots"].append(str(ticker_shot))
             report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": list(WIDTHS)})
             page.close()
             if slug == "alerts":
                 checkpoint = {
                     "new_alert_reload_check": report.get("new_alert_reload_check"),
+                    "alert_ticker_normalization_check": report.get("alert_ticker_normalization_check"),
                     "alert_storage_key": "cryptoscope-smart-alerts",
                     "page": "/alerts"
                 }

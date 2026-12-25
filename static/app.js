@@ -85,7 +85,7 @@
           market: currentValue("scanner-market", market),
           interval: currentValue("scanner-interval", "4h"),
           limit: currentValue("scanner-limit", "10"),
-          min_volume: "1000000"
+          min_volume: "1000000", compact: "true"
         });
         if (path === "/dashboard" || path === "/analysis") return [`/api/analyze?${analysis}`, `/api/ticker?${ticker}`];
         if (path === "/signals") return [`/api/analyze?${analysis}`, `/api/evidence-intelligence?${evidence}`];
@@ -143,6 +143,7 @@
         });
         return Promise.allSettled(jobs);
       };
+      if (typeof window.prefetchMarketContexts === "function") window.prefetchMarketContexts().catch(error => console.warn("Market context prefetch unavailable:", error));
       // Warm workspace evidence immediately on direct entry as well as on navigation hover.
       if (page === "workspace" && typeof window.fetchJson === "function") {
         routeDataUrls("/workspace").forEach(url => {

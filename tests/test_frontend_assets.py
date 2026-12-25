@@ -824,3 +824,47 @@ def test_dedicated_trade_plan_source_is_the_only_analysis_page_renderer():
     assert 'renderTradePlan({status:"error"' not in crowding
     assert 'byId("trade-plan-source")' not in crowding
     assert "tradePlanRefreshFailed = true" not in crowding
+
+def test_alert_ticker_normalization_is_exercised_after_persisted_reload():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert "function normalizeAlertSymbol(value)" in alerts
+    assert "alertValueNode(normalizeAlertSymbol(symbol))" in alerts
+    assert 'stored_before_reload[0]["symbol"] = "BTCUSDTBTCUSDT"' in live
+    assert "alert_ticker_normalization_check" in live
+    assert "alerts-1366-ltr-ticker-normalized.png" in live
+
+def test_alert_pair_scope_renders_the_symbol_only_once():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    render = alerts.split("function renderAlerts()", 1)[1].split("function renderAlertEvents", 1)[0]
+    assert render.count("alertSymbolNode(") == 1
+    assert 'details.append(scopeBadge, document.createTextNode(" · "), title,' in render
+    assert 'scopeBadge.textContent = currentLanguage === "ar" ? "الزوج المحدد" : "Pair scope";' in render
+
+
+def test_platform_instant_swr_contract_is_installed_and_versioned():
+    core=(ROOT/"static/js/shared/core.js").read_text(encoding="utf-8")
+    app=(ROOT/"static/app.js").read_text(encoding="utf-8")
+    assert "cryptoscope-api-swr-v3:" in core
+    assert "new AbortController()" in core
+    assert "abortApiContextRequests" in core
+    assert "Stale market context response discarded" in core
+    assert "function prefetchMarketContexts()" in core
+    assert '"okx","binance"' in core
+    assert '"1h","4h"' in core
+    assert "prefetchMarketContexts()" in app
+    assert "20261226-hardblock2" in app
+    assert "age>90000" in core
+    assert "cryptoscope:api-refresh-failed" in core
+    assert "markDataPaint()" in core
+
+
+def test_scanner_requests_compact_opportunity_payload():
+    analysis=(ROOT/"static/js/pages/analysis.js").read_text(encoding="utf-8")
+    app=(ROOT/"static/app.js").read_text(encoding="utf-8")
+    backend=(ROOT/"app/main.py").read_text(encoding="utf-8")
+    assert 'compact:"true"' in analysis
+    assert 'compact: "true"' in analysis
+    assert 'compact: "true"' in app
+    assert 'if compact:' in backend
+    assert 'item.pop(field, None)' in backend

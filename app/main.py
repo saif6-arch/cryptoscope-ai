@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import logging
 import email.utils
 import html
 import json
@@ -20,7 +21,7 @@ from fastapi import Cookie, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
@@ -84,6 +85,8 @@ HTML_NO_CACHE_HEADERS = {
 }
 
 
+logger = logging.getLogger("cryptoscope.api")
+
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
@@ -103,6 +106,14 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_exception(request: Request, exc: Exception):
+    """Log unexpected faults and return an explicit retryable service error, not HTTP 500."""
+    request_id = secrets.token_hex(8)
+    logger.exception("Unhandled CryptoScope request failure", extra={"request_id": request_id, "path": request.url.path})
+    return JSONResponse(status_code=503, content={"detail":"Service temporarily unavailable; the failure was logged.","code":"service_unavailable","request_id":request_id,"path":request.url.path}, headers={"Retry-After":"2","X-Request-ID":request_id})
 
 @app.middleware("http")
 async def protect_sensitive_api_responses(request, call_next):
@@ -991,6 +1002,7 @@ async def opportunity_radar(
     offset: int = Query(default=0, ge=0),
     min_volume: float = Query(default=1_000_000, ge=0),
     symbols: str = "",
+    compact: bool = False,
 ):
     """Rank live markets by explainable cross-module alignment, never by win probability.
 
@@ -1236,6 +1248,11 @@ async def opportunity_radar(
         ),
         reverse=True,
     )
+    if compact:
+        # The scanner renders summary fields only; omit nested diagnostics to reduce transfer size.
+        for item in successful:
+            for field in ("strategy_candidates", "evidence", "risk_assessment", "source_errors", "conflicts", "overall_assessment", "method"):
+                item.pop(field, None)
     def classify_scan_failure(error: str) -> str:
         message = str(error or "").lower()
         if "429" in message or "rate limit" in message or "ratelimit" in message or "too many requests" in message:
@@ -1268,6 +1285,7 @@ async def opportunity_radar(
         "eligible_universe_size": len(eligible), "min_volume": min_volume,
         "universe_ticker_failures": universe_ticker_failures,
         "items": successful,
+        "payload_mode": "compact" if compact else "full",
         "failures": failure_items,
     }
 

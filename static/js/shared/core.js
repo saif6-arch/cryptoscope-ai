@@ -235,7 +235,7 @@ async function fetchJson(url, options = {}) {
 const fetchJsonNetwork = fetchJson;
 const fetchJsonInFlight = new Map();
 const fetchJsonCache = new Map();
-const API_CACHE_PREFIX = "cryptoscope-api-swr-v2:";
+const API_CACHE_PREFIX = "cryptoscope-api-swr-v3:";
 const API_CACHE_MAX_AGE = 8 * 60 * 1000;
 const API_CACHE_MAX_BYTES = 220 * 1024;
 
@@ -413,6 +413,133 @@ fetchJson = async function(url, options = {}) {
 async function fetchJsonCached(url, ttlMs = 15000, options = {}) {
   return fetchJson(url, { ...options, ttlMs });
 }
+
+
+const API_CONTEXT_CONTROLS = new Set(["symbol","exchange","market","interval","scanner-symbol","scanner-exchange","scanner-market","scanner-interval"]);
+let apiContextGeneration = 0;
+const activeApiContextControllers = new Set();
+function abortApiContextRequests(reason = "market context changed") {
+  apiContextGeneration++;
+  activeApiContextControllers.forEach(controller => controller.abort(reason));
+  activeApiContextControllers.clear();
+  fetchJsonInFlight.clear();
+  fetchJsonContextInFlight.clear();
+  dispatchApiCacheEvent("cryptoscope:api-context-invalidated",{generation:apiContextGeneration,reason});
+}
+function trackApiContextController(controller) {
+  const generation=apiContextGeneration; activeApiContextControllers.add(controller);
+  return {generation,isCurrent:()=>generation===apiContextGeneration&&!controller.signal.aborted,release:()=>activeApiContextControllers.delete(controller)};
+}
+document.addEventListener("change",event=>{
+  if(!API_CONTEXT_CONTROLS.has(event.target?.id)) return;
+  abortApiContextRequests("selection changed: "+event.target.id);
+  window.__CRYPTOSCOPE_PERF__?.markSelectionStart();
+},true);
+document.addEventListener("click",event=>{
+  if(!event.target?.closest?.('[role="tab"],[data-tab],.tab-button,[data-timeframe]')) return;
+  abortApiContextRequests("tab or timeframe changed");
+  window.__CRYPTOSCOPE_PERF__?.markSelectionStart();
+},true);
+window.addEventListener("hashchange",()=>abortApiContextRequests("route hash changed"));
+window.addEventListener("pagehide",()=>abortApiContextRequests("page hidden"));
+
+const fetchJsonContextBase=fetchJson;
+const fetchJsonContextInFlight=new Map();
+fetchJson= function(url,options={}) {
+  const key=String(url);
+  if(options.signal?.aborted) return Promise.reject(new DOMException("Request superseded","AbortError"));
+  if(!options.signal&&fetchJsonContextInFlight.has(key)) return fetchJsonContextInFlight.get(key).promise;
+  const controller=new AbortController(),tracked=trackApiContextController(controller);
+  const abortFromCaller=()=>controller.abort(options.signal?.reason||"caller aborted");
+  options.signal?.addEventListener("abort",abortFromCaller,{once:true});
+  const pending=fetchJsonContextBase(url,{...options,signal:controller.signal}).then(value=>{
+    if(!tracked.isCurrent()) throw new DOMException("Stale market context response discarded","AbortError");
+    const info=getApiCacheInfo(url);
+    if(info.cached) dispatchApiCacheEvent("cryptoscope:api-cache-served",{url:key,storedAt:info.storedAt,ageMs:info.ageMs,generation:tracked.generation});
+    return value;
+  }).finally(()=>{
+    options.signal?.removeEventListener("abort",abortFromCaller);
+    tracked.release();
+    if(fetchJsonContextInFlight.get(key)?.promise===pending) fetchJsonContextInFlight.delete(key);
+  });
+  if(!options.signal) fetchJsonContextInFlight.set(key,{controller,promise:pending});
+  return pending;
+};
+revalidateApiCache=function(key) {
+  if(fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
+  const controller=new AbortController(),tracked=trackApiContextController(controller);
+  const pending=fetchJsonNetwork(key,{signal:controller.signal}).then(value=>{
+    if(!tracked.isCurrent()) throw new DOMException("Stale SWR response discarded","AbortError");
+    const storedAt=Date.now(); writeApiCache(key,value,storedAt);
+    dispatchApiCacheEvent("cryptoscope:api-refreshed",{url:key,storedAt,generation:tracked.generation});
+    return value;
+  }).catch(error=>{
+    if(error?.name!=="AbortError") dispatchApiCacheEvent("cryptoscope:api-refresh-failed",{url:key,message:error?.message||String(error),generation:tracked.generation});
+    throw error;
+  }).finally(()=>{
+    tracked.release(); if(fetchJsonInFlight.get(key)===pending) fetchJsonInFlight.delete(key);
+  });
+  fetchJsonInFlight.set(key,pending); return pending;
+};
+function prefetchMarketContexts() {
+  const jobs=[];
+  for(const exchange of ["okx","binance"]) {
+    for(const interval of ["1h","4h"]) {
+      const params=new URLSearchParams({symbol:"BTCUSDT",interval,market:"spot",exchange,strategy:(document.getElementById("strategy")?.value||"all"),include_strategy:String(!document.getElementById("strategy-intelligence")),limit:"500"});
+      jobs.push("/api/analyze?"+params);
+    }
+    jobs.push("/api/ticker?"+new URLSearchParams({symbol:"BTCUSDT",market:"spot",exchange}));
+  }
+  let cursor=0,active=0;
+  return new Promise(resolve=>{
+    const pump=()=>{
+      while(active<2&&cursor<jobs.length) {
+        const url=jobs[cursor++]; active++;
+        fetchJsonCached(apiUrl(url),5000).catch(()=>null).finally(()=>{
+          active--; if(cursor>=jobs.length&&active===0) resolve(); else pump();
+        });
+      }
+      if(!jobs.length) resolve();
+    }; pump();
+  });
+}
+window.fetchJson=fetchJson; window.fetchJsonCached=fetchJsonCached;
+window.prefetchMarketContexts=prefetchMarketContexts;
+window.getCryptoScopeApiCacheInfo=getApiCacheInfo;
+window.abortCryptoScopeApiContext=abortApiContextRequests;
+(function installMarketSyncBadge(){
+ const root=document.querySelector(".page-content"); if(!root||root.querySelector("[data-cryptoscope-sync-status]")) return;
+ const badge=document.createElement("span"); badge.dataset.cryptoscopeSyncStatus="true";
+ badge.className="api-status-badge api-status-badge--pending"; badge.setAttribute("role","status"); badge.setAttribute("aria-live","polite"); badge.textContent="SYNCING";
+ const header=root.querySelector(".page-header,header,h1")||root.firstElementChild; if(header) header.append(badge);
+ let lastGoodAt=0,lastError=false;
+ const render=()=>{
+  const age=lastGoodAt?Math.max(0,Date.now()-lastGoodAt):Infinity;
+  const state=age>90000?(lastGoodAt?"STALE":"ERROR"):lastError?"ERROR":"LIVE";
+  badge.dataset.state=state.toLowerCase(); badge.className="api-status-badge api-status-badge--"+state.toLowerCase();
+  badge.textContent=state==="LIVE"?"LIVE · "+Math.floor(age/1000)+"s":state;
+  badge.title=lastGoodAt?"Last successful market response: "+new Date(lastGoodAt).toISOString():"No successful market response in this page session";
+ };
+ const accept=stamp=>{const n=Number(stamp);if(Number.isFinite(n)&&n>0){lastGoodAt=n;lastError=false;}render();};
+ window.addEventListener("cryptoscope:api-refreshed",e=>accept(e.detail?.storedAt));
+ window.addEventListener("cryptoscope:api-cache-served",e=>accept(e.detail?.storedAt));
+ window.addEventListener("cryptoscope:api-refresh-failed",()=>{lastError=true;render();});
+ window.setInterval(render,1000);
+ window.__CRYPTOSCOPE_SYNC_STATE__=()=>({state:badge.dataset.state||"pending",lastGoodAt,ageMs:lastGoodAt?Date.now()-lastGoodAt:null});
+})();
+window.__CRYPTOSCOPE_PERF__={startedAt:null,lastSwitchMs:null,samples:[],
+ markSelectionStart(){this.startedAt=performance.now();},
+ markDataPaint(){if(!Number.isFinite(this.startedAt))return null;const ms=performance.now()-this.startedAt;this.lastSwitchMs=ms;this.samples.push(ms);this.startedAt=null;return ms;}
+};
+(function observeMarketDataPaint(){
+ const root=document.querySelector(".page-content");if(!root)return;
+ const targets=new Set(["price","score","bias","pair","plan-entry","plan-stop","plan-target-1","scanner-status","global-market-list","breadth-status","derivatives-status"]);
+ const observer=new MutationObserver(records=>{
+  if(!window.__CRYPTOSCOPE_PERF__?.startedAt)return;
+  if(records.some(record=>{const node=record.target.nodeType===Node.ELEMENT_NODE?record.target:record.target.parentElement;return node&&(targets.has(node.id)||targets.has(node.closest?.("[id]")?.id));})) window.__CRYPTOSCOPE_PERF__.markDataPaint();
+ });
+ observer.observe(root,{subtree:true,childList:true,characterData:true});
+})();
 
 (function installNumericRtlIsolation() {
   const root = document.querySelector(".page-content");

@@ -883,3 +883,13 @@ def test_analysis_page_redirects_to_versioned_nocache_html():
     assert page.status_code == 200
     assert page.headers["cache-control"].startswith("no-store")
     assert "/static/app.js?v=20261226-hardblock2" in page.text
+
+
+def test_unhandled_service_exception_is_reported_as_retryable_503():
+    from starlette.requests import Request
+    scope={"type":"http","asgi":{"version":"3.0"},"http_version":"1.1","method":"GET","scheme":"https","path":"/api/test-unexpected-failure","raw_path":b"/api/test-unexpected-failure","query_string":b"","headers":[],"client":("127.0.0.1",12345),"server":("testserver",443)}
+    response=asyncio.run(main.handle_unexpected_exception(Request(scope),RuntimeError("synthetic test failure")))
+    assert response.status_code==503
+    assert response.headers["retry-after"]=="2"
+    assert response.headers["x-request-id"]
+    assert b'"code":"service_unavailable"' in response.body
