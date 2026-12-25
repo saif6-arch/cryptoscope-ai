@@ -98,10 +98,13 @@ def main() -> None:
             page.route("https://cryptoscope.test/static/**", serve_static)
             page.route("https://cryptoscope.test/api/**", lambda route: route.abort())
             if slug == "opportunities":
-                radar_requests = {"count": 0}
+                radar_requests = {"count": 0, "http_500": 0}
                 def radar_http_500(route):
                     if "exchange=binance" not in route.request.url:
-                        route.continue_()
+                        route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                            "items": [], "exchange": "okx", "as_of": int(time.time()),
+                            "successful": 0, "requested": 0, "failed": 0, "failures": []
+                        }))
                         return
                     radar_requests["count"] += 1
                     if radar_requests["count"] == 1:
@@ -119,6 +122,7 @@ def main() -> None:
                         }
                         route.fulfill(status=200, content_type="application/json", body=json.dumps(payload))
                     else:
+                        radar_requests["http_500"] += 1
                         route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "simulated HTTP 500"}))
                 page.route("https://cryptoscope.test/api/opportunity-radar**", radar_http_500)
             if slug == "analysis":
@@ -184,8 +188,8 @@ def main() -> None:
                 if opportunity_radar_http_500_check != {
                     "freshness": "stale", "staleClass": True, "liveDisabled": True,
                     "staleLabel": True, "cachedPairRetained": True
-                }:
-                    raise AssertionError(f"HTTP 500 did not disable LIVE and mark cached radar rows STALE: {opportunity_radar_http_500_check}")
+                } or radar_requests["http_500"] != 1:
+                    raise AssertionError(f"HTTP 500 was not served or did not disable LIVE and mark cached radar rows STALE: state={opportunity_radar_http_500_check}, requests={radar_requests}")
             if slug == "analysis":
                 page.wait_for_function(
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
