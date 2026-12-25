@@ -877,12 +877,12 @@ def test_live_evidence_keeps_funding_and_reports_precise_okx_direction_gap(monke
 def test_analysis_page_redirects_to_versioned_nocache_html():
     response = client.get("/analysis", follow_redirects=False)
     assert response.status_code == 307
-    assert "_build=20261225-quality1" in response.headers["location"]
+    assert "_build=20261226-keylevels1" in response.headers["location"]
     assert response.headers["cache-control"].startswith("no-store")
     page = client.get(response.headers["location"])
     assert page.status_code == 200
     assert page.headers["cache-control"].startswith("no-store")
-    assert "/static/app.js?v=20261225-quality1" in page.text
+    assert "/static/app.js?v=20261226-keylevels1" in page.text
 
 
 def test_unhandled_service_exception_is_reported_as_retryable_503():
@@ -893,3 +893,55 @@ def test_unhandled_service_exception_is_reported_as_retryable_503():
     assert response.headers["retry-after"]=="2"
     assert response.headers["x-request-id"]
     assert b'"code":"service_unavailable"' in response.body
+
+
+
+def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(monkeypatch):
+    interval_ms = {"1h": 3_600_000, "4h": 14_400_000}
+    calls = []
+
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        calls.append((symbol, interval, exchange))
+        step = interval_ms[interval]
+        base = 100.0 if symbol == "BTCUSDT" else 250.0
+        rows = []
+        for index in range(260):
+            close = base + index * (0.2 if symbol == "BTCUSDT" else 0.5)
+            opened = index * step
+            rows.append([
+                opened, str(close - 0.4), str(close + 1.0), str(close - 1.0),
+                str(close), "1000", opened + step - 1, "100000", 10, "500", "50000", "0",
+            ])
+        return rows
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    requests = [
+        ("BTCUSDT", "1h"),
+        ("ETHUSDT", "1h"),
+        ("BTCUSDT", "4h"),
+    ]
+    payloads = []
+    for symbol, interval in requests:
+        response = client.get("/api/analyze", params={
+            "symbol": symbol, "interval": interval, "market": "spot",
+            "exchange": "binance", "include_strategy": "false",
+        })
+        assert response.status_code == 200
+        payloads.append(response.json())
+
+    assert calls == [(symbol, interval, "binance") for symbol, interval in requests]
+    for (symbol, interval), payload in zip(requests, payloads):
+        levels = payload["key_levels"]
+        assert levels["symbol"] == symbol
+        assert levels["timeframe"] == interval
+        assert levels["stale"] is False
+        assert levels["candle_close_time"] == payload["candle_close_time"]
+        assert levels["as_of"] == payload["candle_close_time"]
+        assert levels["as_of_iso"].endswith("+00:00")
+        assert levels["source"] == "BINANCE public spot completed candles"
+        assert levels["support"] == payload["support"]
+        assert levels["resistance"] == payload["resistance"]
+
+    assert payloads[0]["key_levels"]["support"] != payloads[1]["key_levels"]["support"]
+    assert payloads[0]["key_levels"]["candle_close_time"] != payloads[2]["key_levels"]["candle_close_time"]
+    assert payloads[0]["key_levels"]["ascending_reference"] != payloads[1]["key_levels"]["ascending_reference"]

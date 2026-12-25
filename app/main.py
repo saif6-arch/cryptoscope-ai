@@ -124,7 +124,7 @@ async def handle_unexpected_exception(request: Request, exc: Exception):
 @app.middleware("http")
 async def protect_sensitive_api_responses(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/auth/", "/api/account/", "/api/exchanges/")):
+    if request.url.path.startswith(("/api/auth/", "/api/account/", "/api/exchanges/", "/api/analyze")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -403,6 +403,25 @@ async def api_analyze(
         frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
+        # Key levels are derived from this exact completed-candle frame; never reuse
+        # a historical report or a snapshot belonging to another symbol/timeframe.
+        candle_close_time = int(frame["close_time"].iloc[-1])
+        as_of_iso = pd.to_datetime(candle_close_time, unit="ms", utc=True).isoformat()
+        level_source = f"{exchange.upper()} public {market} completed candles"
+        result["candle_close_time"] = candle_close_time
+        result["key_levels"] = {
+            "symbol": normalized_symbol,
+            "timeframe": interval,
+            "as_of": candle_close_time,
+            "as_of_iso": as_of_iso,
+            "candle_close_time": candle_close_time,
+            "source": level_source,
+            "stale": False,
+            "support": result.get("support"),
+            "resistance": result.get("resistance"),
+            "ascending_reference": (result.get("scenarios") or {}).get("upside_reference"),
+            "descending_reference": (result.get("scenarios") or {}).get("downside_reference"),
+        }
         if _request_entitlements(cs_session)["features"].get("market_regime", False):
             result["market_regime"] = classify_market_regime(indicators, frame)
         result["exchange"] = exchange

@@ -1550,7 +1550,9 @@ async function analyzeMarket() {
   const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.add("is-analysis-loading");pageRoot.setAttribute("aria-busy","true");}
   setStatus(message("Loading market data…"));
   const chartStateLoading=byId("chart-state");
-  if(chartStateLoading) chartStateLoading.textContent=currentLanguage==="ar"?"جارٍ تحميل بيانات الشموع والرسم البياني…":"Loading candle data and chart…";
+  const isLoadingCandles = true;
+  const visibleCandles = Array.isArray(chartHistoryCandles) ? chartHistoryCandles : [];
+  if(isLoadingCandles && visibleCandles.length === 0 && chartStateLoading) chartStateLoading.textContent=currentLanguage==="ar"?"جارٍ تحميل بيانات الشموع والرسم البياني…":"Loading candle data and chart…";
   try {
     const interval = byId("interval").value;
     const market = byId("market").value;
@@ -1657,10 +1659,25 @@ async function analyzeMarket() {
 
     const levels = byId("levels");
     levels.replaceChildren();
-    addDefinitionRow(levels, translated("Support"), data.support);
-    addDefinitionRow(levels, translated("Resistance"), data.resistance);
-    addDefinitionRow(levels, translated("Upside reference"), data.scenarios.upside_reference);
-    addDefinitionRow(levels, translated("Downside reference"), data.scenarios.downside_reference);
+    const keyLevels = data.key_levels && typeof data.key_levels === "object" ? data.key_levels : null;
+    const freshness = byId("levels-freshness");
+    const expectedClose = Number(data.candle_close_time);
+    const reportedClose = Number(keyLevels?.candle_close_time);
+    const levelsMismatch = !keyLevels || keyLevels.stale === true || !Number.isFinite(expectedClose) || !Number.isFinite(reportedClose) || reportedClose !== expectedClose;
+    if (freshness) {
+      freshness.textContent = levelsMismatch
+        ? (currentLanguage === "ar" ? "تقرير غير محدث · تعذر مطابقة آخر شمعة" : "STALE REPORT · latest candle mismatch")
+        : (currentLanguage === "ar"
+          ? `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("ar-EG")}`
+          : `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("en-US")}`);
+      freshness.dataset.stale = levelsMismatch ? "true" : "false";
+      freshness.classList.toggle("is-error", levelsMismatch);
+      freshness.setAttribute("role", levelsMismatch ? "alert" : "status");
+    }
+    addDefinitionRow(levels, translated("Support"), levelsMismatch ? null : keyLevels.support);
+    addDefinitionRow(levels, translated("Resistance"), levelsMismatch ? null : keyLevels.resistance);
+    addDefinitionRow(levels, currentLanguage === "ar" ? "المرجع الصاعد" : "Ascending reference", levelsMismatch ? null : keyLevels.ascending_reference);
+    addDefinitionRow(levels, currentLanguage === "ar" ? "المرجع الهابط" : "Descending reference", levelsMismatch ? null : keyLevels.descending_reference);
     [...levels.children].forEach((row,index)=>{const value=row.querySelector("dd");if(value){value.classList.add("level-badge");value.dataset.tone=index===0?"positive":index===1?"negative":"neutral";value.dir="ltr";value.style.unicodeBidi="isolate";}});
 
     renderConfluence(data);
