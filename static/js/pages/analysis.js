@@ -1153,6 +1153,51 @@ function updateTradePlanCountdown() {
   value.textContent = label;
   node.append(value);
 }
+async function refreshTradePlanLivePrice() {
+  if (!byId("trade-plan") || !byId("symbol")) return false;
+  activeTradePlanPriceController?.abort();
+  const controller = new AbortController();
+  activeTradePlanPriceController = controller;
+  const symbol = byId("symbol").value.trim().toUpperCase();
+  const market = byId("market")?.value || "spot";
+  const exchange = byId("exchange")?.value || "okx";
+  const contextKey = [symbol, market, exchange].join("|");
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const query = new URLSearchParams({ symbol, market, exchange });
+    const data = await fetchJson(apiUrl("/api/ticker?" + query), { signal: controller.signal });
+    const currentKey = [
+      byId("symbol")?.value.trim().toUpperCase(),
+      byId("market")?.value || "spot",
+      byId("exchange")?.value || "okx"
+    ].join("|");
+    if (controller.signal.aborted || activeTradePlanPriceController !== controller || contextKey !== currentKey) return false;
+    const price = Number(data?.price);
+    if (!Number.isFinite(price) || price <= 0) throw new Error("Ticker response did not contain a valid live price.");
+    const priceNode = byId("price");
+    if (priceNode) priceNode.textContent = format(price);
+    const liveStatus = byId("price-live-status");
+    if (liveStatus) {
+      const source = String(data.exchange || exchange).toUpperCase();
+      liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${source}` : `LIVE · ${source}`;
+      liveStatus.dataset.freshness = "live";
+    }
+    return true;
+  } catch (error) {
+    if (error?.name !== "AbortError" && activeTradePlanPriceController === controller) {
+      const liveStatus = byId("price-live-status");
+      if (liveStatus) {
+        liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
+        liveStatus.dataset.freshness = "error";
+      }
+      console.warn("Trade-plan live price refresh unavailable:", error);
+    }
+    return false;
+  } finally {
+    window.clearTimeout(timeout);
+    if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null;
+  }
+}
 async function refreshTradePlan() {
   if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return false;
   activeTradePlanController?.abort();
