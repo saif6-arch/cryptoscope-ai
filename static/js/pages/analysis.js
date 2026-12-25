@@ -1276,7 +1276,8 @@ async function refreshTradePlan() {
     const query = new URLSearchParams({symbol, interval, market, exchange});
     const data = await fetchJson(apiUrl("/api/trade-plan?" + query), {signal:controller.signal});
     const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
-    if (controller.signal.aborted || activeTradePlanController !== controller || key !== current || !data?.plan) return false;
+    if (controller.signal.aborted || activeTradePlanController !== controller || key !== current) return false;
+    if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.");
 
     const incoming = data.plan;
     const snapshotAsOf = Number(data.as_of);

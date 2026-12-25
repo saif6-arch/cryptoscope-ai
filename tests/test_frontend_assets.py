@@ -778,3 +778,7 @@ def test_alerts_isolate_live_summary_timestamps_and_mixed_language_reasons():
     assert "formatAlertTimestamp(liveResponseAt)" in alerts
     assert "appendField(ar ? \"آخر استجابة حية: \" : \"Last live response: \"" in alerts
     assert "summary.textContent = currentLanguage === \"ar\"" not in alerts
+
+def test_trade_plan_missing_payload_is_reported_as_error_not_silent_waiting():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.")' in analysis
