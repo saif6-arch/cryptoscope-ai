@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           mkdir -p test-reports
           if [ "$GITHUB_REF" = "refs/heads/feat/multipage-architecture" ]; then
-            export CRYPTOSCOPE_EXPECTED_ASSET_VERSION="20261225-rtl-labels2"
+            export CRYPTOSCOPE_EXPECTED_ASSET_VERSION="20261225-quality1"
             export CRYPTOSCOPE_REQUIRE_SWR_CACHE="1"
           fi
           python tests/performance_probe.py
