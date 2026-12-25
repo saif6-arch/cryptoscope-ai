@@ -405,11 +405,11 @@ def main():
                     page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
                     rtl_labels = page.evaluate("""() => ({
                         why: document.querySelector("article:has(#reasons) h3")?.textContent.trim() || "",
-                        confidence: document.querySelector(".trade-plan-grid > div:nth-child(13) span")?.textContent.trim() || "",
+                        confidence: document.getElementById("plan-label-confidence")?.textContent.trim() || "",
                         crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
                         crowding_text: document.getElementById("crowding-alert")?.textContent.trim() || "",
                         crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word)),
-                        target1: document.querySelector(".trade-plan-grid > div:nth-child(9) span")?.textContent.trim() || "",
+                        target1: document.getElementById("plan-label-tp1")?.textContent.trim() || "",
                         entry_dir: document.getElementById("plan-entry")?.dir || "",
                         target_dir: document.getElementById("plan-target-1")?.dir || "",
                         confidence_dir: document.getElementById("plan-confidence")?.dir || "",
