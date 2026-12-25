@@ -1744,6 +1744,14 @@ async function analyzeMarket() {
     if (chartState) chartState.textContent = currentLanguage === "ar"
       ? "تعذر تحميل الرسم البياني؛ تحقق من اتصال البيانات ثم أعد المحاولة."
       : "Chart could not load. Check the data connection and retry.";
+    const freshness = byId("levels-freshness");
+    if (freshness) {
+      freshness.textContent = currentLanguage === "ar" ? "تقرير غير محدث · تعذر جلب شموع حديثة" : "STALE REPORT · fresh candles unavailable";
+      freshness.dataset.stale = "true";
+      freshness.classList.add("is-error");
+      freshness.setAttribute("role", "alert");
+    }
+    byId("levels")?.querySelectorAll("dd").forEach(value => { value.textContent = "—"; });
     setStatus(message(error.message || "Unable to analyze this market."), true);
   } finally {
     if (activeMarketAnalysisController === requestController) {
