@@ -1033,9 +1033,10 @@ function renderTradePlan(plan) {
         : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "INVALID_PLAN / NO_VALID_LEVELS: no valid ordered level set; all execution levels are blocked."))
       : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   const labelsByLanguage = ar
-    ? {direction:"الاتجاه",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
-    : {direction:"Direction",entryZone:"Entry Zone",support:"Support",resistance:"Resistance",stop:"Stop Loss",tp1:"TP1",tp2:"TP2",rr:"R:R",confidence:"Setup Confidence"};
-  Object.entries({direction:"direction",entryZone:"entry-zone",support:"support",resistance:"resistance",stop:"stop",tp1:"tp1",tp2:"tp2",rr:"risk-reward",confidence:"confidence"}).forEach(([key,id])=>set("plan-label-"+id,labelsByLanguage[key]));
+    ? {direction:"الاتجاه",lastClose:"آخر إغلاق",swingLow:"قاع التأرجح",swingHigh:"قمة التأرجح",atr:"ATR · سياق التذبذب",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
+    : {direction:"Trend",lastClose:"Last close",swingLow:"Swing low",swingHigh:"Swing high",atr:"ATR · Volatility context",entryZone:"Entry area",support:"Support",resistance:"Resistance",stop:"Stop loss",tp1:"Target 1",tp2:"Target 2",rr:"Risk / reward",confidence:"Setup confidence"};
+  Object.entries({lastClose:"last-close",swingLow:"swing-low",swingHigh:"swing-high",atr:"atr",entryZone:"entry-zone",support:"support",resistance:"resistance",stop:"stop",tp1:"tp1",tp2:"tp2",rr:"risk-reward",confidence:"confidence"}).forEach(([key,id])=>set("plan-label-"+id,labelsByLanguage[key]));
+  set("plan-label-direction", labelsByLanguage.direction);
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",formatPlanPrice(plan.last_close));
   set("plan-swing-low","—");

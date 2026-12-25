@@ -930,3 +930,15 @@ def test_live_arabic_trade_plan_assertion_uses_semantic_label_ids():
     live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'confidence: document.getElementById("plan-label-confidence")?.textContent.trim()' in live
     assert 'target1: document.getElementById("plan-label-tp1")?.textContent.trim()' in live
+
+
+def test_trade_plan_rtl_labels_have_unique_dom_bindings_and_localized_targets():
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert page.count('id="plan-label-direction"') == 1
+    assert page.count('id="confluence-label-direction"') == 1
+    assert page.count('id="plan-label-confidence"') == 1
+    assert 'set("plan-label-direction", labelsByLanguage.direction)' in analysis
+    assert 'document.getElementById("plan-label-confidence")' in live
+    assert 'document.getElementById("plan-label-tp1")' in live
