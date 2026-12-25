@@ -23,7 +23,7 @@ class FakeResponse:
 class FakeClient:
     requests = []
 
-    def __init__(self, timeout):
+    def __init__(self, timeout, limits=None):
         pass
 
     async def __aenter__(self):
