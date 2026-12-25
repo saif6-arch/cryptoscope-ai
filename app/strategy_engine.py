@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .trend import ema_trend_direction
+
 
 PROFILES = {
     "scalping": {
@@ -264,9 +266,12 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         score = None
         direction = "Unknown"
 
-    direction_source = "ema20_ema50" if ema20 is not None and ema50 is not None else "directional_score"
+    direction_source = "directional_score"
     if ema20 is not None and ema50 is not None:
-        direction = "Bullish" if ema20 > ema50 else "Bearish" if ema20 < ema50 else "Neutral"
+        # Keep the displayed direction identical to Trade Plan: price must
+        # confirm EMA20/EMA50 and, when present, EMA200 alignment.
+        direction = ema_trend_direction(price, ema20, ema50, ema200)
+        direction_source = "price_ema20_ema50_ema200"
 
     timeframe_fit = interval in profile["intervals"]
     volume_ok = (

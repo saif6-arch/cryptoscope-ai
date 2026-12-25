@@ -1,5 +1,7 @@
 """Explainable multi-factor market intelligence (not a prediction model)."""
 
+from .trend import ema_trend_direction
+
 
 def _number(value):
     return float(value) if value is not None else None
@@ -59,15 +61,20 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     candle_bull = float(last.close) > float(last.open) and float(last.close) >= float(previous.close)
     candle_bear = float(last.close) < float(last.open) and float(last.close) <= float(previous.close)
 
-    trend_up = ema20 is not None and ema50 is not None and ema20 > ema50 and price >= ema20
-    trend_down = ema20 is not None and ema50 is not None and ema20 < ema50 and price <= ema20
-    if ema200 is not None:
-        trend_up = trend_up and price > ema200
-        trend_down = trend_down and price < ema200
-    if trend_up:
-        direction, is_long = "Bullish", True
-    elif trend_down:
-        direction, is_long = "Bearish", False
+    direction = ema_trend_direction(price, ema20, ema50, ema200)
+    if direction == "Bullish":
+        is_long = True
+    elif direction == "Bearish":
+        is_long = False
+    else:
+        plan = empty_plan(
+            "no_setup", direction,
+            "Price and EMA20/EMA50/EMA200 are not aligned; wait for a confirmed directional setup."
+        )
+        plan["activation_conditions"] = [
+            "Wait for price, EMA20 and EMA50 to align, with price on the confirming side of EMA200 when available."
+        ]
+        return plan
         if market == "spot":
             plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.")
             plan["activation_conditions"] = ["Wait for EMA20 to move above EMA50 and for a completed bullish candle."]

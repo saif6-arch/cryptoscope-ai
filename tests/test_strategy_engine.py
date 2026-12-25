@@ -164,17 +164,32 @@ def test_directional_score_weights_exclude_volume_and_volatility():
 
 
 
-def test_strategy_direction_uses_canonical_ema_alignment():
+def test_strategy_direction_uses_price_and_full_ema_alignment():
     frame = sample_frame()
     indicators = calculate(frame)
-    indicators.update({"ema20": 170.0, "ema50": 160.0})
+    indicators.update({"price": 160.0, "ema20": 150.0, "ema50": 140.0, "ema200": 130.0})
     result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
     assert result["direction"] == "Bullish"
-    assert result["direction_source"] == "ema20_ema50"
-    indicators.update({"ema20": 150.0, "ema50": 160.0})
+    assert result["direction_source"] == "price_ema20_ema50_ema200"
+
+    indicators.update({"price": 160.0, "ema20": 170.0, "ema50": 180.0, "ema200": 190.0})
     result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
     assert result["direction"] == "Bearish"
-    assert result["direction_source"] == "ema20_ema50"
+    assert result["direction_source"] == "price_ema20_ema50_ema200"
+
+
+def test_strategy_direction_is_neutral_when_price_conflicts_with_ema200():
+    frame = sample_frame()
+    indicators = calculate(frame)
+    # Short EMAs are bullish, but price is below EMA200: no bullish direction.
+    indicators.update({"price": 160.0, "ema20": 150.0, "ema50": 140.0, "ema200": 170.0})
+    result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
+    assert result["direction"] == "Neutral"
+
+    # Short EMAs are bearish, but price is above EMA200: no bearish direction.
+    indicators.update({"price": 160.0, "ema20": 170.0, "ema50": 180.0, "ema200": 150.0})
+    result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
+    assert result["direction"] == "Neutral"
 
 
 def test_profile_candle_failure_is_reported_not_silently_ignored():

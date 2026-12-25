@@ -163,3 +163,27 @@ def test_trade_plan_does_not_activate_when_rsi_is_outside_directional_band():
     assert plan["status"] == "watchlist_candidate"
     assert plan["activation_checks"]["rsi"] is False
     assert "rsi" in plan["activation_missing"]
+
+
+
+def test_trade_plan_blocks_direction_when_price_conflicts_with_ema200():
+    frame = sample_frame()
+    bullish_short_emas_but_below_ema200 = {
+        "price": 160.0, "atr14": 2.0, "ema20": 150.0, "ema50": 140.0,
+        "ema200": 170.0, "rsi14": 61.0, "adx14": 24.0, "volume_ratio": 1.2,
+    }
+    plan = build_trade_plan(bullish_short_emas_but_below_ema200, frame, "spot", "1h")
+    assert plan["status"] == "no_setup"
+    assert plan["direction"] == "Neutral"
+    assert plan["take_profit_1"] is None
+    assert plan["take_profit_2"] is None
+
+    bearish_short_emas_but_above_ema200 = {
+        "price": 160.0, "atr14": 2.0, "ema20": 170.0, "ema50": 180.0,
+        "ema200": 150.0, "rsi14": 39.0, "adx14": 24.0, "volume_ratio": 1.2,
+    }
+    plan = build_trade_plan(bearish_short_emas_but_above_ema200, frame, "futures", "1h")
+    assert plan["status"] == "no_setup"
+    assert plan["direction"] == "Neutral"
+    assert plan["take_profit_1"] is None
+    assert plan["take_profit_2"] is None
