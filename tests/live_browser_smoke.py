@@ -195,7 +195,7 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
                 if slug == "analysis":
                     loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                    if "20261225-rtl-labels2" not in loader_src:
+                    if "20261225-quality1" not in loader_src:
                         raise AssertionError(f"Stale analysis loader/cache key served: {loader_src}")
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
