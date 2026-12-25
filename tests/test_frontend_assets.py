@@ -749,7 +749,7 @@ def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'const moduleVersion = "20261226-hardblock1"' in loader
     assert "/static/app.js?v=20261226-hardblock1" in analysis
-    assert "20261226-hardblock1" not in loader
+    assert "20261225-final-gates2" not in loader
 
 
 def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
