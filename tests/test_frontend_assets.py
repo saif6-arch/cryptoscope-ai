@@ -934,3 +934,8 @@ def test_live_arabic_trade_plan_assertion_uses_semantic_label_ids():
     live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'confidence: document.getElementById("plan-label-confidence")?.textContent.trim()' in live
     assert 'target1: document.getElementById("plan-label-tp1")?.textContent.trim()' in live
+
+def test_trade_plan_rendered_label_contract_matches_live_hard_reload_expectations():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'stop:"Stop loss",tp1:"Target 1",tp2:"Target 2",rr:"Risk / reward",confidence:"Setup confidence"' in analysis
+    assert 'stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"' in analysis

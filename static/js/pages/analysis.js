@@ -1053,7 +1053,7 @@ function renderTradePlan(plan) {
       : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
   const labelsByLanguage = ar
     ? {direction:"الاتجاه",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
-    : {direction:"Direction",entryZone:"Entry Zone",support:"Support",resistance:"Resistance",stop:"Stop Loss",tp1:"TP1",tp2:"TP2",rr:"R:R",confidence:"Setup Confidence"};
+    : {direction:"Trend",entryZone:"Entry area",support:"Support",resistance:"Resistance",stop:"Stop loss",tp1:"Target 1",tp2:"Target 2",rr:"Risk / reward",confidence:"Setup confidence"};
   Object.entries({direction:"direction",entryZone:"entry-zone",support:"support",resistance:"resistance",stop:"stop",tp1:"tp1",tp2:"tp2",rr:"risk-reward",confidence:"confidence"}).forEach(([key,id])=>set("plan-label-"+id,labelsByLanguage[key]));
   set("plan-direction",labels[plan.direction] || plan.direction || "—");
   set("plan-last-close",formatPlanPrice(plan.last_close));
