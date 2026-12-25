@@ -954,8 +954,27 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
     updated.dataset.timestampBasis = tradePlanTimestampBasis;
   }
 }
+function syncTradePlanLabelsLanguage() {
+  const ar = currentLanguage === "ar";
+  const labels = {
+    direction: ar ? "الاتجاه" : "Trend",
+    "entry-zone": ar ? "منطقة الدخول" : "Entry area",
+    support: ar ? "الدعم" : "Support",
+    resistance: ar ? "المقاومة" : "Resistance",
+    stop: ar ? "وقف الخسارة" : "Stop loss",
+    tp1: ar ? "الهدف الأول" : "Target 1",
+    tp2: ar ? "الهدف الثاني" : "Target 2",
+    "risk-reward": ar ? "العائد إلى المخاطرة" : "Risk / reward",
+    confidence: ar ? "ثقة الإعداد" : "Setup confidence"
+  };
+  Object.entries(labels).forEach(([key, value]) => {
+    const node = byId("plan-label-" + key);
+    if (node) node.textContent = value;
+  });
+}
 function syncTradePlanLivebarLanguage() {
   const ar = currentLanguage === "ar";
+  syncTradePlanLabelsLanguage();
   const button = byId("trade-plan-refresh");
   if (button) button.textContent = ar ? "تحديث الآن" : "Refresh now";
   setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,

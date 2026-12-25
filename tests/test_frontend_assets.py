@@ -913,10 +913,14 @@ def test_live_browser_trade_plan_check_accepts_atr_outside_execution_grid():
     assert 'cardLabels.atr === "ATR · Volatility context"' in live
     assert '!document.getElementById("plan-atr")?.closest(".trade-plan-grid")' in live
 
-def test_trade_plan_rtl_labels_have_real_dom_bindings():
+def test_trade_plan_rtl_labels_have_real_dom_bindings_and_live_language_sync():
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     for label_id in ("direction","entry-zone","support","resistance","stop","tp1","tp2","risk-reward","confidence"):
         assert page.count(f'id="plan-label-{label_id}"') == 1
+    assert "function syncTradePlanLabelsLanguage()" in analysis
+    assert 'confidence: ar ? "ثقة الإعداد" : "Setup confidence"' in analysis
+    assert "syncTradePlanLabelsLanguage();" in analysis.split("function syncTradePlanLivebarLanguage()", 1)[1].split("function renderTradePlan", 1)[0]
 
 
 def test_trade_plan_rtl_labels_are_bound_to_the_trade_plan_not_confluence():
