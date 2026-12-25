@@ -1397,18 +1397,30 @@ function startTradePlanAutoRefresh() {
     tradePlanRefreshFailed = false;
     tradePlanFreshnessState = "unknown"; tradePlanSourceLabel = "—"; tradePlanTimestampBasis = "exchange";
     const sourceNode = byId("trade-plan-source");
+    const selectedSource = String(byId("exchange")?.value || "okx").toUpperCase() + " · " +
+      ((byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures");
+    tradePlanSourceLabel = selectedSource;
     if (sourceNode) {
-      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: —" : "Source: —"));
-      sourceNode.dataset.exchange = "";
-      sourceNode.dataset.timestampBasis = "";
+      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: " : "Source: "));
+      const sourceValue = document.createElement("bdi");
+      sourceValue.dir = "ltr"; sourceValue.style.unicodeBidi = "isolate";
+      sourceValue.textContent = selectedSource; sourceNode.append(sourceValue);
+      sourceNode.dataset.freshness = "error";
+      sourceNode.dataset.exchange = String(byId("exchange")?.value || "okx").toLowerCase();
+      sourceNode.dataset.timestampBasis = "exchange";
     }
     const updatedNode = byId("trade-plan-updated");
     if (updatedNode) {
-      updatedNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: —" : "Last updated: —"));
-      updatedNode.dataset.exchange = "";
-      updatedNode.dataset.timestampBasis = "";
+      updatedNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: "));
+      const waiting = document.createElement("bdi");
+      waiting.dir = "ltr"; waiting.style.unicodeBidi = "isolate";
+      waiting.textContent = currentLanguage === "ar" ? "بانتظار لقطة جديدة" : "Awaiting fresh snapshot";
+      updatedNode.append(waiting, document.createTextNode(" · ERROR"));
+      updatedNode.dataset.freshness = "error";
+      updatedNode.dataset.exchange = String(byId("exchange")?.value || "okx").toLowerCase();
+      updatedNode.dataset.timestampBasis = "exchange";
     }
-    renderTradePlan({status:"insufficient_data", direction:"Unknown", activation_conditions:["Wait for a fresh snapshot from the selected exchange."]});
+    renderTradePlan({status:"error", direction:"Unknown", activation_conditions:["Wait for a fresh snapshot from the selected exchange."]});
     syncTradePlanTools(latestTradePlan);
     updateTradePlanCountdown();
     void run();

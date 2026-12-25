@@ -113,3 +113,29 @@ def test_exchange_http_client_reuses_keepalive_pool_within_event_loop(monkeypatc
         await market_data.close_http_client()
 
     asyncio.run(run_requests())
+
+
+def test_okx_market_get_retries_transient_rate_limit(monkeypatch):
+    class Response(FakeResponse):
+        def __init__(self, status_code):
+            self.status_code = status_code
+            self.headers = {}
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise market_data.httpx.HTTPStatusError("rate limited", request=market_data.httpx.Request("GET", "https://okx.test"), response=market_data.httpx.Response(self.status_code))
+
+    class RetryClient:
+        calls = 0
+        def __init__(self, timeout, limits=None): pass
+        async def get(self, url, params=None):
+            type(self).calls += 1
+            return Response(429 if type(self).calls < 3 else 200)
+
+    async def no_sleep(_): return None
+    market_data.clear_cache()
+    RetryClient.calls = 0
+    monkeypatch.setattr(market_data.httpx, "AsyncClient", RetryClient)
+    monkeypatch.setattr(market_data.asyncio, "sleep", no_sleep)
+    result = asyncio.run(market_data._get("/api/v5/market/tickers", {"instType":"SPOT"}, "spot", exchange="okx", force_refresh=True))
+    assert result is not None
+    assert RetryClient.calls == 3

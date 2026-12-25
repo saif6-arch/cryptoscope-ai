@@ -17,9 +17,18 @@ function writeStored(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; }
   catch (error) { console.warn("Could not persist smart alerts:", error); return false; }
 }
+const ALERTS_SCHEMA_VERSION_KEY = "cryptoscope-smart-alerts-schema-version";
+const ALERTS_SCHEMA_VERSION = 2;
+function normalizeStoredAlert(alert) {
+  if (!alert || typeof alert !== "object" || !alert.id) return null;
+  return { ...alert, symbol: normalizeAlertSymbol(alert.symbol || "BTCUSDT") };
+}
 function loadAlerts() {
   const value = readStored(ALERTS_STORAGE_KEY, []);
-  return Array.isArray(value) ? value : [];
+  const source = Array.isArray(value) ? value : Array.isArray(value?.alerts) ? value.alerts : [];
+  const normalized = source.map(normalizeStoredAlert).filter(Boolean).slice(0, 20);
+  try { localStorage.setItem(ALERTS_SCHEMA_VERSION_KEY, String(ALERTS_SCHEMA_VERSION)); } catch {}
+  return normalized;
 }
 let smartAlerts = loadAlerts();
 let alertEvents = readStored(ALERT_EVENTS_KEY, []);
@@ -52,10 +61,12 @@ function renderAlertsStorageDiagnostic() {
   let node = byId("alerts-storage-diagnostic");
   if (!node) { node = document.createElement("p"); node.id = "alerts-storage-diagnostic"; node.className = "alerts-storage-diagnostic muted"; node.setAttribute("role", "status"); node.setAttribute("aria-live", "polite"); status.after(node); }
   const verified = alertsStorageMatches(); node.dataset.state = verified ? "verified" : "error";
-  node.textContent = verified ? (currentLanguage === "ar" ? `LOCAL STORAGE · تم التحقق من قراءة ${smartAlerts.length} تنبيه محليًا؛ ستُحمّل عند إعادة فتح الصفحة.` : `LOCAL STORAGE · verified ${smartAlerts.length} locally stored alert(s); loaded on page reopen.`) : (currentLanguage === "ar" ? "LOCAL STORAGE · تعذر التحقق من الحفظ المحلي." : "LOCAL STORAGE · persistence verification failed.");
+  node.textContent = verified ? (currentLanguage === "ar" ? `LOCAL STORAGE v${ALERTS_SCHEMA_VERSION} · تم التحقق من قراءة ${smartAlerts.length} تنبيه محليًا؛ ستُحمّل عند إعادة فتح الصفحة.` : `LOCAL STORAGE v${ALERTS_SCHEMA_VERSION} · verified ${smartAlerts.length} locally stored alert(s); loaded on page reopen.`) : (currentLanguage === "ar" ? "LOCAL STORAGE · تعذر التحقق من الحفظ المحلي." : "LOCAL STORAGE · persistence verification failed.");
 }
 function saveAlerts() {
+  smartAlerts = smartAlerts.map(normalizeStoredAlert).filter(Boolean).slice(0, 20);
   const persisted = writeStored(ALERTS_STORAGE_KEY, smartAlerts);
+  try { localStorage.setItem(ALERTS_SCHEMA_VERSION_KEY, String(ALERTS_SCHEMA_VERSION)); } catch {}
   const verified = persisted && alertsStorageMatches();
   if (verified) window.CryptoScopeAccountData?.save?.("alerts", smartAlerts);
   return verified;

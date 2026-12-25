@@ -409,7 +409,7 @@ def main():
                         crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
                         crowding_text: document.getElementById("crowding-alert")?.textContent.trim() || "",
                         crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word)),
-                        target1: document.querySelector(".trade-plan-grid > div:nth-child(10) span")?.textContent.trim() || "",
+                        target1: document.querySelector(".trade-plan-grid > div:nth-child(9) span")?.textContent.trim() || "",
                         entry_dir: document.getElementById("plan-entry")?.dir || "",
                         target_dir: document.getElementById("plan-target-1")?.dir || "",
                         confidence_dir: document.getElementById("plan-confidence")?.dir || "",
@@ -456,9 +456,9 @@ def main():
                     });
                     const stamp = updated?.querySelector("bdi[dir='ltr']");
                     const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
-                    const cardLabel = id => document.getElementById(id)?.closest(".trade-plan-grid > div")?.querySelector("span")?.textContent.trim() || "";
+                    const cardLabel = id => id === "plan-atr" ? document.querySelector(".trade-plan-volatility span")?.textContent.trim() || "" : document.getElementById(id)?.closest(".trade-plan-grid > div")?.querySelector("span")?.textContent.trim() || "";
                     const cardLabels = {lastClose:cardLabel("plan-last-close"),atr:cardLabel("plan-atr"),support:cardLabel("plan-support"),resistance:cardLabel("plan-resistance"),stop:cardLabel("plan-stop"),target1:cardLabel("plan-target-1"),target2:cardLabel("plan-target-2"),riskReward:cardLabel("plan-risk-reward")};
-                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop loss" && cardLabels.target1 === "Target 1" && cardLabels.target2 === "Target 2" && cardLabels.riskReward === "Risk / reward";
+                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR · Volatility context" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop loss" && cardLabels.target1 === "Target 1" && cardLabels.target2 === "Target 2" && cardLabels.riskReward === "Risk / reward";
                     const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
                     const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
                     const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && atr > 0 && !outlier;
@@ -467,13 +467,13 @@ def main():
                     const uniqueLevelLabels = ["Stop loss","Target 1","Target 2","Risk / reward"].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
                     return {
                         status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
-                            document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && labelsCorrect && uniqueLevelLabels &&
+                            document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && !document.getElementById("plan-atr")?.closest(".trade-plan-grid") && labelsCorrect && uniqueLevelLabels &&
                             ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
                             !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
                             (state === "live" ? livePlanValid && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
                             ? "pass" : "fail",
                         freshness:state,source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",
-                        oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,
+                        oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,atrOutsideGrid:!document.getElementById("plan-atr")?.closest(".trade-plan-grid"),
                         cardLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
