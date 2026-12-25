@@ -1663,7 +1663,9 @@ async function analyzeMarket() {
     const freshness = byId("levels-freshness");
     const expectedClose = Number(data.candle_close_time);
     const reportedClose = Number(keyLevels?.candle_close_time);
-    const levelsMismatch = !keyLevels || keyLevels.stale === true || !Number.isFinite(expectedClose) || !Number.isFinite(reportedClose) || reportedClose !== expectedClose;
+    const chartLatestOpen = Number(latestCandle?.time) * 1000;
+    const reportedOpen = Number(data.candle_open_time);
+    const levelsMismatch = !keyLevels || keyLevels.stale === true || !Number.isFinite(expectedClose) || !Number.isFinite(reportedClose) || reportedClose !== expectedClose || !Number.isFinite(chartLatestOpen) || !Number.isFinite(reportedOpen) || chartLatestOpen !== reportedOpen;
     if (freshness) {
       freshness.textContent = levelsMismatch
         ? (currentLanguage === "ar" ? "تقرير غير محدث · تعذر مطابقة آخر شمعة" : "STALE REPORT · latest candle mismatch")

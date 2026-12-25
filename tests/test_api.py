@@ -936,6 +936,7 @@ def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(mo
         assert levels["timeframe"] == interval
         assert levels["stale"] is False
         assert levels["candle_close_time"] == payload["candle_close_time"]
+        assert payload["candle_open_time"] == payload["candles"][-1]["time"] * 1000
         assert levels["as_of"] == payload["candle_close_time"]
         assert levels["as_of_iso"].endswith("+00:00")
         assert levels["source"] == "BINANCE public spot completed candles"

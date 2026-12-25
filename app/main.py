@@ -405,9 +405,11 @@ async def api_analyze(
         result = analyze(indicators, frame, normalized_symbol, interval, market)
         # Key levels are derived from this exact completed-candle frame; never reuse
         # a historical report or a snapshot belonging to another symbol/timeframe.
+        candle_open_time = int(frame["open_time"].iloc[-1])
         candle_close_time = int(frame["close_time"].iloc[-1])
         as_of_iso = pd.to_datetime(candle_close_time, unit="ms", utc=True).isoformat()
         level_source = f"{exchange.upper()} public {market} completed candles"
+        result["candle_open_time"] = candle_open_time
         result["candle_close_time"] = candle_close_time
         result["key_levels"] = {
             "symbol": normalized_symbol,
