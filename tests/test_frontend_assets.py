@@ -259,21 +259,21 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261225-final-gates2" if page.name == "workspace.html"
-            else "20261225-final-gates2" if page.name == "alerts.html"
-            else "20261225-final-gates2"
+            "20261226-hardblock1" if page.name == "workspace.html"
+            else "20261226-hardblock1" if page.name == "alerts.html"
+            else "20261226-hardblock1"
         )
         expected_app_version = (
-            "20261225-final-gates2" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261225-final-gates2" if page.name == "workspace.html"
-            else "20261225-final-gates2"
+            "20261226-hardblock1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261226-hardblock1" if page.name == "workspace.html"
+            else "20261226-hardblock1"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261225-final-gates2"' in loader
-    assert '?v=20261225-final-gates2' in loader
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert '?v=20261226-hardblock1' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -398,8 +398,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261225-final-gates2" in dashboard
-    assert "/static/app.js?v=20261225-final-gates2" in dashboard
+    assert "/static/style.css?v=20261226-hardblock1" in dashboard
+    assert "/static/app.js?v=20261226-hardblock1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -641,8 +641,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-final-gates2"' in loader
-    assert "/static/app.js?v=20261225-final-gates2" in page
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert "/static/app.js?v=20261226-hardblock1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -657,13 +657,15 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
-    assert 'updated.dataset.exchange = data.source_exchange || ""' in analysis
-    assert 'updated.dataset.timestampBasis = data.timestamp_basis || "received"' in analysis
-    assert 'new Date(data.as_of * 1000).toLocaleString()' in analysis
+    assert 'tradePlanTimestampBasis = data.timestamp_basis || "exchange"' in analysis
+    assert 'setTradePlanHeader(incomingValid || confirmedExpired ? "live" : "error"' in analysis
+    assert 'formatTradePlanTimestamp(epochSeconds)' in analysis
     assert 'Awaiting confirmation · conditions incomplete' in analysis
     assert 'بانتظار التأكيد · غير مكتمل الشروط' in analysis
     assert 'const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now())' in analysis
     assert 'activation_missing' in engine
+    assert page.count('id="trade-plan"') == 1
+    assert page.count('class="trade-plan-grid"') == 1
     for item in ("plan-stop", "plan-target-1", "plan-target-2"):
         assert page.count(f'id="{item}"') == 1
 
@@ -716,7 +718,9 @@ def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_po
     assert 'atrValue.dir = "ltr"' in analysis
     assert 'split(/(-?\\d+(?:\\.\\d+)?%?)/g)' in analysis
     assert 'test(part)' in analysis
-    assert 'Source: STALE' in analysis and 'Source: ERROR' in analysis
+    assert 'tradePlanFreshnessState = staleFailure ? "stale" : "error"' in analysis
+    assert 'source age exceeds 90s' in analysis
+    assert 'live source unavailable' in analysis
 
 
 def test_alerts_keep_local_storage_persistence_contract():
@@ -743,7 +747,7 @@ def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'const moduleVersion = "20261226-hardblock1"' in loader
     assert "/static/app.js?v=20261226-hardblock1" in analysis
-    assert "20261225-final-gates2" not in loader
+    assert "20261226-hardblock1" not in loader
 
 
 def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
