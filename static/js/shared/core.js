@@ -485,7 +485,7 @@ function prefetchMarketContexts() {
   const jobs=[];
   for(const exchange of ["okx","binance"]) {
     for(const interval of ["1h","4h"]) {
-      const params=new URLSearchParams({symbol:"BTCUSDT",interval,market:"spot",exchange,strategy:"all",include_strategy:"false",limit:"500"});
+      const params=new URLSearchParams({symbol:"BTCUSDT",interval,market:"spot",exchange,strategy:(document.getElementById("strategy")?.value||"all"),include_strategy:String(!document.getElementById("strategy-intelligence")),limit:"500"});
       jobs.push("/api/analyze?"+params);
     }
     jobs.push("/api/ticker?"+new URLSearchParams({symbol:"BTCUSDT",market:"spot",exchange}));

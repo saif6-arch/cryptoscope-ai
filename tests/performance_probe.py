@@ -53,7 +53,7 @@ def main():
             page.wait_for_function("""() => {
               const build = interval => '/api/analyze?' + new URLSearchParams({
                 symbol:'BTCUSDT', interval, market:'spot', exchange:'okx',
-                strategy:'all', include_strategy:'false', limit:'500'
+                strategy:(document.getElementById('strategy')?.value||'all'), include_strategy:String(!document.getElementById('strategy-intelligence')), limit:'500'
               });
               return ['1h','4h'].every(interval => window.getCryptoScopeApiCacheInfo(build(interval)).cached);
             }""", timeout=45000)

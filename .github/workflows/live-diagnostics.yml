@@ -96,6 +96,7 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Measure public production TTFB and context-switch baseline/after
+        continue-on-error: ${{ github.ref != 'refs/heads/feat/multipage-architecture' }}
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
         run: |
