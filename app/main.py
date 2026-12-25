@@ -441,7 +441,7 @@ async def api_analyze(
 
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
     """Build plan and quote from one venue; expose the quote's exchange timestamp when supplied."""
-    labels = {"okx": "OKX", "binance": "Binance", "bybit": "Bybit"}
+    labels = {"okx": "OKX", "binance": "Binance"}
     # Do not silently mix venues: the selected exchange must supply both candles and quote.
     attempts = [(preferred_exchange, labels[preferred_exchange], market)]
     errors = []
@@ -464,8 +464,13 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 source_as_of = float(raw_source_time) / (1000 if float(raw_source_time) > 10_000_000_000 else 1) if raw_source_time else None
             except (TypeError, ValueError):
                 source_as_of = None
-            timestamp_basis = "exchange" if source_as_of and 1_600_000_000 <= source_as_of <= received_at + 60 else "received"
-            as_of = source_as_of if timestamp_basis == "exchange" else received_at
+            if not source_as_of or not (1_600_000_000 <= source_as_of <= received_at + 60):
+                raise MarketDataError(f"{label} did not provide a valid exchange timestamp")
+            timestamp_basis = "exchange"
+            as_of = source_as_of
+            age_seconds = max(0.0, received_at - as_of)
+            if age_seconds > 90:
+                raise MarketDataError(f"{label} quote is stale ({age_seconds:.1f}s old; maximum 90s)")
             market_label = "Spot" if provider_market == "spot" else "Futures"
             source_label = f"{label} · {market_label}"
             plan["source"], plan["live_price"] = source_label, live_price
@@ -473,6 +478,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                     "source_exchange": provider, "price": live_price,
                     "change24h": float(live.get("priceChangePercent", 0)), "as_of": as_of,
                     "timestamp_basis": timestamp_basis, "received_at": received_at,
+                    "age_seconds": round(age_seconds, 3), "cache_used": False, "status": "live",
                     "candle_count": len(frame), "plan": plan}
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])
@@ -482,7 +488,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
 @app.get("/api/trade-plan", tags=["analysis"])
 async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "okx"):
     exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance", "bybit"}:
+    if exchange not in {"okx", "binance"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
@@ -491,17 +497,27 @@ async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: 
 
 
 @app.get("/api/trade-plan-price", tags=["market data"])
-async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot"):
-    normalized = validate_request(symbol, "1h", market, "okx")
-    providers = (("okx", "OKX", market), ("binance", "Binance Spot", "spot"), ("coinbase", "Coinbase Exchange", "spot"))
-    for provider, label, provider_market in providers:
-        try:
-            request = coinbase_ticker(normalized) if provider == "coinbase" else ticker(normalized, provider_market, exchange=provider)
-            live = await asyncio.wait_for(request, timeout=5.0)
-            return {"symbol": normalized, "price": float(live["lastPrice"]), "source": label, "as_of": time.time()}
-        except Exception:
-            continue
-    raise HTTPException(status_code=502, detail="All live price sources are unavailable")
+async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "okx"):
+    exchange = exchange.strip().lower()
+    if exchange not in {"okx", "binance"}:
+        raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
+    normalized = validate_request(symbol, "1h", market, exchange)
+    try:
+        live = await asyncio.wait_for(ticker(normalized, market, exchange=exchange), timeout=5.0)
+        received_at = time.time()
+        raw_timestamp = live.get("as_of") or live.get("closeTime")
+        source_as_of = float(raw_timestamp) / (1000 if float(raw_timestamp) > 10_000_000_000 else 1) if raw_timestamp else None
+        if not source_as_of or not (1_600_000_000 <= source_as_of <= received_at + 60):
+            raise MarketDataError(f"{exchange.upper()} did not provide a valid exchange timestamp")
+        age_seconds = max(0.0, received_at - source_as_of)
+        if age_seconds > 90:
+            raise MarketDataError(f"{exchange.upper()} quote is stale ({age_seconds:.1f}s old; maximum 90s)")
+        return {"symbol": normalized, "price": float(live["lastPrice"]), "source": exchange.upper(),
+                "source_exchange": exchange, "as_of": source_as_of, "received_at": received_at,
+                "age_seconds": round(age_seconds, 3), "timestamp_basis": "exchange",
+                "cache_used": False, "status": "live"}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Live {exchange.upper()} price unavailable: {str(exc)[:180]}") from exc
 
 
 

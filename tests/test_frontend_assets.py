@@ -263,13 +263,17 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261224-canonical-grid1" if page.name in {"analysis.html", "alerts.html", "workspace.html"} else "20261224-tradeplan5"
+        expected_app_version = (
+            "20261225-release-gates1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261224-canonical-grid1" if page.name == "workspace.html"
+            else "20261224-tradeplan5"
+        )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261224-canonical-grid1"' in loader
-    assert '?v=20261224-alerts7' in loader
+    assert 'const moduleVersion = "20261225-release-gates1"' in loader
+    assert '?v=20261225-release-gates1' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -395,7 +399,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261224-swr1" in dashboard
-    assert "/static/app.js?v=20261224-tradeplan5" in dashboard
+    assert "/static/app.js?v=20261225-release-gates1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -637,8 +641,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261224-canonical-grid1"' in loader
-    assert "/static/app.js?v=20261224-canonical-grid1" in page
+    assert 'const moduleVersion = "20261225-release-gates1"' in loader
+    assert "/static/app.js?v=20261225-release-gates1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -702,3 +706,23 @@ def test_workspace_has_exactly_nine_canonical_trade_plan_keys_and_no_dropped_res
     assert "values[1] >= values[2]" in analysis
     assert "plan.activation_missing" in analysis
     assert "INVALID_PLAN / NO_VALID_LEVELS" in analysis
+
+
+def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_point_scale():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'value.textContent = `${Math.max(0, Math.min(100, score))' in analysis
+    assert '/100`' in analysis
+    assert 'value.dir = "ltr"' in analysis
+    assert 'atrValue.dir = "ltr"' in analysis
+    assert 'split(/(-?\\d+(?:\\.\\d+)?%?)/g)' in analysis
+    assert 'test(part)' in analysis
+    assert 'Source: STALE' in analysis and 'Source: ERROR' in analysis
+
+
+def test_alerts_keep_local_storage_persistence_contract():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert 'const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts"' in alerts
+    assert 'function loadAlerts()' in alerts
+    assert 'function saveAlerts()' in alerts
+    assert 'localStorage.setItem(key, JSON.stringify(value))' in alerts
+    assert 'const ALERT_MAX_AGE_MS = 90_000' in alerts
