@@ -325,11 +325,15 @@ def main():
                         if result["selectedExchange"] != exchange or result["selectedMarket"] != market:
                             raise AssertionError(f"Selected venue/market changed unexpectedly: {exchange}/{market}: {result}")
                         if exchange == "bybit" and market == "spot":
-                            page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.exchange === 'bybit' && ['live','error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '')",timeout=15000)
-                            bybit_state=page.evaluate("""() => {const s=document.getElementById("trade-plan-source"),u=document.getElementById("trade-plan-updated"),c=document.getElementById("trade-plan-countdown");const blocked=["plan-stop","plan-target-1","plan-target-2"].every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});return {freshness:s?.dataset.freshness||"",exchange:s?.dataset.exchange||"",updatedExchange:u?.dataset.exchange||"",countdown:c?.textContent||"",blocked};}""")
-                            bybit_ok=bybit_state["exchange"]=="bybit" and bybit_state["updatedExchange"]=="bybit" and (bybit_state["freshness"]=="live" or (bybit_state["freshness"] in ("error","stale") and bybit_state["blocked"] and any(x in bybit_state["countdown"] for x in ("ERROR","STALE"))))
+                            page.wait_for_function("['error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '') && document.querySelector('#trade-plan-source')?.dataset.exchange !== 'bybit'",timeout=15000)
+                            bybit_state=page.evaluate("""() => {const s=document.getElementById("trade-plan-source"),u=document.getElementById("trade-plan-updated"),c=document.getElementById("trade-plan-countdown");const blocked=["plan-stop","plan-target-1","plan-target-2"].every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});return {freshness:s?.dataset.freshness||"",exchange:s?.dataset.exchange||"",updatedExchange:u?.dataset.exchange||"",source:s?.textContent||"",updated:u?.textContent||"",countdown:c?.textContent||"",blocked};}""")
+                            bybit_response=page.request.get(f"{BASE}/api/trade-plan?symbol=BTCUSDT&interval=1h&market=spot&exchange=bybit")
+                            bybit_payload=bybit_response.json()
+                            bybit_ok=bybit_response.status==400 and bybit_payload.get("detail")=="Unsupported trade-plan exchange" and "key_levels" not in bybit_payload and "source" not in bybit_payload and bybit_state["freshness"] in ("error","stale") and not bybit_state["exchange"] and not bybit_state["updatedExchange"] and "bybit" not in (bybit_state["source"]+" "+bybit_state["updated"]).lower() and bybit_state["blocked"] and any(x in bybit_state["countdown"] for x in ("ERROR","STALE"))
+                            bybit_state["api_status"]=bybit_response.status
+                            bybit_state["api_detail"]=bybit_payload.get("detail","")
                             report["analysis_bybit_trade_plan_error_check"]={"status":"pass" if bybit_ok else "fail",**bybit_state}
-                            if not bybit_ok: raise AssertionError(f"Bybit Trade Plan failure was not surfaced safely: {bybit_state}")
+                            if not bybit_ok: raise AssertionError(f"Bybit must be blocked and excluded from stale/error Trade Plan source fields: {bybit_state}")
                         if result["state"] == "success":
                             if result["options"] < 2:
                                 raise AssertionError(f"No selectable pairs for {exchange}/{market}: {result}")
