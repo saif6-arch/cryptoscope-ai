@@ -263,7 +263,11 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261224-touch-desktop1" if page.name == "alerts.html"
             else "20261224-swr1"
         )
-        expected_app_version = "20261225-release-gates1"
+        expected_app_version = (
+            "20261225-release-gates1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261224-canonical-grid1" if page.name == "workspace.html"
+            else "20261224-tradeplan5"
+        )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
