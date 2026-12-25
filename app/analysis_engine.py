@@ -62,9 +62,15 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     candle_bear = float(last.close) < float(last.open) and float(last.close) <= float(previous.close)
 
     direction = ema_trend_direction(price, ema20, ema50, ema200)
-    if direction == "Bullish":
+    trend_up = direction == "Bullish"
+    trend_down = direction == "Bearish"
+    if trend_up:
         is_long = True
-    elif direction == "Bearish":
+    elif trend_down:
+        if market == "spot":
+            plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.")
+            plan["activation_conditions"] = ["Wait for EMA20 to move above EMA50 and for a completed bullish candle."]
+            return plan
         is_long = False
     else:
         plan = empty_plan(
@@ -74,15 +80,6 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         plan["activation_conditions"] = [
             "Wait for price, EMA20 and EMA50 to align, with price on the confirming side of EMA200 when available."
         ]
-        return plan
-        if market == "spot":
-            plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.")
-            plan["activation_conditions"] = ["Wait for EMA20 to move above EMA50 and for a completed bullish candle."]
-            return plan
-    else:
-        direction, is_long = "Neutral", True
-        plan = empty_plan("no_setup", direction, "EMA20 and EMA50 do not establish a confirmed direction; execution levels are withheld.")
-        plan["activation_conditions"] = ["Wait for EMA20/EMA50 alignment and a completed candle in the same direction."]
         return plan
 
     # Bound reference levels to the recent market structure around the live close.
