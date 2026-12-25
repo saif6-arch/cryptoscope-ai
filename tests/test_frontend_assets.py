@@ -361,7 +361,10 @@ def test_trade_plan_renders_active_and_watchlist_confidence_states():
     styles = CSS.read_text(encoding="utf-8")
     assert 'active_signal:"إشارة نشطة"' in analysis
     assert 'watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط"' in analysis
-    assert 'set("plan-confidence"' in analysis
+    assert 'setDirectionalNumber("plan-confidence"' in analysis
+    assert 'node.dir = ar ? "rtl" : "ltr"' in analysis
+    assert 'numeric.dir = "ltr"' in analysis
+    assert 'numeric.style.unicodeBidi = "isolate"' in analysis
     assert 'id="plan-confidence"' in page
     assert '.trade-plan-status[data-state="watchlist_candidate"]' in styles
 
