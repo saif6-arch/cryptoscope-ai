@@ -264,9 +264,8 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261225-quality1"
         )
         expected_app_version = (
-            "20261226-keylevels1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261226-keylevels1" if page.name == "workspace.html"
-            else "20261226-keylevels1"
+            "20261226-keylevels1" if page.name in {"analysis.html", "dashboard.html"}
+            else "20261225-quality1"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
@@ -856,7 +855,7 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert '"okx","binance"' in core
     assert '"1h","4h"' in core
     assert "prefetchMarketContexts()" in app
-    assert "20261225-quality1" in app
+    assert "20261226-keylevels1" in app
     assert "age>90000" in core
     assert "cryptoscope:api-refresh-failed" in core
     assert "markDataPaint()" in core
