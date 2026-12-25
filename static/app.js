@@ -50,10 +50,10 @@
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261226-hardblock2";
+    const moduleVersion = "20261225-instant-swr3";
     script.async = false;
-    const versionParam = moduleVersion === "20261226-hardblock2"
-      ? "?v=20261226-hardblock2"
+    const versionParam = moduleVersion === "20261225-instant-swr3"
+      ? "?v=20261225-instant-swr3"
       : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;

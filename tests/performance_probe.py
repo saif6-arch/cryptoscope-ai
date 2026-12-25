@@ -8,6 +8,8 @@ from playwright.sync_api import sync_playwright
 BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "https://cryptoscope-ai.enzonic.dev").rstrip("/")
 REPORT = Path(os.getenv("CRYPTOSCOPE_PERF_REPORT", "test-reports/performance-probe.json"))
 WIDTH = 1366
+EXPECTED_ASSET_VERSION = os.getenv("CRYPTOSCOPE_EXPECTED_ASSET_VERSION", "").strip()
+REQUIRE_SWR_CACHE = os.getenv("CRYPTOSCOPE_REQUIRE_SWR_CACHE") == "1"
 
 PROBE = """() => {
   const root = document.querySelector('.page-content');
@@ -43,9 +45,20 @@ def main():
         page = browser.new_page(viewport={"width": WIDTH, "height": 900})
         page.on("response", lambda response: api_responses.append({"url":response.url,"status":response.status}) if "/api/" in response.url else None)
         page.on("requestfailed", lambda request: errors.append({"url":request.url,"error":request.failure}) if "/api/" in request.url else None)
-        response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
-        if response is None or response.status >= 400:
-            raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
+        response = None
+        loader_src = ""
+        attempts = 24 if EXPECTED_ASSET_VERSION else 1
+        for attempt in range(attempts):
+            response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
+            if response is None or response.status >= 400:
+                raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
+            loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
+            if not EXPECTED_ASSET_VERSION or EXPECTED_ASSET_VERSION in loader_src:
+                break
+            if attempt + 1 < attempts:
+                page.wait_for_timeout(5000)
+        if EXPECTED_ASSET_VERSION and EXPECTED_ASSET_VERSION not in loader_src:
+            raise RuntimeError(f"Production HTML did not expose expected cache-busted loader {EXPECTED_ASSET_VERSION}: {loader_src}")
         page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
         page.wait_for_timeout(1200)
         cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
@@ -83,7 +96,7 @@ def main():
             : null
         })""")
         report = {
-            "base_url": BASE, "build": build, "http_page_status": response.status,
+            "base_url": BASE, "build": build, "http_page_status": response.status, "app_loader_src": loader_src,
             "api_ttfb_ms": {"count":len(ttfb),"p50":percentile(ttfb,.50),"p95":percentile(ttfb,.95),"samples": [round(x,2) for x in ttfb]},
             "context_switch_to_data_paint_ms": {"samples":switches,"p50":percentile([x for x in switches if x is not None],.50),"p95":percentile([x for x in switches if x is not None],.95),"under_100ms": all(x is not None and x < 100 for x in switches)},
             "cache_probe": cache_probe, "api_responses":api_responses, "api_request_failures":errors
@@ -91,6 +104,8 @@ def main():
         browser.close()
     REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
+    if REQUIRE_SWR_CACHE and not cache_probe["available"]:
+        raise SystemExit("Production did not load the new SWR runtime; cache probe is unavailable.")
     if not switches or any(x is None for x in switches):
         raise SystemExit("Performance probe could not observe all selection-to-data paints.")
     if report["context_switch_to_data_paint_ms"]["under_100ms"] is not True:
