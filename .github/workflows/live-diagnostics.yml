@@ -111,9 +111,8 @@ jobs:
         run: |
           python tests/live_browser_smoke.py
 
-      - name: Run Chromium against the public CryptoScope domain (best effort)
+      - name: Require public production browser and Trading Plan hard-reload verification
         if: github.ref == 'refs/heads/feat/multipage-architecture'
-        continue-on-error: true
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/public-domain-live-browser-report.json

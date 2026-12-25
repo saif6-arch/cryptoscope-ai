@@ -96,7 +96,7 @@ def main():
               "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
               "alerts_visual_checks": [], "alerts_screenshots": [],
-              "portfolio_reload_check": None}
+              "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -194,7 +194,7 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
                 if slug == "analysis":
                     loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                    if "20261224-live-sync2" not in loader_src:
+                    if "20261226-hardblock1" not in loader_src:
                         raise AssertionError(f"Stale analysis loader/cache key served: {loader_src}")
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
@@ -424,6 +424,59 @@ def main():
                     page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
                 else:
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
+            if slug == "analysis":
+                page.set_viewport_size({"width": 1366, "height": 900})
+                page.reload(wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+                page.wait_for_function(
+                    "['live','error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '')",
+                    timeout=20000,
+                )
+                hard_reload_check = page.evaluate("""() => {
+                    const source = document.getElementById("trade-plan-source");
+                    const updated = document.getElementById("trade-plan-updated");
+                    const countdown = document.getElementById("trade-plan-countdown");
+                    const text = id => document.getElementById(id)?.textContent.trim() || "";
+                    const num = id => {
+                        const raw = text(id).replace(/,/g, "");
+                        const value = Number(raw.match(/-?[0-9]+(?:\\.[0-9]+)?/)?.[0]);
+                        return Number.isFinite(value) ? value : null;
+                    };
+                    const state = source?.dataset.freshness || "";
+                    const levelsBlocked = ["plan-stop","plan-target-1","plan-target-2"].every(id => {
+                        const node = document.getElementById(id);
+                        return !!node && node.closest("div")?.hidden === true && !node.textContent.trim();
+                    });
+                    const stamp = updated?.querySelector("bdi[dir='ltr']");
+                    const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
+                    const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
+                    const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
+                    const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && !outlier;
+                    const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
+                    const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
+                    return {
+                        status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
+                            document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 &&
+                            ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
+                            !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
+                            (state === "live" ? livePlanValid && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
+                            ? "pass" : "fail",
+                        freshness: state,
+                        source: source?.textContent || "",
+                        updated: updated?.textContent || "",
+                        countdown: countdown?.textContent || "",
+                        oneGrid: document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1,
+                        levelsBlocked, outlier, timestampIsolated: !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate"
+                    };
+                }""")
+                report["analysis_trade_plan_hard_reload_check"] = hard_reload_check
+                if hard_reload_check["status"] != "pass":
+                    raise AssertionError(f"Trading Plan failed after production hard reload: {hard_reload_check}")
+                shot_dir = Path("test-reports/analysis-trade-plan-screenshots")
+                shot_dir.mkdir(parents=True, exist_ok=True)
+                shot = shot_dir / "trade-plan-after-hard-reload.png"
+                page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                report["analysis_trade_plan_screenshots"].append(str(shot))
             if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true":
                 page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
                 page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
@@ -601,7 +654,8 @@ def main():
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
-    if report["http_errors"] or report["page_errors"]:
+    if (report["http_errors"] or report["page_errors"] or
+        (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
         raise SystemExit(1)
 
 

@@ -61,9 +61,34 @@ function saveAlerts() {
   return verified;
 }
 function saveAlertEvents() { return writeStored(ALERT_EVENTS_KEY, alertEvents.slice(0, ALERT_EVENT_LIMIT)); }
-function alertSymbolNode(symbol) {
+function normalizeAlertSymbol(value) {
+  const symbol = String(value || "—").trim().toUpperCase().replace(/\s+/g, "");
+  const repeated = symbol.match(/^([A-Z0-9]{3,20})\1$/);
+  return repeated ? repeated[1] : symbol;
+}
+function formatAlertTimestamp(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).format(date);
+}
+function alertValueNode(value) {
   const node = document.createElement("bdi");
-  node.dir = "ltr"; node.className = "alert-symbol-ltr"; node.textContent = String(symbol || "—");
+  node.dir = "ltr"; node.style.unicodeBidi = "isolate";
+  node.textContent = String(value ?? "—");
+  return node;
+}
+function alertSymbolNode(symbol) {
+  const node = alertValueNode(normalizeAlertSymbol(symbol));
+  node.className = "alert-symbol-ltr";
+  return node;
+}
+function alertReasonNode(reason) {
+  const node = document.createElement("bdi");
+  node.dir = "auto"; node.style.unicodeBidi = "isolate";
+  node.textContent = String(reason || "—");
   return node;
 }
 function translateAlertReason(reason) {
@@ -94,7 +119,7 @@ function alertText(type) {
 }
 function currentAlertContext() {
   return {
-    symbol: byId("alert-symbol")?.value?.trim().toUpperCase() || "BTCUSDT",
+    symbol: normalizeAlertSymbol(byId("alert-symbol")?.value || "BTCUSDT"),
     interval: byId("alert-interval")?.value || "1h",
     market: byId("alert-market")?.value || "spot",
     exchange: byId("alert-exchange")?.value || "okx"
@@ -155,13 +180,19 @@ function renderAlerts() {
     const details = document.createElement("div"); details.className = "alert-details";
     const title = document.createElement("strong"); title.append(alertSymbolNode(alert.mode === "liquid_radar" ? (currentLanguage === "ar" ? "جميع الأزواج عالية السيولة" : "All high-liquidity pairs") : alert.symbol), document.createTextNode(` · ${alertText(alert.type)}`));
     const meta = document.createElement("span");
-    const marketLabel = currentLanguage === "ar" ? (alert.market === "futures" ? "العقود الآجلة" : "السوق الفوري") : alert.market;
-    meta.textContent = [String(alert.exchange || "").toUpperCase(), alert.interval,
-      alert.value == null ? "" : format(alert.value)].filter(Boolean).join(" · ");
+    [String(alert.exchange || "").toUpperCase(), alert.interval,
+      alert.value == null ? "" : format(alert.value)].filter(Boolean).forEach((value, index) => {
+        if (index) meta.append(document.createTextNode(" · "));
+        meta.append(alertValueNode(value));
+      });
     const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
-    scopeBadge.textContent = alert.mode === "liquid_radar"
-      ? (currentLanguage === "ar" ? `الرادار الذكي · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT` : `Smart radar · ${Number(alert.minVolume || 1000000).toLocaleString("en-US")} USDT`)
-      : (currentLanguage === "ar" ? `الزوج المحدد · ${String(alert.symbol || "").toUpperCase()}` : `Pair scope · ${String(alert.symbol || "").toUpperCase()}`);
+    if (alert.mode === "liquid_radar") {
+      scopeBadge.append(document.createTextNode(currentLanguage === "ar" ? "الرادار الذكي · " : "Smart radar · "),
+        alertValueNode(Number(alert.minVolume || 1000000).toLocaleString("en-US") + " USDT"));
+    } else {
+      scopeBadge.append(document.createTextNode(currentLanguage === "ar" ? "الزوج المحدد · " : "Pair scope · "),
+        alertSymbolNode(alert.symbol));
+    }
     details.append(scopeBadge);
     const marketState = document.createElement("span"); marketState.className = "alert-state";
     marketState.textContent = currentLanguage === "ar"
@@ -193,14 +224,20 @@ function renderAlertEvents() {
   alertEvents.slice(0, ALERT_EVENT_LIMIT).forEach(item => {
     const row = document.createElement("article"); row.className = "alert-item alert-event-item";
     const details = document.createElement("div"); details.className = "alert-details";
-    const title = document.createElement("strong"); title.append(alertSymbolNode(item.symbol), document.createTextNode(` · ${translateAlertReason(item.reason)}`));
+    const title = document.createElement("strong");
+    title.append(alertSymbolNode(item.symbol), document.createTextNode(" · "), alertReasonNode(translateAlertReason(item.reason)));
     const meta = document.createElement("span");
-    const time = new Date(item.detectedAt), price = Number(item.price);
-    const sourceTime = new Date(item.sourceAsOf || item.detectedAt);
-    const locale = currentLanguage === "ar" ? "ar-EG" : "en-US";
-    meta.textContent = currentLanguage === "ar"
-      ? `السعر وقت الرصد: ${Number.isFinite(price) ? format(price) : "—"} · المصدر: ${item.source} · وقت بيانات المصدر: ${Number.isNaN(sourceTime.getTime()) ? "غير متاح" : sourceTime.toLocaleString(locale)} · وقت الرصد: ${Number.isNaN(time.getTime()) ? "غير متاح" : time.toLocaleString(locale)}`
-      : `Price at detection: ${Number.isFinite(price) ? format(price) : "—"} · Source: ${item.source} · Source time: ${Number.isNaN(sourceTime.getTime()) ? "unavailable" : sourceTime.toLocaleString(locale)} · Detected: ${Number.isNaN(time.getTime()) ? "time unavailable" : time.toLocaleString(locale)}`;
+    const time = item.detectedAt, price = Number(item.price);
+    const sourceTime = item.sourceAsOf || item.detectedAt;
+    const ar = currentLanguage === "ar";
+    const appendField = (label, value) => {
+      if (meta.childNodes.length) meta.append(document.createTextNode(" · "));
+      meta.append(document.createTextNode(label), alertValueNode(value));
+    };
+    appendField(ar ? "السعر وقت الرصد: " : "Price at detection: ", Number.isFinite(price) ? format(price) : "—");
+    appendField(ar ? "المصدر: " : "Source: ", item.source || "—");
+    appendField(ar ? "وقت بيانات المصدر: " : "Source time: ", formatAlertTimestamp(sourceTime));
+    appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time));
     const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
     if (item.mode === "liquid_radar" && Number.isFinite(Number(item.radarMinVolume))) {
       scopeBadge.textContent = currentLanguage === "ar"
@@ -214,9 +251,10 @@ function renderAlertEvents() {
       ? `${item.market === "futures" ? "العقود الآجلة" : "السوق الفوري"} · نشط`
       : `${item.market === "futures" ? "Futures" : "Spot"} · Active`;
     const sourceState = document.createElement("span"); sourceState.className = "muted";
-    sourceState.textContent = currentLanguage === "ar"
-      ? `مصدر البيانات: ${item.source} · ${item.sourceStatus === "fallback" ? "مصدر بديل" : "مباشر"} · ${String(item.exchange).toUpperCase()}`
-      : `Data source: ${item.source} · ${String(item.sourceStatus || "direct").toUpperCase()} · ${String(item.exchange).toUpperCase()}`;
+    sourceState.append(document.createTextNode(currentLanguage === "ar" ? "مصدر البيانات: " : "Data source: "),
+      alertValueNode(item.source || "—"), document.createTextNode(" · "),
+      alertValueNode(String(item.sourceStatus || "direct").toUpperCase()), document.createTextNode(" · "),
+      alertValueNode(String(item.exchange || "").toUpperCase()));
     details.append(title, meta, scopeBadge, marketState, sourceState);
     const action = document.createElement("div"); action.className = "alert-actions";
     const open = document.createElement("a"); open.className = "secondary-button";
@@ -289,12 +327,12 @@ function addVerifiedEvent(alert, ticker, reason, extra = {}) {
   if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(asOf) || Math.abs(now - asOf * 1000) > ALERT_MAX_AGE_MS) return false;
   const event = {
     id: `${alert.id}-${now}-${Math.random().toString(36).slice(2,7)}`,
-    alertId: alert.id, symbol: alert.symbol, reason, price,
+    alertId: alert.id, symbol: normalizeAlertSymbol(alert.symbol), reason, price,
     source: String(ticker.source || ticker.exchange || "Verified exchange ticker") + (ticker.source_fallback ? ` (fallback from ${ticker.requested_exchange || alert.exchange})` : ""),
     sourceStatus: ticker.source_fallback ? "fallback" : "direct",
     exchange: String(ticker.exchange || alert.exchange), market: String(ticker.market || alert.market),
     detectedAt: new Date(now).toISOString(), sourceAsOf: new Date(asOf * 1000).toISOString(),
-    analysisUrl: `/analysis?symbol=${encodeURIComponent(alert.symbol)}&exchange=${encodeURIComponent(ticker.exchange || alert.exchange)}&market=${encodeURIComponent(ticker.market || alert.market)}&interval=${encodeURIComponent(alert.interval)}`,
+    analysisUrl: `/analysis?symbol=${encodeURIComponent(normalizeAlertSymbol(alert.symbol))}&exchange=${encodeURIComponent(ticker.exchange || alert.exchange)}&market=${encodeURIComponent(ticker.market || alert.market)}&interval=${encodeURIComponent(alert.interval)}`,
     ...extra
   };
   const previous = alertEvents;
@@ -432,9 +470,19 @@ async function checkLiquidityRadarAlert(alert) {
   if (status) status.textContent = currentLanguage === "ar"
     ? "اكتمل الفحص؛ تم التحقق من استجابة منصة مباشرة."
     : "Check complete; a direct exchange response was verified.";
-  if (summary) summary.textContent = currentLanguage === "ar"
-    ? `البورصة: ${payload.exchange.toUpperCase()} · الأزواج فوق حد السيولة: ${checkedAbove} · آخر استجابة حية: ${liveResponseAt} · زمن الطلب: ${latency} ms · ${reason} · كاش: لا`
-    : `Exchange: ${payload.exchange.toUpperCase()} · pairs above liquidity threshold: ${checkedAbove} · last live response: ${liveResponseAt} · request latency: ${latency} ms · ${reason} · cache: no`;
+  if (summary) {
+    const ar = currentLanguage === "ar";
+    summary.replaceChildren();
+    const appendField = (label, value) => {
+      if (summary.childNodes.length) summary.append(document.createTextNode(" · "));
+      summary.append(document.createTextNode(label), alertValueNode(value));
+    };
+    appendField(ar ? "البورصة: " : "Exchange: ", payload.exchange.toUpperCase());
+    appendField(ar ? "الأزواج فوق حد السيولة: " : "Pairs above liquidity threshold: ", checkedAbove);
+    appendField(ar ? "آخر استجابة حية: " : "Last live response: ", formatAlertTimestamp(liveResponseAt));
+    appendField(ar ? "زمن الطلب: " : "Request latency: ", latency + " ms");
+    summary.append(document.createTextNode(" · "), alertReasonNode(reason), document.createTextNode(ar ? " · كاش: لا" : " · Cache: no"));
+  }
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });

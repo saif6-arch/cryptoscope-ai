@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -48,19 +50,13 @@ PAGE_MODULES = {
 def build_document(slug: str) -> str:
     html = (STATIC / "pages" / f"{slug}.html").read_text(encoding="utf-8")
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    html = html.replace(
-        '<link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">',
-        f"<style>{css}</style>",
-    )
+    html = re.sub(r'<link rel="stylesheet" href="/static/style.css\\?v=[^"]+">', lambda _: f"<style>{css}</style>", html)
     html = html.replace(
         '<script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>',
         "",
     )
-    html = html.replace(
-        '<script defer src="/static/config.js?v=20261214-portfolio1"></script>',
-        '<script>window.CRYPTOSCOPE_API_BASE = "";</script>',
-    )
-    html = html.replace('<script defer src="/static/app.js?v=20261216-modules1"></script>', "")
+    html = re.sub(r'<script defer src="/static/config.js\\?v=[^"]+"></script>', '<script>window.CRYPTOSCOPE_API_BASE = "";<\/script>', html)
+    html = re.sub(r'<script defer src="/static/app.js\\?v=[^"]+"></script>', "", html)
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
@@ -68,7 +64,7 @@ def build_document(slug: str) -> str:
         "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
         "configurable: true });</script>",
     )
-    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261216-modules1"></script>'
+    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261226-hardblock1"></script>'
     return html.replace("</body>", loader + "\n</body>")
 
 
@@ -100,6 +96,23 @@ def main() -> None:
             page = context.new_page()
             page.route("https://cryptoscope.test/static/**", serve_static)
             page.route("https://cryptoscope.test/api/**", lambda route: route.abort())
+            if slug == "analysis":
+                def trade_plan_outlier(route):
+                    payload = {
+                        "symbol": "BTCUSDT", "source": "OKX · Spot", "source_exchange": "okx",
+                        "timestamp_basis": "exchange", "as_of": int(time.time()), "price": 100,
+                        "status": "live", "cache_used": False,
+                        "plan": {
+                            "status": "active_signal", "direction": "Bullish",
+                            "last_close": 100, "atr": 2, "support": 95, "resistance": 105,
+                            "entry": 98, "entry_low": 97.8, "entry_high": 98.2,
+                            "stop_loss": 465.88, "take_profit_1": 106, "take_profit_2": 108,
+                            "risk_reward_1": 1.3, "risk_reward_2": 1.6, "confidence": 70,
+                            "activation_conditions": []
+                        }
+                    }
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(payload))
+                page.route("https://cryptoscope.test/api/trade-plan**", trade_plan_outlier)
             page.on(
                 "request",
                 lambda request, s=slug: loaded_modules.append({"page": s, "url": request.url})
@@ -120,6 +133,40 @@ def main() -> None:
             page.on("pageerror", lambda error, s=slug: page_errors.append({"page": s, "text": str(error)}))
             page.set_content(build_document(slug), wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+            if slug == "analysis":
+                page.wait_for_function(
+                    "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
+                    timeout=10000,
+                )
+                failure_state = page.evaluate("""() => {
+                    const ids = ["plan-stop","plan-target-1","plan-target-2"];
+                    const source = document.getElementById("trade-plan-source");
+                    const updated = document.getElementById("trade-plan-updated");
+                    const countdown = document.getElementById("trade-plan-countdown");
+                    return {
+                        sourceState: source?.dataset.freshness || "",
+                        updatedState: updated?.dataset.freshness || "",
+                        countdownText: countdown?.textContent || "",
+                        gridCount: document.querySelectorAll("#trade-plan .trade-plan-grid").length,
+                        uniqueIds: ids.every(id => document.querySelectorAll('[id="' + id + '"]').length === 1),
+                        blockedLevels: ids.every(id => {
+                            const node = document.getElementById(id);
+                            return !!node && node.closest("div")?.hidden === true && !node.textContent.trim();
+                        }),
+                        timestampBdi: (() => {
+                            const node = updated?.querySelector("bdi[dir='ltr']");
+                            return !!node && getComputedStyle(node).unicodeBidi === "isolate";
+                        })()
+                    };
+                }""")
+                if (failure_state["sourceState"] != "error" or failure_state["updatedState"] != "error" or
+                    failure_state["gridCount"] != 1 or not failure_state["uniqueIds"] or
+                    not failure_state["blockedLevels"] or not failure_state["timestampBdi"] or
+                    "ERROR" not in failure_state["countdownText"]):
+                    raise AssertionError(f"Trade Plan outlier was not blocked after reload: {failure_state}")
+                screenshot_dir = Path("test-reports/analysis-trade-plan-screenshots")
+                screenshot_dir.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(screenshot_dir / "trade-plan-outlier-error.png"), full_page=True, animations="disabled")
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 metrics = page.evaluate("""() => ({
@@ -203,6 +250,10 @@ def main() -> None:
                 page.locator("body").evaluate("(node) => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))")
                 if menu.evaluate("(node) => node.open"):
                     raise AssertionError(f"Clicking outside did not close the indicator menu: {slug}")
+            if slug == "alerts":
+                duplicate_symbol = page.evaluate("alertSymbolNode('BTCUSDTBTCUSDT').textContent")
+                if duplicate_symbol != "BTCUSDT":
+                    raise AssertionError(f"Alert ticker normalization failed: {duplicate_symbol}")
             if slug == "scanner":
                 page.wait_for_function(
                     "document.querySelector('#scanner-status')?.classList.contains('is-error')",

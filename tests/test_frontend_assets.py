@@ -259,21 +259,21 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261225-final-gates2" if page.name == "workspace.html"
-            else "20261225-final-gates2" if page.name == "alerts.html"
-            else "20261225-final-gates2"
+            "20261226-hardblock1" if page.name == "workspace.html"
+            else "20261226-hardblock1" if page.name == "alerts.html"
+            else "20261226-hardblock1"
         )
         expected_app_version = (
-            "20261225-final-gates2" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261225-final-gates2" if page.name == "workspace.html"
-            else "20261225-final-gates2"
+            "20261226-hardblock1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261226-hardblock1" if page.name == "workspace.html"
+            else "20261226-hardblock1"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261225-final-gates2"' in loader
-    assert '?v=20261225-final-gates2' in loader
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert '?v=20261226-hardblock1' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -398,8 +398,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261225-final-gates2" in dashboard
-    assert "/static/app.js?v=20261225-final-gates2" in dashboard
+    assert "/static/style.css?v=20261226-hardblock1" in dashboard
+    assert "/static/app.js?v=20261226-hardblock1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -615,10 +615,11 @@ def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
 
 def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_on_failure():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert "tradePlanLastUpdatedAt = Number(data.as_of) * 1000" in analysis
-    assert "tradePlanLastUpdatedAt + interval" in analysis
+    assert "tradePlanLastUpdatedAt = snapshotAsOf * 1000" in analysis
+    assert "tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000)" in analysis
     assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
-    assert 'ar ? "إعادة المحاولة: " : "Retry in: "' in analysis
+    assert '"ERROR · retry in: "' in analysis
+    assert '"STALE · retry in: "' in analysis
 
 
 def test_trade_plan_crowding_relocalizes_when_language_changes():
@@ -641,8 +642,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-final-gates2"' in loader
-    assert "/static/app.js?v=20261225-final-gates2" in page
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert "/static/app.js?v=20261226-hardblock1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -657,13 +658,15 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
-    assert 'updated.dataset.exchange = data.source_exchange || ""' in analysis
-    assert 'updated.dataset.timestampBasis = data.timestamp_basis || "received"' in analysis
-    assert 'new Date(data.as_of * 1000).toLocaleString()' in analysis
+    assert 'tradePlanTimestampBasis = data.timestamp_basis || "exchange"' in analysis
+    assert 'setTradePlanHeader(incomingValid || confirmedExpired ? "live" : "error"' in analysis
+    assert 'formatTradePlanTimestamp(epochSeconds)' in analysis
     assert 'Awaiting confirmation · conditions incomplete' in analysis
     assert 'بانتظار التأكيد · غير مكتمل الشروط' in analysis
     assert 'const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now())' in analysis
     assert 'activation_missing' in engine
+    assert page.count('id="trade-plan"') == 1
+    assert page.count('class="trade-plan-grid"') == 1
     for item in ("plan-stop", "plan-target-1", "plan-target-2"):
         assert page.count(f'id="{item}"') == 1
 
@@ -716,7 +719,9 @@ def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_po
     assert 'atrValue.dir = "ltr"' in analysis
     assert 'split(/(-?\\d+(?:\\.\\d+)?%?)/g)' in analysis
     assert 'test(part)' in analysis
-    assert 'Source: STALE' in analysis and 'Source: ERROR' in analysis
+    assert 'tradePlanFreshnessState = staleFailure ? "stale" : "error"' in analysis
+    assert 'source age exceeds 90s' in analysis
+    assert 'live source unavailable' in analysis
 
 
 def test_alerts_keep_local_storage_persistence_contract():
@@ -726,3 +731,56 @@ def test_alerts_keep_local_storage_persistence_contract():
     assert 'function saveAlerts()' in alerts
     assert 'localStorage.setItem(key, JSON.stringify(value))' in alerts
     assert 'const ALERT_MAX_AGE_MS = 90_000' in alerts
+
+def test_trade_plan_live_header_is_not_overwritten_by_static_language_translation():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '"#trade-plan-source"' not in language
+    assert '"#trade-plan-updated"' not in language
+    assert '"#trade-plan-countdown"' not in language
+    assert "function setTradePlanHeader(" in analysis
+    assert 'if (byId("trade-plan")) startTradePlanAutoRefresh();' in analysis
+    assert "tradePlanFreshnessState" in analysis
+    assert "formatTradePlanTimestamp" in analysis
+
+
+def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
+    loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert "/static/app.js?v=20261226-hardblock1" in analysis
+    assert "20261225-final-gates2" not in loader
+
+
+def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert "function normalizeAlertSymbol(value)" in alerts
+    assert "normalizeAlertSymbol(alert.symbol)" in alerts
+    assert "function formatAlertTimestamp(value)" in alerts
+    assert 'formatAlertTimestamp(sourceTime)' in alerts
+    assert 'appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time))' in alerts
+
+def test_public_production_browser_hard_reload_is_a_blocking_release_gate():
+    workflow = (ROOT / ".github" / "workflows" / "live-diagnostics.yml").read_text(encoding="utf-8")
+    marker = "Require public production browser and Trading Plan hard-reload verification"
+    assert marker in workflow
+    section = workflow.split(marker, 1)[1].split("\n      - name:", 1)[0]
+    assert "continue-on-error: true" not in section
+    assert "CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev" in section
+    assert "test-reports/" in workflow
+    browser = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert "trade-plan-after-hard-reload.png" in browser
+    assert "analysis_trade_plan_hard_reload_check" in browser
+    assert "livePlanValid" in browser and "failedPlanSafe" in browser
+    assert 'report["page_navigation_failures"] or report["module_readiness_failures"]' in browser
+
+def test_alerts_isolate_live_summary_timestamps_and_mixed_language_reasons():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert "function alertReasonNode(reason)" in alerts
+    assert "formatAlertTimestamp(liveResponseAt)" in alerts
+    assert "appendField(ar ? \"آخر استجابة حية: \" : \"Last live response: \"" in alerts
+    assert "summary.textContent = currentLanguage === \"ar\"" not in alerts
+
+def test_trade_plan_missing_payload_is_reported_as_error_not_silent_waiting():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.")' in analysis
