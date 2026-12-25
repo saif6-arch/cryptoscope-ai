@@ -48,19 +48,13 @@ PAGE_MODULES = {
 def build_document(slug: str) -> str:
     html = (STATIC / "pages" / f"{slug}.html").read_text(encoding="utf-8")
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    html = html.replace(
-        '<link rel="stylesheet" href="/static/style.css?v=20261215-ui-rebuild1">',
-        f"<style>{css}</style>",
-    )
+    html = re.sub(r'<link rel="stylesheet" href="/static/style.css\\?v=[^"]+">', lambda _: f"<style>{css}</style>", html)
     html = html.replace(
         '<script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>',
         "",
     )
-    html = html.replace(
-        '<script defer src="/static/config.js?v=20261214-portfolio1"></script>',
-        '<script>window.CRYPTOSCOPE_API_BASE = "";</script>',
-    )
-    html = html.replace('<script defer src="/static/app.js?v=20261216-modules1"></script>', "")
+    html = re.sub(r'<script defer src="/static/config.js\\?v=[^"]+"></script>', '<script>window.CRYPTOSCOPE_API_BASE = "";<\/script>', html)
+    html = re.sub(r'<script defer src="/static/app.js\\?v=[^"]+"></script>', "", html)
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
@@ -68,7 +62,7 @@ def build_document(slug: str) -> str:
         "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
         "configurable: true });</script>",
     )
-    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261216-modules1"></script>'
+    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261226-hardblock1"></script>'
     return html.replace("</body>", loader + "\n</body>")
 
 

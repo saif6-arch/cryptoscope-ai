@@ -726,3 +726,30 @@ def test_alerts_keep_local_storage_persistence_contract():
     assert 'function saveAlerts()' in alerts
     assert 'localStorage.setItem(key, JSON.stringify(value))' in alerts
     assert 'const ALERT_MAX_AGE_MS = 90_000' in alerts
+
+def test_trade_plan_live_header_is_not_overwritten_by_static_language_translation():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert '"#trade-plan-source"' not in language
+    assert '"#trade-plan-updated"' not in language
+    assert '"#trade-plan-countdown"' not in language
+    assert "function setTradePlanHeader(" in analysis
+    assert "tradePlanFreshnessState" in analysis
+    assert "formatTradePlanTimestamp" in analysis
+
+
+def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
+    loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert 'const moduleVersion = "20261226-hardblock1"' in loader
+    assert "/static/app.js?v=20261226-hardblock1" in analysis
+    assert "20261225-final-gates2" not in loader
+
+
+def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert "function normalizeAlertSymbol(value)" in alerts
+    assert "normalizeAlertSymbol(alert.symbol)" in alerts
+    assert "function formatAlertTimestamp(value)" in alerts
+    assert 'formatAlertTimestamp(sourceTime)' in alerts
+    assert 'appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time))' in alerts
