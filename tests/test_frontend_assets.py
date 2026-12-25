@@ -964,7 +964,7 @@ def test_arabic_leakage_dictionary_and_radar_error_state_are_locked():
 def test_bearish_spot_alignment_never_generates_long_levels():
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     assert "Spot trading does not support short execution; bearish EMA alignment blocks long levels." in engine
-    assert "EMA20 and EMA50 do not establish a confirmed direction; execution levels are withheld." in engine
+    assert "Price and EMA20/EMA50/EMA200 are not aligned; wait for a confirmed directional setup." in engine
 
 
 def test_quality_cache_generation_is_shared_by_loader_and_html():
