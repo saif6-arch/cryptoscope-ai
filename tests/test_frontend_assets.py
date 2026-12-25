@@ -812,3 +812,15 @@ def test_trade_plan_stale_transition_clears_levels_without_recursive_render():
     assert "clearTradePlanExecutionLevels();" in countdown
     assert 'renderTradePlan({status:"stale_data"' not in countdown
     assert 'node.textContent = ar ? "STALE · تجاوز 90 ثانية؛ المستويات محجوبة" : "STALE · older than 90s; levels blocked";' in countdown
+
+def test_dedicated_trade_plan_source_is_the_only_analysis_page_renderer():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    dashboard = (ROOT / "static" / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    assert 'if (!byId("trade-plan-source")) renderTradePlan(data.trade_plan);' in analysis
+    assert 'if (!byId("trade-plan-source")) renderTradePlan(data.trade_plan);' in dashboard
+    start = analysis.index("async function refreshTradePlanCrowding")
+    end = analysis.index("function copyTradePlanSummary", start)
+    crowding = analysis[start:end]
+    assert 'renderTradePlan({status:"error"' not in crowding
+    assert 'byId("trade-plan-source")' not in crowding
+    assert "tradePlanRefreshFailed = true" not in crowding

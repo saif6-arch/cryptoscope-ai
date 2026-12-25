@@ -653,13 +653,7 @@ async function refreshTradePlanCrowding() {
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
-    tradePlanRefreshFailed = true;
-    const sourceNode = byId("trade-plan-source");
-    if (sourceNode) sourceNode.textContent = ar ? "المصدر: ERROR" : "Source: ERROR";
-    const updatedNode = byId("trade-plan-updated");
-    if (updatedNode) updatedNode.textContent = ar ? "آخر تحديث: فشل المصدر الحي" : "Last update: live source error";
-    renderTradePlan({status:"error",direction:"Unknown",activation_conditions:[]});
-    updateTradePlanCountdown();
+    // Crowding is an independent evidence source; its failure must not mutate Trade Plan freshness or levels.
   } finally {
     if (activeCrowdingController === controller) activeCrowdingController = null;
   }
@@ -1553,7 +1547,7 @@ async function analyzeMarket() {
     } else if (data.strategy_analysis) {
       renderStrategyAnalysis({...data.strategy_analysis,data_source:data.strategy_analysis?.data_source||String(data.exchange||"").toUpperCase()+" "+market+" public completed candles",candle_count:data.strategy_analysis?.candle_count||data.candles?.length||0});
     }
-    renderTradePlan(data.trade_plan);
+    if (!byId("trade-plan-source")) renderTradePlan(data.trade_plan);
     void refreshTradePlanCrowding();
     syncTradePlanTools(data.trade_plan);
     if (typeof renderMarketRegime === "function") {
