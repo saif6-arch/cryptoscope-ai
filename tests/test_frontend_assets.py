@@ -905,3 +905,10 @@ def test_shared_market_context_cancels_stale_requests_and_uses_swr_prefetch():
     assert 'for(const interval of ["1h","4h"])' in core
     assert "scannerRequestController?.abort()" in analysis
     assert "activeTradePlanController?.abort()" in analysis
+
+
+def test_live_browser_trade_plan_check_accepts_atr_outside_execution_grid():
+    live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert 'document.querySelector(".trade-plan-volatility span")' in live
+    assert 'cardLabels.atr === "ATR · Volatility context"' in live
+    assert '!document.getElementById("plan-atr")?.closest(".trade-plan-grid")' in live
