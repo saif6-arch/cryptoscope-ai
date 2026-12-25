@@ -912,3 +912,8 @@ def test_live_browser_trade_plan_check_accepts_atr_outside_execution_grid():
     assert 'document.querySelector(".trade-plan-volatility span")' in live
     assert 'cardLabels.atr === "ATR · Volatility context"' in live
     assert '!document.getElementById("plan-atr")?.closest(".trade-plan-grid")' in live
+
+def test_trade_plan_rtl_labels_have_real_dom_bindings():
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    for label_id in ("direction","entry-zone","support","resistance","stop","tp1","tp2","risk-reward","confidence"):
+        assert page.count(f'id="plan-label-{label_id}"') == 1
