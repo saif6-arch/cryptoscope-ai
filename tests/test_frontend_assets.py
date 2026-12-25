@@ -891,3 +891,17 @@ def test_alert_storage_schema_version_and_normalization():
     assert 'cryptoscope-smart-alerts-schema-version' in alerts
     assert 'ALERTS_SCHEMA_VERSION = 2' in alerts
     assert 'symbol: normalizeAlertSymbol(alert.symbol || "BTCUSDT")' in alerts
+
+
+def test_shared_market_context_cancels_stale_requests_and_uses_swr_prefetch():
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "function abortApiContextRequests" in core
+    assert "activeApiContextControllers.forEach(controller => controller.abort(reason))" in core
+    assert "Stale market context response discarded" in core
+    assert "Shared memory + browser-storage SWR cache" in core
+    assert "window.localStorage.setItem(storageKey, serialized)" in core
+    assert 'for(const exchange of ["okx","binance"])' in core
+    assert 'for(const interval of ["1h","4h"])' in core
+    assert "scannerRequestController?.abort()" in analysis
+    assert "activeTradePlanController?.abort()" in analysis
