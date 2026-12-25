@@ -48,6 +48,15 @@ def main():
             raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
         page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
         page.wait_for_timeout(1200)
+        cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
+        if cache_probe_available:
+            page.wait_for_function("""() => {
+              const build = interval => '/api/analyze?' + new URLSearchParams({
+                symbol:'BTCUSDT', interval, market:'spot', exchange:'okx',
+                strategy:'all', include_strategy:'false', limit:'500'
+              });
+              return ['1h','4h'].every(interval => window.getCryptoScopeApiCacheInfo(build(interval)).cached);
+            }""", timeout=45000)
         for target in ("4h", "1h", "4h"):
             page.evaluate(PROBE)
             page.locator("#interval").select_option(target)
