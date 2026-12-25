@@ -992,6 +992,8 @@ function renderTradePlan(plan) {
     latestTradePlan = plan;
     tradePlanContextKey = currentKey;
   } else {
+    // Invalid geometry must never leave cached execution levels visible.
+    clearTradePlanExecutionLevels();
     latestTradePlan = null;
     tradePlanContextKey = currentKey;
     if (plan && typeof plan === "object") plan = { ...plan,
@@ -1070,7 +1072,12 @@ function renderTradePlan(plan) {
     node.style.unicodeBidi = "plaintext";
     node.replaceChildren();
     const formatted = value == null ? "—" : String(value);
-    if (formatted === "—") { node.textContent = formatted; return; }
+    const missing = formatted === "—";
+    const valueContainer = node.closest("div");
+    if (valueContainer) valueContainer.hidden = missing;
+    const card = node.closest(".trade-plan-grid > div");
+    if (card) card.hidden = missing;
+    if (missing) { node.textContent = ""; return; }
     const numeric = document.createElement("bdi");
     numeric.dir = "ltr";
     numeric.style.unicodeBidi = "isolate";

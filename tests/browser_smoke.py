@@ -195,8 +195,16 @@ def main() -> None:
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
                     timeout=10000,
                 )
+                # Rebuild the document to simulate a hard reload while the exchange
+                # continues returning the same outlier Trade Plan snapshot.
+                page.set_content(build_document("analysis"), wait_until="domcontentloaded", timeout=30000)
+                page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+                page.wait_for_function(
+                    "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
+                    timeout=10000,
+                )
                 failure_state = page.evaluate("""() => {
-                    const ids = ["plan-stop","plan-target-1","plan-target-2"];
+                    const ids = ["plan-entry","plan-support","plan-resistance","plan-stop","plan-target-1","plan-target-2","plan-risk-reward"];
                     const source = document.getElementById("trade-plan-source");
                     const updated = document.getElementById("trade-plan-updated");
                     const countdown = document.getElementById("trade-plan-countdown");
@@ -208,7 +216,8 @@ def main() -> None:
                         uniqueIds: ids.every(id => document.querySelectorAll('[id="' + id + '"]').length === 1),
                         blockedLevels: ids.every(id => {
                             const node = document.getElementById(id);
-                            return !!node && node.closest("div")?.hidden === true && !node.textContent.trim();
+                            const card = node?.closest(".trade-plan-grid > div");
+                            return !!node && !!card && card.hidden && !node.textContent.trim();
                         }),
                         timestampBdi: (() => {
                             const node = updated?.querySelector("bdi[dir='ltr']");
