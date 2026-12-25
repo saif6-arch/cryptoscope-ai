@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 import math
 import asyncio
+import weakref
 from typing import Any
 
 import httpx
@@ -23,6 +24,26 @@ _cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
 STALE_MARKET_CACHE_SECONDS = 90
 COINBASE_BASE_URL = "https://api.exchange.coinbase.com"
 _REQUEST_SEMAPHORE = asyncio.Semaphore(8)
+_HTTP_CLIENTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+async def _get_http_client():
+    loop = asyncio.get_running_loop()
+    client = _HTTP_CLIENTS.get(loop)
+    if client is None or getattr(client, "is_closed", False):
+        client = httpx.AsyncClient(
+            timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0)),
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=16, keepalive_expiry=30.0),
+        )
+        _HTTP_CLIENTS[loop] = client
+    return client
+
+
+async def close_http_client():
+    loop = asyncio.get_running_loop()
+    client = _HTTP_CLIENTS.pop(loop, None)
+    if client is not None and hasattr(client, "aclose") and not getattr(client, "is_closed", False):
+        await client.aclose()
 
 
 class MarketDataError(RuntimeError):
@@ -98,10 +119,10 @@ async def _get(
 
     try:
         async with _REQUEST_SEMAPHORE:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0))) as client:
-                response = await client.get(f"{base_url}{path}", params=params)
-                response.raise_for_status()
-                data = response.json()
+            client = await _get_http_client()
+            response = await client.get(f"{base_url}{path}", params=params)
+            response.raise_for_status()
+            data = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         if stale_if_error and cached and now - cached[0] <= STALE_MARKET_CACHE_SECONDS:
             return cached[1]
