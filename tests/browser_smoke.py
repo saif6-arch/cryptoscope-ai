@@ -162,7 +162,7 @@ def main() -> None:
                 if (failure_state["sourceState"] != "error" or failure_state["updatedState"] != "error" or
                     failure_state["gridCount"] != 1 or not failure_state["uniqueIds"] or
                     not failure_state["blockedLevels"] or not failure_state["timestampBdi"] or
-                    "ERROR" not in failure_state["countdownText"]:
+                    "ERROR" not in failure_state["countdownText"]):
                     raise AssertionError(f"Trade Plan outlier was not blocked after reload: {failure_state}")
                 screenshot_dir = Path("test-reports/analysis-trade-plan-screenshots")
                 screenshot_dir.mkdir(parents=True, exist_ok=True)
