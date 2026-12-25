@@ -2,6 +2,7 @@ import asyncio
 
 import numpy as np
 import pandas as pd
+from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app import main, market_data
@@ -946,3 +947,58 @@ def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(mo
     assert payloads[0]["key_levels"]["support"] != payloads[1]["key_levels"]["support"]
     assert payloads[0]["key_levels"]["candle_close_time"] != payloads[2]["key_levels"]["candle_close_time"]
     assert payloads[0]["key_levels"]["ascending_reference"] != payloads[1]["key_levels"]["ascending_reference"]
+
+
+
+def test_analyze_candle_fetch_failure_returns_error_without_stale_levels_and_ui_blocks_old_values(monkeypatch):
+    async def failing_klines(*args, **kwargs):
+        raise main.MarketDataError("temporary candle provider outage")
+
+    monkeypatch.setattr(main, "klines", failing_klines)
+    response = client.get(
+        "/api/analyze",
+        params={
+            "symbol": "BTCUSDT", "interval": "1h", "market": "spot",
+            "exchange": "binance", "include_strategy": "false",
+        },
+    )
+
+    # The API contract is an explicit 502, never a cached/stale report payload.
+    assert response.status_code == 502
+    payload = response.json()
+    assert "detail" in payload
+    assert "key_levels" not in payload
+    assert "support" not in payload
+    assert "resistance" not in payload
+
+    # The browser must show the Arabic stale-report indicator and clear every
+    # previously rendered level rather than leaving values from the old symbol.
+    analysis_js = (Path(__file__).resolve().parents[1] / "static/js/pages/analysis.js").read_text()
+    assert "تقرير غير محدث · تعذر جلب شموع حديثة" in analysis_js
+    assert 'byId("levels")?.querySelectorAll("dd").forEach(value => { value.textContent = "—"; });' in analysis_js
+    assert 'levelsMismatch ? null : keyLevels.support' in analysis_js
+    assert 'levelsMismatch ? null : keyLevels.resistance' in analysis_js
+    assert "reportedClose !== expectedClose" in analysis_js
+    assert "chartLatestOpen !== reportedOpen" in analysis_js
+
+
+def test_trade_plan_freshness_error_blocks_bybit_and_never_exposes_it_as_source(monkeypatch):
+    response = client.get(
+        "/api/trade-plan",
+        params={"symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "bybit"},
+    )
+
+    # Trade Plan supports OKX/Binance only. Unsupported Bybit is rejected before
+    # any provider call and cannot appear in a successful source/key-level payload.
+    assert response.status_code == 400
+    payload = response.json()
+    assert payload["detail"] == "Unsupported trade-plan exchange"
+    assert "source" not in payload
+    assert "key_levels" not in payload
+    assert "bybit" not in response.text.lower()
+
+    analysis_js = (Path(__file__).resolve().parents[1] / "static/js/pages/analysis.js").read_text()
+    assert '["okx", "binance"].includes(selectedExchange)' in analysis_js
+    assert 'source.dataset.exchange = tradePlanSourceExchange;' in analysis_js
+    assert 'updated.dataset.exchange = tradePlanSourceExchange;' in analysis_js
+    assert 'tradePlanSourceLabel = supportedExchange' in analysis_js

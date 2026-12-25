@@ -928,6 +928,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   tradePlanSourceLabel = String(sourceLabel || "—");
   tradePlanTimestampBasis = timestampBasis || "exchange";
   const ar = currentLanguage === "ar";
+  const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)\\b/i)?.[1] || "").toLowerCase();
   const source = byId("trade-plan-source");
   if (source) {
     source.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
@@ -935,7 +936,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
     value.dir = "ltr"; value.textContent = tradePlanSourceLabel;
     source.append(value);
     source.dataset.freshness = state;
-    source.dataset.exchange = String(byId("exchange")?.value || "").toLowerCase();
+    source.dataset.exchange = tradePlanSourceExchange;
     source.dataset.timestampBasis = tradePlanTimestampBasis;
   }
   const updated = byId("trade-plan-updated");
@@ -951,7 +952,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
       : state === "unknown" ? "" : " · " + state.toUpperCase() + (detail ? " · " + detail : "");
     updated.append(document.createTextNode(suffix));
     updated.dataset.freshness = state;
-    updated.dataset.exchange = String(byId("exchange")?.value || "").toLowerCase();
+    updated.dataset.exchange = tradePlanSourceExchange;
     updated.dataset.timestampBasis = tradePlanTimestampBasis;
   }
 }
@@ -1388,9 +1389,13 @@ async function refreshTradePlan() {
       const staleFailure = /stale|older than 90|maximum 90s|90 seconds/i.test(message) ||
         (tradePlanLastUpdatedAt > 0 && Date.now() - tradePlanLastUpdatedAt > 90000);
       tradePlanFreshnessState = staleFailure ? "stale" : "error";
-      const selectedExchange = String(byId("exchange")?.value || "okx").toUpperCase();
+      const selectedExchange = String(byId("exchange")?.value || "okx").trim().toLowerCase();
+      const supportedExchange = ["okx", "binance"].includes(selectedExchange)
+        ? selectedExchange.toUpperCase() : "";
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
-      tradePlanSourceLabel = selectedExchange + " · " + selectedMarket;
+      tradePlanSourceLabel = supportedExchange
+        ? supportedExchange + " · " + selectedMarket
+        : (currentLanguage === "ar" ? "مصدر غير متاح" : "Source unavailable");
       renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
       tradePlanNextRefreshAt = Date.now() + 30000;
       setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,
