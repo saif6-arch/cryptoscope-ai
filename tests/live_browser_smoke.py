@@ -405,7 +405,7 @@ def main():
                     page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
                     rtl_labels = page.evaluate("""() => ({
                         why: document.querySelector("article:has(#reasons) h3")?.textContent.trim() || "",
-                        confidence: document.querySelector(".trade-plan-grid > div:nth-child(13) span")?.textContent.trim() || "",
+                        confidence: document.getElementById("plan-label-confidence")?.textContent.trim() || "",
                         crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
                         crowding_text: document.getElementById("crowding-alert")?.textContent.trim() || "",
                         crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word)),

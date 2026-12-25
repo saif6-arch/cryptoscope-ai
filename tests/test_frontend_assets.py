@@ -922,4 +922,4 @@ def test_trade_plan_all_translatable_labels_have_stable_dom_ids():
 def test_live_arabic_trade_plan_assertion_uses_semantic_label_ids():
     live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'document.getElementById("plan-label-tp1")?.textContent.trim()' in live
-    assert 'document.getElementById("plan-label-confidence")?.textContent.trim()' in live
+    assert 'confidence: document.getElementById("plan-label-confidence")?.textContent.trim()' in live
