@@ -622,9 +622,8 @@ async function refreshTradePlanCrowding() {
     timeframeNode.textContent = timeframe;
     node.append(timeframeNode);
     if (direction === "unavailable" && rawDirectionReason) {
-      const reasonNode = document.createElement("bdi");
-      reasonNode.dir = "ltr";
-      reasonNode.textContent = rawDirectionReason;
+      const reasonNode = document.createElement("span");
+      reasonNode.textContent = ar ? reasonArabic : rawDirectionReason;
       node.append(document.createTextNode(ar ? " · تفاصيل المصدر: " : " · Provider detail: "), reasonNode);
     }
     // Crowding is a separate evidence panel. It must never overwrite the
@@ -644,10 +643,12 @@ async function refreshTradePlanCrowding() {
   } catch (error) {
     if (error?.name === "AbortError" || controller.signal.aborted) return;
     const detail = String(error?.message || "Funding provider unavailable").replace(/^HTTP 502:\s*/i, "");
+    node.dir = ar ? "rtl" : "ltr";
+    node.style.unicodeBidi = "plaintext";
     node.textContent = ar
-      ? (detail.includes("No listed USDT perpetual contract")
+      ? (/No listed USDT perpetual contract/i.test(detail)
           ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
-          : detail.includes("OKX has no listed USDT perpetual contract")
+          : /OKX has no listed USDT perpetual contract/i.test(detail)
             ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب تمويل Binance كبديل."
             : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمصدر البديل.")
       : "Live funding unavailable: " + detail;
@@ -1062,10 +1063,27 @@ function renderTradePlan(plan) {
   set("plan-swing-high","—");
   set("plan-atr",formatPlanPrice(plan.atr));
   set("plan-support",formatPlanPrice(plan.support)); set("plan-resistance",formatPlanPrice(plan.resistance));
-  set("plan-entry",plan.entry_low == null || plan.entry_high == null ? "—" : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
-  set("plan-stop",formatPlanPrice(plan.stop_loss)); set("plan-target-1",formatPlanPrice(plan.take_profit_1)); set("plan-target-2",formatPlanPrice(plan.take_profit_2));
+  const setDirectionalNumber = (id, value) => {
+    const node = byId(id);
+    if (!node) return;
+    node.dir = ar ? "rtl" : "ltr";
+    node.style.unicodeBidi = "plaintext";
+    node.replaceChildren();
+    const formatted = value == null ? "—" : String(value);
+    if (formatted === "—") { node.textContent = formatted; return; }
+    const numeric = document.createElement("bdi");
+    numeric.dir = "ltr";
+    numeric.style.unicodeBidi = "isolate";
+    numeric.className = "whitespace-nowrap";
+    numeric.textContent = formatted;
+    node.append(numeric);
+  };
+  setDirectionalNumber("plan-entry", plan.entry_low == null || plan.entry_high == null ? null : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
+  set("plan-stop",formatPlanPrice(plan.stop_loss));
+  setDirectionalNumber("plan-target-1", plan.take_profit_1 == null ? null : formatPlanPrice(plan.take_profit_1));
+  set("plan-target-2",formatPlanPrice(plan.take_profit_2));
   set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
-   set("plan-confidence",plan.confidence == null ? "—" : `${plan.confidence}/100`);
+  setDirectionalNumber("plan-confidence", plan.confidence == null ? null : `${plan.confidence}/100`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
   if (conditions) {

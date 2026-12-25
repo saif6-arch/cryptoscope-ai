@@ -408,11 +408,15 @@ def main():
                         confidence: document.getElementById("plan-label-confidence")?.textContent.trim() || "",
                         crowding: document.querySelector(".crowding-panel h3")?.textContent.trim() || "",
                         crowding_text: document.getElementById("crowding-alert")?.textContent.trim() || "",
-                        crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word)),
+                        crowding_message_is_arabic: ["التمويل", "ازدحام", "تعذر", "لا يوجد", "جارٍ"].some(word => (document.getElementById("crowding-alert")?.textContent || "").includes(word))
+                            && !/Live funding unavailable|Provider detail|No listed USDT perpetual contract/i.test(document.getElementById("crowding-alert")?.textContent || ""),
                         target1: document.getElementById("plan-label-tp1")?.textContent.trim() || "",
                         entry_dir: document.getElementById("plan-entry")?.dir || "",
                         target_dir: document.getElementById("plan-target-1")?.dir || "",
                         confidence_dir: document.getElementById("plan-confidence")?.dir || "",
+                        entry_numeric_isolated: !!document.querySelector("#plan-entry bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-entry bdi")).unicodeBidi === "isolate",
+                        target_numeric_isolated: !!document.querySelector("#plan-target-1 bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-target-1 bdi")).unicodeBidi === "isolate",
+                        confidence_numeric_isolated: !!document.querySelector("#plan-confidence bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-confidence bdi")).unicodeBidi === "isolate",
                         english_leaks: ["Why This Score", "Setup confidence", "Crowding Alert", "TP1"].filter(value => document.body.innerText.includes(value))
                     })""")
                     rtl_labels["status"] = "pass" if (
@@ -421,9 +425,12 @@ def main():
                         and rtl_labels["crowding"] == "تنبيه ازدحام المراكز"
                         and rtl_labels["crowding_message_is_arabic"]
                         and rtl_labels["target1"] == "الهدف الأول"
-                        and rtl_labels["entry_dir"] == "ltr"
-                        and rtl_labels["target_dir"] == "ltr"
-                        and rtl_labels["confidence_dir"] == "ltr"
+                        and rtl_labels["entry_dir"] == "rtl"
+                        and rtl_labels["target_dir"] == "rtl"
+                        and rtl_labels["confidence_dir"] == "rtl"
+                        and rtl_labels["entry_numeric_isolated"]
+                        and rtl_labels["target_numeric_isolated"]
+                        and rtl_labels["confidence_numeric_isolated"]
                         and not rtl_labels["english_leaks"]
                     ) else "fail"
                     report["analysis_rtl_labels"] = rtl_labels
