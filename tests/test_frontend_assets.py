@@ -259,21 +259,21 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261226-hardblock1" if page.name == "workspace.html"
-            else "20261226-hardblock1" if page.name == "alerts.html"
-            else "20261226-hardblock1"
+            "20261226-hardblock2" if page.name == "workspace.html"
+            else "20261226-hardblock2" if page.name == "alerts.html"
+            else "20261226-hardblock2"
         )
         expected_app_version = (
-            "20261226-hardblock1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261226-hardblock1" if page.name == "workspace.html"
-            else "20261226-hardblock1"
+            "20261226-hardblock2" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261226-hardblock2" if page.name == "workspace.html"
+            else "20261226-hardblock2"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261226-hardblock1"' in loader
-    assert '?v=20261226-hardblock1' in loader
+    assert 'const moduleVersion = "20261226-hardblock2"' in loader
+    assert '?v=20261226-hardblock2' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -398,8 +398,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261226-hardblock1" in dashboard
-    assert "/static/app.js?v=20261226-hardblock1" in dashboard
+    assert "/static/style.css?v=20261226-hardblock2" in dashboard
+    assert "/static/app.js?v=20261226-hardblock2" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -642,8 +642,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261226-hardblock1"' in loader
-    assert "/static/app.js?v=20261226-hardblock1" in page
+    assert 'const moduleVersion = "20261226-hardblock2"' in loader
+    assert "/static/app.js?v=20261226-hardblock2" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -747,8 +747,8 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
 def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261226-hardblock1"' in loader
-    assert "/static/app.js?v=20261226-hardblock1" in analysis
+    assert 'const moduleVersion = "20261226-hardblock2"' in loader
+    assert "/static/app.js?v=20261226-hardblock2" in analysis
     assert "20261225-final-gates2" not in loader
 
 
@@ -770,6 +770,8 @@ def test_public_production_browser_hard_reload_is_a_blocking_release_gate():
     assert "test-reports/" in workflow
     browser = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert "trade-plan-after-hard-reload.png" in browser
+    assert "trade-plan-stale-after-hard-reload.png" in browser
+    assert "analysis_trade_plan_stale_check" in browser
     assert "analysis_trade_plan_hard_reload_check" in browser
     assert "livePlanValid" in browser and "failedPlanSafe" in browser
     assert 'report["page_navigation_failures"] or report["module_readiness_failures"]' in browser
@@ -784,3 +786,21 @@ def test_alerts_isolate_live_summary_timestamps_and_mixed_language_reasons():
 def test_trade_plan_missing_payload_is_reported_as_error_not_silent_waiting():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.")' in analysis
+
+def test_trade_plan_translation_selectors_are_scoped_to_each_grid_shape():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    assert '#trade-plan .trade-plan-grid:not(#trade-plan-canonical-grid) > div:nth-child(13) span' in language
+    assert '#trade-plan-canonical-grid > div:nth-child(9) span' in language
+    assert '".trade-plan-grid > div:nth-child(' not in language
+    assert '#trade-plan-canonical-grid > div:nth-child(5) span": "وقف الخسارة"' in language
+    assert '#trade-plan .trade-plan-grid:not(#trade-plan-canonical-grid) > div:nth-child(5) span": "متوسط المدى الحقيقي ATR"' in language
+
+
+def test_analysis_plan_labels_no_longer_duplicate_workspace_labels():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
+    assert 'id="plan-atr"' in analysis and 'id="plan-stop"' in analysis
+    assert 'id="trade-plan-canonical-grid"' in workspace
+    assert '#trade-plan .trade-plan-grid:not(#trade-plan-canonical-grid)' in language
+    assert '#trade-plan-canonical-grid > div:nth-child(9) span' in language

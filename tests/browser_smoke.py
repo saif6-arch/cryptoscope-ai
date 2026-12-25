@@ -64,7 +64,7 @@ def build_document(slug: str) -> str:
         "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
         "configurable: true });</script>",
     )
-    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261226-hardblock1"></script>'
+    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261226-hardblock2"></script>'
     return html.replace("</body>", loader + "\n</body>")
 
 
