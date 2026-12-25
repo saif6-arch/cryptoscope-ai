@@ -671,11 +671,12 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
         assert page.count(f'id="{item}"') == 1
 
 
-def test_trade_plan_context_change_clears_old_levels_and_source_metadata():
+def test_trade_plan_context_change_keeps_explicit_error_source_and_clears_old_levels():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert 'renderTradePlan({status:"insufficient_data", direction:"Unknown"' in analysis
-    assert 'sourceNode.dataset.exchange = ""' in analysis
-    assert 'updatedNode.dataset.exchange = ""' in analysis
+    assert 'renderTradePlan({status:"error", direction:"Unknown"' in analysis
+    assert 'Awaiting fresh snapshot' in analysis
+    assert 'sourceNode.dataset.freshness = "error"' in analysis
+    assert 'updatedNode.dataset.freshness = "error"' in analysis
     assert 'syncTradePlanTools(latestTradePlan)' in analysis
 
 
