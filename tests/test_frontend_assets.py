@@ -264,15 +264,15 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
             else "20261225-quality1"
         )
         expected_app_version = (
-            "20261225-quality1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261225-quality1" if page.name == "workspace.html"
-            else "20261225-quality1"
+            "20261226-keylevels1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261226-keylevels1" if page.name == "workspace.html"
+            else "20261226-keylevels1"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261225-quality1"' in loader
+    assert 'const moduleVersion = "20261226-keylevels1"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -401,7 +401,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261225-quality1" in dashboard
-    assert "/static/app.js?v=20261225-quality1" in dashboard
+    assert "/static/app.js?v=20261226-keylevels1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -644,8 +644,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-quality1"' in loader
-    assert "/static/app.js?v=20261225-quality1" in page
+    assert 'const moduleVersion = "20261226-keylevels1"' in loader
+    assert "/static/app.js?v=20261226-keylevels1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -750,8 +750,8 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
 def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-quality1"' in loader
-    assert "/static/app.js?v=20261225-quality1" in analysis
+    assert 'const moduleVersion = "20261226-keylevels1"' in loader
+    assert "/static/app.js?v=20261226-keylevels1" in analysis
     assert "20261225-final-gates2" not in loader
 
 
@@ -969,6 +969,6 @@ def test_bearish_spot_alignment_never_generates_long_levels():
 
 def test_quality_cache_generation_is_shared_by_loader_and_html():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-quality1"' in loader
+    assert 'const moduleVersion = "20261226-keylevels1"' in loader
     for page in [INDEX, *PAGES]:
         assert "/static/app.js?v=" in page.read_text(encoding="utf-8")
