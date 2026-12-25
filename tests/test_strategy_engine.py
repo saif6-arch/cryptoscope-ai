@@ -161,3 +161,25 @@ def test_directional_score_weights_exclude_volume_and_volatility():
     assert abs(sum(result["score_weights"].values()) - 1.0) < 1e-9
     assert "volume" not in result["score_basis"]
     assert "volatility" not in result["score_basis"]
+
+
+
+def test_strategy_direction_uses_canonical_ema_alignment():
+    frame = sample_frame()
+    indicators = calculate(frame)
+    indicators.update({"ema20": 170.0, "ema50": 160.0})
+    result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
+    assert result["direction"] == "Bullish"
+    assert result["direction_source"] == "ema20_ema50"
+    indicators.update({"ema20": 150.0, "ema50": 160.0})
+    result = evaluate_strategies(indicators, frame, "1h", "spot")["strategies"]["intraday"]
+    assert result["direction"] == "Bearish"
+    assert result["direction_source"] == "ema20_ema50"
+
+
+def test_profile_candle_failure_is_reported_not_silently_ignored():
+    frame = sample_frame()
+    indicators = calculate(frame)
+    result = evaluate_strategies(indicators, frame.drop(columns=["high"]), "1h", "spot")["strategies"]["intraday"]
+    assert "profile_candle_calculation" in result["missing_inputs"]
+    assert any("Profile-specific candle calculations were unavailable" in item for item in result["warnings"])

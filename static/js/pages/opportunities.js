@@ -13,9 +13,9 @@ async function refreshLiveOpportunities() {
     const liveItems = Array.isArray(live.items) ? live.items : [];
     const historyItems = Array.isArray(history.items) ? history.items : [];
     const sourceLabel = byId("opportunity-source-label");
-    const sourceRow = liveItems[0] || historyItems[0];
-    const actualExchange = String(sourceRow?.source_exchange || sourceRow?.exchange || byId("opportunity-exchange")?.value || "OKX").toUpperCase();
-    if (sourceLabel) sourceLabel.textContent = `${actualExchange} · SPOT · COMPLETED CANDLES`;
+    const venues = [...new Set([...liveItems, ...historyItems].map(item => String(item.source_exchange || item.exchange || "").toUpperCase()).filter(Boolean))];
+    const markets = [...new Set([...liveItems, ...historyItems].map(item => String(item.market || "spot").toUpperCase()))];
+    if (sourceLabel) sourceLabel.textContent = venues.length ? `${venues.join(" / ")} · ${markets.join(" / ")} · COMPLETED CANDLES` : (ar ? "مصدر المنصة غير متاح" : "Venue source unavailable");
     liveRoot.replaceChildren();
     if (!liveItems.length) {
       const row = document.createElement("tr");
@@ -369,7 +369,7 @@ async function refreshOpportunityRadar() {
       add(row, item.symbol);
       add(row, market === "spot" ? (ar ? "فوري" : "Spot") : (ar ? "عقود دائمة" : "Perpetual"));
       add(row, interval);
-      const direction = item.strategy_direction || item.technical_bias || "Neutral";
+      const direction = item.technical_bias || item.strategy_direction || "Neutral";
       add(row, ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[direction] || direction) : direction, direction === "Bullish" ? "bullish" : direction === "Bearish" ? "bearish" : "");
       add(row, format(item.price), "radar-price");
       const change = Number(item.change24h);
@@ -391,9 +391,15 @@ async function refreshOpportunityRadar() {
     const stamp = document.createElement("bdi"); stamp.dir = "ltr"; stamp.className = "whitespace-nowrap"; stamp.textContent = updatedAt;
     status.append(stamp, document.createTextNode(ar ? " · مصدر عام مباشر." : " · Live public venue source."));
   } catch (error) {
-    status.classList.add("is-error");
-    status.textContent = ar ? "تعذر تحميل الفرص الحية من المنصة؛ تحقق من الاتصال ثم أعد المحاولة." : "Live opportunities could not be loaded from the venue; check connectivity and retry.";
-    console.warn("Live opportunity radar unavailable:", error);
+    root.replaceChildren();
+    const row = document.createElement("tr"), cell = document.createElement("td");
+    cell.colSpan = 9; cell.className = "is-error";
+    cell.textContent = ar ? "خطأ في تحميل رادار الفرص؛ لا توجد بيانات حية معروضة. أعد المحاولة." : "Opportunity radar failed to load; no live data is being displayed. Retry the request.";
+    row.append(cell); root.append(row);
+    status.classList.remove("is-live", "live", "is-success");
+    status.classList.add("is-error"); status.dataset.freshness = "error";
+    status.textContent = ar ? "خطأ في المصدر · تم إيقاف حالة LIVE والبيانات السابقة." : "SOURCE ERROR · LIVE status disabled and previous rows cleared.";
+    console.error("Live opportunity radar request failed:", error);
   }
 }
 ["opportunity-market","opportunity-exchange","opportunity-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshOpportunityRadar));refreshOpportunityRadar();

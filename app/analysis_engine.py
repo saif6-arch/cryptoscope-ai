@@ -66,14 +66,17 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         trend_down = trend_down and price < ema200
     if trend_up:
         direction, is_long = "Bullish", True
-    elif trend_down and market == "futures":
+    elif trend_down:
         direction, is_long = "Bearish", False
+        if market == "spot":
+            plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.")
+            plan["activation_conditions"] = ["Wait for EMA20 to move above EMA50 and for a completed bullish candle."]
+            return plan
     else:
-        # A directional watchlist hypothesis is still useful while the strict trend is unconfirmed.
-        is_long = (ema20 is not None and price >= ema20) or (ema20 is None and price >= (support + resistance) / 2)
-        direction = "Bullish" if is_long else "Bearish"
-        if not is_long and market != "futures":
-            is_long, direction = True, "Bullish"
+        direction, is_long = "Neutral", True
+        plan = empty_plan("no_setup", direction, "EMA20 and EMA50 do not establish a confirmed direction; execution levels are withheld.")
+        plan["activation_conditions"] = ["Wait for EMA20/EMA50 alignment and a completed candle in the same direction."]
+        return plan
 
     # Bound reference levels to the recent market structure around the live close.
     # This prevents remote historical extrema (and malformed values) from leaking

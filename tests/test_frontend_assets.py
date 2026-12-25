@@ -259,20 +259,20 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261225-rtl-labels4" if page.name == "workspace.html"
-            else "20261225-rtl-labels4" if page.name == "alerts.html"
-            else "20261225-rtl-labels4"
+            "20261225-quality1" if page.name == "workspace.html"
+            else "20261225-quality1" if page.name == "alerts.html"
+            else "20261225-quality1"
         )
         expected_app_version = (
-            "20261225-rtl-labels4" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
-            else "20261225-rtl-labels4" if page.name == "workspace.html"
-            else "20261225-rtl-labels4"
+            "20261225-quality1" if page.name in {"analysis.html", "dashboard.html", "alerts.html"}
+            else "20261225-quality1" if page.name == "workspace.html"
+            else "20261225-quality1"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
     assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261225-rtl-labels4"' in loader
+    assert 'const moduleVersion = "20261225-quality1"' in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -397,8 +397,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261225-rtl-labels4" in dashboard
-    assert "/static/app.js?v=20261225-rtl-labels4" in dashboard
+    assert "/static/style.css?v=20261225-quality1" in dashboard
+    assert "/static/app.js?v=20261225-quality1" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -641,8 +641,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-rtl-labels4"' in loader
-    assert "/static/app.js?v=20261225-rtl-labels4" in page
+    assert 'const moduleVersion = "20261225-quality1"' in loader
+    assert "/static/app.js?v=20261225-quality1" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -747,8 +747,8 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
 def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261225-rtl-labels4"' in loader
-    assert "/static/app.js?v=20261225-rtl-labels4" in analysis
+    assert 'const moduleVersion = "20261225-quality1"' in loader
+    assert "/static/app.js?v=20261225-quality1" in analysis
     assert "20261225-final-gates2" not in loader
 
 
@@ -853,7 +853,7 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert '"okx","binance"' in core
     assert '"1h","4h"' in core
     assert "prefetchMarketContexts()" in app
-    assert "20261225-rtl-labels4" in app
+    assert "20261225-quality1" in app
     assert "age>90000" in core
     assert "cryptoscope:api-refresh-failed" in core
     assert "markDataPaint()" in core
@@ -945,3 +945,27 @@ def test_trade_plan_rtl_labels_have_unique_dom_bindings_and_localized_targets():
     assert 'set("plan-label-direction", labelsByLanguage.direction)' in analysis
     assert 'document.getElementById("plan-label-confidence")' in live
     assert 'document.getElementById("plan-label-tp1")' in live
+
+
+
+def test_arabic_leakage_dictionary_and_radar_error_state_are_locked():
+    language = (ROOT / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    opportunities = (ROOT / "static" / "js" / "pages" / "opportunities.js").read_text(encoding="utf-8")
+    for token in ("SIGNAL INTELLIGENCE", "No open signals loaded.", "History has not been loaded.",
+                  "Breadth is calculated from active USDT pairs", "no_directional_setup", "not_ready"):
+        assert token in language
+    assert 'status.dataset.freshness = "error"' in opportunities
+    assert "SOURCE ERROR" in opportunities
+
+
+def test_bearish_spot_alignment_never_generates_long_levels():
+    engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
+    assert "Spot trading does not support short execution; bearish EMA alignment blocks long levels." in engine
+    assert "EMA20 and EMA50 do not establish a confirmed direction; execution levels are withheld." in engine
+
+
+def test_quality_cache_generation_is_shared_by_loader_and_html():
+    loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    assert 'const moduleVersion = "20261225-quality1"' in loader
+    for page in [INDEX, *PAGES]:
+        assert "/static/app.js?v=" in page.read_text(encoding="utf-8")

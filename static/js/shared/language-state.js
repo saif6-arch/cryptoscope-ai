@@ -321,9 +321,14 @@ const uiTranslations = {
 
 const dynamicTranslations = {
   ar: {
-    "Bullish": "صعودي",
-    "Bearish": "هبوطي",
-    "Neutral": "محايد",
+    "Bullish": "صاعد", "Bearish": "هابط", "Neutral": "محايد",
+    "SIGNAL INTELLIGENCE": "ذكاء الإشارات",
+    "PAIR": "الزوج", "EXCHANGE": "المنصة", "ENTRY": "الدخول", "STOP": "الوقف", "TARGET": "الهدف", "LAST PRICE": "آخر سعر",
+    "Signals are technical candidates, not guaranteed trades. Open signals are refreshed automatically.": "الإشارات مرشحات فنية وليست صفقات مضمونة. يتم تحديث الإشارات المفتوحة تلقائيًا.",
+    "No open signals loaded.": "لم يتم تحميل إشارات مفتوحة بعد.", "History has not been loaded.": "لم يتم تحميل السجل بعد.",
+    "Breadth is calculated from active USDT pairs on the selected venue, not the entire crypto market.": "يُحسب اتساع السوق من أزواج USDT النشطة على المنصة المحددة، وليس من سوق العملات بالكامل.",
+    "not_ready": "غير جاهزة", "no_directional_setup": "لا يوجد إعداد اتجاهي", "intraday": "تداول يومي",
+    "2LOCAL STORAGE v": "التخزين المحلي · الإصدار",
     "Mixed / Neutral": "مختلط / محايد",
     "Mixed": "مختلط",
     "Complete": "مكتمل",

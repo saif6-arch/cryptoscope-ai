@@ -230,7 +230,7 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
                 20.0 if atr_percent is not None and atr_percent > profile["max_atr_percent"] else 75.0
             ) if atr_percent is not None else None
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
-            pass
+            missing.append("profile_candle_calculation")
 
     # Re-normalize weights over available directional evidence only.
     # Volume and volatility are deliberately excluded from the direction score.
@@ -264,6 +264,10 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         score = None
         direction = "Unknown"
 
+    direction_source = "ema20_ema50" if ema20 is not None and ema50 is not None else "directional_score"
+    if ema20 is not None and ema50 is not None:
+        direction = "Bullish" if ema20 > ema50 else "Bearish" if ema20 < ema50 else "Neutral"
+
     timeframe_fit = interval in profile["intervals"]
     volume_ok = (
         volume_ratio is not None
@@ -276,6 +280,8 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
 
     blockers = []
     warnings = []
+    if "profile_candle_calculation" in missing:
+        warnings.append("Profile-specific candle calculations were unavailable; canonical indicators were retained.")
     if not timeframe_fit:
         blockers.append("Timeframe is outside this strategy's preferred intervals.")
     if not volume_ok:
@@ -314,6 +320,7 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
         "name": profile["name"],
         "status": status,
         "direction": direction,
+        "direction_source": direction_source,
         "score": score,
         "timeframe": interval,
         "preferred_timeframes": profile["intervals"],
