@@ -92,7 +92,12 @@ def main():
           available: typeof window.getCryptoScopeApiCacheInfo === 'function',
           sync: typeof window.__CRYPTOSCOPE_SYNC_STATE__ === 'function' ? window.__CRYPTOSCOPE_SYNC_STATE__() : null,
           cache: typeof window.getCryptoScopeApiCacheInfo === 'function'
-            ? window.getCryptoScopeApiCacheInfo('/api/analyze?symbol=BTCUSDT&interval=4h&market=spot&exchange=okx&strategy=all&include_strategy=false&limit=500')
+            ? window.getCryptoScopeApiCacheInfo('/api/analyze?' + new URLSearchParams({
+                symbol:'BTCUSDT', interval:'4h', market:'spot', exchange:'okx',
+                strategy:(document.getElementById('strategy')?.value||'all'),
+                include_strategy:String(!document.getElementById('strategy-intelligence')),
+                limit:'500'
+              }))
             : null
         })""")
         report = {

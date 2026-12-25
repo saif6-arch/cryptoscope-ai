@@ -15,7 +15,7 @@ class FakeResponse:
 class FakeClient:
     urls = []
 
-    def __init__(self, timeout):
+    def __init__(self, timeout, limits=None):
         pass
 
     async def __aenter__(self):
@@ -90,3 +90,26 @@ def test_stale_if_error_rejects_cache_older_than_90_seconds(monkeypatch):
     monkeypatch.setattr(market_data.httpx, "AsyncClient", BrokenClient)
     with pytest.raises(market_data.MarketDataError, match="Unable to retrieve valid market data"):
         asyncio.run(market_data._get("/api/test", params, "spot", stale_if_error=True, force_refresh=True))
+
+
+def test_exchange_http_client_reuses_keepalive_pool_within_event_loop(monkeypatch):
+    class CountingClient(FakeClient):
+        instances = 0
+        def __init__(self, timeout, limits=None):
+            type(self).instances += 1
+            super().__init__(timeout, limits=limits)
+            self.is_closed = False
+        async def aclose(self):
+            self.is_closed = True
+
+    market_data.clear_cache()
+    CountingClient.instances = 0
+    monkeypatch.setattr(market_data.httpx, "AsyncClient", CountingClient)
+
+    async def run_requests():
+        await market_data._get("/api/test-a", {"symbol":"BTCUSDT"}, "spot", force_refresh=True)
+        await market_data._get("/api/test-b", {"symbol":"ETHUSDT"}, "spot", force_refresh=True)
+        assert CountingClient.instances == 1
+        await market_data.close_http_client()
+
+    asyncio.run(run_requests())

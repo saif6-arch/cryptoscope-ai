@@ -28,7 +28,7 @@ from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_fo
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest, run_strategy_backtest
 from .indicators import calculate
-from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book, funding_snapshot
+from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book, funding_snapshot, close_http_client
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import _current_user, router as auth_router
 from .entitlements import resolve_entitlements
@@ -92,6 +92,12 @@ app = FastAPI(
     version="0.2.0",
     description="Explainable cryptocurrency market analysis using public Binance, Bybit, and OKX data.",
 )
+
+@app.on_event("shutdown")
+async def close_exchange_http_pool():
+    await close_http_client()
+
+
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.getenv("CRYPTOSCOPE_SESSION_SECRET") or secrets.token_urlsafe(32),
