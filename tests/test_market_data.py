@@ -73,3 +73,20 @@ def test_funding_snapshot_explains_missing_perpetual_contract(monkeypatch):
     monkeypatch.setattr(market_data, "_get", fake_get)
     with pytest.raises(market_data.MarketDataError, match="No listed USDT perpetual contract"):
         asyncio.run(market_data.funding_snapshot("ABCUSDT"))
+
+
+
+
+
+def test_stale_if_error_rejects_cache_older_than_90_seconds(monkeypatch):
+    class BrokenClient(FakeClient):
+        async def get(self, url, params=None):
+            raise market_data.httpx.ConnectError("offline")
+
+    market_data.clear_cache()
+    params = {"symbol": "BTCUSDT"}
+    key = ("binance:spot:/api/test", tuple(sorted(params.items())))
+    market_data._cache[key] = (market_data.time.monotonic() - 91, {"old": True})
+    monkeypatch.setattr(market_data.httpx, "AsyncClient", BrokenClient)
+    with pytest.raises(market_data.MarketDataError, match="Unable to retrieve valid market data"):
+        asyncio.run(market_data._get("/api/test", params, "spot", stale_if_error=True, force_refresh=True))

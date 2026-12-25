@@ -13,7 +13,7 @@ if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol))
   }
 }
 const requestedAnalysisExchange = analysisQuery.get("exchange");
-if (["binance", "bybit", "okx"].includes(requestedAnalysisExchange)) {
+if (["binance", "okx"].includes(requestedAnalysisExchange)) {
   const exchangeSelect = byId("exchange");
   if (exchangeSelect) exchangeSelect.value = requestedAnalysisExchange;
 }
@@ -44,7 +44,10 @@ function renderConfluence(data) {
     const name = document.createElement("span");
     name.textContent = label;
     const score = document.createElement("strong");
-    score.textContent = `${Math.round(value)}/100`;
+    const scoreValue = document.createElement("bdi");
+    scoreValue.dir = "ltr"; scoreValue.style.unicodeBidi = "isolate";
+    scoreValue.textContent = `${Math.round(value)}/100`;
+    score.append(scoreValue);
     heading.append(name, score);
     const track = document.createElement("div");
     track.className = "confluence-track";
@@ -70,7 +73,13 @@ function renderConfluence(data) {
     const caption = document.createElement("span");
     const strong = document.createElement("strong");
     caption.textContent = label;
-    strong.textContent = value;
+    const numeric = /^-?\d+(?:\.\d+)?%?$/.test(String(value));
+    if (numeric) {
+      const isolated = document.createElement("bdi");
+      isolated.dir = "ltr"; isolated.style.unicodeBidi = "isolate";
+      isolated.textContent = value;
+      strong.append(isolated);
+    } else strong.textContent = value;
     cell.append(caption, strong);
     strip.append(cell);
   });
@@ -387,9 +396,17 @@ function renderStrategyAnalysis(analysis) {
       const ul = document.createElement("ul");
       ul.className = "strategy-detail-list";
       for (const key of ["trend", "momentum", "volume", "structure", "volatility"]) {
-        if (item.components[key] === undefined) continue;
+        const raw = item.components[key];
+        if (raw === undefined || raw === null) continue;
+        const score = Number(raw);
+        if (!Number.isFinite(score)) continue;
         const li = document.createElement("li");
-        li.textContent = `${t[key]}: ${item.components[key]}/100`;
+        const label = document.createTextNode(`${t[key]}: `);
+        const value = document.createElement("bdi");
+        value.dir = "ltr";
+        value.style.unicodeBidi = "isolate";
+        value.textContent = `${Math.max(0, Math.min(100, score)).toFixed(2).replace(/\.00$/, "")}/100`;
+        li.append(label, value);
         ul.append(li);
       }
       card.append(ul);
@@ -444,7 +461,16 @@ function renderStrategyAnalysis(analysis) {
       ul.className = "strategy-detail-list";
       values.forEach(value => {
         const li = document.createElement("li");
-        li.textContent = translateStrategyReason(value);
+        const translated = translateStrategyReason(value);
+        const parts = String(translated).split(/(-?\d+(?:\.\d+)?%?)/g);
+        parts.forEach(part => {
+          if (/^-?\d+(?:\.\d+)?%?$/.test(part)) {
+            const isolated = document.createElement("bdi");
+            isolated.dir = "ltr"; isolated.style.unicodeBidi = "isolate";
+            isolated.textContent = part;
+            li.append(isolated);
+          } else if (part) li.append(document.createTextNode(part));
+        });
         ul.append(li);
       });
       card.append(ul);
@@ -456,7 +482,11 @@ function renderStrategyAnalysis(analysis) {
 
     if (item.risk?.atr_percent != null) {
       const p = document.createElement("p");
-      p.textContent = `${t.atr}: ${item.risk.atr_percent}%`;
+      p.append(document.createTextNode(t.atr + ": "));
+      const atrValue = document.createElement("bdi");
+      atrValue.dir = "ltr"; atrValue.style.unicodeBidi = "isolate";
+      atrValue.textContent = `${item.risk.atr_percent}%`;
+      p.append(atrValue);
       card.append(p);
     }
     for (const [key, label, suffix] of [
@@ -1101,7 +1131,11 @@ function updateTradePlanCountdown() {
   if (tradePlanLastUpdatedAt && Date.now() - tradePlanLastUpdatedAt > 90000) {
     tradePlanRefreshFailed = true; tradePlanNextRefreshAt = 0;
     renderTradePlan({status:"stale_data",direction:"Unknown",activation_conditions:[]});
-    node.textContent = ar ? "STALE · تم إيقاف مستويات الخطة" : "STALE · plan levels blocked";
+    node.textContent = ar ? "STALE · تجاوز عمر لقطة الخطة 90 ثانية؛ تم حجب المستويات" : "STALE · snapshot older than 90s; levels blocked";
+    const source = byId("trade-plan-source");
+    if (source) source.textContent = ar ? "المصدر: STALE" : "Source: STALE";
+    const updated = byId("trade-plan-updated");
+    if (updated) updated.dataset.freshness = "stale";
     return;
   }
   if (!tradePlanNextRefreshAt) {
@@ -1135,6 +1169,22 @@ async function refreshTradePlan() {
     if (controller.signal.aborted || activeTradePlanController !== controller || key !== current || !data?.plan) return false;
 
     const incoming = data.plan;
+    const snapshotAsOf = Number(data.as_of);
+    const snapshotAgeMs = Number.isFinite(snapshotAsOf) ? Date.now() - snapshotAsOf * 1000 : Infinity;
+    if (!Number.isFinite(snapshotAsOf) || snapshotAgeMs < -60000 || snapshotAgeMs > 90000 ||
+        data.status === "stale" || data.cache_used === true) {
+      tradePlanLastUpdatedAt = Number.isFinite(snapshotAsOf) ? snapshotAsOf * 1000 : 0;
+      tradePlanRefreshFailed = true;
+      latestTradePlan = null;
+      renderTradePlan({status: snapshotAgeMs > 90000 ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
+      const source = byId("trade-plan-source");
+      if (source) source.textContent = snapshotAgeMs > 90000 ? "Source: STALE" : "Source: ERROR";
+      const updated = byId("trade-plan-updated");
+      if (updated) updated.textContent = currentLanguage === "ar" ? "آخر تحديث: لقطة غير صالحة أو قديمة" : "Last update: invalid or stale snapshot";
+      tradePlanNextRefreshAt = Date.now() + 30000;
+      updateTradePlanCountdown();
+      return false;
+    }
     const incomingValid = hasTradePlanLevels(incoming);
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
     renderTradePlan(incoming);
@@ -1163,6 +1213,7 @@ async function refreshTradePlan() {
     }
     if (incomingValid || confirmedExpired) {
       tradePlanLastUpdatedAt = Number(data.as_of) * 1000;
+      tradePlanNextRefreshAt = tradePlanLastUpdatedAt + tradePlanRefreshInterval(interval);
       tradePlanRefreshFailed = false;
       const updated = byId("trade-plan-updated");
       if (updated) {
@@ -1186,8 +1237,15 @@ async function refreshTradePlan() {
       console.warn("Trade plan refresh failed; blocking levels:", error);
       latestTradePlan = null;
       renderTradePlan({status:"error",direction:"Unknown",activation_conditions:[]});
+      const source = byId("trade-plan-source");
+      if (source) source.textContent = currentLanguage === "ar" ? "المصدر: ERROR" : "Source: ERROR";
       const updated = byId("trade-plan-updated");
-      if (updated) updated.textContent = currentLanguage === "ar" ? "آخر تحديث: فشل الطلب" : "Last update: request failed";
+      if (updated) {
+        updated.textContent = currentLanguage === "ar" ? "آخر تحديث: فشل المصدر الحي" : "Last update: live source error";
+        updated.dataset.freshness = "error";
+      }
+      tradePlanNextRefreshAt = Date.now() + 30000;
+      updateTradePlanCountdown();
     }
     return false;
   } finally {
@@ -1208,43 +1266,6 @@ function scheduleTradePlanRefresh(delay = null) {
     await refreshTradePlan();
     scheduleTradePlanRefresh();
   }, waitMs);
-}
-function startTradePlanAutoRefresh() {
-  if (!byId("trade-plan") || tradePlanAutoRefreshStarted) return;
-  tradePlanAutoRefreshStarted = true;
-  syncTradePlanLivebarLanguage();
-  refreshTradePlan();
-  scheduleTradePlanRefresh();
-  tradePlanPriceTimer = window.setInterval(refreshTradePlanLivePrice, 10000);
-  tradePlanCountdownTimer = window.setInterval(updateTradePlanCountdown, 1000);
-  ["symbol", "interval", "market"].forEach(id => byId(id)?.addEventListener("change", () => {
-    activeTradePlanController?.abort(); activeTradePlanPriceController?.abort();
-    tradePlanContextKey = "";
-    latestTradePlan = null;
-    tradePlanUsingPreviousData = false;
-    renderTradePlan({status:"insufficient_data", direction:"Unknown", activation_conditions:[]});
-    refreshTradePlan();
-    scheduleTradePlanRefresh();
-  }));
-  byId("trade-plan-refresh")?.addEventListener("click", () => {
-    refreshTradePlan();
-    scheduleTradePlanRefresh();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { refreshTradePlan(); scheduleTradePlanRefresh(); refreshTradePlanLivePrice(); }
-  });
-}
-
-async function refreshTradePlanLivePrice() {
-  if (!latestTradePlan || latestTradePlan.status === "expired_setup" || document.hidden) return;
-  activeTradePlanPriceController?.abort();
-  const controller = new AbortController(); activeTradePlanPriceController = controller;
-  const symbol = byId("symbol")?.value?.trim().toUpperCase(), market = byId("market")?.value || "spot";
-  try {
-    const data = await fetchJson(apiUrl("/api/trade-plan-price?" + new URLSearchParams({symbol, market})), {signal:controller.signal});
-    if (controller.signal.aborted || activeTradePlanPriceController !== controller || symbol !== byId("symbol")?.value?.trim().toUpperCase()) return;
-  } catch (error) { if (error?.name !== "AbortError") console.warn("Trade plan price refresh failed:", error); }
-  finally { if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null; }
 }
 function startTradePlanAutoRefresh() {
   if (!byId("trade-plan") || tradePlanAutoRefreshStarted) return;

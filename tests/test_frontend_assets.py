@@ -702,3 +702,23 @@ def test_workspace_has_exactly_nine_canonical_trade_plan_keys_and_no_dropped_res
     assert "values[1] >= values[2]" in analysis
     assert "plan.activation_missing" in analysis
     assert "INVALID_PLAN / NO_VALID_LEVELS" in analysis
+
+
+def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_point_scale():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'value.textContent = `${Math.max(0, Math.min(100, score))' in analysis
+    assert '/100`' in analysis
+    assert 'value.dir = "ltr"' in analysis
+    assert 'atrValue.dir = "ltr"' in analysis
+    assert 'split(/(-?\\d+(?:\\.\\d+)?%?)/g)' in analysis
+    assert 'test(part)' in analysis
+    assert 'Source: STALE' in analysis and 'Source: ERROR' in analysis
+
+
+def test_alerts_keep_local_storage_persistence_contract():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert 'const ALERTS_STORAGE_KEY = "cryptoscope-smart-alerts"' in alerts
+    assert 'function loadAlerts()' in alerts
+    assert 'function saveAlerts()' in alerts
+    assert 'localStorage.setItem(key, JSON.stringify(value))' in alerts
+    assert 'const ALERT_MAX_AGE_MS = 90_000' in alerts

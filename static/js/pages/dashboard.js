@@ -250,12 +250,17 @@ function renderDashboardNews(items) {
     meta.className = "market-news-meta";
     const source = document.createElement("span");
     source.className = "news-source";
-    source.textContent = item.source || (ar ? "مصدر إخباري" : "Market news");
+    const sourceValue = document.createElement("bdi");
+    sourceValue.dir = "ltr";
+    sourceValue.style.unicodeBidi = "isolate";
+    sourceValue.textContent = item.source || (ar ? "مصدر إخباري" : "Market news");
+    source.append(sourceValue);
     const date = document.createElement("time");
     if (Number(item.publishedAt) > 0) {
       date.dateTime = new Date(Number(item.publishedAt) * 1000).toISOString();
       date.dir = "ltr";
       date.style.unicodeBidi = "isolate";
+      date.setAttribute("lang", "en");
       date.textContent = new Date(Number(item.publishedAt) * 1000).toLocaleString("en-US", {dateStyle:"medium",timeStyle:"short"});
     }
     meta.append(source);

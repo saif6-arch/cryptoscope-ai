@@ -20,7 +20,7 @@ from .config import (
 )
 
 _cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
-STALE_MARKET_CACHE_SECONDS = 600
+STALE_MARKET_CACHE_SECONDS = 90
 COINBASE_BASE_URL = "https://api.exchange.coinbase.com"
 _REQUEST_SEMAPHORE = asyncio.Semaphore(8)
 
