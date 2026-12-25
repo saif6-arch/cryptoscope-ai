@@ -917,3 +917,16 @@ def test_trade_plan_rtl_labels_have_real_dom_bindings():
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     for label_id in ("direction","entry-zone","support","resistance","stop","tp1","tp2","risk-reward","confidence"):
         assert page.count(f'id="plan-label-{label_id}"') == 1
+
+
+def test_trade_plan_rtl_labels_are_bound_to_the_trade_plan_not_confluence():
+    page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    assert page.count('id="plan-label-direction"') == 1
+    assert page.count('id="confluence-label-direction"') == 1
+    for label_id in ("entry-zone","support","resistance","stop","tp1","tp2","risk-reward","confidence"):
+        assert page.count(f'id="plan-label-{label_id}"') == 1
+
+def test_live_arabic_trade_plan_assertion_uses_semantic_label_ids():
+    live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert 'confidence: document.getElementById("plan-label-confidence")?.textContent.trim()' in live
+    assert 'target1: document.getElementById("plan-label-tp1")?.textContent.trim()' in live
