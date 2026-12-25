@@ -883,7 +883,7 @@ def test_analysis_page_redirects_to_versioned_nocache_html():
     page = client.get(response.headers["location"])
     assert page.status_code == 200
     assert page.headers["cache-control"].startswith("no-store")
-    assert "/static/app.js?v=20261226-keylevels1" in page.text
+    assert "/static/app.js?v=20261226-keylevels2" in page.text
 
 
 def test_unhandled_service_exception_is_reported_as_retryable_503():
