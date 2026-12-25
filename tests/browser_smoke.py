@@ -85,6 +85,7 @@ def main() -> None:
     api_failures = []
     api_requests = []
     loaded_modules = []
+    opportunity_radar_http_500_check = None
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
@@ -96,6 +97,30 @@ def main() -> None:
             page = context.new_page()
             page.route("https://cryptoscope.test/static/**", serve_static)
             page.route("https://cryptoscope.test/api/**", lambda route: route.abort())
+            if slug == "opportunities":
+                radar_requests = {"count": 0}
+                def radar_http_500(route):
+                    if "exchange=binance" not in route.request.url:
+                        route.continue_()
+                        return
+                    radar_requests["count"] += 1
+                    if radar_requests["count"] == 1:
+                        payload = {
+                            "items": [{
+                                "symbol": "BTCUSDT", "quote_volume_24h": 1250000,
+                                "technical_score": 82, "technical_bias": "Bullish",
+                                "directional_alignment_percent": 100, "strategy": "intraday",
+                                "strategy_status": "ready", "overall_assessment": "Candidate",
+                                "available_modules": 3, "modules_expected": 3,
+                                "data_quality": "Complete", "notes": [], "conflicts": [],
+                                "risk_assessment": {"flags": []}, "evidence": []
+                            }],
+                            "successful": 1, "requested": 1, "failed": 0, "failures": []
+                        }
+                        route.fulfill(status=200, content_type="application/json", body=json.dumps(payload))
+                    else:
+                        route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "simulated HTTP 500"}))
+                page.route("https://cryptoscope.test/api/opportunity-radar**", radar_http_500)
             if slug == "analysis":
                 def trade_plan_outlier(route):
                     payload = {
@@ -133,6 +158,34 @@ def main() -> None:
             page.on("pageerror", lambda error, s=slug: page_errors.append({"page": s, "text": str(error)}))
             page.set_content(build_document(slug), wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+            if slug == "opportunities":
+                page.wait_for_function(
+                    "document.getElementById('radar-status')?.dataset.freshness === 'live' && document.getElementById('radar-results')?.textContent.includes('BTCUSDT')",
+                    timeout=10000,
+                )
+                page.locator("#radar-market").select_option("spot")
+                page.locator("#radar-refresh").click()
+                page.wait_for_function(
+                    "document.getElementById('radar-status')?.dataset.freshness === 'stale'",
+                    timeout=10000,
+                )
+                opportunity_radar_http_500_check = page.evaluate("""() => {
+                    const status = document.getElementById("radar-status");
+                    const rows = document.getElementById("radar-results");
+                    const classes = status?.classList;
+                    return {
+                        freshness: status?.dataset.freshness || "",
+                        staleClass: !!classes?.contains("is-stale"),
+                        liveDisabled: !classes?.contains("is-live") && !classes?.contains("live") && !classes?.contains("is-success"),
+                        staleLabel: /STALE/i.test(status?.textContent || ""),
+                        cachedPairRetained: (rows?.textContent || "").includes("BTCUSDT")
+                    };
+                }""")
+                if opportunity_radar_http_500_check != {
+                    "freshness": "stale", "staleClass": True, "liveDisabled": True,
+                    "staleLabel": True, "cachedPairRetained": True
+                }:
+                    raise AssertionError(f"HTTP 500 did not disable LIVE and mark cached radar rows STALE: {opportunity_radar_http_500_check}")
             if slug == "analysis":
                 page.wait_for_function(
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
@@ -503,6 +556,7 @@ def main() -> None:
         "live_api_reason": "No live FastAPI or market-data network was available; API requests were aborted, not replaced with mock data.",
         "chart_library_loaded": False,
         "chart_library_reason": "The external Lightweight Charts CDN was unavailable in this isolated run.",
+        "opportunity_radar_http_500_check": opportunity_radar_http_500_check,
     }
     report_path = Path(os.environ.get("CRYPTOSCOPE_BROWSER_REPORT", "/tmp/cryptoscope-browser-report.json"))
     report_path.parent.mkdir(parents=True, exist_ok=True)

@@ -170,6 +170,16 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
 
   const copy = () => labels[currentLanguage === "ar" ? "ar" : "en"];
   let lastPayload = null;
+  let freshness = "idle";
+  const setRadarStatus = (state, message) => {
+    freshness = state;
+    status.classList.remove("is-live", "live", "is-success", "is-stale", "stale", "is-error");
+    status.dataset.freshness = state;
+    if (state === "live") status.classList.add("is-live");
+    if (state === "stale") status.classList.add("is-stale");
+    if (state === "error") status.classList.add("is-error");
+    status.textContent = message;
+  };
   const cell = (value) => {
     const td = document.createElement("td");
     td.textContent = value == null || value === "" ? "—" : String(value);
@@ -295,7 +305,7 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
     const c = copy();
     button.disabled = true;
     button.textContent = currentLanguage === "ar" ? "جارٍ الفحص…" : "Scanning…";
-    status.textContent = c.loading;
+    setRadarStatus("loading", c.loading);
     const params = new URLSearchParams({
       exchange: byId("radar-exchange")?.value || "binance",
       market: byId("radar-market")?.value || "futures",
@@ -314,13 +324,21 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       const failures = Array.isArray(payload.failures) ? payload.failures : [];
       render(items, failures);
       const retained = incomingItems.length === 0 && previousItems.length > 0;
-      status.textContent = retained
-        ? (currentLanguage === "ar" ? `تعذّر تحديث المصدر؛ نعرض آخر ${items.length} صفوف صالحة محفوظة.` : `Provider refresh failed; showing the last ${items.length} valid rows.`)
-        : c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length);
+      if (retained) {
+        setRadarStatus("stale", currentLanguage === "ar"
+          ? `STALE · تعذّر تحديث المصدر؛ الصفوف المعروضة هي آخر ${items.length} بيانات محفوظة.`
+          : `STALE · Provider refresh failed; showing the last ${items.length} cached rows.`);
+      } else {
+        setRadarStatus("live", c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length));
+      }
     } catch (_) {
-      status.textContent = lastPayload?.items?.length
-        ? (currentLanguage === "ar" ? `تعذّر التحديث؛ ما زلنا نعرض آخر ${lastPayload.items.length} صفوف صالحة.` : `Refresh failed; keeping the last ${lastPayload.items.length} valid rows on screen.`)
-        : c.error;
+      if (lastPayload?.items?.length) {
+        setRadarStatus("stale", currentLanguage === "ar"
+          ? `STALE · فشل تحديث المصدر؛ نعرض آخر ${lastPayload.items.length} صفوف محفوظة وليست بيانات حية.`
+          : `STALE · Refresh failed; showing the last ${lastPayload.items.length} cached rows, not live data.`);
+      } else {
+        setRadarStatus("error", c.error);
+      }
     } finally {
       button.disabled = false;
       button.textContent = copy().run;
@@ -329,11 +347,18 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
 
   document.addEventListener("cryptoscope:language-changed", () => {
     button.textContent = copy().run;
-    if (lastPayload) {
-      const items = Array.isArray(lastPayload.items) ? lastPayload.items : [];
-      const failures = Array.isArray(lastPayload.failures) ? lastPayload.failures : [];
-      render(items, failures);
-      status.textContent = copy().done(lastPayload.successful ?? items.length, lastPayload.requested ?? items.length + failures.length, lastPayload.failed ?? failures.length);
+    if (!lastPayload) return;
+    const items = Array.isArray(lastPayload.items) ? lastPayload.items : [];
+    const failures = Array.isArray(lastPayload.failures) ? lastPayload.failures : [];
+    render(items, failures);
+    if (freshness === "stale") {
+      setRadarStatus("stale", currentLanguage === "ar"
+        ? `STALE · آخر ${items.length} صفوف محفوظة؛ لم ينجح آخر تحديث.`
+        : `STALE · Last ${items.length} cached rows; the latest refresh failed.`);
+    } else if (freshness === "error") {
+      setRadarStatus("error", copy().error);
+    } else if (freshness === "live") {
+      setRadarStatus("live", copy().done(lastPayload.successful ?? items.length, lastPayload.requested ?? items.length + failures.length, lastPayload.failed ?? failures.length));
     }
   });
   button.addEventListener("click", runRadar);
