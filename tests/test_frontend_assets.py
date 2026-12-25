@@ -838,4 +838,5 @@ def test_alert_pair_scope_renders_the_symbol_only_once():
     alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
     render = alerts.split("function renderAlerts()", 1)[1].split("function renderAlertEvents", 1)[0]
     assert render.count("alertSymbolNode(") == 1
+    assert 'details.append(scopeBadge, document.createTextNode(" · "), title,' in render
     assert 'scopeBadge.textContent = currentLanguage === "ar" ? "الزوج المحدد" : "Pair scope";' in render

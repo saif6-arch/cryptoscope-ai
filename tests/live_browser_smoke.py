@@ -613,7 +613,7 @@ def main():
                 visible_count = page.locator("#alerts-list .alert-item").count()
                 rendered_symbols = page.locator("#alerts-list .alert-symbol-ltr").all_text_contents()
                 alert_list_text = page.locator("#alerts-list").inner_text()
-                ticker_normalized = rendered_symbols == ["BTCUSDT"] and "BTCUSDTBTCUSDT" not in alert_list_text
+                ticker_normalized = rendered_symbols == ["BTCUSDT"] and "BTCUSDTBTCUSDT" not in alert_list_text and "Pair scopeBTCUSDT" not in alert_list_text and "signalOKX" not in alert_list_text and "1hSpot" not in alert_list_text
                 if len(stored_after_reload) != 1 or visible_count != 1:
                     raise AssertionError(f"Alert count changed silently after reload: stored={len(stored_after_reload)}, visible={visible_count}")
                 if not ticker_normalized:
