@@ -968,7 +968,6 @@ function syncTradePlanLivebarLanguage() {
     tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt / 1000 : null, tradePlanTimestampBasis);
   updateTradePlanCountdown();
 }
-document.addEventListener("cryptoscope:language-changed", syncTradePlanLivebarLanguage);
 function renderTradePlan(plan) {
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
   const geometry = validateTradePlanGeometry(plan);
