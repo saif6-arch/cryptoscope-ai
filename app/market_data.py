@@ -136,6 +136,7 @@ async def _get(
                             continue
                     response.raise_for_status()
                     data = response.json()
+                    last_error = None
             break
         except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError, ValueError) as exc:
             last_error = exc
