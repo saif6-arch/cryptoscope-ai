@@ -458,13 +458,13 @@ def main():
                     const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
                     const cardLabel = id => id === "plan-atr" ? document.querySelector(".trade-plan-volatility span")?.textContent.trim() || "" : document.getElementById(id)?.closest(".trade-plan-grid > div")?.querySelector("span")?.textContent.trim() || "";
                     const cardLabels = {lastClose:cardLabel("plan-last-close"),atr:cardLabel("plan-atr"),support:cardLabel("plan-support"),resistance:cardLabel("plan-resistance"),stop:cardLabel("plan-stop"),target1:cardLabel("plan-target-1"),target2:cardLabel("plan-target-2"),riskReward:cardLabel("plan-risk-reward")};
-                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR · Volatility context" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop loss" && cardLabels.target1 === "Target 1" && cardLabels.target2 === "Target 2" && cardLabels.riskReward === "Risk / reward";
+                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR · Volatility context" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop Loss" && cardLabels.target1 === "TP1" && cardLabels.target2 === "TP2" && cardLabels.riskReward === "R:R";
                     const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
                     const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
                     const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && atr > 0 && !outlier;
                     const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
                     const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
-                    const uniqueLevelLabels = ["Stop loss","Target 1","Target 2","Risk / reward"].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
+                    const uniqueLevelLabels = ["Stop Loss","TP1","TP2","R:R"].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
                     return {
                         status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
                             document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && !document.getElementById("plan-atr")?.closest(".trade-plan-grid") && labelsCorrect && uniqueLevelLabels &&
