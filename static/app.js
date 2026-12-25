@@ -52,7 +52,9 @@
     const script = document.createElement("script");
     const moduleVersion = "20261225-release-gates1";
     script.async = false;
-    const versionParam = `?v=${moduleVersion}`;
+    const versionParam = moduleVersion === "20261225-release-gates1"
+      ? "?v=20261225-release-gates1"
+      : `?v=${moduleVersion}`;
     script.src = `${new URL(file, moduleBase).href}${versionParam}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
