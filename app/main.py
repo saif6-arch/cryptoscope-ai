@@ -1002,6 +1002,7 @@ async def opportunity_radar(
     offset: int = Query(default=0, ge=0),
     min_volume: float = Query(default=1_000_000, ge=0),
     symbols: str = "",
+    compact: bool = False,
 ):
     """Rank live markets by explainable cross-module alignment, never by win probability.
 
@@ -1247,6 +1248,11 @@ async def opportunity_radar(
         ),
         reverse=True,
     )
+    if compact:
+        # The scanner renders summary fields only; omit nested diagnostics to reduce transfer size.
+        for item in successful:
+            for field in ("strategy_candidates", "evidence", "risk_assessment", "source_errors", "conflicts", "overall_assessment", "method"):
+                item.pop(field, None)
     def classify_scan_failure(error: str) -> str:
         message = str(error or "").lower()
         if "429" in message or "rate limit" in message or "ratelimit" in message or "too many requests" in message:
@@ -1279,6 +1285,7 @@ async def opportunity_radar(
         "eligible_universe_size": len(eligible), "min_volume": min_volume,
         "universe_ticker_failures": universe_ticker_failures,
         "items": successful,
+        "payload_mode": "compact" if compact else "full",
         "failures": failure_items,
     }
 

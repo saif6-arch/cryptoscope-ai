@@ -1892,7 +1892,7 @@ async function refreshScanner() {
   let requestTimedOut = false;
   const requestTimeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 20000);
   try {
-    const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange});
+    const q = new URLSearchParams({interval, market, limit, min_volume:"1000000", exchange, compact:"true"});
     const requestUrl = apiUrl("/api/opportunity-radar?" + q);
     let data = await fetchJson(requestUrl, { signal: controller.signal });
     if (requestId !== scannerRequestSequence) return;
@@ -1909,7 +1909,7 @@ async function refreshScanner() {
       status.textContent = currentLanguage === "ar"
         ? "نحتفظ بالصفوف السليمة؛ إعادة محاولة " + retrySymbols.length + " أزواج متعثرة فقط…"
         : "Keeping valid rows; retrying only " + retrySymbols.length + " failed pairs…";
-      const retryQuery = new URLSearchParams({ interval, market, limit: String(retrySymbols.length), min_volume: "1000000", exchange, symbols: retrySymbols.join(",") });
+      const retryQuery = new URLSearchParams({ interval, market, limit: String(retrySymbols.length), min_volume: "1000000", exchange, symbols: retrySymbols.join(","), compact: "true" });
       try {
         const retryData = await fetchJson(apiUrl("/api/opportunity-radar?" + retryQuery), { signal: controller.signal, forceNetwork: true });
         if (requestId !== scannerRequestSequence) return;

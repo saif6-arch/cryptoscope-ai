@@ -857,3 +857,14 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert "age>90000" in core
     assert "cryptoscope:api-refresh-failed" in core
     assert "markDataPaint()" in core
+
+
+def test_scanner_requests_compact_opportunity_payload():
+    analysis=(ROOT/"static/js/pages/analysis.js").read_text(encoding="utf-8")
+    app=(ROOT/"static/app.js").read_text(encoding="utf-8")
+    backend=(ROOT/"app/main.py").read_text(encoding="utf-8")
+    assert 'compact:"true"' in analysis
+    assert 'compact: "true"' in analysis
+    assert 'compact: "true"' in app
+    assert 'if compact:' in backend
+    assert 'item.pop(field, None)' in backend
