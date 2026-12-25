@@ -443,21 +443,23 @@ def main():
                         return Number.isFinite(value) ? value : null;
                     };
                     const state = source?.dataset.freshness || "";
-                    const stop = document.getElementById("plan-stop");
                     const levelsBlocked = ["plan-stop","plan-target-1","plan-target-2"].every(id => {
                         const node = document.getElementById(id);
                         return !!node && node.closest("div")?.hidden === true && !node.textContent.trim();
                     });
                     const stamp = updated?.querySelector("bdi[dir='ltr']");
+                    const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
                     const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
                     const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
+                    const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && !outlier;
+                    const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
+                    const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
                     return {
-                        status: state && state === updated?.dataset.freshness &&
+                        status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
                             document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 &&
                             ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
                             !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
-                            (state === "live" ? !outlier : levelsBlocked) &&
-                            (state === "live" ? /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : /STALE|ERROR/.test(countdown?.textContent || ""))
+                            (state === "live" ? livePlanValid && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
                             ? "pass" : "fail",
                         freshness: state,
                         source: source?.textContent || "",
@@ -653,7 +655,7 @@ def main():
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
     if (report["http_errors"] or report["page_errors"] or
-        (report.get("analysis_trade_plan_hard_reload_check") and report["analysis_trade_plan_hard_reload_check"].get("status") != "pass")):
+        (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
         raise SystemExit(1)
 
 

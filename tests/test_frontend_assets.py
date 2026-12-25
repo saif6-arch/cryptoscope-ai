@@ -771,6 +771,8 @@ def test_public_production_browser_hard_reload_is_a_blocking_release_gate():
     browser = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert "trade-plan-after-hard-reload.png" in browser
     assert "analysis_trade_plan_hard_reload_check" in browser
+    assert "livePlanValid" in browser and "failedPlanSafe" in browser
+    assert 'report["page_navigation_failures"] or report["module_readiness_failures"]' in browser
 
 def test_alerts_isolate_live_summary_timestamps_and_mixed_language_reasons():
     alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
