@@ -95,6 +95,28 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
 
+      - name: Measure public production TTFB and context-switch baseline/after
+        env:
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
+        run: |
+          set -euo pipefail
+          mkdir -p test-reports
+          if [ "$GITHUB_REF" = "refs/heads/feat/multipage-architecture" ]; then
+            verified=0
+            for attempt in $(seq 1 60); do
+              if python scripts/check_deployed_commit.py --base-url "$CRYPTOSCOPE_BASE_URL" --expected-commit "$GITHUB_SHA" > test-reports/performance-build-identity.json 2>&1; then
+                verified=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$verified" -ne 1 ]; then
+              cat test-reports/performance-build-identity.json
+              echo "Production did not serve the expected commit before performance measurement."
+              exit 1
+            fi
+          fi
+          python tests/performance_probe.py
       - name: Run Chromium against the isolated FastAPI origin (best effort; upstream access may be blocked)
         continue-on-error: true
         env:

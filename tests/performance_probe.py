@@ -1,0 +1,91 @@
+"""Measure real browser API TTFB and selection-to-data-paint latency."""
+import json
+import os
+import statistics
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "https://cryptoscope-ai.enzonic.dev").rstrip("/")
+REPORT = Path(os.getenv("CRYPTOSCOPE_PERF_REPORT", "test-reports/performance-probe.json"))
+WIDTH = 1366
+
+PROBE = """() => {
+  const root = document.querySelector('.page-content');
+  if (!root) throw new Error('page content root missing');
+  const ids = new Set(['price','score','bias','pair','plan-entry','plan-stop','plan-target-1']);
+  window.__perfProbe = {startedAt: performance.now(), elapsedMs: null};
+  const observer = new MutationObserver(records => {
+    const changed = records.some(record => {
+      const node = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      return node && (ids.has(node.id) || ids.has(node.closest?.('[id]')?.id));
+    });
+    if (!changed || window.__perfProbe.elapsedMs !== null) return;
+    window.__perfProbe.elapsedMs = performance.now() - window.__perfProbe.startedAt;
+    observer.disconnect();
+  });
+  observer.observe(root, {subtree:true, childList:true, characterData:true});
+}"""
+
+def percentile(values, p):
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = min(len(ordered)-1, max(0, round((len(ordered)-1)*p)))
+    return round(ordered[index], 2)
+
+def main():
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    api_responses = []
+    switches = []
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
+        page = browser.new_page(viewport={"width": WIDTH, "height": 900})
+        page.on("response", lambda response: api_responses.append({"url":response.url,"status":response.status}) if "/api/" in response.url else None)
+        page.on("requestfailed", lambda request: errors.append({"url":request.url,"error":request.failure}) if "/api/" in request.url else None)
+        response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
+        if response is None or response.status >= 400:
+            raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
+        page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        page.wait_for_timeout(1200)
+        for target in ("4h", "1h", "4h"):
+            page.evaluate(PROBE)
+            page.locator("#interval").select_option(target)
+            try:
+                page.wait_for_function("window.__perfProbe && window.__perfProbe.elapsedMs !== null", timeout=20000)
+                switches.append(round(page.evaluate("window.__perfProbe.elapsedMs"), 2))
+            except Exception:
+                switches.append(None)
+        timing = page.evaluate("""() => performance.getEntriesByType('resource')
+          .filter(entry => entry.name.includes('/api/'))
+          .map(entry => ({name: new URL(entry.name).pathname, ttfb: Math.max(0, entry.responseStart-entry.requestStart)}))
+          .filter(entry => Number.isFinite(entry.ttfb) && entry.ttfb > 0)""")
+        ttfb = [item["ttfb"] for item in timing]
+        build = None
+        try:
+            build = page.evaluate("""async () => { const r=await fetch('/api/build/version',{cache:'no-store'}); return r.ok?await r.json():{status:r.status}; }""")
+        except Exception:
+            pass
+        cache_probe = page.evaluate("""() => ({
+          available: typeof window.getCryptoScopeApiCacheInfo === 'function',
+          sync: typeof window.__CRYPTOSCOPE_SYNC_STATE__ === 'function' ? window.__CRYPTOSCOPE_SYNC_STATE__() : null,
+          cache: typeof window.getCryptoScopeApiCacheInfo === 'function'
+            ? window.getCryptoScopeApiCacheInfo('/api/analyze?symbol=BTCUSDT&interval=4h&market=spot&exchange=okx&strategy=all&include_strategy=false&limit=500')
+            : null
+        })""")
+        report = {
+            "base_url": BASE, "build": build, "http_page_status": response.status,
+            "api_ttfb_ms": {"count":len(ttfb),"p50":percentile(ttfb,.50),"p95":percentile(ttfb,.95),"samples": [round(x,2) for x in ttfb]},
+            "context_switch_to_data_paint_ms": {"samples":switches,"p50":percentile([x for x in switches if x is not None],.50),"p95":percentile([x for x in switches if x is not None],.95),"under_100ms": all(x is not None and x < 100 for x in switches)},
+            "cache_probe": cache_probe, "api_responses":api_responses, "api_request_failures":errors
+        }
+        browser.close()
+    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    if not switches or any(x is None for x in switches):
+        raise SystemExit("Performance probe could not observe all selection-to-data paints.")
+    if report["context_switch_to_data_paint_ms"]["under_100ms"] is not True:
+        raise SystemExit("Context-switch performance contract failed: one or more switches were >=100ms.")
+
+if __name__ == "__main__":
+    main()
