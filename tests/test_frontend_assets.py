@@ -771,3 +771,10 @@ def test_public_production_browser_hard_reload_is_a_blocking_release_gate():
     browser = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert "trade-plan-after-hard-reload.png" in browser
     assert "analysis_trade_plan_hard_reload_check" in browser
+
+def test_alerts_isolate_live_summary_timestamps_and_mixed_language_reasons():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    assert "function alertReasonNode(reason)" in alerts
+    assert "formatAlertTimestamp(liveResponseAt)" in alerts
+    assert "appendField(ar ? \"آخر استجابة حية: \" : \"Last live response: \"" in alerts
+    assert "summary.textContent = currentLanguage === \"ar\"" not in alerts

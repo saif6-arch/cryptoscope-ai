@@ -85,6 +85,12 @@ function alertSymbolNode(symbol) {
   node.className = "alert-symbol-ltr";
   return node;
 }
+function alertReasonNode(reason) {
+  const node = document.createElement("bdi");
+  node.dir = "auto"; node.style.unicodeBidi = "isolate";
+  node.textContent = String(reason || "—");
+  return node;
+}
 function translateAlertReason(reason) {
   if (currentLanguage !== "ar") return reason;
   let match;
@@ -218,7 +224,8 @@ function renderAlertEvents() {
   alertEvents.slice(0, ALERT_EVENT_LIMIT).forEach(item => {
     const row = document.createElement("article"); row.className = "alert-item alert-event-item";
     const details = document.createElement("div"); details.className = "alert-details";
-    const title = document.createElement("strong"); title.append(alertSymbolNode(item.symbol), document.createTextNode(` · ${translateAlertReason(item.reason)}`));
+    const title = document.createElement("strong");
+    title.append(alertSymbolNode(item.symbol), document.createTextNode(" · "), alertReasonNode(translateAlertReason(item.reason)));
     const meta = document.createElement("span");
     const time = item.detectedAt, price = Number(item.price);
     const sourceTime = item.sourceAsOf || item.detectedAt;
@@ -463,9 +470,19 @@ async function checkLiquidityRadarAlert(alert) {
   if (status) status.textContent = currentLanguage === "ar"
     ? "اكتمل الفحص؛ تم التحقق من استجابة منصة مباشرة."
     : "Check complete; a direct exchange response was verified.";
-  if (summary) summary.textContent = currentLanguage === "ar"
-    ? `البورصة: ${payload.exchange.toUpperCase()} · الأزواج فوق حد السيولة: ${checkedAbove} · آخر استجابة حية: ${liveResponseAt} · زمن الطلب: ${latency} ms · ${reason} · كاش: لا`
-    : `Exchange: ${payload.exchange.toUpperCase()} · pairs above liquidity threshold: ${checkedAbove} · last live response: ${liveResponseAt} · request latency: ${latency} ms · ${reason} · cache: no`;
+  if (summary) {
+    const ar = currentLanguage === "ar";
+    summary.replaceChildren();
+    const appendField = (label, value) => {
+      if (summary.childNodes.length) summary.append(document.createTextNode(" · "));
+      summary.append(document.createTextNode(label), alertValueNode(value));
+    };
+    appendField(ar ? "البورصة: " : "Exchange: ", payload.exchange.toUpperCase());
+    appendField(ar ? "الأزواج فوق حد السيولة: " : "Pairs above liquidity threshold: ", checkedAbove);
+    appendField(ar ? "آخر استجابة حية: " : "Last live response: ", formatAlertTimestamp(liveResponseAt));
+    appendField(ar ? "زمن الطلب: " : "Request latency: ", latency + " ms");
+    summary.append(document.createTextNode(" · "), alertReasonNode(reason), document.createTextNode(ar ? " · كاش: لا" : " · Cache: no"));
+  }
 }
 async function checkNewOpportunityAlert(alert) {
   const payload = await fetchJson(apiUrl("/api/opportunities/live"), { forceNetwork: true });
