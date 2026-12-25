@@ -824,3 +824,19 @@ def test_dedicated_trade_plan_source_is_the_only_analysis_page_renderer():
     assert 'renderTradePlan({status:"error"' not in crowding
     assert 'byId("trade-plan-source")' not in crowding
     assert "tradePlanRefreshFailed = true" not in crowding
+
+def test_alert_ticker_normalization_is_exercised_after_persisted_reload():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
+    assert "function normalizeAlertSymbol(value)" in alerts
+    assert "alertValueNode(normalizeAlertSymbol(symbol))" in alerts
+    assert 'stored_before_reload[0]["symbol"] = "BTCUSDTBTCUSDT"' in live
+    assert "alert_ticker_normalization_check" in live
+    assert "alerts-1366-ltr-ticker-normalized.png" in live
+
+def test_alert_pair_scope_renders_the_symbol_only_once():
+    alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
+    render = alerts.split("function renderAlerts()", 1)[1].split("function renderAlertEvents", 1)[0]
+    assert render.count("alertSymbolNode(alert.symbol)") == 1
+    assert 'scopeBadge.textContent = currentLanguage === "ar" ? "الزوج المحدد" : "Pair scope";' in render
+    assert "BTCUSDTBTCUSDT" not in render

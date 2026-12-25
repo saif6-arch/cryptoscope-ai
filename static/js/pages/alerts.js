@@ -190,8 +190,8 @@ function renderAlerts() {
       scopeBadge.append(document.createTextNode(currentLanguage === "ar" ? "الرادار الذكي · " : "Smart radar · "),
         alertValueNode(Number(alert.minVolume || 1000000).toLocaleString("en-US") + " USDT"));
     } else {
-      scopeBadge.append(document.createTextNode(currentLanguage === "ar" ? "الزوج المحدد · " : "Pair scope · "),
-        alertSymbolNode(alert.symbol));
+      // The symbol is already shown in the alert title; repeating it here concatenates BTCUSDTBTCUSDT.
+      scopeBadge.textContent = currentLanguage === "ar" ? "الزوج المحدد" : "Pair scope";
     }
     details.append(scopeBadge);
     const marketState = document.createElement("span"); marketState.className = "alert-state";
