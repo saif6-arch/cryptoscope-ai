@@ -1068,7 +1068,7 @@ function renderTradePlan(plan) {
   const setDirectionalNumber = (id, value) => {
     const node = byId(id);
     if (!node) return;
-    node.dir = ar ? "rtl" : "ltr";
+    node.dir = (document.documentElement.dir === "rtl" || document.body?.dir === "rtl" || ar) ? "rtl" : "ltr";
     node.style.unicodeBidi = "plaintext";
     node.replaceChildren();
     const formatted = value == null ? "—" : String(value);
