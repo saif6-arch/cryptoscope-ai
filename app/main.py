@@ -87,16 +87,17 @@ HTML_NO_CACHE_HEADERS = {
 
 logger = logging.getLogger("cryptoscope.api")
 
-@app.on_event("shutdown")
-async def close_exchange_http_pool():
-    await close_http_client()
-
-
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
     description="Explainable cryptocurrency market analysis using public Binance, Bybit, and OKX data.",
 )
+
+@app.on_event("shutdown")
+async def close_exchange_http_pool():
+    await close_http_client()
+
+
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.getenv("CRYPTOSCOPE_SESSION_SECRET") or secrets.token_urlsafe(32),
