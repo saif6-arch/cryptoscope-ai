@@ -1052,3 +1052,24 @@ def test_trade_plan_client_validates_candle_timestamp_ttl_and_has_timeout_headro
     assert "ttlInvalid" in analysis
     assert "Math.abs(candleCloseTime - candleAsOf) > 1000" in analysis
     assert "}, 18000);" in analysis
+
+
+
+def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
+    tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    html = (ROOT / "static" / "market-tools.html").read_text(encoding="utf-8")
+    assert 'if(tool==="categories")return categories()' in tools
+    assert '"/api/market-categories?"' in tools
+    assert 'if(tool==="ai-research")return research()' in tools
+    assert '"/api/analyze?"' in tools
+    assert '"/api/evidence-intelligence?"' in tools
+    assert '"/api/market-tools/universe?"' in tools
+    assert '"/api/news?limit=20&lang="' in tools
+    assert '"/api/risk/calculate"' in tools
+    assert '"/api/live-price?"' in tools
+    assert '"/api/account/data/paper-trading"' in tools
+    assert '["ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"]' in tools
+    assert '<span class="market-status" dir="ltr"><bdi>Verified feeds only</bdi></span>' in html
+    assert "unicode-bidi:isolate" in html
+    assert 'isolated.dir="ltr"' in tools
+    assert 'meta.timeframe||"not-applicable"' in tools
