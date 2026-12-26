@@ -23,7 +23,7 @@
     host.replaceChildren();
     const pattern=/(\b\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-]+Z?)?|\b[A-Z0-9]{2,18}USDT\b|[+-]?\d[\d,]*(?:\.\d+)?%?)/g;
     const text=String(value||"");let cursor=0,match;
-    while((match=pattern.exec(text))){if(match.index>cursor)host.append(document.createTextNode(text.slice(cursor,match.index)));const bdi=make("bdi",match[0]);bdi.dir="ltr";host.append(bdi);cursor=match.index+match[0].length;}
+    while((match=pattern.exec(text))){if(match.index>cursor)host.append(document.createTextNode(text.slice(cursor,match.index)));const bdi=make("bdi",match[0]);bdi.setAttribute("dir", "ltr");host.append(bdi);cursor=match.index+match[0].length;}
     if(cursor<text.length)host.append(document.createTextNode(text.slice(cursor)));
   };
   const snapshotCards=(panel,context)=>{
