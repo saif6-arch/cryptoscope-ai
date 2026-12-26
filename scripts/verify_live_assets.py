@@ -50,33 +50,62 @@ def main():
     if status != 200:
         raise SystemExit(f"Asset manifest returned HTTP {status}")
     manifest = json.loads(manifest_body)
-    entry = manifest.get("assets", {}).get("js/pages/market-tools.js")
-    if not isinstance(entry, dict) or not entry.get("url") or not entry.get("sha256"):
-        raise SystemExit("Manifest has no market-tools JavaScript entry")
+    logical_assets = (
+        "js/pages/market-tools.js",
+        "js/copilot/engine.js",
+        "js/copilot/controller.js",
+    )
+    entries = {}
+    for logical_name in logical_assets:
+        entry = manifest.get("assets", {}).get(logical_name)
+        if not isinstance(entry, dict) or not entry.get("url") or not entry.get("sha256"):
+            raise SystemExit(f"Manifest has no hashed JavaScript entry for {logical_name}")
+        entries[logical_name] = entry
 
-    status, page_body, _ = get(args.base_url, f"/risk-calculator?verify={nonce}")
+    status, risk_page_body, _ = get(args.base_url, f"/risk-calculator?verify={nonce}")
     if status != 200:
         raise SystemExit(f"Risk Calculator HTML returned HTTP {status}")
-    page = ScriptParser()
-    page.feed(page_body.decode("utf-8"))
-    if entry["url"] not in page.sources:
-        raise SystemExit(f"Live Risk Calculator HTML does not reference manifest asset {entry['url']}")
-    status, asset_body, _ = get(args.base_url, entry["url"] + "?verify=" + nonce)
+    risk_page = ScriptParser()
+    risk_page.feed(risk_page_body.decode("utf-8"))
+
+    status, copilot_page_body, _ = get(args.base_url, f"/ai-research?verify={nonce}")
     if status != 200:
-        raise SystemExit(f"Hashed market-tools JavaScript returned HTTP {status}")
-    digest = hashlib.sha256(asset_body).hexdigest()
-    if digest != entry["sha256"]:
-        raise SystemExit(f"Hashed asset content mismatch: manifest {entry['sha256']}, live {digest}")
+        raise SystemExit(f"Local Copilot HTML returned HTTP {status}")
+    copilot_page = ScriptParser()
+    copilot_page.feed(copilot_page_body.decode("utf-8"))
+
+    expected_pages = {
+        "js/pages/market-tools.js": risk_page.sources,
+        "js/copilot/engine.js": copilot_page.sources,
+        "js/copilot/controller.js": copilot_page.sources,
+    }
+    loaded_hashed_js = []
+    for logical_name, sources in expected_pages.items():
+        entry = entries[logical_name]
+        if entry["url"] not in sources:
+            page_name = "Risk Calculator" if logical_name == "js/pages/market-tools.js" else "Local Copilot"
+            raise SystemExit(f"{page_name} HTML does not reference manifest asset {entry['url']}")
+        status, asset_body, _ = get(args.base_url, entry["url"] + "?verify=" + nonce)
+        if status != 200:
+            raise SystemExit(f"Hashed JavaScript asset returned HTTP {status}: {entry['url']}")
+        digest = hashlib.sha256(asset_body).hexdigest()
+        if digest != entry["sha256"]:
+            raise SystemExit(f"Hashed asset content mismatch for {logical_name}: manifest {entry['sha256']}, live {digest}")
+        loaded_hashed_js.append({
+            "logical_name": logical_name,
+            "url": entry["url"],
+            "sha256": digest,
+            "http_status": status,
+        })
+
     print(json.dumps({
         "status": "PASS",
         "commit": commit,
-        "market_tools_asset": entry["url"],
-        "asset_http_status": status,
-        "asset_sha256": digest,
+        "loaded_hashed_js": loaded_hashed_js,
         "manifest_http_status": 200,
         "risk_calculator_html_http_status": 200,
+        "local_copilot_html_http_status": 200,
     }, sort_keys=True))
-
 
 if __name__ == "__main__":
     main()

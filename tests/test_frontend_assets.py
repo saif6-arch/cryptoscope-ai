@@ -1207,3 +1207,11 @@ def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
     assert "/static/js/copilot/controller.js" not in html
     assert "/static/js/" not in html
     assert "?v=" not in html
+
+
+def test_live_asset_verifier_checks_local_copilot_hashed_assets():
+    verifier = (ROOT / "scripts" / "verify_live_assets.py").read_text(encoding="utf-8")
+    assert '"js/copilot/engine.js"' in verifier
+    assert '"js/copilot/controller.js"' in verifier
+    assert '"/ai-research?verify=' in verifier
+    assert '"loaded_hashed_js"' in verifier
