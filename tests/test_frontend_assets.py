@@ -1033,8 +1033,14 @@ def test_analysis_trade_plan_numbers_are_isolated_inside_rtl_field_wrappers():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'wrapper.dir = rtl ? "rtl" : "ltr"' in analysis
     assert 'wrapper.style.direction = rtl ? "rtl" : "ltr"' in analysis
-    assert 'node.dir = "ltr"' in analysis
+    assert 'node.dir = rtl ? "rtl" : "ltr"' in analysis
+    assert 'node.style.direction = rtl ? "rtl" : "ltr"' in analysis
     assert 'numeric.dir = "ltr"' in analysis
+    language_sync = analysis.split("function syncTradePlanLabelsLanguage()", 1)[1].split("function syncTradePlanLivebarLanguage()", 1)[0]
+    assert '["plan-entry", "plan-target-1", "plan-confidence"]' in language_sync
+    assert 'node.querySelector("bdi[dir=\'ltr\']")' in language_sync
+    listener = analysis.split('document.addEventListener("cryptoscope:language-changed"', 1)[1].split('if (byId("scanner"))', 1)[0]
+    assert "void refreshTradePlanCrowding();" in listener
     for field in ("plan-entry", "plan-target-1", "plan-confidence"):
         assert f'setDirectionalNumber("{field}"' in analysis
 
