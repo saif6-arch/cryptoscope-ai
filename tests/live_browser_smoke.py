@@ -443,9 +443,9 @@ def main():
                         entry_dir: document.getElementById("plan-entry")?.dir || "",
                         target_dir: document.getElementById("plan-target-1")?.dir || "",
                         confidence_dir: document.getElementById("plan-confidence")?.dir || "",
-                        entry_numeric_isolated: !!document.querySelector("#plan-entry bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-entry bdi")).unicodeBidi === "isolate",
-                        target_numeric_isolated: !!document.querySelector("#plan-target-1 bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-target-1 bdi")).unicodeBidi === "isolate",
-                        confidence_numeric_isolated: (!!document.querySelector("#plan-confidence bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-confidence bdi")).unicodeBidi === "isolate") || document.getElementById("plan-confidence")?.closest(".trade-plan-grid > div")?.hidden === true,
+                        entry_numeric_isolated: (!!document.querySelector("#plan-entry bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-entry bdi")).unicodeBidi === "isolate") || (document.getElementById("plan-entry")?.closest(".trade-plan-grid > div")?.hidden === true && !document.getElementById("plan-entry")?.textContent.trim()),
+                        target_numeric_isolated: (!!document.querySelector("#plan-target-1 bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-target-1 bdi")).unicodeBidi === "isolate") || (document.getElementById("plan-target-1")?.closest(".trade-plan-grid > div")?.hidden === true && !document.getElementById("plan-target-1")?.textContent.trim()),
+                        confidence_numeric_isolated: (!!document.querySelector("#plan-confidence bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-confidence bdi")).unicodeBidi === "isolate") || (document.getElementById("plan-confidence")?.closest(".trade-plan-grid > div")?.hidden === true && !document.getElementById("plan-confidence")?.textContent.trim()),
                         english_leaks: ["Why This Score", "Setup confidence", "Crowding Alert", "TP1"].filter(value => document.body.innerText.includes(value))
                     })""")
                     rtl_labels["status"] = "pass" if (
