@@ -999,7 +999,7 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     middleware=(ROOT/"app/main.py").read_text(encoding="utf-8")
     nav=(ROOT/"static/js/shared/sidebar-parity.js").read_text(encoding="utf-8")
     module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
-    page=(ROOT/"static/pages/market-tools.html").read_text(encoding="utf-8")
+    page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
     assert 'sidebar-parity.js?v=20261226-sidebar1' in middleware
     for label in ("ابدأ من هنا","الفئات","اليوم","أبحاث الذكاء الاصطناعي","دردشة الذكاء الاصطناعي",
                   "إجماع الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
