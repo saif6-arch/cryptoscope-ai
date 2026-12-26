@@ -418,7 +418,7 @@ TOOL_PAGE_SLUGS = {"start","categories","today","ai-research","ai-chat","ai-cons
 async def page_market_tool(tool_slug: str):
     if tool_slug not in TOOL_PAGE_SLUGS:
         raise HTTPException(status_code=404, detail="Page not found")
-    return FileResponse(STATIC_DIR / "pages" / "market-tools.html", headers=HTML_NO_CACHE_HEADERS)
+    return FileResponse(STATIC_DIR / "market-tools.html", headers=HTML_NO_CACHE_HEADERS)
 
 @app.get("/api/health", tags=["system"])
 async def health():

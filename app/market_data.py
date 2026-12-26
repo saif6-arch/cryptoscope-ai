@@ -716,7 +716,6 @@ async def market_instruments(
                 "change24h": 0.0,
                 "volume": 0.0,
                 "tickerAvailable": False,
-                "tickerAsOf": None,
             })
             continue
 
