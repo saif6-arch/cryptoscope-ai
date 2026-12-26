@@ -710,6 +710,20 @@ def main():
             tool_page.on("console", lambda m, slug=tool_slug: report["console_errors"].append({"page": slug, "text": m.text}) if m.type == "error" else None)
             tool_assets = []
             tool_page.on("response", lambda r, slug=tool_slug: tool_assets.append({"url": r.url, "status": r.status}) if "market-tools.js" in r.url or "sidebar-parity.js" in r.url else None)
+            if tool_slug == "ai-research":
+                # Deterministically exercise the real 15s timeout branch without
+                # waiting 15 wall-clock seconds or depending on an external outage.
+                tool_page.add_init_script("""(() => {
+                    const nativeSetTimeout = window.setTimeout.bind(window);
+                    window.setTimeout = (callback, delay, ...args) =>
+                        nativeSetTimeout(callback, Number(delay) === 15000 ? 0 : delay, ...args);
+                })();""")
+            if tool_slug == "watchlists":
+                # Exercise the actual browser 401 handler without account credentials.
+                tool_page.route("**/api/account/data/watchlist", lambda route: route.fulfill(
+                    status=401, content_type="application/json",
+                    body='{"detail":"Unauthorized"}'
+                ))
             response = tool_page.goto(f"{BASE}/{tool_slug}", wait_until="domcontentloaded", timeout=30000)
             route_check = {"module": tool_slug, "route": f"/{tool_slug}", "http_status": response.status if response else None}
             if response is None or response.status >= 400:
@@ -735,12 +749,21 @@ def main():
             route_check["state"] = "route_ready"
             if tool_slug == "ai-research":
                 try:
-                    tool_page.wait_for_function("document.querySelectorAll('.market-tools-metric > div').length >= 4 || document.querySelector('#tool-status')?.dataset.freshness === 'error'", timeout=30000)
+                    tool_page.wait_for_function(
+                        "document.querySelector('#tool-status')?.dataset.reason === 'research_request_timeout'",
+                        timeout=5000,
+                    )
                 except Exception as exc:
-                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"live research UI did not settle","details":str(exc)[:220]})
+                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"timeout UI did not expose research_request_timeout","details":str(exc)[:220]})
                 route_check["research_metric_count"] = tool_page.locator(".market-tools-metric > div").count()
-                if strict_public_sidebar_probe and route_check["research_metric_count"] < 4:
-                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"no live analysis metrics rendered","details":tool_page.locator("#tool-status").inner_text()})
+                route_check["timeout_reason"] = tool_page.locator("#tool-status").get_attribute("data-reason")
+                route_check["timeout_message"] = tool_page.locator("#tool-content").inner_text()[:240]
+                if route_check["ui_state"] != "error" or route_check["timeout_reason"] != "research_request_timeout":
+                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"timeout UI did not enter explicit error state","details":route_check})
+            if tool_slug == "watchlists":
+                route_check["sign_in_message"] = tool_page.locator("#tool-content").inner_text()[:240]
+                if route_check["ui_state"] != "error" or route_check["reason"] != "authentication_required" or "Sign-in required" not in route_check["sign_in_message"]:
+                    report["sidebar_ui_failures"].append({"module":"watchlists","reason":"401 did not render explicit sign-in-required state","details":route_check})
             if tool_slug == "categories":
                 try:
                     tool_page.locator("#tool-metadata bdi").first.wait_for(state="attached", timeout=10000)
