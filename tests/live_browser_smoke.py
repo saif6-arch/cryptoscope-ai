@@ -717,7 +717,19 @@ def main():
                 tool_page.close()
                 continue
             tool_page.wait_for_selector("#tool-status", timeout=10000)
-            tool_page.wait_for_timeout(300)
+            if tool_slug in {"categories", "today", "ai-research", "major-coins", "altcoin-intelligence", "news-narratives"}:
+                try:
+                    tool_page.wait_for_function(
+                        "() => { const s=document.querySelector('#tool-status'); return s && s.dataset.freshness && s.dataset.freshness !== 'loading'; }",
+                        timeout=20000,
+                    )
+                except Exception as exc:
+                    report["sidebar_ui_failures"].append({
+                        "module": tool_slug, "reason": "live module remained in loading state",
+                        "details": str(exc)[:220],
+                    })
+            else:
+                tool_page.wait_for_timeout(300)
             route_check["ui_state"] = tool_page.locator("#tool-status").get_attribute("data-freshness")
             route_check["reason"] = tool_page.locator("#tool-status").get_attribute("data-reason") or ""
             route_check["state"] = "route_ready"
