@@ -1852,7 +1852,7 @@ bdi { unicode-bidi:isolate; }
 
 
 /* 20261226 light-theme contrast and touch-header correction. */
-:root[data-theme="light"]{--panel-soft:#F1F4F8;--text-primary:#172033;--text-secondary:#526078;--border-strong:#C7D1DF;--chart-bg:#fff;--chart-text:#253044;--chart-grid:#E2E8F0}
+:root[data-theme="light"]{--panel-soft:#F1F4F8;--muted:#526078;--text-primary:#172033;--text-secondary:#526078;--border-strong:#C7D1DF;--chart-bg:#fff;--chart-text:#253044;--chart-grid:#E2E8F0}
 :root[data-theme="light"] #indicators>div,:root[data-theme="light"] #indicators .data-list>div{background:#F7F9FC!important;border:1px solid #D7DEE9!important;border-radius:8px}
 :root[data-theme="light"] #indicators dt{color:#526078!important}
 :root[data-theme="light"] #indicators dd{color:#172033!important;background:#fff!important;border:1px solid #C7D1DF!important;border-radius:7px;padding:5px 8px;font-weight:750}

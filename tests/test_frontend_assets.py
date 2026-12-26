@@ -986,5 +986,6 @@ def test_light_theme_contrast_and_touch_header_regressions_are_locked():
     assert "min-height:44px" in css and "min-width:44px" in css
     assert "white-space:nowrap!important" in css
     assert "word-break:keep-all!important" in css
+    assert "--muted:#526078" in css
     assert "renderTrigger(currentUser" in account
     assert "toggle.innerHTML" in mobile
