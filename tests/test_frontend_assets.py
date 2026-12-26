@@ -1019,7 +1019,9 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert 'en:"MARKET INTELLIGENCE",ar:"استخبارات السوق"' in nav
     assert 'en:"TRADING TOOLS",ar:"أدوات التداول"' in nav
     assert 'en:"PERSONAL TOOLS",ar:"الأدوات الشخصية"' in nav
-    assert 'en:"GETTING STARTED",ar:"البدء والاستخدام"' in nav
+    assert '["/start","Start Here","ابدأ من هنا","➜"]' in nav
+    assert nav.index('["/dashboard","Market Overview"') < nav.index('["/start","Start Here"') < nav.index('["/analysis","Asset Intelligence"')
+    assert 'en:"GETTING STARTED",ar:"البدء والاستخدام"' not in nav
     for removed in (
         "الفئات", "أبحاث الذكاء الاصطناعي", "الدردشة",
         "الإجماع", "فرص التجارة", "تدفق الطلب", "ماسح ميمكوين",
@@ -1051,7 +1053,8 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
 
 def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_states():
     js = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
-    assert '"Report not updated — one or more news feeds failed or headlines are stale."' in js
+    assert '"Showing the last cached headlines; publisher feeds may be stale."' in js
+    assert '"Some publisher feeds are unavailable; verified headlines from responding sources are shown."' in js
     assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
     assert 'const unavailable=(reason="upstream_not_configured")' in js
     assert 'if(tool==="ai-research")return research()' in js
@@ -1101,5 +1104,6 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert '"/api/account/data/paper-trading"' in tools
     assert '<span class="market-status" dir="ltr"><bdi dir="ltr">Verified feeds only</bdi></span>' in html
     assert "unicode-bidi:isolate" in html
-    assert 'isolated.dir="ltr"' in tools
+    assert 'const bdiText=(value,dir="ltr",cls="")' in tools
+    assert 'n.dir=dir' in tools
     assert 'meta.timeframe||"not-applicable"' in tools
