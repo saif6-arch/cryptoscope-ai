@@ -557,16 +557,34 @@ async def build_version():
         except (OSError, subprocess.SubprocessError):
             # Some hosts deploy source archives without the .git directory.
             commit = None
-    pages_dir = STATIC_DIR / "pages"
-    required_pages = (
-        "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
-        "opportunities.html", "market-breadth.html", "signals.html", "derivatives.html",
-        "alerts.html", "portfolio.html", "strategy-lab.html", "workspace.html",
-    )
-    available_pages = [name for name in required_pages if (pages_dir / name).is_file()]
+    required_pages = {
+        "dashboard": "pages/dashboard.html",
+        "analysis": "pages/analysis.html",
+        "global-market": "pages/global-market.html",
+        "scanner": "pages/scanner.html",
+        "opportunities": "pages/opportunities.html",
+        "market-breadth": "pages/market-breadth.html",
+        "signals": "pages/signals.html",
+        "derivatives": "pages/derivatives.html",
+        "alerts": "pages/alerts.html",
+        "portfolio": "pages/portfolio.html",
+        "strategy-lab": "pages/strategy-lab.html",
+        "workspace": "pages/workspace.html",
+        "major-coins": "market-tools.html",
+        "altcoin-intelligence": "market-tools.html",
+        "news-narratives": "market-tools.html",
+        "ai-research": "market-tools.html",
+        "risk-calculator": "market-tools.html",
+        "paper-trading": "market-tools.html",
+        "watchlists": "market-tools.html",
+        "settings": "market-tools.html",
+        "start": "market-tools.html",
+        "daily-brief": "market-tools.html",
+    }
+    available_pages = [slug for slug, relative_path in required_pages.items() if (STATIC_DIR / relative_path).is_file()]
     response = JSONResponse({
         "version": app.version,
-        "build_id": "cryptoscope-gold-toolbar-20261216-r2",
+        "build_id": "cryptoscope-platform-expansion-20261226-r1",
         "commit": commit,
         "static_root_present": STATIC_DIR.is_dir(),
         "pages_directory_present": pages_dir.is_dir(),
