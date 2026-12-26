@@ -113,6 +113,18 @@ def navigate_with_retries(page, url=None, *, reload=False, timeout=45000, attemp
             page.wait_for_timeout(2000 * (2 ** attempt))
     return response, history
 
+def record_http_error(report, response):
+    if response.status < 400:
+        return
+    if response.status in (401, 403) and re.search(r"/api/account/data/(paper-trading|watchlist)(?:\\?|$)", response.url):
+        report["expected_gated_responses"].append({
+            "url": response.url, "status": response.status,
+            "reason": "authenticated account session required"
+        })
+        return
+    report["http_errors"].append({"url": response.url, "status": response.status})
+
+
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
@@ -126,8 +138,7 @@ def main():
         context = browser.new_context(viewport={"width": 360, "height": 900})
         for slug in PAGES:
             page = context.new_page()
-            page.on("response", lambda r: report["http_errors"].append(
-                {"url": r.url, "status": r.status}) if r.status >= 400 else None)
+            page.on("response", lambda response: record_http_error(report, response))
             page.on("requestfailed", lambda r: report["request_failures"].append(
                 {"url": r.url, "failure": r.failure}))
             page.on("console", lambda m: report["console_errors"].append(
@@ -889,7 +900,7 @@ def main():
             item for item in report["http_errors"]
             if item["status"] == 403 and "/api/unified-intelligence" in item["url"]
         ]
-        report["expected_gated_responses"] = expected_gated
+        report["expected_gated_responses"].extend(expected_gated)
         report["http_errors"] = [item for item in report["http_errors"] if item not in expected_gated]
         report["recovered_http_errors"] = recovered
         # Only classify an application 502/503/504 as an isolated-runner
