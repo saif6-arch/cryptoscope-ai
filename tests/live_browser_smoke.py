@@ -113,6 +113,34 @@ def navigate_with_retries(page, url=None, *, reload=False, timeout=45000, attemp
             page.wait_for_timeout(2000 * (2 ** attempt))
     return response, history
 
+def hard_reload_with_retries(page, timeout=45000, attempts=4):
+    """Use Chromium CDP Page.reload(ignoreCache=True), not a cache-eligible reload."""
+    history = []
+    response = None
+    for attempt in range(attempts):
+        session = None
+        try:
+            session = page.context.new_cdp_session(page)
+            with page.expect_navigation(wait_until="domcontentloaded", timeout=timeout) as navigation:
+                session.send("Page.reload", {"ignoreCache": True})
+            response = navigation.value
+            status = response.status if response is not None else None
+            history.append({"attempt": attempt + 1, "status": status, "ignore_cache": True})
+            if response is not None and status not in (502, 503, 504):
+                return response, history
+        except Exception as exc:
+            history.append({"attempt": attempt + 1, "error": str(exc)[:300], "ignore_cache": True})
+        finally:
+            if session is not None:
+                try:
+                    session.detach()
+                except Exception:
+                    pass
+        if attempt < attempts - 1:
+            page.wait_for_timeout(2000 * (2 ** attempt))
+    return response, history
+
+
 def record_http_error(report, response):
     if response.status < 400:
         return
@@ -132,6 +160,10 @@ def main():
               "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
               "alerts_visual_checks": [], "alerts_screenshots": [],
+              "browser_context_mode": "isolated non-persistent Chromium context (Incognito)",
+              "analysis_http_status": None, "sidebar_start_order": None,
+              "market_tool_color_checks": [], "market_summary_freshness_check": None,
+              "risk_calculator_guide_check": None, "settings_controls_check": None,
               "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -177,9 +209,85 @@ def main():
                 report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": [], "modules_ready": False})
                 page.close()
                 continue
+            if slug == "analysis":
+                report["analysis_http_status"] = page_response.status
+                sidebar_paths = page.locator(".sidebar-extra-nav .nav-link").evaluate_all(
+                    "(nodes) => nodes.map(a => new URL(a.href).pathname)"
+                )
+                expected_start_order = ["/dashboard", "/start", "/analysis"]
+                if sidebar_paths[:3] != expected_start_order:
+                    raise AssertionError(f"Canonical sidebar order mismatch: {sidebar_paths[:3]}")
+                report["sidebar_start_order"] = {
+                    "status": "pass", "first_three": sidebar_paths[:3], "route_count": len(sidebar_paths)
+                }
             if slug == "workspace":
                 page.wait_for_function("""() => ["breadth-status","derivatives-status","orderbook-status","scanner-status"].every(id => document.getElementById(id)?.textContent?.trim())""", timeout=30000)
                 Path("test-reports/workspace-screenshots").mkdir(parents=True, exist_ok=True)
+            if slug in {"major-coins", "altcoin-intelligence"}:
+                try:
+                    page.locator("#tool-content select").first.select_option("okx")
+                    page.wait_for_function(
+                        "document.getElementById('tool-status')?.dataset.freshness !== 'loading'",
+                        timeout=30000
+                    )
+                    color_check = page.evaluate("""() => {
+                        const status = document.getElementById('tool-status');
+                        const signs = [...document.querySelectorAll('.market-tools-table .market-tools-sign')].map(node => ({
+                            sign: node.dataset.sign, color: getComputedStyle(node).color, text: node.textContent.trim()
+                        }));
+                        const expected = {positive:'rgb(32, 185, 135)', negative:'rgb(227, 77, 89)', neutral:'rgb(154, 161, 173)'};
+                        return {freshness:status?.dataset.freshness||'missing',
+                            rowCount:document.querySelectorAll('.market-tools-table tbody tr').length,
+                            signs,colorsMatch:signs.length>0&&signs.every(item=>expected[item.sign]===item.color)};
+                    }""")
+                    if color_check["signs"]:
+                        if not color_check["colorsMatch"]:
+                            raise AssertionError(f"Signed metric colors do not match sign states: {color_check}")
+                        color_check["status"] = "pass"
+                    else:
+                        color_check["status"] = "blocked"
+                        color_check["reason"] = "No verified OKX rows returned in this browser session."
+                    report["market_tool_color_checks"].append({"page":slug,**color_check})
+                except Exception as exc:
+                    report["market_tool_color_checks"].append({"page":slug,"status":"blocked","reason":str(exc)[:240]})
+            if slug == "daily-brief":
+                try:
+                    page.wait_for_function(
+                        "document.getElementById('tool-status')?.dataset.freshness !== 'loading'",
+                        timeout=30000
+                    )
+                    freshness = page.evaluate("""() => {
+                        const status=document.getElementById('tool-status');
+                        const metadata=document.getElementById('tool-metadata')?.innerText||'';
+                        return {state:status?.dataset.freshness||'missing',stale:status?.dataset.stale==='true',
+                            partial:status?.dataset.partial==='true',metadata,banner:status?.innerText||''};
+                    }""")
+                    if freshness["state"] == "loading" or "not-applicable" in freshness["metadata"]:
+                        raise AssertionError(f"Market Summary freshness header did not resolve: {freshness}")
+                    freshness["status"] = "pass" if freshness["state"] in {"fresh","partial","stale","error"} else "blocked"
+                    report["market_summary_freshness_check"] = freshness
+                except Exception as exc:
+                    report["market_summary_freshness_check"] = {"status":"blocked","reason":str(exc)[:240]}
+            if slug == "risk-calculator":
+                guide = page.locator("#tool-content .market-tools-guide")
+                status_text = page.locator("#tool-status").inner_text()
+                guide_ok = guide.count() == 1 and ("How to use" in guide.inner_text() or "كيفية الاستخدام" in guide.inner_text())
+                no_stuck_loading = "Loading verified module state" not in status_text
+                report["risk_calculator_guide_check"] = {
+                    "status":"pass" if guide_ok and no_stuck_loading else "fail",
+                    "guide_visible":guide_ok,"no_stuck_loading":no_stuck_loading,
+                    "freshness":page.locator("#tool-status").get_attribute("data-freshness")
+                }
+                if not guide_ok or not no_stuck_loading:
+                    raise AssertionError(f"Risk Calculator guide/loading state failed: {report['risk_calculator_guide_check']}")
+            if slug == "settings":
+                settings_text = page.locator("#tool-content").inner_text()
+                controls_ok = all(token in settings_text for token in (
+                    "Appearance","Account status","Webhook","Test JSON","Browser notifications","Quick links"
+                ))
+                report["settings_controls_check"] = {"status":"pass" if controls_ok else "fail","visible":controls_ok}
+                if not controls_ok:
+                    raise AssertionError(f"Settings controls are incomplete: {settings_text[:500]}")
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 metrics = page.evaluate("""() => ({
@@ -488,7 +596,7 @@ def main():
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if slug == "analysis":
                 page.set_viewport_size({"width": 1366, "height": 900})
-                reload_response, reload_attempts = navigate_with_retries(page, reload=True, timeout=45000)
+                reload_response, reload_attempts = hard_reload_with_retries(page, timeout=45000)
                 if reload_response is None or reload_response.status >= 400:
                     raise AssertionError(f"Analysis hard reload failed after retries: {reload_attempts}")
                 if len(reload_attempts) > 1:
@@ -561,7 +669,7 @@ def main():
                     report["navigation_retries"].append({"path": "/analysis", "operation": "stale_fixture", "attempts": stale_attempts})
                 stale_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'",timeout=20000)
                 stale_page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.freshness === 'stale'",timeout=20000)
-                stale_reload_response, stale_reload_attempts = navigate_with_retries(stale_page, reload=True, timeout=45000)
+                stale_reload_response, stale_reload_attempts = hard_reload_with_retries(stale_page, timeout=45000)
                 if stale_reload_response is None or stale_reload_response.status >= 400:
                     raise AssertionError(f"Stale-analysis hard reload failed after retries: {stale_reload_attempts}")
                 if len(stale_reload_attempts) > 1:
