@@ -1026,3 +1026,23 @@ def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_state
     assert '"ai-research","ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"' in js
     assert 'status.dataset.reason=meta.reason||""' in js
     assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
+
+
+
+def test_analysis_trade_plan_numbers_are_isolated_inside_rtl_field_wrappers():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'wrapper.dir = rtl ? "rtl" : "ltr"' in analysis
+    assert 'wrapper.style.direction = rtl ? "rtl" : "ltr"' in analysis
+    assert 'node.dir = "ltr"' in analysis
+    assert 'numeric.dir = "ltr"' in analysis
+    for field in ("plan-entry", "plan-target-1", "plan-confidence"):
+        assert f'setDirectionalNumber("{field}"' in analysis
+
+
+def test_trade_plan_client_validates_candle_timestamp_ttl_and_has_timeout_headroom():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "candleTimestampMismatch" in analysis
+    assert "data.candle_freshness?.stale === true" in analysis
+    assert "ttlInvalid" in analysis
+    assert "Math.abs(candleCloseTime - candleAsOf) > 1000" in analysis
+    assert "}, 18000);" in analysis
