@@ -281,6 +281,10 @@ def main():
                 if not guide_ok or not no_stuck_loading:
                     raise AssertionError(f"Risk Calculator guide/loading state failed: {report['risk_calculator_guide_check']}")
             if slug == "settings":
+                page.wait_for_function(
+                    "document.querySelector('#tool-content')?.innerText.includes('Quick links')",
+                    timeout=15000
+                )
                 settings_text = page.locator("#tool-content").inner_text()
                 controls_ok = all(token in settings_text for token in (
                     "Appearance","Account status","Webhook","Test JSON","Browser notifications","Quick links"
@@ -820,7 +824,7 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
-        # Verify the expanded six-group sidebar and its 21 independently routed pages.
+        # Verify the five-group sidebar, 22 routes, and Start Here in position two.
         # Unsupported AI modules remain excluded until verified upstream feeds exist.
         report["sidebar_route_checks"] = []
         report["sidebar_ui_failures"] = []
@@ -848,25 +852,25 @@ def main():
             };
         }""")
         expected_sidebar_paths = [
-            "/dashboard", "/analysis", "/global-market", "/scanner", "/opportunities",
+            "/dashboard", "/start", "/analysis", "/global-market", "/scanner", "/opportunities",
             "/market-breadth", "/signals", "/derivatives", "/alerts", "/portfolio",
             "/strategy-lab", "/workspace", "/major-coins", "/altcoin-intelligence",
             "/news-narratives", "/ai-research", "/daily-brief", "/risk-calculator", "/paper-trading",
-            "/watchlists", "/settings", "/start"
+            "/watchlists", "/settings"
         ]
         expected_sidebar_groups = [
             "WORKSPACE", "ADVANCED INTELLIGENCE", "MARKET INTELLIGENCE",
-            "TRADING TOOLS", "PERSONAL TOOLS", "GETTING STARTED"
+            "TRADING TOOLS", "PERSONAL TOOLS"
         ]
         actual_sidebar_paths = [
             link["path"] for group in sidebar_snapshot.get("navGroups", []) for link in group["links"]
         ]
         if (sidebar_snapshot.get("missing") or sidebar_snapshot.get("groups") != expected_sidebar_groups
-                or len(sidebar_snapshot.get("navGroups", [])) != 6
+                or len(sidebar_snapshot.get("navGroups", [])) != 5
                 or actual_sidebar_paths != expected_sidebar_paths
                 or sidebar_snapshot.get("legacyLabels")):
             report["sidebar_ui_failures"].append({
-                "module": "canonical-sidebar", "reason": "sidebar does not match the required six-group/21-route contract",
+                "module": "canonical-sidebar", "reason": "sidebar does not match the required five-group/22-route contract with Start Here second",
                 "details": sidebar_snapshot
             })
             raise AssertionError(f"Canonical sidebar contract failed: {sidebar_snapshot}")
