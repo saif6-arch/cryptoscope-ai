@@ -218,7 +218,7 @@ def main():
                           .map(node => ({className: node.className, text: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth}));
                         return {overlaps, clipped, documentWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth};
                     }""")
-                    blocking_clipped = [item for item in visual["clipped"] if item["className"] != "portfolio-holding-price"]
+                    blocking_clipped = visual["clipped"]
                     if visual["overlaps"] or blocking_clipped:
                         raise AssertionError(f"Workspace cards/numeric values overlap or clip at {width}px: {visual}")
                     if visual["clipped"]:
@@ -318,7 +318,7 @@ def main():
                           .map(node => ({className: node.className, text: node.textContent, clientWidth: node.clientWidth, scrollWidth: node.scrollWidth}));
                         return {overlaps, clipped, overflow: document.documentElement.scrollWidth > innerWidth + 1};
                     }""")
-                    blocking_clipped = [item for item in visual["clipped"] if item["className"] != "portfolio-holding-price"]
+                    blocking_clipped = visual["clipped"]
                     if visual["overlaps"] or blocking_clipped or visual["overflow"]:
                         raise AssertionError(f"Workspace RTL layout failure at {width}px: {visual}")
                     if visual["clipped"]:
