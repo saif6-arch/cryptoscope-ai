@@ -48,7 +48,6 @@
  // Rebuild the sidebar from its canonical navigation, removing legacy groups even when wrapped.
  Array.from(sidebar.children).forEach(node=>{if(node!==brand&&node!==bottom)node.remove();});
  render();
- const bottom=sidebar.querySelector(".sidebar-bottom");
  if(bottom)sidebar.insertBefore(extra,bottom);else sidebar.append(extra);
  document.addEventListener("cryptoscope:language-changed",render);
  const managedByApp=!!document.querySelector('script[src*="/static/app.js"]');
