@@ -214,6 +214,30 @@ def candles_to_frame(raw) -> pd.DataFrame:
     return frame
 
 
+
+def market_data_freshness(frame, interval: str, now_ms: int | None = None) -> dict:
+    """Validate the age of the newest completed venue candle before publishing derived levels."""
+    interval_seconds = {
+        "1m": 60, "3m": 180, "5m": 300, "15m": 900, "30m": 1800,
+        "1h": 3600, "2h": 7200, "4h": 14400, "6h": 21600,
+        "8h": 28800, "12h": 43200, "1d": 86400, "3d": 259200,
+        "1w": 604800, "1M": 2592000,
+    }.get(interval)
+    if frame is None or frame.empty or "close_time" not in frame or interval_seconds is None:
+        return {"status": "unverified", "stale": True, "reason": "Completed candle timestamp or timeframe is unavailable.", "age_seconds": None, "max_age_seconds": None, "as_of": None}
+    try:
+        close_ms = int(frame["close_time"].iloc[-1])
+        now_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+        age_seconds = max(0.0, (now_ms - close_ms) / 1000.0)
+    except (TypeError, ValueError, OverflowError):
+        return {"status": "unverified", "stale": True, "reason": "Completed candle timestamp is invalid.", "age_seconds": None, "max_age_seconds": None, "as_of": None}
+    max_age_seconds = max(90, interval_seconds * 1.5)
+    stale = age_seconds > max_age_seconds or close_ms > now_ms + 60_000
+    return {"status": "stale" if stale else "fresh", "stale": stale,
+            "reason": "Latest completed candle is older than the allowed timeframe window." if stale else None,
+            "age_seconds": round(age_seconds, 3), "max_age_seconds": max_age_seconds,
+            "as_of": close_ms}
+
 def completed_candles_frame(raw: list, interval: str, exchange: str) -> pd.DataFrame:
     """Build a frame containing only venue candles whose close time has passed."""
     normalized = _with_confirmed_candle_close_times(raw, interval, exchange)
@@ -411,6 +435,9 @@ async def api_analyze(
         level_source = f"{exchange.upper()} public {market} completed candles"
         result["candle_open_time"] = candle_open_time
         result["candle_close_time"] = candle_close_time
+        freshness = market_data_freshness(frame, interval)
+        result["market_data_freshness"] = freshness
+        levels_available = not freshness["stale"]
         result["key_levels"] = {
             "symbol": normalized_symbol,
             "timeframe": interval,
@@ -418,11 +445,12 @@ async def api_analyze(
             "as_of_iso": as_of_iso,
             "candle_close_time": candle_close_time,
             "source": level_source,
-            "stale": False,
-            "support": result.get("support"),
-            "resistance": result.get("resistance"),
-            "ascending_reference": (result.get("scenarios") or {}).get("upside_reference"),
-            "descending_reference": (result.get("scenarios") or {}).get("downside_reference"),
+            "stale": freshness["stale"],
+            "freshness": freshness,
+            "support": result.get("support") if levels_available else None,
+            "resistance": result.get("resistance") if levels_available else None,
+            "ascending_reference": (result.get("scenarios") or {}).get("upside_reference") if levels_available else None,
+            "descending_reference": (result.get("scenarios") or {}).get("downside_reference") if levels_available else None,
         }
         if _request_entitlements(cs_session)["features"].get("market_regime", False):
             result["market_regime"] = classify_market_regime(indicators, frame)
@@ -434,6 +462,11 @@ async def api_analyze(
             strategy_result["data_source"] = f"{exchange.upper()} public {market} completed candles"
             strategy_result["candle_count"] = len(frame)
             strategy_result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
+            strategy_result["freshness"] = freshness
+            if freshness["stale"]:
+                for item in strategy_result["strategies"].values():
+                    item.update({"status": "stale_data", "score": None, "direction": "Unknown",
+                                 "components": {}, "blockers": [freshness["reason"] or "Market data is stale."]})
 
             if strategy == "all":
                 result["strategy_analysis"] = strategy_result
@@ -604,6 +637,12 @@ async def api_strategy_analysis(
         frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = evaluate_strategies(indicators, frame, interval, market)
+        freshness = market_data_freshness(frame, interval)
+        result["freshness"] = freshness
+        if freshness["stale"]:
+            for item in result["strategies"].values():
+                item.update({"status": "stale_data", "score": None, "direction": "Unknown",
+                             "components": {}, "blockers": [freshness["reason"] or "Market data is stale."]})
         result["symbol"] = normalized_symbol
         result["data_source"] = f"{exchange.upper()} public {market} completed candles"
         result["candle_count"] = len(frame)
@@ -620,6 +659,7 @@ async def api_strategy_analysis(
             "data_source": result["data_source"],
             "candle_count": result["candle_count"],
             "as_of": result["as_of"],
+            "freshness": freshness,
         }
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
