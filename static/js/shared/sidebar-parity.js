@@ -3,10 +3,10 @@
  const sidebar=document.getElementById("primary-sidebar"),toggle=document.getElementById("mobile-nav-toggle"),backdrop=document.getElementById("sidebar-backdrop");
  if(!sidebar)return;
  const groups=[
-  {en:"GETTING STARTED",ar:"ابدأ واكتشف",items:[["/start","Start here","ابدأ من هنا","⌂"],["/categories","Categories","الفئات","▦"],["/today","Today","اليوم","◷"]]},
-  {en:"AI ANALYST",ar:"محلل الذكاء الاصطناعي",items:[["/ai-research","AI research","أبحاث الذكاء الاصطناعي","✧"],["/ai-chat","AI chat","دردشة الذكاء الاصطناعي","◌"],["/ai-consensus","AI consensus","إجماع الذكاء الاصطناعي","◎"],["/opportunities","Trade opportunities","فرص التجارة","↗"]]},
+  {en:"GETTING STARTED",ar:"ابدأ واكتشف",items:[["/start","Start here","ابدأ من هنا","⌂"],["/today","Today","اليوم","◷"]]},
+  {en:"AI ANALYST",ar:"محلل الذكاء الاصطناعي",items:[["/ai-research","AI research","أبحاث الذكاء الاصطناعي","✧"],["/opportunities","Trade opportunities","فرص التجارة","↗"]]},
   {en:"TRADING DESK",ar:"مكتب التداول",items:[["/derivatives","Order flow","تدفق الطلب","≋"],["/risk-calculator","Risk calculator","حاسبة المخاطر","⌗"],["/paper-trading","Paper trading","التداول الورقي","▤"]]},
-  {en:"MARKETS",ar:"الأسواق",items:[["/major-coins","Major coins","العملات الرئيسية","◈"],["/altcoin-intelligence","Altcoin intelligence","ذكاء العملات البديلة","◇"],["/memecoin-scanner","Memecoin scanner","ماسح ميمكوين","⌕"],["/whale-intelligence","Whale intelligence","ذكاء الحيتان","◉"],["/news-narratives","News & narratives","الأخبار والروايات","▤"]]},
+  {en:"MARKETS",ar:"الأسواق",items:[["/major-coins","Major coins","العملات الرئيسية","◈"],["/altcoin-intelligence","Altcoin intelligence","ذكاء العملات البديلة","◇"],["/news-narratives","News & narratives","الأخبار والروايات","▤"]]},
   {en:"ACCOUNT",ar:"الحساب",items:[["/watchlists","Watchlists","قوائم المراقبة","☆"],["/portfolio","Wallet","المحفظة","▣"],["/settings","Settings","الإعدادات","⚙"]]}
  ];
  const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
