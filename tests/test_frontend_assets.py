@@ -1077,7 +1077,7 @@ def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_state
     assert '"Some publisher feeds are unavailable; verified headlines from responding sources are shown."' in js
     assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
     assert 'const unavailable=(reason="upstream_not_configured")' in js
-    assert 'if(tool==="ai-research")return research()' in js
+    assert 'if(tool==="ai-research"){setTitle()' in js
     assert 'status.dataset.reason=meta.reason||""' in js
     assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
 
@@ -1112,7 +1112,7 @@ def test_trade_plan_client_validates_candle_timestamp_ttl_and_has_timeout_headro
 def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     html = (ROOT / "static" / "market-tools.html").read_text(encoding="utf-8")
-    assert 'if(tool==="ai-research")return research()' in tools
+    assert 'if(tool==="ai-research"){setTitle()' in tools
     assert '"/api/analyze?"' in tools
     for removed in ("categories", "ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"):
         assert removed not in tools
@@ -1170,3 +1170,40 @@ def test_html_manifest_and_hashed_assets_have_explicit_cache_policies():
     assert 'request_path.startswith("/static/assets/")' in main
     assert '"public, max-age=31536000, immutable"' in main
     assert 'headers.update(HTML_NO_CACHE_HEADERS)' in main
+
+
+def test_local_copilot_engine_is_rule_based_and_reads_visible_market_context():
+    engine = (ROOT / "static" / "js" / "copilot" / "engine.js").read_text(encoding="utf-8")
+    controller = (ROOT / "static" / "js" / "copilot" / "controller.js").read_text(encoding="utf-8")
+    market_tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    for contract in ("readPageContext", "runRule", "market_summary", "risk_check", "freshness_check",
+                     "major-coins", "altcoin-intelligence", "news-narratives", "risk-calculator",
+                     "sessionStorage", "cryptoscope-local-copilot-context-v1"):
+        assert contract in engine
+    assert "fetch(" not in engine and "XMLHttpRequest" not in engine
+    for label in ("ملخص السوق", "فحص صفقتي", "فحص حداثة البيانات"):
+        assert label in controller
+    assert 'setAttribute("dir", "ltr")' in controller
+    assert 'if(tool==="ai-research"){setTitle()' in market_tools
+    assert "runRule(intent, engine.readPageContext(), query)" in controller
+
+
+def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
+    static_copy = tmp_path / "static"
+    shutil.copytree(ROOT / "static", static_copy)
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_hashed_assets.py"), "--root", str(static_copy)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    manifest = json.loads((static_copy / "asset-manifest.json").read_text(encoding="utf-8"))
+    assert "js/copilot/engine.js" in manifest["assets"]
+    assert "js/copilot/controller.js" in manifest["assets"]
+    html = (static_copy / "market-tools.html").read_text(encoding="utf-8")
+    assert manifest["assets"]["js/copilot/engine.js"]["url"] in html
+    assert manifest["assets"]["js/copilot/controller.js"]["url"] in html
+    assert "/static/js/copilot/engine.js" not in html
+    assert "/static/js/copilot/controller.js" not in html
+    assert "/static/js/" not in html
+    assert "?v=" not in html
