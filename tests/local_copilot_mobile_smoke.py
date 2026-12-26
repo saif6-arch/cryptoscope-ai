@@ -18,7 +18,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-        page.set_content("""<!doctype html><html lang="ar" dir="rtl"><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        document_html = """<!doctype html><html lang="ar" dir="rtl"><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>
         body{margin:0;background:#08090c;color:#eee;font:16px sans-serif}
         .topbar{display:flex;flex-wrap:wrap;gap:8px;padding:12px}.topbar-right{display:flex;flex-wrap:wrap;gap:8px}
@@ -35,7 +35,9 @@ def main():
         </style></head><body>
         <header class="topbar"><h1>بحث الأدلة</h1><div class="topbar-right"><button>العربية</button><span>المصدر <bdi dir="ltr">visible page context</bdi></span><a>PRO WORKSPACE</a></div></header>
         <main><div data-page="ai-research" id="market-tools"><div id="tool-content"></div></div></main>
-        </body></html>""")
+        </body></html>"""
+        page.route("https://copilot.test/", lambda route: route.fulfill(status=200, content_type="text/html", body=document_html))
+        page.goto("https://copilot.test/", wait_until="domcontentloaded")
         page.add_script_tag(path=str(ENGINE))
         page.add_script_tag(path=str(CONTROLLER))
         page.wait_for_selector("#local-copilot")
