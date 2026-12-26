@@ -43,3 +43,61 @@ def test_live_browser_smoke_classifies_account_auth_gates_as_expected():
     assert "def record_http_error(report, response):" in smoke
     assert "authenticated account session required" in smoke
     assert 'report["expected_gated_responses"].extend(expected_gated)' in smoke
+
+
+def test_market_tools_shared_sign_formatter_and_bidi_are_used_for_raw_metrics():
+    js = Path("static/js/pages/market-tools.js").read_text()
+    assert 'const signedMetric=(raw' in js
+    assert 'raw>0?"positive":raw<0?"negative":"neutral"' in js
+    assert 'typeof raw==="number"&&Number.isFinite(raw)' in js
+    assert 'signedMetric(x.change24h,2,"%")' in js
+    assert 'signedMetric(q.change24h,2,"%")' in js
+    assert 'signedMetric(t.pnl,4,"")' in js
+    assert 'bdiText(titleText,textDir)' in js
+    assert 'bdiText(formatTimestamp(x.as_of))' in js
+
+
+def test_start_here_is_second_sidebar_item_without_duplicate_group():
+    sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
+    dashboard = sidebar.index('["/dashboard","Market Overview"')
+    start = sidebar.index('["/start","Start Here"')
+    analysis = sidebar.index('["/analysis","Asset Intelligence"')
+    assert dashboard < start < analysis
+    assert 'en:"GETTING STARTED"' not in sidebar
+    assert sidebar.count('["/start","Start Here"') == 1
+
+
+def test_market_tools_theme_sidebar_and_freshness_contracts_are_present():
+    html = Path("static/market-tools.html").read_text()
+    main = Path("app/main.py").read_text()
+    js = Path("static/js/pages/market-tools.js").read_text()
+    assert 'theme.js?v=20261226-theme1' in html
+    assert 'market-tools.js?v=20261226-market-tools6' in html
+    assert 'sidebar-parity.js?v=20261226-sidebar4' in main
+    assert 'meta.as_of??meta.asOf??meta.timestamp??meta.ticker_as_of??meta.updated_at' in js
+    assert 'state==="partial"' in js
+    assert 'data-freshness="partial"' in html
+
+
+def test_ai_research_states_and_modules_are_localized_and_color_coded():
+    js = Path("static/js/pages/market-tools.js").read_text()
+    for key in ("technical:", "funding:", "order_book:", "bullish:", "complete:"):
+        assert key in js
+    assert 'const stateBadge=raw=>' in js
+    assert 'badge.dataset.state=state' in js
+    assert 'localizedKey(x.module)' in js
+
+
+def test_risk_calculator_and_settings_have_requested_controls_without_plan_sections():
+    js = Path("static/js/pages/market-tools.js").read_text()
+    risk = js[js.index("const risk="):js.index("const paper=")]
+    settings = js[js.index("const settings="):js.index("let refreshInFlight=")]
+    assert 'كيفية الاستخدام' in risk
+    assert 'Position size = risk amount' in risk
+    assert 'spot long only' in risk
+    for token in ('Appearance', 'Account status', 'Webhook URL (HTTPS)', 'Save URL',
+                  'Test JSON', 'Browser notifications', 'Quick links', '/api/auth/me'):
+        assert token in settings
+    assert 'Telegram' not in settings
+    assert 'خطتك' not in settings
+    assert 'Plan / Quota' not in settings
