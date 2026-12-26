@@ -1008,6 +1008,10 @@ def test_trade_plan_live_quote_is_separate_from_completed_close_and_entry_zone()
         "entry_low": 100.0,
         "entry_high": 105.0,
         "stop_loss": 95.0,
+        "confidence": 85,
+        "activation_checks": {"trend_alignment": True, "entry_zone": True},
+        "activation_missing": [],
+        "activation_values": {"entry_zone": True},
         "completed_close": 102.0,
     }
     waiting = main.apply_live_price_to_trade_plan(base, live_price=110.0, completed_close=102.0)
@@ -1015,6 +1019,11 @@ def test_trade_plan_live_quote_is_separate_from_completed_close_and_entry_zone()
     assert waiting["setup_status"] == "active_signal"
     assert waiting["entry_zone_status"] == "above"
     assert waiting["live_price"] == 110.0
+    assert waiting["confidence"] is None
+    assert waiting["setup_confidence"] == 85
+    assert waiting["activation_checks"]["entry_zone"] is False
+    assert waiting["activation_missing"] == ["entry_zone"]
+    assert waiting["activation_values"]["entry_zone"] is False
 
     inside = main.apply_live_price_to_trade_plan(base, live_price=103.0, completed_close=102.0)
     assert inside["status"] == "active_signal"
