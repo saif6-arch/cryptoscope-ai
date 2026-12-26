@@ -48,6 +48,24 @@
     ],
   };
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
+  const syncSidebarActiveLink = () => {
+    const current = location.pathname.replace(/\\/+$/, "") || "/dashboard";
+    const links = [...document.querySelectorAll("#primary-sidebar .nav-link[href]")];
+    let activeLink = links.find(link =>
+      new URL(link.getAttribute("href"), location.href).pathname.replace(/\\/+$/, "") === current
+    );
+    if (!activeLink && current === "/") {
+      activeLink = links.find(link =>
+        new URL(link.getAttribute("href"), location.href).pathname.replace(/\\/+$/, "") === "/dashboard"
+      );
+    }
+    links.forEach(link => {
+      const active = link === activeLink;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+  };
   let assetManifest = null;
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -68,6 +86,7 @@
       if (!manifestResponse.ok) throw new Error(`Asset manifest HTTP ${manifestResponse.status}`);
       assetManifest = await manifestResponse.json();
       await Promise.all(files.map(load));
+      syncSidebarActiveLink();
       document.documentElement.dataset.modulesReady = "true";
       document.dispatchEvent(new CustomEvent("cryptoscope:modules-ready", { detail: { page, modules: files } }));
 
