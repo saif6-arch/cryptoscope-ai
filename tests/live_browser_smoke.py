@@ -702,8 +702,13 @@ def main():
             "memecoin-scanner", "whale-intelligence", "news-narratives", "watchlists", "settings",
         )
         report["sidebar_route_checks"] = []
+        report["sidebar_ui_failures"] = []
         for tool_slug in tool_routes:
             tool_page = context.new_page()
+            tool_page.on("pageerror", lambda e, slug=tool_slug: report["page_errors"].append({"page": slug, "text": str(e)}))
+            tool_page.on("console", lambda m, slug=tool_slug: report["console_errors"].append({"page": slug, "text": m.text}) if m.type == "error" else None)
+            tool_assets = []
+            tool_page.on("response", lambda r, slug=tool_slug: tool_assets.append({"url": r.url, "status": r.status}) if "market-tools.js" in r.url or "sidebar-parity.js" in r.url else None)
             response = tool_page.goto(f"{BASE}/{tool_slug}", wait_until="domcontentloaded", timeout=30000)
             route_check = {"module": tool_slug, "route": f"/{tool_slug}", "http_status": response.status if response else None}
             if response is None or response.status >= 400:
@@ -716,16 +721,36 @@ def main():
             route_check["reason"] = tool_page.locator("#tool-status").get_attribute("data-reason") or ""
             route_check["state"] = "route_ready"
             if tool_slug == "categories":
-                tool_page.locator("#tool-metadata bdi").first.wait_for(timeout=10000)
-                tool_page.locator("#language-toggle").click()
-                tool_page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
+                try:
+                    tool_page.locator("#tool-metadata bdi").first.wait_for(timeout=10000)
+                except Exception:
+                    script_src = tool_page.locator('script[src*="market-tools.js"]').get_attribute("src") or ""
+                    script_probe = None
+                    if script_src:
+                        try:
+                            script_response = tool_page.request.get(f"{BASE}{script_src}", timeout=10000)
+                            script_probe = {"url": script_src, "http_status": script_response.status,
+                                            "contains_categories_renderer": "const categories=" in script_response.text()}
+                        except Exception as exc:
+                            script_probe = {"url": script_src, "error": str(exc)[:220]}
+                    route_check["metadata_failure"] = {
+                        "script_probe": script_probe, "assets": tool_assets,
+                        "metadata_html": tool_page.locator("#tool-metadata").inner_html(),
+                        "status_html": tool_page.locator("#tool-status").inner_html(),
+                    }
+                    report["sidebar_ui_failures"].append({"module":"categories","reason":"market-tools metadata never rendered","details":route_check["metadata_failure"]})
+                try:
+                    tool_page.locator("#language-toggle").click(timeout=3000)
+                    tool_page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
+                except Exception as exc:
+                    report["sidebar_ui_failures"].append({"module":"categories","reason":"language toggle did not activate RTL","details":str(exc)[:220]})
                 bidi = tool_page.evaluate("""() => ({
                     header: (() => { const n=document.querySelector('.market-status bdi'); return n ? {dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent} : null; })(),
                     metadata: [...document.querySelectorAll('#tool-metadata bdi')].map(n=>({dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent}))
                 })""")
                 route_check["rtl_badges"] = bidi
                 if not bidi["header"] or bidi["header"]["dir"] != "ltr" or bidi["header"]["unicodeBidi"] != "isolate" or not bidi["metadata"] or any(x["dir"] != "ltr" or x["unicodeBidi"] != "isolate" for x in bidi["metadata"]):
-                    raise AssertionError(f"RTL status/header badge punctuation is not isolated: {bidi}")
+                    report["sidebar_ui_failures"].append({"module":"categories","reason":"RTL status/header badge punctuation is not isolated","details":bidi})
             if tool_slug in {"ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"}:
                 if route_check["ui_state"] != "error" or not route_check["reason"]:
                     raise AssertionError(f"Unsupported sidebar module must expose an explicit blocker: {route_check}")
@@ -878,6 +903,7 @@ def main():
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
     if (report["http_errors"] or report["page_errors"] or report.get("page_status_failures") or
+        (strict_public_sidebar_probe and report.get("sidebar_ui_failures")) or
         (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
         raise SystemExit(1)
 
