@@ -30,7 +30,7 @@ def test_removed_provider_modules_are_not_exposed():
 def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
-    assert "market-tools.js?v=20261226-market-tools7" in html
+    assert "market-tools.js?v=20261226-market-tools8" in html
     assert "sidebar-parity.js?v=20261226-sidebar4" in main
     sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
     assert "const brand=sidebar.querySelector" in sidebar
@@ -72,7 +72,7 @@ def test_market_tools_theme_sidebar_and_freshness_contracts_are_present():
     main = Path("app/main.py").read_text()
     js = Path("static/js/pages/market-tools.js").read_text()
     assert 'theme.js?v=20261226-theme1' in html
-    assert 'market-tools.js?v=20261226-market-tools7' in html
+    assert 'market-tools.js?v=20261226-market-tools8' in html
     assert 'sidebar-parity.js?v=20261226-sidebar4' in main
     assert 'meta.as_of??meta.asOf??meta.timestamp??meta.ticker_as_of??meta.updated_at' in js
     assert 'state==="partial"' in js
