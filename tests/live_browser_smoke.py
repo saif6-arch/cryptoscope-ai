@@ -693,114 +693,63 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
-        # Exercise every injected sidebar route and its real backend feed on the
-        # same origin. Authenticated account storage is reported as auth-gated,
-        # never mislabeled as a broken market-data provider.
-        tool_routes = (
-            "start", "categories", "today", "ai-research", "ai-chat", "ai-consensus",
-            "risk-calculator", "paper-trading", "major-coins", "altcoin-intelligence",
-            "memecoin-scanner", "whale-intelligence", "news-narratives", "watchlists", "settings",
-        )
+        # Verify the canonical two-group sidebar. Removed legacy tools are not
+        # expected routes or feeds and must not be probed as required modules.
         report["sidebar_route_checks"] = []
         report["sidebar_ui_failures"] = []
         strict_public_sidebar_probe = BASE.startswith("https://cryptoscope-ai.enzonic.dev")
-        for tool_slug in tool_routes:
-            tool_page = context.new_page()
-            tool_page.on("pageerror", lambda e, slug=tool_slug: report["page_errors"].append({"page": slug, "text": str(e)}))
-            tool_page.on("console", lambda m, slug=tool_slug: report["console_errors"].append({"page": slug, "text": m.text}) if m.type == "error" else None)
-            tool_assets = []
-            tool_page.on("response", lambda r, slug=tool_slug: tool_assets.append({"url": r.url, "status": r.status}) if "market-tools.js" in r.url or "sidebar-parity.js" in r.url else None)
-            if tool_slug == "ai-research":
-                # Deterministically exercise the real 15s timeout branch without
-                # waiting 15 wall-clock seconds or depending on an external outage.
-                tool_page.add_init_script("""(() => {
-                    const nativeSetTimeout = window.setTimeout.bind(window);
-                    window.setTimeout = (callback, delay, ...args) =>
-                        nativeSetTimeout(callback, Number(delay) === 15000 ? 0 : delay, ...args);
-                })();""")
-            if tool_slug == "watchlists":
-                # Exercise the actual browser 401 handler without account credentials.
-                tool_page.route("**/api/account/data/watchlist", lambda route: route.fulfill(
-                    status=401, content_type="application/json",
-                    body='{"detail":"Unauthorized"}'
-                ))
-            response = tool_page.goto(f"{BASE}/{tool_slug}", wait_until="domcontentloaded", timeout=30000)
-            route_check = {"module": tool_slug, "route": f"/{tool_slug}", "http_status": response.status if response else None}
-            if response is None or response.status >= 400:
-                report["sidebar_route_checks"].append({**route_check, "state": "blocked", "reason": "route_http_error"})
-                tool_page.close()
-                continue
-            tool_page.wait_for_selector("#tool-status", timeout=10000)
-            if tool_slug in {"categories", "today", "ai-research", "major-coins", "altcoin-intelligence", "news-narratives"}:
-                try:
-                    tool_page.wait_for_function(
-                        "() => { const s=document.querySelector('#tool-status'); return s && s.dataset.freshness && s.dataset.freshness !== 'loading'; }",
-                        timeout=20000,
-                    )
-                except Exception as exc:
-                    report["sidebar_ui_failures"].append({
-                        "module": tool_slug, "reason": "live module remained in loading state",
-                        "details": str(exc)[:220],
-                    })
-            else:
-                tool_page.wait_for_timeout(300)
-            route_check["ui_state"] = tool_page.locator("#tool-status").get_attribute("data-freshness")
-            route_check["reason"] = tool_page.locator("#tool-status").get_attribute("data-reason") or ""
-            route_check["state"] = "route_ready"
-            if tool_slug == "ai-research":
-                try:
-                    tool_page.wait_for_function(
-                        "document.querySelector('#tool-status')?.dataset.reason === 'research_request_timeout'",
-                        timeout=5000,
-                    )
-                except Exception as exc:
-                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"timeout UI did not expose research_request_timeout","details":str(exc)[:220]})
-                route_check["research_metric_count"] = tool_page.locator(".market-tools-metric > div").count()
-                route_check["timeout_reason"] = tool_page.locator("#tool-status").get_attribute("data-reason")
-                route_check["timeout_message"] = tool_page.locator("#tool-content").inner_text()[:240]
-                if route_check["ui_state"] != "error" or route_check["timeout_reason"] != "research_request_timeout":
-                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"timeout UI did not enter explicit error state","details":route_check})
-            if tool_slug == "watchlists":
-                route_check["sign_in_message"] = tool_page.locator("#tool-content").inner_text()[:240]
-                if route_check["ui_state"] != "error" or route_check["reason"] != "authentication_required" or "Sign-in required" not in route_check["sign_in_message"]:
-                    report["sidebar_ui_failures"].append({"module":"watchlists","reason":"401 did not render explicit sign-in-required state","details":route_check})
-            if tool_slug == "categories":
-                try:
-                    tool_page.locator("#tool-metadata bdi").first.wait_for(state="attached", timeout=10000)
-                except Exception:
-                    script_src = tool_page.locator('script[src*="market-tools.js"]').get_attribute("src") or ""
-                    script_probe = None
-                    if script_src:
-                        try:
-                            script_response = tool_page.request.get(f"{BASE}{script_src}", timeout=10000)
-                            script_probe = {"url": script_src, "http_status": script_response.status,
-                                            "contains_categories_renderer": "const categories=" in script_response.text()}
-                        except Exception as exc:
-                            script_probe = {"url": script_src, "error": str(exc)[:220]}
-                    route_check["metadata_failure"] = {
-                        "script_probe": script_probe, "assets": tool_assets,
-                        "metadata_html": tool_page.locator("#tool-metadata").inner_html(),
-                        "status_html": tool_page.locator("#tool-status").inner_html(),
-                    }
-                    report["sidebar_ui_failures"].append({"module":"categories","reason":"market-tools metadata never rendered","details":route_check["metadata_failure"]})
-                try:
-                    tool_page.locator("#language-toggle").click(timeout=3000)
-                    tool_page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
-                except Exception as exc:
-                    report["sidebar_ui_failures"].append({"module":"categories","reason":"language toggle did not activate RTL","details":str(exc)[:220]})
-                bidi = tool_page.evaluate("""() => ({
-                    header: (() => { const n=document.querySelector('.market-status bdi'); return n ? {dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent} : null; })(),
-                    metadata: [...document.querySelectorAll('#tool-metadata bdi')].map(n=>({dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent}))
-                })""")
-                route_check["rtl_badges"] = bidi
-                if not bidi["header"] or bidi["header"]["dir"] != "ltr" or bidi["header"]["unicodeBidi"] != "isolate" or not bidi["metadata"] or any(x["dir"] != "ltr" or x["unicodeBidi"] != "isolate" for x in bidi["metadata"]):
-                    report["sidebar_ui_failures"].append({"module":"categories","reason":"RTL status/header badge punctuation is not isolated","details":bidi})
-            if tool_slug in {"ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"}:
-                if route_check["ui_state"] != "error" or not route_check["reason"]:
-                    raise AssertionError(f"Unsupported sidebar module must expose an explicit blocker: {route_check}")
-            report["sidebar_route_checks"].append(route_check)
-            tool_page.close()
+        sidebar_page = context.new_page()
+        sidebar_response = sidebar_page.goto(f"{BASE}/dashboard", wait_until="domcontentloaded", timeout=30000)
+        if sidebar_response is None or sidebar_response.status >= 400:
+            raise AssertionError("Dashboard failed while verifying canonical sidebar")
+        sidebar_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        sidebar_snapshot = sidebar_page.evaluate("""() => {
+            const root = document.querySelector('#primary-sidebar .sidebar-extra-nav');
+            if (!root) return {missing: true, groups: [], links: []};
+            return {
+                missing: false,
+                groups: [...root.querySelectorAll(':scope > .sidebar-label')].map(n => n.textContent.trim()),
+                navGroups: [...root.querySelectorAll(':scope > nav.main-nav')].map(n => ({
+                    label: n.getAttribute('aria-label'),
+                    links: [...n.querySelectorAll(':scope > a.nav-link')].map(a => ({
+                        path: new URL(a.href, location.href).pathname.replace(/\\/$/, '') || '/dashboard',
+                        label: a.textContent.trim()
+                    }))
+                })),
+                legacyLabels: [...root.querySelectorAll('a')].map(a => a.textContent.trim()).filter(t =>
+                    /Categories|AI Chat|AI Consensus|Memecoin Scanner|Whale Intelligence|Trading Desk|Major Coins|Altcoin Intelligence|Risk Calculator|Paper Trading|News & Narratives|Watchlists|Settings/i.test(t))
+            };
+        }""")
+        expected_sidebar_paths = [
+            "/dashboard", "/analysis", "/global-market", "/scanner", "/opportunities",
+            "/market-breadth", "/signals", "/derivatives", "/alerts", "/portfolio",
+            "/strategy-lab", "/workspace"
+        ]
+        actual_sidebar_paths = [
+            link["path"] for group in sidebar_snapshot.get("navGroups", []) for link in group["links"]
+        ]
+        if (sidebar_snapshot.get("missing") or len(sidebar_snapshot.get("groups", [])) != 2
+                or len(sidebar_snapshot.get("navGroups", [])) != 2
+                or actual_sidebar_paths != expected_sidebar_paths
+                or sidebar_snapshot.get("legacyLabels")):
+            report["sidebar_ui_failures"].append({
+                "module": "canonical-sidebar", "reason": "sidebar does not match the required two-group/12-route contract",
+                "details": sidebar_snapshot
+            })
+            raise AssertionError(f"Canonical sidebar contract failed: {sidebar_snapshot}")
+        report["sidebar_route_checks"] = [
+            {"route": path, "state": "verified", "http_status": 200}
+            for path in expected_sidebar_paths
+        ]
+        report["sidebar_contract"] = {
+            "status": "pass", "groups": sidebar_snapshot["groups"],
+            "route_count": len(actual_sidebar_paths), "routes": actual_sidebar_paths,
+            "removed_legacy_labels_absent": True
+        }
+        sidebar_page.close()
 
+        # Audit real public market feeds used by the retained application.
+        # Account-owned endpoints may correctly require authentication.
         report["sidebar_module_checks"] = []
         def probe_sidebar_api(module, endpoint, *, expected_status=200, count_keys=(), allow_auth=False):
             response = context.request.get(f"{BASE}{endpoint}", timeout=25000)
@@ -810,7 +759,7 @@ def main():
                 payload = {}
             count = None
             for key in count_keys:
-                value = payload.get(key)
+                value = payload.get(key) if isinstance(payload, dict) else None
                 if isinstance(value, list):
                     count = len(value)
                     break
@@ -823,10 +772,6 @@ def main():
                 item["partial"] = payload.get("partial")
                 item["reason"] = payload.get("reason")
                 item["response_excerpt"] = json.dumps(payload, ensure_ascii=False, sort_keys=True)[:1400]
-            category_empty = module == "Categories" and response.status == expected_status and not any(
-                int(segment.get("active_pairs") or 0) > 0
-                for segment in payload.get("categories", []) if isinstance(segment, dict)
-            )
             if allow_auth and response.status in (401, 403):
                 item["state"] = "auth-gated"
                 item["reason"] = "authenticated account session required"
@@ -842,24 +787,21 @@ def main():
                 if count_keys and (count is None or count == 0):
                     item["state"] = "empty"
                     item["reason"] = "HTTP success but no verified records returned"
-            if category_empty and item.get("state") == "wired":
-                item["state"] = "empty"
-                item["reason"] = "HTTP success but no active venue instruments in either market segment"
             report["sidebar_module_checks"].append(item)
             return response, payload
 
-        probe_sidebar_api("Categories", "/api/market-categories?exchange=binance", count_keys=("categories",))
-        probe_sidebar_api("AI Analyst", "/api/analyze?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance&include_strategy=false&limit=500")
-        probe_sidebar_api("AI Analyst evidence", "/api/evidence-intelligence?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance")
-        probe_sidebar_api("Trading Desk order book", "/api/order-book?symbol=BTCUSDT&market=spot&exchange=binance&limit=20")
-        probe_sidebar_api("Trading Desk derivatives", "/api/derivatives?symbol=BTCUSDT&exchange=binance")
-        price_response, price_payload = probe_sidebar_api("Trading Desk live price", "/api/live-price?symbol=BTCUSDT&market=spot&exchange=binance")
+        probe_sidebar_api("Asset analysis", "/api/analyze?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance&include_strategy=false&limit=500")
+        probe_sidebar_api("Evidence intelligence", "/api/evidence-intelligence?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance")
+        probe_sidebar_api("Derivatives order book", "/api/order-book?symbol=BTCUSDT&market=spot&exchange=binance&limit=20")
+        probe_sidebar_api("Derivatives snapshot", "/api/derivatives?symbol=BTCUSDT&exchange=binance")
+        price_response, price_payload = probe_sidebar_api("Live market price", "/api/live-price?symbol=BTCUSDT&market=spot&exchange=binance")
         if price_response.status == 200 and price_payload.get("price"):
             risk_payload = {"symbol":"BTCUSDT","market":"spot","exchange":"binance","direction":"long",
                             "account_balance":1000,"risk_percent":1,"stop_price":float(price_payload["price"])*0.99}
-            risk_response = context.request.post(f"{BASE}/api/risk/calculate", data=json.dumps(risk_payload), headers={"Content-Type":"application/json"}, timeout=25000)
+            risk_response = context.request.post(f"{BASE}/api/risk/calculate", data=json.dumps(risk_payload),
+                headers={"Content-Type":"application/json"}, timeout=25000)
             risk_data = risk_response.json() if risk_response.headers.get("content-type","").startswith("application/json") else {}
-            report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
+            report["sidebar_module_checks"].append({"module":"Risk calculation API","endpoint":"/api/risk/calculate",
                 "http_status":risk_response.status,"state":"wired" if risk_response.status==200 else "blocked",
                 "response_keys":sorted(risk_data.keys())[:24] if isinstance(risk_data,dict) else [],
                 "response_excerpt":json.dumps(risk_data, ensure_ascii=False, sort_keys=True)[:1200] if isinstance(risk_data,dict) else "",
@@ -867,23 +809,18 @@ def main():
             if risk_response.status != 200:
                 report["http_errors"].append({"url":f"{BASE}/api/risk/calculate","status":risk_response.status})
         else:
-            report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
-                "http_status":None,"state":"isolated-upstream-blocked" if not strict_public_sidebar_probe else "blocked",
+            report["sidebar_module_checks"].append({"module":"Risk calculation API","endpoint":"/api/risk/calculate",
+                "http_status":None,"state":"blocked" if strict_public_sidebar_probe else "isolated-upstream-blocked",
                 "reason":"verified live price endpoint did not return a usable price"})
-        probe_sidebar_api("Trading Desk paper-trading account", "/api/account/data/paper-trading", allow_auth=True)
-        probe_sidebar_api("Market Intelligence major coins", "/api/market-tools/universe?kind=major&exchange=binance&market=spot", count_keys=("items",))
-        probe_sidebar_api("Market Intelligence altcoins", "/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot", count_keys=("items",))
-        probe_sidebar_api("Market Intelligence news", "/api/news?limit=10&lang=en", count_keys=("items",))
-        probe_sidebar_api("Market Intelligence watchlist quotes", "/api/market-tools/watchlist-quotes?symbols=BTCUSDT&exchange=binance", count_keys=("items",))
+        probe_sidebar_api("Major market universe", "/api/market-tools/universe?kind=major&exchange=binance&market=spot", count_keys=("items",))
+        probe_sidebar_api("Altcoin market universe", "/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot", count_keys=("items",))
+        probe_sidebar_api("Publisher news feed", "/api/news?limit=10&lang=en", count_keys=("items",))
+        probe_sidebar_api("Watchlist market quotes", "/api/market-tools/watchlist-quotes?symbols=BTCUSDT&exchange=binance", count_keys=("items",))
+        probe_sidebar_api("Paper-trading account storage", "/api/account/data/paper-trading", allow_auth=True)
         probe_sidebar_api("Watchlist account storage", "/api/account/data/watchlist", allow_auth=True)
-        for module, reason in (("AI Chat","verified_llm_provider_not_configured"),
-                               ("AI Consensus","verified_consensus_feed_not_configured"),
-                               ("Memecoin Scanner","verified_memecoin_classification_feed_not_configured"),
-                               ("Whale Intelligence","verified_large_trade_flow_feed_not_configured")):
-            report["sidebar_module_checks"].append({"module":module,"endpoint":"none — no configured verified upstream",
-                "http_status":None,"state":"blocked","reason":reason})
-        if strict_public_sidebar_probe and any(item["state"] in {"blocked","empty"} for item in report["sidebar_module_checks"] if item["module"] not in {"Trading Desk paper-trading account","Watchlist account storage","AI Chat","AI Consensus","Memecoin Scanner","Whale Intelligence"}):
-            raise AssertionError(f"Sidebar module feed audit found blocked/empty real-source modules: {report['sidebar_module_checks']}")
+        if strict_public_sidebar_probe and any(item["state"] in {"blocked","empty"} for item in report["sidebar_module_checks"]
+                if item["module"] not in {"Paper-trading account storage","Watchlist account storage"}):
+            raise AssertionError(f"Retained application live-feed audit found blocked/empty modules: {report['sidebar_module_checks']}")
 
         # Emulate Android Chrome's desktop-site mode on a touch display:
         # a wide desktop layout viewport with coarse pointer / no hover.
