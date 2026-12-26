@@ -260,12 +260,9 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
             "20261226-light-mobile2" if page.name in {"dashboard.html", "analysis.html"}
-            else "20261226-keylevels2"
+            else "20261226-light-mobile1"
         )
-        expected_app_version = (
-            "20261226-keylevels2" if page.name in {"analysis.html", "dashboard.html"}
-            else "20261226-keylevels2"
-        )
+        expected_app_version = "20261226-keylevels2"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
