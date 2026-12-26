@@ -720,6 +720,14 @@ def main():
             route_check["ui_state"] = tool_page.locator("#tool-status").get_attribute("data-freshness")
             route_check["reason"] = tool_page.locator("#tool-status").get_attribute("data-reason") or ""
             route_check["state"] = "route_ready"
+            if tool_slug == "ai-research":
+                try:
+                    tool_page.wait_for_function("document.querySelectorAll('.market-tools-metric > div').length >= 4 || document.querySelector('#tool-status')?.dataset.freshness === 'error'", timeout=30000)
+                except Exception as exc:
+                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"live research UI did not settle","details":str(exc)[:220]})
+                route_check["research_metric_count"] = tool_page.locator(".market-tools-metric > div").count()
+                if strict_public_sidebar_probe and route_check["research_metric_count"] < 4:
+                    report["sidebar_ui_failures"].append({"module":"ai-research","reason":"no live analysis metrics rendered","details":tool_page.locator("#tool-status").inner_text()})
             if tool_slug == "categories":
                 try:
                     tool_page.locator("#tool-metadata bdi").first.wait_for(state="attached", timeout=10000)
