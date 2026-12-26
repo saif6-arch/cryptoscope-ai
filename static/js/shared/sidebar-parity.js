@@ -1,13 +1,24 @@
-/* Versioned sidebar parity bundle. No market metrics are synthesized here. */
+/* Shared sidebar parity: keep the navigation identical across every application page. */
 (() => {
  const sidebar=document.getElementById("primary-sidebar"),toggle=document.getElementById("mobile-nav-toggle"),backdrop=document.getElementById("sidebar-backdrop");
  if(!sidebar)return;
  const groups=[
-  {en:"GETTING STARTED",ar:"ابدأ واكتشف",items:[["/start","Start here","ابدأ من هنا","⌂"],["/today","Today","اليوم","◷"]]},
-  {en:"AI ANALYST",ar:"محلل الذكاء الاصطناعي",items:[["/ai-research","AI research","أبحاث الذكاء الاصطناعي","✧"],["/opportunities","Trade opportunities","فرص التجارة","↗"]]},
-  {en:"TRADING DESK",ar:"مكتب التداول",items:[["/derivatives","Order flow","تدفق الطلب","≋"],["/risk-calculator","Risk calculator","حاسبة المخاطر","⌗"],["/paper-trading","Paper trading","التداول الورقي","▤"]]},
-  {en:"MARKETS",ar:"الأسواق",items:[["/major-coins","Major coins","العملات الرئيسية","◈"],["/altcoin-intelligence","Altcoin intelligence","ذكاء العملات البديلة","◇"],["/news-narratives","News & narratives","الأخبار والروايات","▤"]]},
-  {en:"ACCOUNT",ar:"الحساب",items:[["/watchlists","Watchlists","قوائم المراقبة","☆"],["/portfolio","Wallet","المحفظة","▣"],["/settings","Settings","الإعدادات","⚙"]]}
+  {en:"WORKSPACE",ar:"مساحة العمل",items:[
+   ["/dashboard","Market Overview","نظرة عامة على السوق","◫"],
+   ["/analysis","Asset Intelligence","تحليل الأصول","⌁"],
+   ["/global-market","Global Crypto Market","سوق العملات العالمي","◎"],
+   ["/scanner","Smart Scanner","ماسح الأسواق الذكي","⌕"],
+   ["/opportunities","Live Opportunities","فرص التداول المباشرة","↗"],
+   ["/market-breadth","Market Breadth","اتساع السوق","◉"]
+  ]},
+  {en:"ADVANCED INTELLIGENCE",ar:"الذكاء المتقدم",items:[
+   ["/signals","Signals & Confluence","الإشارات وتوافق الأدلة","✧"],
+   ["/derivatives","Derivatives","المشتقات","◈"],
+   ["/alerts","Smart Alerts","التنبيهات الذكية","♧"],
+   ["/portfolio","Portfolio","المحفظة","▤"],
+   ["/strategy-lab","Strategy Lab","مختبر الاستراتيجيات","⌁"],
+   ["/workspace","Professional Workspace","مساحة المحترفين","✦"]
+  ]}
  ];
  const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
  const extra=document.createElement("div");extra.className="sidebar-extra-nav";
@@ -15,14 +26,29 @@
  document.head.append(style);
  const render=()=>{
   const rtl=ar();extra.replaceChildren();
-  groups.forEach(group=>{const label=document.createElement("div");label.className="sidebar-label";label.textContent=rtl?group.ar:group.en;const nav=document.createElement("nav");nav.className="main-nav";nav.setAttribute("aria-label",rtl?group.ar:group.en);
-   group.items.forEach(([href,en,arabic,glyph])=>{const a=document.createElement("a");a.className="nav-link";a.href=href;const icon=document.createElement("span");icon.setAttribute("aria-hidden","true");icon.textContent=glyph;a.append(icon,document.createTextNode(rtl?arabic:en));nav.append(a);});extra.append(label,nav);});
+  groups.forEach(group=>{
+   const label=document.createElement("div");label.className="sidebar-label";label.textContent=rtl?group.ar:group.en;
+   const nav=document.createElement("nav");nav.className="main-nav";nav.setAttribute("aria-label",rtl?group.ar:group.en);
+   group.items.forEach(([href,en,arabic,glyph])=>{
+    const a=document.createElement("a");a.className="nav-link";a.href=href;
+    const icon=document.createElement("span");icon.setAttribute("aria-hidden","true");icon.textContent=glyph;
+    a.append(icon,document.createTextNode(rtl?arabic:en));nav.append(a);
+   });
+   extra.append(label,nav);
+  });
   const current=location.pathname.replace(/\/$/,"")||"/dashboard";
-  sidebar.querySelectorAll(".nav-link").forEach(a=>{const path=new URL(a.href,location.href).pathname.replace(/\/$/,"");const active=path===current;a.classList.toggle("active",active);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  extra.querySelectorAll(".nav-link").forEach(a=>{
+   const path=new URL(a.href,location.href).pathname.replace(/\/$/,"");
+   const active=path===current;a.classList.toggle("active",active);
+   if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+  });
  };
- render();const bottom=sidebar.querySelector(".sidebar-bottom");if(bottom)sidebar.insertBefore(extra,bottom);else sidebar.append(extra);
+ // Remove legacy/static navigation blocks before inserting the single canonical two-group menu.
+ sidebar.querySelectorAll(":scope > .sidebar-label,:scope > .main-nav,:scope > .sidebar-extra-nav").forEach(node=>node.remove());
+ render();
+ const bottom=sidebar.querySelector(".sidebar-bottom");
+ if(bottom)sidebar.insertBefore(extra,bottom);else sidebar.append(extra);
  document.addEventListener("cryptoscope:language-changed",render);
- // Existing application pages already have mobile-nav.js; avoid double-binding its toggle.
  const managedByApp=!!document.querySelector('script[src*="/static/app.js"]');
  if(!managedByApp){
   const close=(restore=false)=>{sidebar.classList.remove("mobile-open");document.body.classList.remove("nav-drawer-open","sidebar-open");if(backdrop)backdrop.hidden=true;if(toggle){toggle.setAttribute("aria-expanded","false");if(restore)toggle.focus();}};
