@@ -35,3 +35,11 @@ def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
     assert "const brand=sidebar.querySelector" in sidebar
     assert "const bottom=sidebar.querySelector" not in sidebar
+
+
+
+def test_live_browser_smoke_classifies_account_auth_gates_as_expected():
+    smoke = Path("tests/live_browser_smoke.py").read_text()
+    assert "def record_http_error(report, response):" in smoke
+    assert "authenticated account session required" in smoke
+    assert 'report["expected_gated_responses"].extend(expected_gated)' in smoke
