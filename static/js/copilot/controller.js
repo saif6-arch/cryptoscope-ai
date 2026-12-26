@@ -1,4 +1,4 @@
-/* Local Copilot UI; no network calls, external models, or provider dependencies. */
+/* Local Copilot UI: persistent, zero-cost context with direct first-party API fallback. */
 (() => {
   "use strict";
   const engine = window.CryptoScopeLocalCopilot;
@@ -8,118 +8,71 @@
   const id = value => document.getElementById(value);
   const arabic = () => document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
   const labels = () => arabic() ? {
-    title: "المساعد المحلي", subtitle: "مساعد مجاني قائم على قواعد وبيانات ظهرت بالفعل داخل المنصة.",
-    summary: "ملخص السوق", risk: "فحص صفقتي", freshness: "فحص حداثة البيانات",
-    placeholder: "اسأل عن السوق أو اكتب بيانات الصفقة للفحص…", send: "إرسال",
-    empty: "اختر مهمة أو اكتب سؤالك لعرض النتيجة هنا."
+    title:"المساعد المحلي", subtitle:"مساعد مجاني يستخدم لقطات السوق المحفوظة ومصادر المنصة الداخلية فقط.",
+    summary:"ملخص السوق", risk:"فحص صفقتي", freshness:"فحص حداثة البيانات", fetch:"جلب لقطة السوق الآن",
+    placeholder:"اسأل عن سعر BTC أو السوق أو اكتب بيانات الصفقة…", send:"إرسال",
+    empty:"جاهز. يمكنك تحليل اللقطة المحفوظة أو جلب بيانات السوق الآن."
   } : {
-    title: "Local Copilot", subtitle: "Free rule-based assistant using data already rendered in the platform.",
-    summary: "Market summary", risk: "Check my trade", freshness: "Check data freshness",
-    placeholder: "Ask about the market or enter trade details…", send: "Run",
-    empty: "Choose a task or enter a question to see the result here."
+    title:"Local Copilot", subtitle:"Free assistant using saved market snapshots and first-party platform endpoints only.",
+    summary:"Market summary", risk:"Check my trade", freshness:"Check data freshness", fetch:"Fetch market snapshot now",
+    placeholder:"Ask BTC price, market context, or enter trade details…", send:"Run",
+    empty:"Ready. Review saved context or fetch a fresh market snapshot."
   };
-  const make = (tag, text, className) => {
-    const element = document.createElement(tag);
-    if (text !== undefined) element.textContent = text;
-    if (className) element.className = className;
-    return element;
-  };
-  const renderFormatted = (host, value) => {
+  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
+  const renderFormatted=(host,value)=>{
     host.replaceChildren();
-    const pattern = /(\b\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-]+Z?)?|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:[, T]+\d{1,2}:\d{2}(?::\d{2})?)?|\b[A-Z0-9]{2,18}USDT\b|[+-]?\d[\d,]*(?:\.\d+)?%?)/g;
-    const text = String(value || "");
-    let cursor = 0, match;
-    while ((match = pattern.exec(text))) {
-      if (match.index > cursor) host.append(document.createTextNode(text.slice(cursor, match.index)));
-      const isolated = make("bdi", match[0]);
-      isolated.setAttribute("dir", "ltr");
-      host.append(isolated);
-      cursor = match.index + match[0].length;
-    }
-    if (cursor < text.length) host.append(document.createTextNode(text.slice(cursor)));
+    const pattern=/(\b\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-]+Z?)?|\b[A-Z0-9]{2,18}USDT\b|[+-]?\d[\d,]*(?:\.\d+)?%?)/g;
+    const text=String(value||"");let cursor=0,match;
+    while((match=pattern.exec(text))){if(match.index>cursor)host.append(document.createTextNode(text.slice(cursor,match.index)));const bdi=make("bdi",match[0]);bdi.dir="ltr";host.append(bdi);cursor=match.index+match[0].length;}
+    if(cursor<text.length)host.append(document.createTextNode(text.slice(cursor)));
   };
-  const renderPanel = () => {
-    const host = id("tool-content");
-    if (!host || page !== "ai-research") return;
-    host.replaceChildren();
-    const copy = labels();
-    const panel = make("section", undefined, "local-copilot");
-    panel.id = "local-copilot";
-    panel.dir = arabic() ? "rtl" : "ltr";
-    const heading = make("h3", copy.title);
-    const description = make("p", copy.subtitle, "local-copilot-subtitle");
-    const actions = make("div", undefined, "local-copilot-actions");
-    const output = make("div", copy.empty, "local-copilot-output");
-    output.id = "local-copilot-output";
-    output.setAttribute("role", "status");
-    output.setAttribute("aria-live", "polite");
-    output.dir = "auto";
-    const actionDefs = [
-      ["market_summary", copy.summary],
-      ["risk_check", copy.risk],
-      ["freshness_check", copy.freshness]
-    ];
-    actionDefs.forEach(([intent, label]) => {
-      const button = make("button", label);
-      button.type = "button";
-      button.dataset.intent = intent;
-      button.addEventListener("click", () => execute(intent, ""));
-      actions.append(button);
+  const snapshotCards=(panel,context)=>{
+    const cards=make("div",undefined,"local-copilot-context-cards");
+    const allRows=context.marketRows||[],news=context.news||[];
+    const summary=make("article",undefined,"local-copilot-context-card");
+    summary.append(make("strong",arabic()?"لقطة السوق المحفوظة":"Saved market snapshot"));
+    summary.append(make("span",arabic()?allRows.length+" زوجًا · "+news.length+" عنوانًا":allRows.length+" pairs · "+news.length+" headlines"));
+    const latest=Object.values(context.snapshots||{}).sort((a,b)=>(b.capturedAt||0)-(a.capturedAt||0))[0];
+    const meta=make("small",latest?[(latest.source||"").trim(),latest.asOf||new Date(latest.capturedAt||Date.now()).toLocaleString()].filter(Boolean).join(" · "):(arabic()?"لا توجد لقطة بعد":"No snapshot yet"));
+    summary.append(meta);cards.append(summary);
+    const risk=make("article",undefined,"local-copilot-context-card local-copilot-quick-risk");
+    risk.append(make("strong",arabic()?"حاسبة مخاطرة سريعة":"Quick risk inputs"));
+    const grid=make("div",undefined,"local-copilot-risk-grid");
+    [["capital","رأس المال","Capital"],["entry","سعر الدخول","Entry"],["stop","وقف الخسارة","Stop"]].forEach(([name,ar,en])=>{
+      const label=make("label",arabic()?ar:en);const input=make("input");input.type="number";input.step="any";input.min="0";input.name=name;input.placeholder=arabic()?ar:en;input.setAttribute("aria-label",label.textContent);label.append(input);grid.append(label);
     });
-    const form = make("form", undefined, "local-copilot-form");
-    const input = make("input");
-    input.type = "text";
-    input.name = "query";
-    input.autocomplete = "off";
-    input.placeholder = copy.placeholder;
-    input.setAttribute("aria-label", copy.placeholder);
-    const submit = make("button", copy.send);
-    submit.type = "submit";
-    form.append(input, submit);
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      const query = input.value.trim();
-      if (!query) return;
-      execute(engine.inferIntent(query), query);
+    const calculate=make("button",arabic()?"احسب المخاطرة":"Calculate risk");calculate.type="button";
+    const result=make("p",arabic()?"أدخل رأس المال والدخول والوقف لحساب المخاطرة النظرية.":"Enter capital, entry and stop to calculate theoretical risk.");
+    calculate.addEventListener("click",()=>{
+      const values=Object.fromEntries([...grid.querySelectorAll("input")].map(input=>[input.name,Number(input.value)]));
+      if(!(values.capital>0&&values.entry>0&&values.stop>0&&values.entry!==values.stop)){result.textContent=arabic()?"أدخل قيمًا صحيحة، ويجب أن يختلف الدخول عن الوقف.":"Enter valid values; entry and stop must differ.";return;}
+      const risk=Math.abs(values.entry-values.stop),pct=risk/values.entry*100,amount=values.capital*pct/100;
+      result.textContent=arabic()?"المخاطرة السعرية: "+pct.toFixed(2)+"% · قيمة المخاطرة التقريبية على كامل رأس المال: "+amount.toFixed(2):"Price risk: "+pct.toFixed(2)+"% · Approx. capital risk: "+amount.toFixed(2);
     });
-    panel.append(heading, description, actions, form, output);
-    host.append(panel);
+    risk.append(grid,calculate,result);cards.append(risk);panel.append(cards);
   };
-  const execute = (intent, query) => {
-    const output = id("local-copilot-output");
-    if (!output) return;
-    const result = engine.runRule(intent, engine.readPageContext(), query);
-    renderFormatted(output, result.text);
-    output.dataset.intent = result.intent;
-    output.dataset.tone = result.tone;
+  const renderPanel=()=>{
+    const host=id("tool-content");if(!host||page!=="ai-research")return;
+    host.replaceChildren();const copy=labels(),panel=make("section",undefined,"local-copilot");panel.id="local-copilot";panel.dir=arabic()?"rtl":"ltr";
+    panel.append(make("h3",copy.title),make("p",copy.subtitle,"local-copilot-subtitle"));
+    const actions=make("div",undefined,"local-copilot-actions");
+    const output=make("div",copy.empty,"local-copilot-output");output.id="local-copilot-output";output.setAttribute("role","status");output.setAttribute("aria-live","polite");output.dir="auto";
+    const run=(intent,query="")=>{const result=engine.runRule(intent,engine.readPageContext(),query);renderFormatted(output,result.text);output.dataset.intent=result.intent;output.dataset.tone=result.tone;};
+    [["market_summary",copy.summary],["risk_check",copy.risk],["freshness_check",copy.freshness]].forEach(([intent,label])=>{const button=make("button",label);button.type="button";button.addEventListener("click",()=>run(intent));actions.append(button);});
+    const fetchButton=make("button",copy.fetch,"local-copilot-fetch");fetchButton.type="button";fetchButton.addEventListener("click",async()=>{
+      fetchButton.disabled=true;fetchButton.textContent=arabic()?"جارٍ جلب اللقطة…":"Fetching snapshot…";
+      try{const result=await engine.hydrateSnapshots();const count=result.results.reduce((sum,item)=>sum+(item.count||0),0);renderPanel();const target=id("local-copilot-output");renderFormatted(target,count? (arabic()?"تم حفظ "+count+" عنصرًا من مصادر المنصة.":"Saved "+count+" items from platform sources."):(arabic()?"تعذر جلب بيانات موثقة حاليًا. التفاصيل: ":"No verified market data could be fetched. Details: ")+result.results.filter(x=>x.error).map(x=>x.page+": "+x.error).join(" · "));target.dataset.intent="snapshot_fetch";}catch(error){renderFormatted(output,(arabic()?"فشل جلب اللقطة: ":"Snapshot fetch failed: ")+error.message);}finally{fetchButton.disabled=false;}
+    });actions.append(fetchButton);
+    const form=make("form",undefined,"local-copilot-form"),input=make("input");input.type="text";input.name="query";input.autocomplete="off";input.placeholder=copy.placeholder;input.setAttribute("aria-label",copy.placeholder);
+    const submit=make("button",copy.send);submit.type="submit";form.append(input,submit);form.addEventListener("submit",event=>{event.preventDefault();const query=input.value.trim();if(query)run(engine.inferIntent(query),query);});
+    panel.append(actions,form,output);snapshotCards(panel,engine.readPageContext());host.append(panel);
+    panel.querySelector(".local-copilot-fetch")?.setAttribute("data-testid","copilot-fetch-snapshot");
   };
-  const capture = () => {
-    if (capturePages.has(page)) engine.captureVisibleContext();
+  const capture=()=>{if(capturePages.has(page))engine.captureVisibleContext();};
+  const init=()=>{
+    if(capturePages.has(page)){const target=id("tool-content");if(target){let pending=false;const schedule=()=>{if(pending)return;pending=true;window.setTimeout(()=>{pending=false;capture();},80);};new MutationObserver(schedule).observe(target,{childList:true,subtree:true,characterData:true});target.addEventListener("input",schedule);target.addEventListener("change",schedule);schedule();}}
+    if(page==="ai-research"){renderPanel();engine.hydrateSnapshots().then(()=>{const output=id("local-copilot-output");if(output){const context=engine.readPageContext();const rows=context.marketRows.length;const news=context.news.length;output.textContent=arabic()?"تم تحميل السياق المحفوظ: "+rows+" زوجًا و"+news+" عنوانًا.":"Loaded saved context: "+rows+" pairs and "+news+" headlines.";renderPanel();}}).catch(()=>{});}
+    document.addEventListener("cryptoscope:language-changed",()=>{if(page==="ai-research")renderPanel();else capture();});
   };
-  const startCapture = () => {
-    if (!capturePages.has(page)) return;
-    const target = id("tool-content");
-    if (!target) return;
-    let pending = false;
-    const schedule = () => {
-      if (pending) return;
-      pending = true;
-      window.setTimeout(() => { pending = false; capture(); }, 80);
-    };
-    const observer = new MutationObserver(schedule);
-    observer.observe(target, { childList: true, subtree: true, characterData: true });
-    target.addEventListener("input", schedule);
-    target.addEventListener("change", schedule);
-    schedule();
-  };
-  const init = () => {
-    startCapture();
-    if (page === "ai-research") renderPanel();
-    document.addEventListener("cryptoscope:language-changed", () => {
-      if (page === "ai-research") renderPanel();
-      else capture();
-    });
-  };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
-  else init();
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
