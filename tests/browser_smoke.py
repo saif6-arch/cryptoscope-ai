@@ -127,9 +127,17 @@ def main() -> None:
                 page.route("https://cryptoscope.test/api/opportunity-radar**", radar_http_500)
             if slug == "analysis":
                 def trade_plan_outlier(route):
+                    # This fixture must pass the production freshness gate so the
+                    # deliberately out-of-range stop is what triggers the error state.
+                    as_of = int(time.time())
+                    candle_as_of_ms = as_of * 1000
                     payload = {
                         "symbol": "BTCUSDT", "source": "OKX · Spot", "source_exchange": "okx",
-                        "timestamp_basis": "exchange", "as_of": int(time.time()), "price": 100,
+                        "timestamp_basis": "exchange", "as_of": as_of, "price": 100,
+                        "candle_close_time": candle_as_of_ms,
+                        "candle_as_of": candle_as_of_ms,
+                        "candle_freshness": {"stale": False, "as_of": candle_as_of_ms},
+                        "ttl_seconds": 75, "max_age_seconds": 90,
                         "status": "live", "cache_used": False,
                         "plan": {
                             "status": "active_signal", "direction": "Bullish",
