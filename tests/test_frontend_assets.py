@@ -260,11 +260,11 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
             "20261226-light-mobile2" if page.name in {"dashboard.html", "analysis.html"}
-            else "20261226-light-mobile1"
+            else "20261226-keylevels2"
         )
         expected_app_version = (
-            "20261226-light-mobile1" if page.name in {"analysis.html", "dashboard.html"}
-            else "20261226-light-mobile1"
+            "20261226-keylevels2" if page.name in {"analysis.html", "dashboard.html"}
+            else "20261226-keylevels2"
         )
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
@@ -399,7 +399,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
     assert "/static/style.css?v=20261226-light-mobile2" in dashboard
-    assert "/static/app.js?v=20261226-light-mobile1" in dashboard
+    assert "/static/app.js?v=20261226-keylevels2" in dashboard
 
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
@@ -643,7 +643,7 @@ def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'const moduleVersion = "20261226-light-mobile1"' in loader
-    assert "/static/app.js?v=20261226-light-mobile1" in page
+    assert "/static/app.js?v=20261226-keylevels2" in page
 
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
@@ -749,7 +749,7 @@ def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'const moduleVersion = "20261226-light-mobile1"' in loader
-    assert "/static/app.js?v=20261226-light-mobile1" in analysis
+    assert "/static/app.js?v=20261226-keylevels2" in analysis
     assert "20261225-final-gates2" not in loader
 
 
