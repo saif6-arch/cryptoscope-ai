@@ -23,7 +23,8 @@
    ["/major-coins","Major Coins","العملات الرئيسية","₿"],
    ["/altcoin-intelligence","Altcoin Intelligence","ذكاء العملات البديلة","◈"],
    ["/news-narratives","News & Narratives","الأخبار والروايات","▤"],
-   ["/ai-research","Evidence Research","بحث الأدلة","⌕"]
+   ["/ai-research","Evidence Research","بحث الأدلة","⌕"],
+   ["/daily-brief","Daily Market Brief","موجز السوق اليومي","▤"]
   ]},
   {en:"TRADING TOOLS",ar:"أدوات التداول",items:[
    ["/risk-calculator","Risk Calculator","حاسبة المخاطر","⌗"],
