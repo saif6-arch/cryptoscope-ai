@@ -259,7 +259,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261226-light-mobile2" if page.name == "dashboard.html"
+            "20261226-light-mobile2" if page.name in {"dashboard.html", "analysis.html"}
             else "20261226-light-mobile1"
         )
         expected_app_version = (
@@ -398,7 +398,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261226-light-mobile1" in dashboard
+    assert "/static/style.css?v=20261226-light-mobile2" in dashboard
     assert "/static/app.js?v=20261226-light-mobile1" in dashboard
 
 
