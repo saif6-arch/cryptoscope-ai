@@ -467,6 +467,43 @@ def main() -> None:
             raise AssertionError(f"In-flight request deduplication failed: expected 2 retry attempts, got {after-before}")
 
         # Authenticated account-plan comparison: server catalog, both languages, and narrow screens.
+        # Required CI coverage for the standalone market-tools page shell.
+        market_context = browser.new_context(viewport={"width": 390, "height": 900})
+        market_page = market_context.new_page()
+        market_html = (STATIC / "market-tools.html").read_text(encoding="utf-8")
+        market_page.route("https://cryptoscope.test/major-coins", lambda route: route.fulfill(status=200, content_type="text/html", body=market_html))
+        market_page.route("https://cryptoscope.test/static/**", serve_static)
+        market_page.route("https://cryptoscope.test/api/**", lambda route: route.abort())
+        market_page.goto("https://cryptoscope.test/major-coins", wait_until="domcontentloaded", timeout=30000)
+        market_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=15000)
+        english = market_page.evaluate("""() => ({lang:document.documentElement.lang,dir:document.documentElement.dir,
+            toggle:document.querySelector('#language-toggle')?.textContent.trim(),
+            sidebar:[...document.querySelectorAll('#primary-sidebar .nav-link')].map(x=>x.textContent.trim()),
+            group:document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim(),
+            eyebrow:document.querySelector('.topbar .eyebrow')?.textContent.trim()})""")
+        if english["lang"] != "en" or english["dir"] != "ltr" or english["toggle"] != "العربية" or not any("Market Overview" in x for x in english["sidebar"]):
+            raise AssertionError(f"Market-tools English initial state failed: {english}")
+        market_page.locator("#language-toggle").click()
+        market_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
+        arabic = market_page.evaluate("""() => ({lang:document.documentElement.lang,dir:document.documentElement.dir,
+            toggle:document.querySelector('#language-toggle')?.textContent.trim(),
+            sidebar:[...document.querySelectorAll('#primary-sidebar .nav-link')].map(x=>x.textContent.trim()),
+            group:document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim(),
+            eyebrow:document.querySelector('.topbar .eyebrow')?.textContent.trim(),
+            metadata:document.querySelector('#tool-metadata')?.textContent.trim(),
+            description:document.querySelector('#tool-description')?.textContent.trim()})""")
+        if arabic["toggle"] != "English" or not any("نظرة عامة على السوق" in x for x in arabic["sidebar"]) or arabic["group"] != "مساحة العمل" or arabic["eyebrow"] != "أدوات السوق المباشرة" or "المصدر" not in arabic["metadata"] or "أعلى 20" not in arabic["description"]:
+            raise AssertionError(f"Market-tools Arabic translation failed: {arabic}")
+        market_page.reload(wait_until="domcontentloaded", timeout=30000)
+        market_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true' && document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=15000)
+        if market_page.locator("#language-toggle").inner_text().strip() != "English":
+            raise AssertionError("Market-tools Arabic preference did not persist after reload")
+        market_page.locator("#language-toggle").click()
+        market_page.wait_for_function("document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr'", timeout=5000)
+        if market_page.locator("#language-toggle").inner_text().strip() != "العربية":
+            raise AssertionError("Market-tools English restore failed after second toggle")
+        market_context.close()
+
         plan_page = context.new_page()
         plan_page.route("https://cryptoscope.test/static/**", serve_static)
         plan_catalog = {
