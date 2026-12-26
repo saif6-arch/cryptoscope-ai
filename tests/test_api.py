@@ -1218,3 +1218,14 @@ def test_risk_calculator_rejects_stop_on_wrong_side_of_verified_live_price(monke
     response=client.post("/api/risk/calculate",json={"symbol":"BTCUSDT","market":"spot","exchange":"binance",
         "direction":"long","account_balance":1000,"risk_percent":1,"stop_price":100})
     assert response.status_code==422
+
+
+
+def test_risk_calculator_rejects_unverified_futures_sizing_and_spot_shorts(monkeypatch):
+    async def unexpected_snapshot(*args, **kwargs):
+        raise AssertionError("Unsupported position types must be rejected before requesting a price")
+    monkeypatch.setattr(main,"_strict_live_price_snapshot",unexpected_snapshot)
+    base={"symbol":"BTCUSDT","exchange":"binance","account_balance":1000,"risk_percent":1,"stop_price":90}
+    futures=client.post("/api/risk/calculate",json={**base,"market":"futures","direction":"long"})
+    short=client.post("/api/risk/calculate",json={**base,"market":"spot","direction":"short"})
+    assert futures.status_code==422 and short.status_code==422

@@ -1167,14 +1167,16 @@ async def calculate_live_trade_risk(request: Request):
         stop_price=float(body.get("stop_price"))
     except (TypeError,ValueError,AttributeError) as exc:
         raise HTTPException(status_code=422,detail="Provide valid account balance, risk percent and stop price.") from exc
-    if direction not in {"long","short"} or not all(math.isfinite(v) for v in (balance,risk_percent,stop_price)):
-        raise HTTPException(status_code=422,detail="Risk inputs must be finite and direction must be long or short.")
+    if market != "spot" or direction != "long":
+        raise HTTPException(status_code=422,detail="Verified risk sizing currently supports spot long positions only; futures contract multipliers are not assumed.")
+    if not all(math.isfinite(v) for v in (balance,risk_percent,stop_price)):
+        raise HTTPException(status_code=422,detail="Risk inputs must be finite.")
     if balance<=0 or not 0<risk_percent<=10 or stop_price<=0:
         raise HTTPException(status_code=422,detail="Balance and stop must be positive; risk percent must be above 0 and at most 10.")
     snapshot=await _strict_live_price_snapshot(symbol,market,exchange)
     entry=snapshot["price"]
-    if (direction=="long" and stop_price>=entry) or (direction=="short" and stop_price<=entry):
-        raise HTTPException(status_code=422,detail="Stop price must be below live entry for long trades and above it for short trades.")
+    if stop_price>=entry:
+        raise HTTPException(status_code=422,detail="Stop price must be below the verified live entry for a spot long position.")
     risk_amount=balance*risk_percent/100.0
     quantity=risk_amount/abs(entry-stop_price)
     return {**snapshot,"direction":direction,"entry_price":entry,"stop_price":stop_price,

@@ -1012,5 +1012,6 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert "refreshMs" in module and 'dataset.candleCloseTime' in module
     assert 'id="tool-metadata"' in page
     assert "/api/live-price" in module and "/api/risk/calculate" in module
+    assert '["futures","Futures"]' not in module and '["short","Short"]' not in module
     assert "/api/account/data/paper-trading" in module
     assert 'data-page="market-tools"' in page and "20261226-sidebar1" in page
