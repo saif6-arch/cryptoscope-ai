@@ -15,6 +15,7 @@
     const labels=()=>{const ar=root.lang==="ar";select.setAttribute("aria-label",ar?"مظهر الواجهة":"Color theme");select.options[0].textContent=ar?"تلقائي":"Auto / System";select.options[1].textContent=ar?"نهاري":"Light";select.options[2].textContent=ar?"ليلي":"Dark";};
     labels();select.addEventListener("change",()=>apply(select.value));host.insertBefore(select,host.firstChild);
     new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:["lang"]});}
+  window.CryptoScopeTheme={apply,getPreference:()=>preference};
   apply(preference,false);
   const onSystemChange=()=>{if(preference==="auto")apply("auto",false);};
   if(media.addEventListener)media.addEventListener("change", onSystemChange);else if(media.addListener)media.addListener(onSystemChange);
