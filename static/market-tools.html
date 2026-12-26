@@ -2,13 +2,41 @@
 <html lang="en"><head><meta charset="utf-8"><script>(function(){try{var l=localStorage.getItem("cryptoscope-language")==="ar"?"ar":"en";document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";}catch(_){document.documentElement.lang="en";document.documentElement.dir="ltr";}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08090C"><meta name="description" content="CryptoScope AI verified market tools.">
 <title>CryptoScope AI — Market Tools</title><link rel="stylesheet" href="/static/style.css?v=20261226-light-mobile2">
-<script defer src="/static/js/pages/market-tools.js?v=20261226-market-tools5"></script><style>
+<script defer src="/static/js/shared/theme.js?v=20261226-theme1"></script><script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar1"></script><script defer src="/static/js/pages/market-tools.js?v=20261226-market-tools6"></script><style>
 .market-tools-shell{display:grid;gap:16px;max-width:1100px}.market-status{direction:ltr;unicode-bidi:isolate}.market-tools-muted bdi,.market-tools-status bdi{direction:ltr;unicode-bidi:isolate;display:inline-block}.market-tools-muted .meta-separator{direction:ltr;unicode-bidi:isolate;padding-inline:4px}
 .market-tools-panel{padding:clamp(16px,2.4vw,26px);border:1px solid #30343E;border-radius:14px;background:#17191F}
 .market-tools-muted{color:#9AA1AD}
+.market-tools-status .meta-label{color:#9AA1AD;font-size:10px;margin-inline-end:3px}
+.market-tools-status .meta-value{color:inherit}
+.market-tools-status .meta-separator{padding-inline:6px}
+.market-tools-settings-card a{color:#D6A84B}
+:root[data-theme="light"] .market-tools-guide,:root[data-theme="light"] .market-tools-settings-card{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .market-tools-settings-card input[type="url"],:root[data-theme="light"] .market-tools-settings-card select{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .market-tools-status[data-freshness="partial"]{background:#FFF8E8;color:#79570A;border-color:#D6A84B}
+:root[data-theme="light"] .market-tools-state-badge[data-state="neutral"]{color:#79570A;background:#FFF8E8}
 .market-tools-status{padding:12px 14px;border:1px solid #30343E;border-radius:10px;background:#20232B;color:#E6E8ED;line-height:1.7}
 .market-tools-status[data-freshness="error"],.market-tools-status[data-freshness="stale"]{border-color:#E34D59;color:#E34D59}
+.market-tools-status[data-freshness="partial"]{border-color:#D6A84B;color:#B9851F;background:#242017}
+.market-tools-status[data-freshness="idle"]{border-color:#596171;color:#9AA1AD}
 .market-tools-status[data-freshness="fresh"]{border-color:#20B987;color:#20B987}
+.market-tools-sign{font-variant-numeric:tabular-nums;font-weight:800;unicode-bidi:isolate}
+.market-tools-sign[data-sign="positive"]{color:#20B987}
+.market-tools-sign[data-sign="negative"]{color:#E34D59}
+.market-tools-sign[data-sign="neutral"]{color:#9AA1AD}
+.market-tools-state-badge{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid currentColor;border-radius:999px;font-size:11px;font-weight:800;unicode-bidi:isolate}
+.market-tools-state-badge[data-state="positive"]{color:#20B987;background:#20B98712}
+.market-tools-state-badge[data-state="negative"]{color:#E34D59;background:#E34D5912}
+.market-tools-state-badge[data-state="neutral"]{color:#D6A84B;background:#D6A84B12}
+.market-tools-guide,.market-tools-settings-card{padding:14px;border:1px solid #30343E;border-radius:10px;background:#20232B}
+.market-tools-guide{margin-top:14px;line-height:1.8}
+.market-tools-settings-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:14px}
+.market-tools-settings-card h3{margin:0 0 10px;color:#D6A84B}
+.market-tools-settings-card label{display:grid;gap:7px;margin:8px 0;color:#9AA1AD;font-size:12px}
+.market-tools-settings-card input[type="url"],.market-tools-settings-card select{width:100%;min-height:42px;padding:9px;border:1px solid #30343E;border-radius:8px;background:#17191F;color:#E6E8ED}
+.market-tools-settings-actions,.market-tools-quick-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.market-tools-settings-actions button,.market-tools-quick-links a{padding:9px 12px;border:1px solid #D6A84B;border-radius:8px;color:#D6A84B;text-decoration:none;font-weight:750;background:transparent}
+.market-tools-settings-card p[data-state="positive"]{color:#20B987}
+.market-tools-settings-card p[data-state="negative"]{color:#E34D59}
 .market-tools-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
 .market-tools-form label{display:grid;gap:6px;color:#9AA1AD;font-size:12px}
 .market-tools-form input,.market-tools-form select{width:100%;min-height:44px;padding:9px 11px;border:1px solid #30343E;border-radius:8px;background:#20232B;color:#E6E8ED}
