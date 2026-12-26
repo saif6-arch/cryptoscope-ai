@@ -168,6 +168,49 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     }
 
 
+
+def apply_live_price_to_trade_plan(plan: dict, live_price: float, completed_close: float) -> dict:
+    """Keep candle-close invalidation separate from live-quote entry-zone status."""
+    updated = invalidate_trade_plan_for_live_price(plan, completed_close)
+    if not isinstance(updated, dict):
+        return updated
+    try:
+        quote = float(live_price)
+    except (TypeError, ValueError):
+        return updated
+    if not math.isfinite(quote) or quote <= 0:
+        return updated
+    result = dict(updated)
+    result["live_price"] = round(quote, 8)
+    if result.get("status") == "expired_setup":
+        result["entry_zone_status"] = "expired"
+        return result
+    try:
+        low, high = float(result["entry_low"]), float(result["entry_high"])
+    except (KeyError, TypeError, ValueError):
+        result["entry_zone_status"] = "unavailable"
+        return result
+    if not (math.isfinite(low) and math.isfinite(high) and 0 < low <= high):
+        result["entry_zone_status"] = "unavailable"
+        return result
+    if quote < low:
+        zone_status = "below"
+    elif quote > high:
+        zone_status = "above"
+    else:
+        zone_status = "inside"
+    result["entry_zone_status"] = zone_status
+    result["setup_status"] = result.get("status")
+    if zone_status != "inside" and result.get("status") in {"active_signal", "watchlist_candidate"}:
+        result["status"] = "wait_for_entry"
+        result["reason"] = (
+            "Live quote is outside the calculated entry area; wait for price to return "
+            "to the zone and reassess on a completed candle. Do not chase price."
+        )
+    return result
+
+
+
 def invalidate_trade_plan_for_live_price(plan: dict, completed_close: float) -> dict:
     """Expire a plan only after a completed candle closes beyond its stop; preserve every reference level."""
     if not isinstance(plan, dict) or plan.get("status") in {"expired_setup", "insufficient_data", "no_setup"}:
