@@ -23,7 +23,7 @@ SOURCES={
 "binance_futures":("BINANCE_FUTURES_BASE_URL","https://fapi.binance.com","/fapi/v1/ticker/24hr?symbol=BTCUSDT"),
 "bybit":("BYBIT_BASE_URL","https://api.bybit.com","/v5/market/tickers?category=spot&symbol=BTCUSDT"),
 "okx":("OKX_BASE_URL","https://www.okx.com","/api/v5/market/ticker?instId=BTC-USDT")}
-PAGES=["/dashboard","/analysis","/global-market","/scanner","/opportunities","/market-breadth","/signals","/derivatives","/alerts","/portfolio","/strategy-lab","/workspace"]
+PAGES=["/dashboard","/analysis","/global-market","/scanner","/opportunities","/market-breadth","/signals","/derivatives","/alerts","/portfolio","/strategy-lab","/workspace","/major-coins","/altcoin-intelligence","/news-narratives","/ai-research","/risk-calculator","/paper-trading","/watchlists","/settings","/start","/daily-brief"]
 CHART="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"
 def errtype(e):
  if isinstance(e,socket.gaierror): return "DNS_ERROR"
@@ -119,7 +119,7 @@ def main():
   r=request(base+path);b=r.pop("body",b"");r.update(path=path,bytes_received=len(b))
   if r["status"]=="PASS" and b"<html" not in b[:1200].lower():r.update(status="FAIL",error="PAGE_NOT_HTML")
   pages.append(r)
- report["sections"]["pages_12"]=pages
+ report["sections"]["pages_22"]=pages
  chart=None
  if not a.skip_chart:
   chart=request(CHART);b=chart.pop("body",b"");chart.update(url=CHART,bytes_received=len(b),library_signature=(b"LightweightCharts" in b or b"lightweight-charts" in b.lower()))
