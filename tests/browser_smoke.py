@@ -23,6 +23,7 @@ PAGES = (
     "market-breadth", "signals", "derivatives", "alerts", "portfolio",
     "strategy-lab", "workspace",
 )
+# Keep this set aligned with the shared modules loaded by static/app.js.
 SHARED = (
     "shared/sidebar-parity.js", "shared/core.js", "shared/language-state.js", "shared/language-ui.js",
     "shared/theme.js", "shared/account-ui.js",
