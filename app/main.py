@@ -1924,10 +1924,15 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
         return {
             "items": cached_items,
             "asOf": _NEWS_CACHE.get("updated_at") or now,
+            "as_of": int((_NEWS_CACHE.get("updated_at") or now) * 1000),
             "cached": True,
+            "ttl_seconds": 300,
             "stale": False,
+            "partial": False,
+            "source": "publisher RSS: " + ", ".join(name for name, _ in _NEWS_FEEDS),
             "sources": [name for name, _ in _NEWS_FEEDS],
             "unavailableSources": [],
+            "reason": None,
         }
 
     tasks = [
@@ -1973,10 +1978,15 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
     return {
         "items": response_items,
         "asOf": as_of,
+        "as_of": int(as_of * 1000),
         "cached": stale,
-        "stale": stale,
+        "ttl_seconds": 300,
+        "stale": stale or bool(errors),
+        "partial": bool(errors) and bool(response_items),
+        "source": "publisher RSS: " + ", ".join(name for name, _ in _NEWS_FEEDS),
         "sources": [name for name, _ in _NEWS_FEEDS],
         "unavailableSources": errors,
+        "reason": ("Publisher feeds unavailable: " + ", ".join(errors)) if errors else ("No verified publisher headlines returned." if not response_items else None),
         "fallback": "stale_cache" if stale else ("empty" if not response_items else None),
     }
 
