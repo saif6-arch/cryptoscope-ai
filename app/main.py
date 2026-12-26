@@ -216,7 +216,16 @@ async def prevent_stale_html_cache(request: Request, call_next):
         if sidebar_asset:
             script = f'<script defer src="{html.escape(sidebar_asset, quote=True)}"></script>'.encode("utf-8")
             if b"</head>" in body and script not in body:
-                body = body.replace(b"</head>", script + b"</head>", 1)
+                # Load the canonical sidebar renderer before the app module loader.
+                # It owns all 22 links; app.js attaches shared mobile behavior afterward.
+                app_script = re.search(
+                    rb'<script[^>]*src="[^"]*/app(?:\.[a-f0-9]+)?\.js[^"]*"[^>]*></script>',
+                    body,
+                )
+                if app_script:
+                    body = body[:app_script.start()] + script + body[app_script.start():]
+                else:
+                    body = body.replace(b"</head>", script + b"</head>", 1)
         headers = dict(response.headers)
         headers.pop("content-length", None)
         headers.pop("content-encoding", None)

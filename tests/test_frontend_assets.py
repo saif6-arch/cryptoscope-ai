@@ -48,19 +48,29 @@ def test_literal_javascript_dom_references_exist_across_page_documents():
     assert not (referenced - page_ids), sorted(referenced - page_ids)
 
 
-def test_sidebar_links_are_direct_page_routes_and_have_one_active_item():
+def test_sidebar_links_are_owned_by_one_canonical_renderer():
+    nav = (ROOT / "static" / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
+    router = (ROOT / "static" / "page-router.js").read_text(encoding="utf-8")
     expected = {
         "/dashboard", "/analysis", "/global-market", "/scanner",
         "/opportunities", "/market-breadth", "/signals", "/derivatives",
         "/alerts", "/portfolio", "/strategy-lab", "/workspace",
+        "/major-coins", "/altcoin-intelligence", "/news-narratives",
+        "/ai-research", "/risk-calculator", "/paper-trading",
+        "/watchlists", "/settings", "/start", "/daily-brief",
     }
-    for page in PAGES:
-        source = page.read_text(encoding="utf-8")
-        links = {href for href in expected if f'href="{href}"' in source}
-        assert links == expected, (page.name, sorted(expected - links))
-        active = source.count('aria-current="page"')
-        assert active == 1, (page.name, active)
-        assert 'class="nav-link active"' in source
+    rendered = set(re.findall(r'\["(/[^"]+)",', nav))
+    assert rendered == expected
+    assert nav.count('["/') == 22
+    assert nav.index('["/dashboard","Market Overview"') < nav.index('["/start","Start Here"') < nav.index('["/analysis","Asset Intelligence"')
+    assert "sourceAside" not in router and "aside.innerHTML" not in router
+
+
+def test_canonical_sidebar_loads_before_the_app_module_loader():
+    middleware = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert "Load the canonical sidebar renderer before the app module loader." in middleware
+    assert "app_script.start()" in middleware
+    assert 'manifest.get("assets", {}).get("js/shared/sidebar-parity.js", {}).get("url")' in middleware
 
 
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
