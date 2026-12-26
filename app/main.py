@@ -620,7 +620,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 klines(symbol, interval, 500, provider_market, exchange=provider),
                 ticker(symbol, provider_market, exchange=provider),
             )
-            raw, live = await asyncio.wait_for(request, timeout=8.0)
+            raw, live = await asyncio.wait_for(request, timeout=14.0)
             frame = completed_candles_frame(raw, interval, provider)
             candle_freshness = market_data_freshness(frame, interval)
             if candle_freshness["stale"]:
@@ -664,8 +664,10 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 "as_of": source_as_of, "timestamp_basis": "exchange",
                 "received_at": received_at, "age_seconds": round(age_seconds, 3),
                 "cache_used": False, "status": "live", "candle_count": len(frame),
+                "ttl_seconds": 75, "max_age_seconds": 90,
                 "candle_freshness": candle_freshness,
-                "candle_as_of": candle_freshness["as_of"], "plan": plan,
+                "candle_as_of": candle_freshness["as_of"],
+                "candle_close_time": int(frame.iloc[-1]["close_time"]), "plan": plan,
             }
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])
