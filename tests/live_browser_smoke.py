@@ -693,8 +693,8 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
-        # Verify the canonical two-group sidebar. Removed legacy tools are not
-        # expected routes or feeds and must not be probed as required modules.
+        # Verify the expanded six-group sidebar and its 21 independently routed pages.
+        # Unsupported AI modules remain excluded until verified upstream feeds exist.
         report["sidebar_route_checks"] = []
         report["sidebar_ui_failures"] = []
         strict_public_sidebar_probe = BASE.startswith("https://cryptoscope-ai.enzonic.dev")
@@ -717,23 +717,29 @@ def main():
                     }))
                 })),
                 legacyLabels: [...root.querySelectorAll('a')].map(a => a.textContent.trim()).filter(t =>
-                    /Categories|AI Chat|AI Consensus|Memecoin Scanner|Whale Intelligence|Trading Desk|Major Coins|Altcoin Intelligence|Risk Calculator|Paper Trading|News & Narratives|Watchlists|Settings/i.test(t))
+                    /Categories|AI Chat|AI Consensus|Memecoin Scanner|Whale Intelligence|Trading Desk/i.test(t))
             };
         }""")
         expected_sidebar_paths = [
             "/dashboard", "/analysis", "/global-market", "/scanner", "/opportunities",
             "/market-breadth", "/signals", "/derivatives", "/alerts", "/portfolio",
-            "/strategy-lab", "/workspace"
+            "/strategy-lab", "/workspace", "/major-coins", "/altcoin-intelligence",
+            "/news-narratives", "/ai-research", "/risk-calculator", "/paper-trading",
+            "/watchlists", "/settings", "/start"
+        ]
+        expected_sidebar_groups = [
+            "WORKSPACE", "ADVANCED INTELLIGENCE", "MARKET INTELLIGENCE",
+            "TRADING TOOLS", "PERSONAL TOOLS", "GETTING STARTED"
         ]
         actual_sidebar_paths = [
             link["path"] for group in sidebar_snapshot.get("navGroups", []) for link in group["links"]
         ]
-        if (sidebar_snapshot.get("missing") or len(sidebar_snapshot.get("groups", [])) != 2
-                or len(sidebar_snapshot.get("navGroups", [])) != 2
+        if (sidebar_snapshot.get("missing") or sidebar_snapshot.get("groups") != expected_sidebar_groups
+                or len(sidebar_snapshot.get("navGroups", [])) != 6
                 or actual_sidebar_paths != expected_sidebar_paths
                 or sidebar_snapshot.get("legacyLabels")):
             report["sidebar_ui_failures"].append({
-                "module": "canonical-sidebar", "reason": "sidebar does not match the required two-group/12-route contract",
+                "module": "canonical-sidebar", "reason": "sidebar does not match the required six-group/21-route contract",
                 "details": sidebar_snapshot
             })
             raise AssertionError(f"Canonical sidebar contract failed: {sidebar_snapshot}")
@@ -744,7 +750,8 @@ def main():
         report["sidebar_contract"] = {
             "status": "pass", "groups": sidebar_snapshot["groups"],
             "route_count": len(actual_sidebar_paths), "routes": actual_sidebar_paths,
-            "removed_legacy_labels_absent": True
+            "removed_legacy_labels_absent": True,
+            "groups_verified": expected_sidebar_groups
         }
         sidebar_page.close()
 
