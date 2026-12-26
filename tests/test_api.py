@@ -1000,6 +1000,47 @@ def test_analyze_candle_fetch_failure_returns_error_without_stale_levels_and_ui_
     assert "chartLatestOpen !== reportedOpen" in analysis_js
 
 
+
+def test_trade_plan_live_quote_is_separate_from_completed_close_and_entry_zone():
+    base = {
+        "status": "active_signal",
+        "direction": "Bullish",
+        "entry_low": 100.0,
+        "entry_high": 105.0,
+        "stop_loss": 95.0,
+        "completed_close": 102.0,
+    }
+    waiting = main.apply_live_price_to_trade_plan(base, live_price=110.0, completed_close=102.0)
+    assert waiting["status"] == "wait_for_entry"
+    assert waiting["setup_status"] == "active_signal"
+    assert waiting["entry_zone_status"] == "above"
+    assert waiting["live_price"] == 110.0
+
+    inside = main.apply_live_price_to_trade_plan(base, live_price=103.0, completed_close=102.0)
+    assert inside["status"] == "active_signal"
+    assert inside["entry_zone_status"] == "inside"
+
+
+def test_trade_plan_endpoint_blocks_stale_completed_candles(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    async def fake_ticker(*args, **kwargs):
+        now = main.time.time()
+        return {"lastPrice": 100.0, "as_of": now, "priceChangePercent": 0.0}
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "ticker", fake_ticker)
+    response = client.get(
+        "/api/trade-plan",
+        params={"symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "okx"},
+    )
+    assert response.status_code == 502
+    assert "completed candles are stale" in response.json()["detail"]
+    assert "plan" not in response.json()
+
+
+
 def test_trade_plan_freshness_error_blocks_bybit_and_never_exposes_it_as_source(monkeypatch):
     response = client.get(
         "/api/trade-plan",
