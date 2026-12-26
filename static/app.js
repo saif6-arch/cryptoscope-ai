@@ -50,10 +50,10 @@
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
   const syncSidebarActiveLink = () => {
     const pageSlug = document.querySelector("[data-page]")?.dataset.page || "dashboard";
-    const routePath = location.pathname.replace(/\\/+$/, "");
+    const routePath = location.pathname.replace(/\/+$/, "");
     const current = routePath || `/${pageSlug}`;
     const links = [...document.querySelectorAll("#primary-sidebar .nav-link[href]")];
-    const pathOf = link => (link.pathname || "").replace(/\\/+$/, "");
+    const pathOf = link => (link.pathname || "").replace(/\/+$/, "");
     let activeLink = links.find(link => pathOf(link) === current);
     if (!activeLink) activeLink = links.find(link => pathOf(link) === `/${pageSlug}`);
     links.forEach(link => {
