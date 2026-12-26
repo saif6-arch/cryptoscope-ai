@@ -18,6 +18,23 @@
    ["/portfolio","Portfolio","المحفظة","▤"],
    ["/strategy-lab","Strategy Lab","مختبر الاستراتيجيات","⌁"],
    ["/workspace","Professional Workspace","مساحة المحترفين","✦"]
+  ]},
+  {en:"MARKET INTELLIGENCE",ar:"استخبارات السوق",items:[
+   ["/major-coins","Major Coins","العملات الرئيسية","₿"],
+   ["/altcoin-intelligence","Altcoin Intelligence","ذكاء العملات البديلة","◈"],
+   ["/news-narratives","News & Narratives","الأخبار والروايات","▤"],
+   ["/ai-research","Evidence Research","بحث الأدلة","⌕"]
+  ]},
+  {en:"TRADING TOOLS",ar:"أدوات التداول",items:[
+   ["/risk-calculator","Risk Calculator","حاسبة المخاطر","⌗"],
+   ["/paper-trading","Paper Trading","التداول الورقي","▣"]
+  ]},
+  {en:"PERSONAL TOOLS",ar:"الأدوات الشخصية",items:[
+   ["/watchlists","Watchlists","قوائم المراقبة","☆"],
+   ["/settings","Settings","الإعدادات","⚙"]
+  ]},
+  {en:"GETTING STARTED",ar:"البدء والاستخدام",items:[
+   ["/start","Start Here","ابدأ من هنا","➜"]
   ]}
  ];
  const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
