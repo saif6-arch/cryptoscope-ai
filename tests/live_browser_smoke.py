@@ -167,12 +167,15 @@ def main():
               "color_coding_rtl_ltr_check": {"colors": None, "rtl": None, "ltr": None, "status": "pending"},
               "market_summary_freshness_check": None,
               "risk_calculator_guide_check": None, "settings_controls_check": None,
+              "local_copilot_ui_check": None,
               "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
         for slug in PAGES:
             page = context.new_page()
+            api_requests = []
+            page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
             page.on("response", lambda response: record_http_error(report, response))
             page.on("requestfailed", lambda r: report["request_failures"].append(
                 {"url": r.url, "failure": r.failure}))
@@ -212,6 +215,37 @@ def main():
                 report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": [], "modules_ready": False})
                 page.close()
                 continue
+            if slug == "ai-research":
+                page.wait_for_selector("#local-copilot", timeout=10000)
+                panel = page.locator("#local-copilot")
+                intents = panel.locator("button[data-intent]").evaluate_all("(nodes) => nodes.map(node => node.dataset.intent)")
+                if set(intents) != {"market_summary", "risk_check", "freshness_check"}:
+                    raise AssertionError(f"Local Copilot quick actions mismatch: {intents}")
+                output = page.locator("#local-copilot-output")
+                panel.locator('button[data-intent="market_summary"]').click()
+                if "Disclaimer" not in output.inner_text() and "تنبيه" not in output.inner_text():
+                    raise AssertionError("Local Copilot market summary is missing its built-in disclaimer")
+                query = panel.locator('input[name="query"]')
+                query.fill("balance 1000 risk 1% stop 65000 entry 67000")
+                query.press("Enter")
+                page.wait_for_function("document.querySelector('#local-copilot-output')?.innerText.includes('10 USDT')", timeout=3000)
+                risk_text = output.inner_text()
+                bidi_count = output.locator('bdi[dir="ltr"]').count()
+                risk_ok = "10 USDT" in risk_text
+                panel.locator('button[data-intent="freshness_check"]').click()
+                freshness_text = output.inner_text()
+                disclaimer_ok = "Disclaimer" in freshness_text or "تنبيه" in freshness_text
+                no_api_calls = len(api_requests) == 0
+                report["local_copilot_ui_check"] = {
+                    "status": "pass" if bidi_count > 0 and risk_ok and disclaimer_ok and no_api_calls else "fail",
+                    "quick_actions": intents,
+                    "risk_result_contains_expected_risk_amount": risk_ok,
+                    "freshness_action_has_disclaimer": disclaimer_ok,
+                    "ltr_bdi_count": bidi_count,
+                    "api_requests": api_requests
+                }
+                if not bidi_count or not risk_ok or not disclaimer_ok or not no_api_calls:
+                    raise AssertionError(f"Local Copilot RTL isolation/API-free UI check failed: {report['local_copilot_ui_check']}")
             if slug == "analysis":
                 report["analysis_http_status"] = page_response.status
                 sidebar_paths = page.locator(".sidebar-extra-nav .nav-link").evaluate_all(
