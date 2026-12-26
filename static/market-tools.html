@@ -54,6 +54,46 @@
 :root[data-theme="light"] .market-tools-status{background:#F1F4F8;color:#172033;border-color:#C7D1DF}
 :root[data-theme="light"] .market-tools-form input,:root[data-theme="light"] .market-tools-form select{background:#fff;color:#172033;border-color:#C7D1DF}
 :root[data-theme="light"] .market-tools-table td{color:#172033}
+
+/* Local Copilot responsive production polish */
+.topbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
+.topbar-heading{min-width:0;flex:1 1 150px}
+.topbar-right{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:1 1 100%;min-width:0;flex-wrap:wrap}
+.topbar-right>*{min-width:0;max-width:100%;white-space:normal}
+.market-status{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 8px;border-radius:8px}
+.market-tools-muted bdi{unicode-bidi:isolate;direction:ltr}
+#tool-metadata{display:flex;gap:5px;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere}
+.local-copilot{display:grid;gap:12px;min-height:0;margin:0}
+.local-copilot-subtitle{margin:0;color:#9AA1AD;line-height:1.65}
+.local-copilot-actions{display:flex;flex-wrap:wrap;gap:8px}
+.local-copilot-actions button,.local-copilot-form button,.local-copilot-quick-risk button{min-height:40px;padding:9px 12px;border:1px solid #6A5125;border-radius:9px;background:#242017;color:#F0D18C;font-weight:750}
+.local-copilot-actions .local-copilot-fetch{background:#D6A84B;color:#111}
+.local-copilot-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.local-copilot-form input,.local-copilot-risk-grid input{width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #30343E;border-radius:9px;background:#111318;color:#E6E8ED}
+.local-copilot-output{min-height:64px;padding:13px;border:1px solid #30343E;border-radius:10px;background:#111318;color:#E6E8ED;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.local-copilot-context-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.local-copilot-context-card{display:grid;align-content:start;gap:8px;min-width:0;padding:13px;border:1px solid #30343E;border-radius:10px;background:#20232B}
+.local-copilot-context-card strong{font-size:12px;color:#D6A84B}
+.local-copilot-context-card span,.local-copilot-context-card small{color:#9AA1AD;font-size:11px;overflow-wrap:anywhere}
+.local-copilot-risk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.local-copilot-risk-grid label{display:grid;gap:5px;min-width:0;color:#9AA1AD;font-size:10px}
+.local-copilot-quick-risk p{margin:0;color:#E6E8ED;font-size:11px;line-height:1.6}
+@media(max-width:640px){
+ .topbar{align-items:flex-start;padding-block:10px}
+ .topbar-heading{flex:1 1 calc(100% - 52px)}
+ .topbar-right{justify-content:flex-start;flex:1 1 100%;gap:6px}
+ .topbar-right button,.topbar-right a,.topbar-right .market-status{font-size:10px;padding:6px 8px}
+ .local-copilot-context-cards{grid-template-columns:1fr}
+ .local-copilot-risk-grid{grid-template-columns:1fr}
+ .local-copilot-actions button{flex:1 1 calc(50% - 8px)}
+ .local-copilot-form{grid-template-columns:minmax(0,1fr) auto}
+ .market-tools-shell{gap:10px}
+ .market-tools-panel{padding:14px}
+ .page-content{padding-bottom:18px;min-height:0}
+}
+:root[data-theme="light"] .local-copilot-output,:root[data-theme="light"] .local-copilot-form input,:root[data-theme="light"] .local-copilot-risk-grid input{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .local-copilot-context-card{background:#fff;color:#172033;border-color:#C7D1DF}
+
 </style></head><body><div class="app-shell">
 <aside class="sidebar" id="primary-sidebar"><a class="brand" href="/dashboard" aria-label="CryptoScope AI home"><span class="brand-mark">◈</span><span>CryptoScope <strong>AI</strong></span></a>
 <div class="sidebar-label">WORKSPACE</div><nav class="main-nav" aria-label="Main navigation"><a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a><a class="nav-link" href="/analysis"><span>⌁</span> Asset Intelligence</a><a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a><a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a><a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a><a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a></nav>
