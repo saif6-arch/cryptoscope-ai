@@ -722,7 +722,7 @@ def main():
             route_check["state"] = "route_ready"
             if tool_slug == "categories":
                 try:
-                    tool_page.locator("#tool-metadata bdi").first.wait_for(timeout=10000)
+                    tool_page.locator("#tool-metadata bdi").first.wait_for(state="attached", timeout=10000)
                 except Exception:
                     script_src = tool_page.locator('script[src*="market-tools.js"]').get_attribute("src") or ""
                     script_probe = None
