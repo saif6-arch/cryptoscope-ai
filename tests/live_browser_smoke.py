@@ -730,7 +730,6 @@ def main():
         # and translated metadata labels (the primary 22-route loop does not visit it).
         market_tools_context = browser.new_context(viewport={"width": 1366, "height": 900})
         market_tools_page = market_tools_context.new_page()
-        market_tools_page.add_init_script("localStorage.setItem('cryptoscope-language', 'en');")
         mt_response = market_tools_page.goto(f"{BASE}/major-coins", wait_until="domcontentloaded", timeout=30000)
         if mt_response is None or mt_response.status >= 400:
             raise AssertionError("Market tools route failed during language-switch verification")
