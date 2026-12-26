@@ -752,7 +752,7 @@ def main():
         if not any("Market Overview" in item for item in english_state["sidebar"]) or "LIVE MARKET TOOLS" != english_state["eyebrow"]:
             raise AssertionError(f"Market tools English shell labels are not applied: {english_state}")
         market_tools_page.locator("#language-toggle").click()
-        market_tools_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
+        market_tools_page.wait_for_function("document.documentElement.dataset.languageToggleHandled === 'ar' && document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
         arabic_state = market_tools_page.evaluate("""() => ({
             lang: document.documentElement.lang, dir: document.documentElement.dir,
             toggle: document.querySelector('#language-toggle')?.textContent.trim(),
