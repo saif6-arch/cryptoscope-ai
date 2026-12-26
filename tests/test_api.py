@@ -1257,6 +1257,31 @@ def test_market_tools_universe_filters_unverified_tickers_without_leaking_values
     assert data["items"][0]["stale"] is False
     assert data["items"][0]["source"]=="BINANCE public spot 24h ticker"
 
+def test_market_tools_major_and_altcoin_universes_are_disjoint(monkeypatch):
+    now_ms=int(main.time.time()*1000)
+    symbols=["BTCUSDT","ETHUSDT"]+[f"COIN{i:02d}USDT" for i in range(1,24)]
+    async def fake_market_instruments(market,exchange,force_refresh=False):
+        assert force_refresh is True
+        return [
+            {"symbol":symbol,"baseAsset":symbol.removesuffix("USDT"),"price":100,
+             "change24h":1,"volume":1000-index,"tickerAvailable":True,"tickerAsOf":now_ms}
+            for index,symbol in enumerate(symbols)
+        ]
+    monkeypatch.setattr(main,"market_instruments",fake_market_instruments)
+    major=client.get("/api/market-tools/universe",params={"exchange":"binance","market":"spot","kind":"major"})
+    altcoins=client.get("/api/market-tools/universe",params={"exchange":"binance","market":"spot","kind":"altcoin"})
+    assert major.status_code==200 and altcoins.status_code==200
+    major_data,altcoin_data=major.json(),altcoins.json()
+    major_symbols={item["symbol"] for item in major_data["items"]}
+    altcoin_symbols={item["symbol"] for item in altcoin_data["items"]}
+    assert len(major_symbols)==20
+    assert major_symbols.isdisjoint(altcoin_symbols)
+    assert not ({"BTCUSDT","ETHUSDT"} & altcoin_symbols)
+    assert len(major_symbols | altcoin_symbols)==len(symbols)
+    assert "Top 20" in major_data["universe_definition"]
+    assert "outside the top 20" in altcoin_data["universe_definition"]
+
+
 
 def test_market_tools_universe_failure_is_explicit_and_never_uses_stale_cache(monkeypatch):
     async def fail_market_instruments(market,exchange,force_refresh=False):
