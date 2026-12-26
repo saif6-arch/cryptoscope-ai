@@ -1,6 +1,7 @@
 """Real-browser smoke test against a running FastAPI origin (no API interception)."""
 import json
 import os
+import re
 import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -884,10 +885,24 @@ def main():
         report["expected_gated_responses"] = expected_gated
         report["http_errors"] = [item for item in report["http_errors"] if item not in expected_gated]
         report["recovered_http_errors"] = recovered
-        provider_unavailable = [
-            item for item in report["http_errors"]
-            if item["status"] in (502, 503, 504) and "/api/market-universe?" in item["url"]
-        ]
+        # Only classify an application 502/503/504 as an isolated-runner
+        # provider restriction when the preceding direct provider probe proved
+        # that exact exchange is blocked (HTTP 403/451). Never blanket-ignore 5xx.
+        blocked_providers = {
+            name.strip().lower() for name in os.getenv("CRYPTOSCOPE_BLOCKED_PROVIDERS", "").split(",")
+            if name.strip()
+        }
+        provider_unavailable = []
+        for item in report["http_errors"]:
+            if item["status"] not in (502, 503, 504):
+                continue
+            match = re.search(r"[?&]exchange=([a-z0-9_-]+)", item["url"], re.I)
+            exchange = match.group(1).lower() if match else ""
+            if exchange in blocked_providers:
+                provider_unavailable.append({**item, "provider": exchange,
+                    "state": "BLOCKED_BY_DIAGNOSTIC_RUNNER",
+                    "basis": "direct provider probe returned HTTP 403/451"})
+        report["provider_access_restrictions"] = sorted(blocked_providers)
         report["provider_unavailable"] = provider_unavailable
         successful_page_urls = {f"{BASE}{item['path']}" for item in report["pages"] if item.get("status",500)<400}
         recovered_page_errors = [item for item in report["http_errors"] if item["status"] in (502,503,504) and item["url"].split("?",1)[0] in successful_page_urls]
@@ -896,7 +911,7 @@ def main():
         if bybit_check.get("status")=="pass" and bybit_check.get("freshness") in ("error","stale"): report["expected_source_errors"]=expected_source_errors
         else: expected_source_errors=[]
         report["recovered_http_errors"]=report["recovered_http_errors"]+recovered_page_errors
-        report["http_errors"]=[item for item in report["http_errors"] if item not in recovered_page_errors and item not in expected_source_errors and item not in recovered and item not in provider_unavailable]
+        report["http_errors"]=[item for item in report["http_errors"] if item not in recovered_page_errors and item not in expected_source_errors and item not in recovered and not any(blocked.get("url")==item.get("url") and blocked.get("status")==item.get("status") for blocked in provider_unavailable)]
         report["page_status_failures"]=[item for item in report["pages"] if item.get("status",500)>=400]
         browser.close()
     report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
