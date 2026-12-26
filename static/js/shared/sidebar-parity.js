@@ -44,7 +44,9 @@
   });
  };
  // Remove legacy/static navigation blocks before inserting the single canonical two-group menu.
- sidebar.querySelectorAll(":scope > .sidebar-label,:scope > .main-nav,:scope > .sidebar-extra-nav").forEach(node=>node.remove());
+ const brand=sidebar.querySelector(":scope > .brand"),bottom=sidebar.querySelector(":scope > .sidebar-bottom");
+ // Rebuild the sidebar from its canonical navigation, removing legacy groups even when wrapped.
+ Array.from(sidebar.children).forEach(node=>{if(node!==brand&&node!==bottom)node.remove();});
  render();
  const bottom=sidebar.querySelector(".sidebar-bottom");
  if(bottom)sidebar.insertBefore(extra,bottom);else sidebar.append(extra);
