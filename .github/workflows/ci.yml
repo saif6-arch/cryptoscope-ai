@@ -52,6 +52,17 @@ jobs:
       - name: Run real Chromium responsive and interaction smoke tests
         run: python tests/browser_smoke.py
 
+      - name: Verify Local Copilot on mobile Chromium
+        run: python tests/local_copilot_mobile_smoke.py
+
+      - name: Upload Local Copilot mobile evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-copilot-mobile-evidence-${{ github.sha }}
+          path: test-reports/local-copilot-mobile.*
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Check frontend JavaScript syntax
         run: |
           node --check static/app.js
