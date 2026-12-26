@@ -1180,7 +1180,12 @@ def test_local_copilot_engine_is_rule_based_and_reads_visible_market_context():
                      "major-coins", "altcoin-intelligence", "news-narratives", "risk-calculator",
                      "sessionStorage", "cryptoscope-local-copilot-context-v1"):
         assert contract in engine
-    assert "fetch(" not in engine and "XMLHttpRequest" not in engine
+    assert "fetch(" in engine and "XMLHttpRequest" not in engine
+    assert "/api/market-tools/universe?kind=major" in engine
+    assert "/api/market-tools/universe?kind=altcoin" in engine
+    assert "/api/news?limit=12&lang=" in engine
+    assert "ticker_price" in engine and "hydrateSnapshots" in engine
+    assert "api.openai.com" not in engine + controller
     for label in ("ملخص السوق", "فحص صفقتي", "فحص حداثة البيانات"):
         assert label in controller
     assert 'setAttribute("dir", "ltr")' in controller
