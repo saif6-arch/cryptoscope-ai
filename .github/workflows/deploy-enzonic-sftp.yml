@@ -48,7 +48,9 @@ jobs:
           cp static/js/shared/theme.js /tmp/enzonic-source/static/js/shared/theme.js
 
       - name: Build minified frontend assets
-        run: bash scripts/build_assets.sh
+        run: |
+          bash scripts/build_assets.sh
+          python scripts/build_hashed_assets.py
 
       - name: Install SFTP client
         run: |
@@ -188,3 +190,10 @@ jobs:
           test -n "$expected_sha"
           test "$actual_sha" = "$expected_sha"
           echo "Verified: uploaded assets and runtime fingerprint match the active workflow GITHUB_SHA ($expected_sha)."
+
+      - name: Verify live HTTP manifest, market-tools asset bytes, and runtime fingerprint
+        env:
+          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+        run: |
+          set -euo pipefail
+          python scripts/verify_live_assets.py --base-url "$CRYPTOSCOPE_BASE_URL" --expected-commit "$GITHUB_SHA"

@@ -56,7 +56,7 @@ def build_document(slug: str) -> str:
         "",
     )
     html = re.sub(r'<script defer src="/static/config.js\\?v=[^"]+"></script>', '<script>window.CRYPTOSCOPE_API_BASE = "";<\/script>', html)
-    html = re.sub(r'<script defer src="/static/app.js\\?v=[^"]+"></script>', "", html)
+    html = re.sub(r'<script defer src="/static/assets/app\\.[a-f0-9]{16}\\.js"></script>', "", html)
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
@@ -64,7 +64,8 @@ def build_document(slug: str) -> str:
         "value: { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} },"
         "configurable: true });</script>",
     )
-    loader = '<script src="https://cryptoscope.test/static/app.js?v=20261225-instant-swr3"></script>'
+    manifest = json.loads((STATIC / "asset-manifest.json").read_text(encoding="utf-8"))
+    loader = f'<script src="https://cryptoscope.test{manifest["assets"]["app.js"]["url"]}"></script>'
     return html.replace("</body>", loader + "\n</body>")
 
 
@@ -153,7 +154,7 @@ def main() -> None:
             page.on(
                 "request",
                 lambda request, s=slug: loaded_modules.append({"page": s, "url": request.url})
-                if "/static/js/" in request.url
+                if "/static/assets/js/" in request.url
                 else api_requests.append({"page": s, "url": request.url}) if "/api/" in request.url else None,
             )
             page.on(
@@ -542,7 +543,10 @@ def main() -> None:
         }
         for slug, expected in expected_by_page.items():
             actual = {
-                urlparse(item["url"]).path.removeprefix("/static/js/")
+                re.sub(
+                    r"\.[a-f0-9]{16}(?=\.js$)", "",
+                    urlparse(item["url"]).path.removeprefix("/static/assets/js/")
+                )
                 for item in loaded_modules if item["page"] == slug
             }
             if actual != expected:

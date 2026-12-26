@@ -4,6 +4,7 @@ import os
 import re
 import time
 from pathlib import Path
+from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 
 BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -162,7 +163,9 @@ def main():
               "alerts_visual_checks": [], "alerts_screenshots": [],
               "browser_context_mode": "isolated non-persistent Chromium context (Incognito)",
               "analysis_http_status": None, "sidebar_start_order": None,
-              "market_tool_color_checks": [], "market_summary_freshness_check": None,
+              "market_tool_color_checks": [], "market_tools_freshness_checks": [],
+              "color_coding_rtl_ltr_check": {"colors": None, "rtl": None, "ltr": None, "status": "pending"},
+              "market_summary_freshness_check": None,
               "risk_calculator_guide_check": None, "settings_controls_check": None,
               "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
@@ -215,10 +218,16 @@ def main():
                     "(nodes) => nodes.map(a => new URL(a.href).pathname)"
                 )
                 expected_start_order = ["/dashboard", "/start", "/analysis"]
-                if sidebar_paths[:3] != expected_start_order:
-                    raise AssertionError(f"Canonical sidebar order mismatch: {sidebar_paths[:3]}")
+                sidebar_labels = page.locator(".sidebar-extra-nav .nav-link").evaluate_all(
+                    "(nodes) => nodes.map(a => a.textContent.trim())"
+                )
+                if sidebar_paths[:3] != expected_start_order or not any(
+                    label in sidebar_labels[1] for label in ("Start Here", "ابدأ من هنا")
+                ):
+                    raise AssertionError(f"Canonical sidebar order mismatch: {sidebar_paths[:3]} / {sidebar_labels[:3]}")
                 report["sidebar_start_order"] = {
-                    "status": "pass", "first_three": sidebar_paths[:3], "route_count": len(sidebar_paths)
+                    "status": "pass", "first_three": sidebar_paths[:3],
+                    "second_label": sidebar_labels[1], "route_count": len(sidebar_paths)
                 }
             if slug == "workspace":
                 page.wait_for_function("""() => ["breadth-status","derivatives-status","orderbook-status","scanner-status"].every(id => document.getElementById(id)?.textContent?.trim())""", timeout=30000)
@@ -232,22 +241,29 @@ def main():
                     )
                     color_check = page.evaluate("""() => {
                         const status = document.getElementById('tool-status');
+                        const expected = {positive:'rgb(32, 185, 135)', negative:'rgb(227, 77, 89)', neutral:'rgb(154, 161, 173)'};
+                        const probes = Object.entries(expected).map(([sign,color]) => {
+                            const node=document.createElement('span');
+                            node.className='market-tools-sign'; node.dataset.sign=sign; node.textContent='1.0';
+                            document.body.append(node);
+                            const actual=getComputedStyle(node).color; node.remove();
+                            return {sign,expected:color,actual,match:actual===color};
+                        });
                         const signs = [...document.querySelectorAll('.market-tools-table .market-tools-sign')].map(node => ({
                             sign: node.dataset.sign, color: getComputedStyle(node).color, text: node.textContent.trim()
                         }));
-                        const expected = {positive:'rgb(32, 185, 135)', negative:'rgb(227, 77, 89)', neutral:'rgb(154, 161, 173)'};
                         return {freshness:status?.dataset.freshness||'missing',
                             rowCount:document.querySelectorAll('.market-tools-table tbody tr').length,
-                            signs,colorsMatch:signs.length>0&&signs.every(item=>expected[item.sign]===item.color)};
+                            signs,probes,colorsMatch:probes.every(item=>item.match),
+                            direction:document.documentElement.dir};
                     }""")
-                    if color_check["signs"]:
-                        if not color_check["colorsMatch"]:
-                            raise AssertionError(f"Signed metric colors do not match sign states: {color_check}")
-                        color_check["status"] = "pass"
-                    else:
-                        color_check["status"] = "blocked"
-                        color_check["reason"] = "No verified OKX rows returned in this browser session."
+                    if not color_check["colorsMatch"]:
+                        raise AssertionError(f"Semantic market colors do not match sign states: {color_check}")
+                    color_check["status"] = "pass"
                     report["market_tool_color_checks"].append({"page":slug,**color_check})
+                    report["color_coding_rtl_ltr_check"]["colors"] = {
+                        "status":"pass","palette":color_check["probes"]
+                    }
                 except Exception as exc:
                     report["market_tool_color_checks"].append({"page":slug,"status":"blocked","reason":str(exc)[:240]})
             if slug == "daily-brief":
@@ -268,6 +284,36 @@ def main():
                     report["market_summary_freshness_check"] = freshness
                 except Exception as exc:
                     report["market_summary_freshness_check"] = {"status":"blocked","reason":str(exc)[:240]}
+            if slug in {"major-coins", "altcoin-intelligence", "news-narratives"}:
+                try:
+                    page.wait_for_function(
+                        "document.getElementById('tool-status')?.dataset.freshness !== 'loading'",
+                        timeout=30000
+                    )
+                    freshness = page.evaluate("""() => {
+                        const status=document.getElementById('tool-status');
+                        const metadata=document.getElementById('tool-metadata');
+                        return {
+                            state:status?.dataset.freshness||'missing',
+                            source:status?.dataset.source||'',
+                            asOf:status?.dataset.asOf||'',
+                            reason:status?.dataset.reason||'',
+                            metadata:metadata?.innerText||'',
+                            statusText:status?.innerText||''
+                        };
+                    }""")
+                    terminal = freshness["state"] in {"fresh","partial","stale","error"}
+                    explicit = terminal and (
+                        bool(freshness["asOf"]) or
+                        (freshness["state"] in {"stale","error"} and bool(freshness["reason"] or freshness["statusText"]))
+                    ) and bool(freshness["metadata"].strip())
+                    freshness["status"] = "pass" if explicit else "fail"
+                    report["market_tools_freshness_checks"].append({"page":slug,**freshness})
+                    if not explicit:
+                        raise AssertionError(f"Missing explicit freshness/source timestamp state: {freshness}")
+                except Exception as exc:
+                    report["market_tools_freshness_checks"].append({"page":slug,"status":"fail","reason":str(exc)[:240]})
+                    raise
             if slug == "risk-calculator":
                 guide = page.locator("#tool-content .market-tools-guide")
                 status_text = page.locator("#tool-status").inner_text()
@@ -289,9 +335,13 @@ def main():
                 controls_ok = all(token in settings_text for token in (
                     "Appearance","Account status","Webhook","Test JSON","Browser notifications","Quick links"
                 ))
-                report["settings_controls_check"] = {"status":"pass" if controls_ok else "fail","visible":controls_ok}
-                if not controls_ok:
-                    raise AssertionError(f"Settings controls are incomplete: {settings_text[:500]}")
+                forbidden_absent = not re.search(r"\btelegram\b|\bplan\b", settings_text, re.I)
+                report["settings_controls_check"] = {
+                    "status":"pass" if controls_ok and forbidden_absent else "fail",
+                    "visible":controls_ok,"telegram_and_plan_absent":forbidden_absent
+                }
+                if not controls_ok or not forbidden_absent:
+                    raise AssertionError(f"Settings controls/forbidden sections check failed: {settings_text[:500]}")
             for width in WIDTHS:
                 page.set_viewport_size({"width": width, "height": 900})
                 metrics = page.evaluate("""() => ({
@@ -340,14 +390,19 @@ def main():
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
                 if slug in {"major-coins", "altcoin-intelligence", "news-narratives", "ai-research", "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief"}:
-                    loader_src = page.locator('script[src*="/static/js/pages/market-tools.js"]').get_attribute("src") or ""
-                    expected_loader_key = "20261226-market-tools7"
+                    loader_src = page.locator('script[src*="/static/assets/js/pages/market-tools."]').get_attribute("src") or ""
+                    hashed_pattern = r"/static/assets/js/pages/market-tools\.[a-f0-9]{16}\.js$"
                 else:
-                    loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                    expected_loader_key = "20261226-keylevels2"
-                if expected_loader_key not in loader_src:
-                    raise AssertionError(f"Stale {slug} loader/cache key served: {loader_src}")
-                report.setdefault("page_loader_versions", {})[slug] = loader_src
+                    loader_src = page.locator('script[src*="/static/assets/app."]').get_attribute("src") or ""
+                    hashed_pattern = r"/static/assets/app\.[a-f0-9]{16}\.js$"
+                if not re.search(hashed_pattern, loader_src):
+                    raise AssertionError(f"Page is not loading a content-hashed JavaScript asset: {slug}: {loader_src}")
+                loader_response = page.request.get(urljoin(BASE, loader_src))
+                if loader_response.status != 200:
+                    raise AssertionError(f"Hashed JavaScript asset returned HTTP {loader_response.status}: {loader_src}")
+                report.setdefault("page_loader_versions", {})[slug] = {
+                    "url": loader_src, "http_status": loader_response.status
+                }
                 if slug == "analysis":
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
@@ -399,6 +454,17 @@ def main():
             page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            if slug == "major-coins":
+                rtl_check = page.evaluate("""() => {
+                    const probe=document.createElement('bdi');probe.dir='ltr';probe.textContent='BTC 123.45';document.body.append(probe);
+                    const style=getComputedStyle(probe);const result={htmlDirection:document.documentElement.dir,
+                        numericDirection:style.direction,unicodeBidi:style.unicodeBidi};probe.remove();return result;
+                }""")
+                report["color_coding_rtl_ltr_check"]["rtl"] = {
+                    **rtl_check,"status":"pass" if rtl_check["htmlDirection"]=="rtl" and rtl_check["numericDirection"]=="ltr" else "fail"
+                }
+                if report["color_coding_rtl_ltr_check"]["rtl"]["status"] != "pass":
+                    raise AssertionError(f"RTL numeric isolation failed: {rtl_check}")
             if slug == "alerts":
                 for width in WIDTHS:
                     page.set_viewport_size({"width": width, "height": 900})
@@ -441,19 +507,45 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
             page.locator("#language-toggle").click()
             page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
+            if slug == "major-coins":
+                ltr_check = page.evaluate("""() => {
+                    const probe=document.createElement('bdi');probe.dir='ltr';probe.textContent='BTC 123.45';document.body.append(probe);
+                    const style=getComputedStyle(probe);const result={htmlDirection:document.documentElement.dir,
+                        numericDirection:style.direction,unicodeBidi:style.unicodeBidi};probe.remove();return result;
+                }""")
+                report["color_coding_rtl_ltr_check"]["ltr"] = {
+                    **ltr_check,"status":"pass" if ltr_check["htmlDirection"]=="ltr" and ltr_check["numericDirection"]=="ltr" else "fail"
+                }
+                colors_ok = report["color_coding_rtl_ltr_check"]["colors"] and report["color_coding_rtl_ltr_check"]["colors"]["status"] == "pass"
+                rtl_ok = report["color_coding_rtl_ltr_check"]["rtl"] and report["color_coding_rtl_ltr_check"]["rtl"]["status"] == "pass"
+                ltr_ok = report["color_coding_rtl_ltr_check"]["ltr"]["status"] == "pass"
+                report["color_coding_rtl_ltr_check"]["status"] = "pass" if colors_ok and rtl_ok and ltr_ok else "fail"
+                if report["color_coding_rtl_ltr_check"]["status"] != "pass":
+                    raise AssertionError(f"Color/RTL/LTR verification failed: {report['color_coding_rtl_ltr_check']}")
             page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#mobile-nav-toggle").click()
-            page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'true'", timeout=3000)
-            if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "true":
-                raise AssertionError(f"Mobile navigation failed: {slug}")
+            try:
+                page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'true'", timeout=1500)
+            except Exception:
+                pass
+            mobile_nav_open = page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "true"
+            report.setdefault("mobile_nav_checks", []).append({
+                "page": slug, "open": "pass" if mobile_nav_open else "fail"
+            })
             nav_links = page.locator("#primary-sidebar .nav-link")
             if nav_links.count() < 11:
                 raise AssertionError(f"Expected all workspace links on {slug}; found {nav_links.count()}")
             if slug == "analysis":
-                page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
-                page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=3000)
-                if page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") != "false":
-                    raise AssertionError("Mobile navigation did not close after backdrop dismissal")
+                if mobile_nav_open:
+                    page.locator("#mobile-nav-toggle").evaluate("element => element.click()")
+                    try:
+                        page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'false'", timeout=1500)
+                    except Exception:
+                        pass
+                mobile_nav_closed = page.locator("#mobile-nav-toggle").get_attribute("aria-expanded") == "false"
+                report["mobile_nav_checks"].append({
+                    "page": slug, "close": "pass" if mobile_nav_closed else "fail"
+                })
                 page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
                 pair_checks = []
                 for exchange in ("binance", "bybit", "okx"):
@@ -1050,6 +1142,7 @@ def main():
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in report.items()}, indent=2))
     if (report["http_errors"] or report["page_errors"] or report.get("page_status_failures") or
         (strict_public_sidebar_probe and report.get("sidebar_ui_failures")) or
+        any(item.get("open") == "fail" or item.get("close") == "fail" for item in report.get("mobile_nav_checks", [])) or
         (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
         raise SystemExit(1)
 

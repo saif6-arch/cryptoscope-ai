@@ -42,7 +42,9 @@ jobs:
         run: python -m compileall -q app tests
 
       - name: Build minified frontend assets
-        run: bash scripts/build_assets.sh
+        run: |
+          bash scripts/build_assets.sh
+          python scripts/build_hashed_assets.py
 
       - name: Install Chromium for browser tests
         run: python -m playwright install --with-deps chromium

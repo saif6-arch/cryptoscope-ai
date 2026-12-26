@@ -47,19 +47,25 @@
     ],
   };
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
-  const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
+  let assetManifest = null;
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    const moduleVersion = "20261226-light-mobile1";
+    const asset = assetManifest?.assets?.[`js/${file}`];
+    if (!asset?.url) {
+      reject(new Error(`Missing content-hashed frontend asset in manifest: ${file}`));
+      return;
+    }
     script.async = false;
-    const versionParam = `?v=${moduleVersion}`;
-    script.src = `${new URL(file, moduleBase).href}${versionParam}`;
+    script.src = asset.url;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
     document.head.append(script);
   });
   (async () => {
     try {
+      const manifestResponse = await fetch("/static/asset-manifest.json", { cache: "no-store" });
+      if (!manifestResponse.ok) throw new Error(`Asset manifest HTTP ${manifestResponse.status}`);
+      assetManifest = await manifestResponse.json();
       await Promise.all(files.map(load));
       document.documentElement.dataset.modulesReady = "true";
       document.dispatchEvent(new CustomEvent("cryptoscope:modules-ready", { detail: { page, modules: files } }));

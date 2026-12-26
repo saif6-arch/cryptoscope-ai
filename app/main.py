@@ -196,13 +196,27 @@ async def protect_sensitive_api_responses(request, call_next):
 @app.middleware("http")
 async def prevent_stale_html_cache(request: Request, call_next):
     response = await call_next(request)
+    request_path = request.url.path
+    if request_path == "/static/asset-manifest.json":
+        response.headers.update(HTML_NO_CACHE_HEADERS)
+        return response
+    if request_path.startswith("/static/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
     if response.headers.get("content-type", "").lower().startswith("text/html"):
         body = b"".join([chunk async for chunk in response.body_iterator])
         if response.headers.get("content-encoding", "").lower() == "gzip":
             body = gzip.decompress(body)
-        script = b'<script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar4"></script>'
-        if b"</head>" in body and script not in body:
-            body = body.replace(b"</head>", script + b"</head>", 1)
+        sidebar_asset = None
+        try:
+            manifest = json.loads((STATIC_DIR / "asset-manifest.json").read_text(encoding="utf-8"))
+            sidebar_asset = manifest.get("assets", {}).get("js/shared/sidebar-parity.js", {}).get("url")
+        except (OSError, ValueError, AttributeError):
+            pass
+        if sidebar_asset:
+            script = f'<script defer src="{html.escape(sidebar_asset, quote=True)}"></script>'.encode("utf-8")
+            if b"</head>" in body and script not in body:
+                body = body.replace(b"</head>", script + b"</head>", 1)
         headers = dict(response.headers)
         headers.pop("content-length", None)
         headers.pop("content-encoding", None)
@@ -417,7 +431,7 @@ def completed_candles_frame(raw: list, interval: str, exchange: str) -> pd.DataF
 
 @app.get("/", include_in_schema=False)
 async def home():
-    return RedirectResponse(url="/dashboard", status_code=307)
+    return RedirectResponse(url="/dashboard", status_code=307, headers=HTML_NO_CACHE_HEADERS)
 
 @app.get("/dashboard", include_in_schema=False)
 async def page_dashboard():

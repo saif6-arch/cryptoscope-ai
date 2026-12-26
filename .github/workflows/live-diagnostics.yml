@@ -29,6 +29,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Generate content-hashed frontend assets for local browser verification
+        run: python scripts/build_hashed_assets.py
+
       - name: Start FastAPI locally with ephemeral non-production settings
         env:
           CRYPTOSCOPE_SESSION_SECRET: ci-ephemeral-session-secret-not-used-in-production
@@ -115,13 +118,14 @@ jobs:
           exit "$result"
 
       - name: Probe the public Enzonic domain separately (non-blocking)
-        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         continue-on-error: true
         run: |
           python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/public-domain-build-identity.json 2>&1 || true
           cat test-reports/public-domain-build-identity.json
 
       - name: Install Chromium for real browser diagnostics
+        if: always()
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
@@ -139,6 +143,7 @@ jobs:
           fi
           python tests/performance_probe.py
       - name: Run Chromium against the isolated FastAPI origin (best effort; upstream access may be blocked)
+        if: always()
         continue-on-error: true
         env:
           CRYPTOSCOPE_BASE_URL: http://127.0.0.1:8000
@@ -165,7 +170,7 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Run Chromium against the current CryptoScope Enzonic test URL
-        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         continue-on-error: true
         env:
           CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
@@ -174,14 +179,30 @@ jobs:
           python tests/live_browser_smoke.py
 
       - name: Require public production browser and Trading Plan hard-reload verification
-        if: github.ref == 'refs/heads/feat/multipage-architecture'
+        if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/public-domain-live-browser-report.json
         run: |
           python tests/live_browser_smoke.py
 
+      - name: Verify the five requested UI items on the Enzonic origin
+        if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
+        continue-on-error: true
+        env:
+          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_UI_REPORT: test-reports/targeted-ui-origin.json
+        run: python tests/verify_requested_ui.py
+
+      - name: Require the five requested UI items on the public production domain
+        if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
+        env:
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
+          CRYPTOSCOPE_UI_REPORT: test-reports/targeted-ui-public.json
+        run: python tests/verify_requested_ui.py
+
       - name: Run isolated frontend interaction regression suite
+        if: always()
         run: |
           python tests/browser_smoke.py
 

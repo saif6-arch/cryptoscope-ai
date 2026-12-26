@@ -1,7 +1,12 @@
 """Static integration checks for the production frontend assets."""
 from html.parser import HTMLParser
 from pathlib import Path
+import hashlib
+import json
 import re
+import shutil
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "static" / "index.html"
@@ -270,8 +275,9 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
     loader = APP.read_text(encoding="utf-8")
-    assert "?v=${moduleVersion}" in loader
-    assert 'const moduleVersion = "20261226-light-mobile1"' in loader
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
+    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
+    assert "moduleVersion" not in loader
 
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
@@ -643,7 +649,8 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261226-light-mobile1"' in loader
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
+    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
     assert "/static/app.js?v=20261226-keylevels2" in page
 
 
@@ -749,7 +756,8 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
 def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261226-light-mobile1"' in loader
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
+    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
     assert "/static/app.js?v=20261226-keylevels2" in analysis
     assert "20261225-final-gates2" not in loader
 
@@ -855,7 +863,7 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert '"okx","binance"' in core
     assert '"1h","4h"' in core
     assert "prefetchMarketContexts()" in app
-    assert "20261226-light-mobile1" in app
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in app
     assert "age>90000" in core
     assert "cryptoscope:api-refresh-failed" in core
     assert "markDataPaint()" in core
@@ -968,7 +976,8 @@ def test_bearish_spot_alignment_never_generates_long_levels():
 
 def test_quality_cache_generation_is_shared_by_loader_and_html():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    assert 'const moduleVersion = "20261226-light-mobile1"' in loader
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
+    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
     for page in [INDEX, *PAGES]:
         assert "/static/app.js?v=" in page.read_text(encoding="utf-8")
 
@@ -978,7 +987,7 @@ def test_light_theme_contrast_and_touch_header_regressions_are_locked():
     account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
     mobile = (ROOT / "static" / "js" / "shared" / "mobile-nav.js").read_text(encoding="utf-8")
     app = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    assert "20261226-light-mobile1" in app
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in app
     for selector in ("#indicators dd", ".market-news-item", ".unified-metrics>div",
                      ".unified-evidence-list>div", ".market-confluence-facts>div",
                      ".orderbook-block", ".professional-workspace-shell"):
@@ -1004,7 +1013,8 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     nav=(ROOT/"static/js/shared/sidebar-parity.js").read_text(encoding="utf-8")
     module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
     page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
-    assert 'sidebar-parity.js?v=20261226-sidebar4' in middleware
+    assert 'js/shared/sidebar-parity.js' in middleware
+    assert 'manifest.get("assets", {})' in middleware
     expected_routes = (
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
@@ -1044,7 +1054,7 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert "/api/live-price" in module and "/api/risk/calculate" in module
     assert '["futures","Futures"]' not in module and '["short","Short"]' not in module
     assert "/api/account/data/paper-trading" in module
-    assert 'data-page="market-tools"' in page and "20261226-market-tools8" in page
+    assert 'data-page="market-tools"' in page
     assert 'pageRoot.dataset.page=tool' in module
     assert 'document.documentElement.dataset.modulesReady="true"' in module
     assert 'cryptoscope:modules-ready' in module
@@ -1108,3 +1118,45 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert 'n.dir=dir' in tools
     assert 'meta.timeframe||meta.interval' in tools
     assert '?"snapshot":"not-applicable"' in tools
+
+
+
+def test_content_hashed_javascript_manifest_rewrites_every_html_entrypoint(tmp_path):
+    static_copy = tmp_path / "static"
+    shutil.copytree(ROOT / "static", static_copy)
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "build_hashed_assets.py"), "--root", str(static_copy)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    manifest = json.loads((static_copy / "asset-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["version"] == 1
+    assert "app.js" in manifest["assets"]
+    assert "config.js" in manifest["assets"]
+    assert "page-router.js" in manifest["assets"]
+    assert "js/pages/market-tools.js" in manifest["assets"]
+    for logical_name, entry in manifest["assets"].items():
+        asset_path = static_copy / entry["url"].removeprefix("/static/")
+        content = asset_path.read_bytes()
+        assert hashlib.sha256(content).hexdigest() == entry["sha256"], logical_name
+        assert asset_path.name.split(".")[-2] == entry["sha256"][:16], logical_name
+    market_tools_html = (static_copy / "market-tools.html").read_text(encoding="utf-8")
+    market_tools_asset = manifest["assets"]["js/pages/market-tools.js"]["url"]
+    assert f'src="{market_tools_asset}"' in market_tools_html
+    assert "/static/js/pages/market-tools.js?v=" not in market_tools_html
+    for page in static_copy.rglob("*.html"):
+        source = page.read_text(encoding="utf-8")
+        assert "/static/app.js" not in source, page
+        assert "/static/js/" not in source, page
+    loader_path = static_copy / manifest["assets"]["app.js"]["url"].removeprefix("/static/")
+    loader = loader_path.read_text(encoding="utf-8")
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
+
+
+def test_html_manifest_and_hashed_assets_have_explicit_cache_policies():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert 'request_path == "/static/asset-manifest.json"' in main
+    assert 'request_path.startswith("/static/assets/")' in main
+    assert '"public, max-age=31536000, immutable"' in main
+    assert 'headers.update(HTML_NO_CACHE_HEADERS)' in main
