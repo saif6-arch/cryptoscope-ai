@@ -1,5 +1,7 @@
 /* Shared sidebar parity: keep the navigation identical across every application page. */
 (() => {
+ if (window.__CRYPTOSCOPE_SIDEBAR_PARITY_LOADED__) return;
+ window.__CRYPTOSCOPE_SIDEBAR_PARITY_LOADED__ = true;
  const sidebar=document.getElementById("primary-sidebar"),toggle=document.getElementById("mobile-nav-toggle"),backdrop=document.getElementById("sidebar-backdrop");
  if(!sidebar)return;
  const groups=[
