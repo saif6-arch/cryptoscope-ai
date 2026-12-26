@@ -47,6 +47,17 @@ def test_build_version_reports_commit_from_standard_environment(monkeypatch):
     assert response.json()["commit"] == "explicit-build-sha"
 
 
+def test_build_version_prefers_sftp_marker_over_stale_environment(monkeypatch, tmp_path):
+    marker = tmp_path / "app" / "build_commit.txt"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("a" * 40, encoding="utf-8")
+    monkeypatch.setattr(main, "ROOT_DIR", tmp_path)
+    monkeypatch.setenv("GIT_COMMIT", "b" * 40)
+    response = client.get("/api/build/version")
+    assert response.status_code == 200
+    assert response.json()["commit"] == "a" * 40
+
+
 def test_home_works_independent_of_current_directory():
     response = client.get("/")
     assert response.status_code == 200
