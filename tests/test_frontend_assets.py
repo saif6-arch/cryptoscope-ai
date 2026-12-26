@@ -971,3 +971,20 @@ def test_quality_cache_generation_is_shared_by_loader_and_html():
     assert 'const moduleVersion = "20261226-keylevels2"' in loader
     for page in [INDEX, *PAGES]:
         assert "/static/app.js?v=" in page.read_text(encoding="utf-8")
+
+
+def test_light_theme_contrast_and_touch_header_regressions_are_locked():
+    css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
+    mobile = (ROOT / "static" / "js" / "shared" / "mobile-nav.js").read_text(encoding="utf-8")
+    app = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    assert "20261226-light-mobile1" in app
+    for selector in ("#indicators dd", ".market-news-item", ".unified-metrics>div",
+                     ".unified-evidence-list>div", ".market-confluence-facts>div",
+                     ".orderbook-block", ".professional-workspace-shell"):
+        assert selector in css
+    assert "min-height:44px" in css and "min-width:44px" in css
+    assert "white-space:nowrap!important" in css
+    assert "word-break:keep-all!important" in css
+    assert "renderTrigger(currentUser" in account
+    assert "toggle.innerHTML" in mobile
