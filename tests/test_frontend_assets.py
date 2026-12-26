@@ -1023,7 +1023,11 @@ def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_state
     assert '"Report not updated — one or more news feeds failed or headlines are stale."' in js
     assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
     assert 'const unavailable=(reason="upstream_not_configured")' in js
-    assert '"ai-research","ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"' in js
+    assert 'if(tool==="ai-research")return research()' in js
+    assert 'verified_llm_provider_not_configured' in js
+    assert 'verified_consensus_feed_not_configured' in js
+    assert 'verified_memecoin_classification_feed_not_configured' in js
+    assert 'verified_large_trade_flow_feed_not_configured' in js
     assert 'status.dataset.reason=meta.reason||""' in js
     assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
 
@@ -1068,7 +1072,10 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert '"/api/risk/calculate"' in tools
     assert '"/api/live-price?"' in tools
     assert '"/api/account/data/paper-trading"' in tools
-    assert '["ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"]' in tools
+    assert 'if(tool==="ai-chat")' in tools
+    assert 'if(tool==="ai-consensus")' in tools
+    assert 'if(tool==="memecoin-scanner")' in tools
+    assert 'if(tool==="whale-intelligence")' in tools
     assert '<span class="market-status" dir="ltr"><bdi>Verified feeds only</bdi></span>' in html
     assert "unicode-bidi:isolate" in html
     assert 'isolated.dir="ltr"' in tools
