@@ -43,10 +43,12 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert '["/major-coins","Major coins","العملات الرئيسية","◈"]' in sidebar
 
 
-def test_unverified_ai_whale_memecoin_and_categories_are_not_synthesized():
+def test_removed_sidebar_modules_are_not_routed_or_exposed():
     module = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
-    for slug in ('"categories"', '"ai-research"', '"ai-chat"', '"ai-consensus"',
-                 '"memecoin-scanner"', '"whale-intelligence"'):
-        assert slug in module
-    assert "This module is explicitly unconfigured; no provider is connected and no estimated data is shown." in module
-    assert "No estimated scores or synthetic figures are shown." in module
+    sidebar = (ROOT / "static" / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    for slug in ("categories", "ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"):
+        assert slug not in module
+        assert slug not in sidebar
+        assert f'"{slug}"' not in backend
+    assert '@app.get("/api/market-categories"' not in backend
