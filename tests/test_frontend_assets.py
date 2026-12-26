@@ -1006,7 +1006,7 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
         '"/alerts"', '"/portfolio"', '"/strategy-lab"', '"/workspace"',
         '"/major-coins"', '"/altcoin-intelligence"', '"/news-narratives"', '"/ai-research"',
-        '"/risk-calculator"', '"/paper-trading"', '"/watchlists"', '"/settings"', '"/start"',
+        '"/risk-calculator"', '"/paper-trading"', '"/watchlists"', '"/settings"', '"/start"', '"/daily-brief"',
     )
     for route in expected_routes:
         assert route in nav, route
@@ -1017,13 +1017,13 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert 'en:"PERSONAL TOOLS",ar:"الأدوات الشخصية"' in nav
     assert 'en:"GETTING STARTED",ar:"البدء والاستخدام"' in nav
     for removed in (
-        "الفئات", "اليوم", "أبحاث الذكاء الاصطناعي", "الدردشة",
+        "الفئات", "أبحاث الذكاء الاصطناعي", "الدردشة",
         "الإجماع", "فرص التجارة", "تدفق الطلب", "ماسح ميمكوين",
         "ذكاء الحيتان", "/categories", "/ai-chat", "/ai-consensus",
         "/memecoin-scanner", "/whale-intelligence",
     ):
         assert removed not in nav, removed
-    assert nav.count('["/') == 21
+    assert nav.count('["/') == 22
     tool_slugs = ("start", "risk-calculator", "paper-trading", "major-coins",
                   "altcoin-intelligence", "news-narratives", "watchlists", "settings", "ai-research")
     backend_slugs = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
