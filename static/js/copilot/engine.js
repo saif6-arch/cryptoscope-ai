@@ -158,8 +158,8 @@
     const average = valid.length ? valid.reduce((sum, row) => sum + row.change24h, 0) / valid.length : null;
     const headlines = (context.news || []).slice(0, 3);
     if (!valid.length && !headlines.length) return arabic
-      ? "لا توجد حاليًا لقطة عملات أو عناوين أخبار ظاهرة محفوظة من الصفحات التي زرتها. افتح العملات الرئيسية أو العملات البديلة أو الأخبار أولًا."
-      : "No visible coin snapshot or news headlines have been captured yet. Open Major Coins, Altcoins, or News first.";
+      ? "لا توجد لقطة محفوظة بعد. اضغط «جلب لقطة السوق الآن» أعلى المساعد لجلب العملات والأخبار من مصادر المنصة دون مغادرة الصفحة."
+      : "No saved snapshot yet. Click “Fetch market snapshot now” above to load verified coins and headlines without leaving this page.";
     const lines = [];
     if (valid.length) lines.push(arabic
       ? "ملخص اللقطة الظاهرة: " + valid.length + " زوجًا؛ صاعد " + up + "، هابط " + down + "، دون تغيير " + flat + "."
@@ -227,8 +227,8 @@
     candidates.sort((a, b) => (Date.parse(b.asOf || "") || b.capturedAt || 0) - (Date.parse(a.asOf || "") || a.capturedAt || 0));
     const latest = candidates[0];
     if (!latest) return arabic
-      ? "لا توجد بيانات مصدر ظاهرة يمكن فحص حداثتها بعد. افتح إحدى صفحات السوق أو الأخبار."
-      : "There is no visible source data to check yet. Open a market or news page first.";
+      ? "لا توجد بيانات مصدر محفوظة بعد. اضغط «جلب لقطة السوق الآن» لفحص الحداثة من داخل الصفحة."
+      : "No saved source data yet. Click “Fetch market snapshot now” to check freshness here.";
     const state = latest.stale || ["stale", "error", "partial", "unknown", "idle"].includes(String(latest.freshness).toLowerCase())
       ? (arabic ? "قديمة أو جزئية أو غير متاحة" : "stale, partial, or unavailable")
       : (arabic ? "معلّمة كمحدثة في الصفحة" : "marked fresh by the page");
