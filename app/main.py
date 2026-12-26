@@ -485,7 +485,7 @@ async def legacy_market_scanner_page():
 
 
 
-TOOL_PAGE_SLUGS = {"start","today","ai-research","risk-calculator","paper-trading","major-coins","altcoin-intelligence","news-narratives","watchlists","settings"}
+TOOL_PAGE_SLUGS = {"daily-brief","start","today","ai-research","risk-calculator","paper-trading","major-coins","altcoin-intelligence","news-narratives","watchlists","settings"}
 
 @app.get("/{tool_slug}", include_in_schema=False)
 async def page_market_tool(tool_slug: str):
