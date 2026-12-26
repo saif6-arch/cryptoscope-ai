@@ -91,6 +91,64 @@ _MARKET_TOOLS_CACHE: dict[tuple, tuple[float, dict]] = {}
 _MARKET_TOOLS_CACHE_TTL_SECONDS = 5.0
 _MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
 
+# Keep the user-facing analysis request bounded independently of the global
+# exchange retry policy (which is intentionally more patient for background feeds).
+ANALYSIS_CANDLE_TIMEOUT_SECONDS = max(1.0, float(os.getenv("ANALYSIS_CANDLE_TIMEOUT_SECONDS", "6")))
+ANALYSIS_STRATEGY_TIMEOUT_SECONDS = max(0.5, float(os.getenv("ANALYSIS_STRATEGY_TIMEOUT_SECONDS", "3")))
+ANALYSIS_CONTEXT_TIMEOUT_SECONDS = max(0.5, float(os.getenv("ANALYSIS_CONTEXT_TIMEOUT_SECONDS", "2")))
+ANALYSIS_REQUEST_BUDGET_SECONDS = 12.0
+
+
+async def _analysis_upstream_call(stage: str, awaitable, timeout_seconds: float):
+    """Measure and bound one analysis upstream operation; log its exact stage."""
+    started = time.monotonic()
+    try:
+        result = await asyncio.wait_for(awaitable, timeout=timeout_seconds)
+    except asyncio.TimeoutError:
+        elapsed_ms = round((time.monotonic() - started) * 1000, 2)
+        logger.warning(
+            "analysis_upstream_timeout",
+            extra={"analysis_stage": stage, "elapsed_ms": elapsed_ms, "timeout_seconds": timeout_seconds},
+        )
+        raise
+    except Exception:
+        elapsed_ms = round((time.monotonic() - started) * 1000, 2)
+        logger.warning(
+            "analysis_upstream_error",
+            extra={"analysis_stage": stage, "elapsed_ms": elapsed_ms},
+            exc_info=True,
+        )
+        raise
+    elapsed_ms = round((time.monotonic() - started) * 1000, 2)
+    logger.info(
+        "analysis_upstream_complete",
+        extra={"analysis_stage": stage, "elapsed_ms": elapsed_ms, "timeout_seconds": timeout_seconds},
+    )
+    return result
+
+
+def _analysis_error_response(symbol: str, interval: str, exchange: str, reason: str, *,
+                             status_code: int, code: str, upstream: str,
+                             timeout_seconds: float | None = None):
+    """Return a machine-readable error freshness state without stale analysis values."""
+    freshness = {
+        "status": "error",
+        "stale": True,
+        "reason": reason,
+        "upstream": upstream,
+        "timeout_seconds": timeout_seconds,
+        "as_of": None,
+    }
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "symbol": symbol, "interval": interval, "exchange": exchange,
+            "detail": reason, "code": code, "freshness": freshness,
+            "market_data_freshness": freshness,
+        },
+        headers={"Retry-After": "3", "Cache-Control": "no-store, no-cache, must-revalidate, private"},
+    )
+
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
@@ -242,9 +300,14 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
     async def evaluate_one(key, timeframe):
         try:
             if exchange == "binance":
-                raw = await klines(symbol, timeframe, 300, market)
+                request = klines(symbol, timeframe, 300, market)
             else:
-                raw = await klines(symbol, timeframe, 300, market, exchange=exchange)
+                request = klines(symbol, timeframe, 300, market, exchange=exchange)
+            raw = await _analysis_upstream_call(
+                f"strategy_candles:{exchange}:{market}:{symbol}:{timeframe}",
+                request,
+                ANALYSIS_STRATEGY_TIMEOUT_SECONDS,
+            )
             frame = completed_candles_frame(raw, timeframe, exchange)
             freshness = market_data_freshness(frame, timeframe)
             if freshness["stale"]:
@@ -268,12 +331,18 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
             })
             return key, item
         except Exception as exc:
+            timed_out = isinstance(exc, asyncio.TimeoutError)
+            reason = (
+                f"{exchange.upper()} {market} {timeframe} candles exceeded the "
+                f"{ANALYSIS_STRATEGY_TIMEOUT_SECONDS:g}s strategy upstream budget."
+                if timed_out else f"Strategy timeframe data unavailable: {str(exc)[:120]}"
+            )
             return key, {
-                "strategy": key, "name": PROFILES[key]["name"], "status": "data_unavailable", "score": None,
+                "strategy": key, "name": PROFILES[key]["name"], "status": "timeout" if timed_out else "data_unavailable", "score": None,
                 "direction": "Unknown", "timeframe": timeframe,
                 "timeframe_fit": True, "components": {},
-                "blockers": [f"Unable to evaluate {timeframe} candles: {str(exc)[:160]}"],
-                "freshness": {"status": "unavailable", "stale": True, "reason": "Strategy timeframe data unavailable."},
+                "blockers": [reason],
+                "freshness": {"status": "error" if timed_out else "unavailable", "stale": True, "reason": reason},
                 "data_source": f"{exchange.upper()} public {market} completed candles",
                 "candle_count": 0, "as_of": None,
             }
@@ -288,6 +357,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         for key, item in strategies.items()
     }
     all_stale = all(item.get("stale", True) for item in profile_freshness.values())
+    has_error = any(item.get("status") == "error" for item in profile_freshness.values())
     return {
         "symbol": symbol,
         "interval": chart_interval,
@@ -296,7 +366,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         "timeframe_mode": "independent_strategy_timeframes",
         "strategy_timeframes": dict(STRATEGY_PROFILE_INTERVALS),
         "freshness": {
-            "status": "stale" if all_stale else ("partial" if any(item.get("stale", True) for item in profile_freshness.values()) else "fresh"),
+            "status": "error" if has_error and all_stale else ("partial" if has_error or any(item.get("stale", True) for item in profile_freshness.values()) else "fresh"),
             "stale": all_stale,
             "profiles": profile_freshness,
         },
@@ -526,9 +596,14 @@ async def api_analyze(
         _require_feature(cs_session, "advanced_signal_context")
     try:
         if exchange == "binance":
-            raw = await klines(normalized_symbol, interval, limit, market)
+            candle_request = klines(normalized_symbol, interval, limit, market)
         else:
-            raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
+            candle_request = klines(normalized_symbol, interval, limit, market, exchange=exchange)
+        raw = await _analysis_upstream_call(
+            f"primary_candles:{exchange}:{market}:{normalized_symbol}:{interval}",
+            candle_request,
+            ANALYSIS_CANDLE_TIMEOUT_SECONDS,
+        )
         frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
@@ -582,15 +657,22 @@ async def api_analyze(
 
         # Optional futures context must never break the technical analysis response.
         if include_context:
-            async def optional_context_call(coro):
+            async def optional_context_call(name, coro):
                 try:
-                    return await coro, None
+                    return await _analysis_upstream_call(
+                        f"optional_context:{name}:{exchange}:{normalized_symbol}",
+                        coro,
+                        ANALYSIS_CONTEXT_TIMEOUT_SECONDS,
+                    ), None
                 except Exception as exc:
-                    return None, str(exc)
+                    return None, (
+                        f"{name} exceeded {ANALYSIS_CONTEXT_TIMEOUT_SECONDS:g}s context budget."
+                        if isinstance(exc, asyncio.TimeoutError) else str(exc)[:160]
+                    )
 
             (derivatives_result, derivatives_error), (book_result, book_error) = await asyncio.gather(
-                optional_context_call(derivatives_snapshot(normalized_symbol, exchange)),
-                optional_context_call(order_book(normalized_symbol, market, exchange, 20)),
+                optional_context_call("derivatives", derivatives_snapshot(normalized_symbol, exchange)),
+                optional_context_call("order_book", order_book(normalized_symbol, market, exchange, 20)),
             )
             result["confluence"] = build_confluence(result, derivatives_result, book_result)
             result["market_context_data"] = {
@@ -606,8 +688,24 @@ async def api_analyze(
                 },
             }
         return result
+    except asyncio.TimeoutError:
+        reason = (
+            f"{exchange.upper()} {market} candle upstream exceeded "
+            f"{ANALYSIS_CANDLE_TIMEOUT_SECONDS:g}s; no current analysis or key levels are available."
+        )
+        return _analysis_error_response(
+            normalized_symbol, interval, exchange, reason,
+            status_code=503, code="analysis_upstream_timeout",
+            upstream=f"{exchange}:{market}:candles",
+            timeout_seconds=ANALYSIS_CANDLE_TIMEOUT_SECONDS,
+        )
     except MarketDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        reason = f"{exchange.upper()} {market} candle upstream failed: {str(exc)[:160]}"
+        return _analysis_error_response(
+            normalized_symbol, interval, exchange, reason,
+            status_code=502, code="analysis_upstream_error",
+            upstream=f"{exchange}:{market}:candles",
+        )
 
 
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
