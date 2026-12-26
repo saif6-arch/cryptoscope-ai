@@ -101,6 +101,7 @@ jobs:
           put static/style.css static/style.css
           rm static/app.js
           put static/app.js static/app.js
+          rm static/config.js
           put static/config.js static/config.js
           rm static/pages/alerts.html
           put static/pages/alerts.html static/pages/alerts.html
