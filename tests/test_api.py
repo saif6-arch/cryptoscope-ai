@@ -1257,6 +1257,25 @@ def test_market_tools_universe_filters_unverified_tickers_without_leaking_values
     assert data["items"][0]["stale"] is False
     assert data["items"][0]["source"]=="BINANCE public spot 24h ticker"
 
+def test_market_tools_universe_accepts_recent_provider_timestamp_lag(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
+    async def fake_market_instruments(market, exchange, force_refresh=False):
+        return [
+            {"symbol":"FRESH120USDT","baseAsset":"FRESH120","price":0.0000000123456,
+             "change24h":0.35,"volume":1000,"tickerAvailable":True,"tickerAsOf":now_ms-120_000},
+            {"symbol":"STALE600USDT","baseAsset":"STALE600","price":1.0,
+             "change24h":1.0,"volume":900,"tickerAvailable":True,"tickerAsOf":now_ms-600_000},
+        ]
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    response = client.get("/api/market-tools/universe", params={"exchange":"binance","market":"spot","kind":"major"})
+    assert response.status_code == 200
+    data = response.json()
+    assert [item["symbol"] for item in data["items"]] == ["FRESH120USDT"]
+    assert data["items"][0]["price"] == 0.0000000123456
+    assert data["items"][0]["as_of"] == now_ms-120_000
+    assert data["unavailable_count"] == 1
+
+
 def test_market_tools_major_and_altcoin_universes_are_disjoint(monkeypatch):
     now_ms=int(main.time.time()*1000)
     symbols=["BTCUSDT","ETHUSDT"]+[f"COIN{i:02d}USDT" for i in range(1,24)]
