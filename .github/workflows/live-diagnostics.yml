@@ -113,6 +113,25 @@ jobs:
         env:
           CRYPTOSCOPE_BASE_URL: http://127.0.0.1:8000
         run: |
+          # Carry forward only direct 403/451 provider restrictions observed by
+          # the preceding live probe. These are not converted into data passes.
+          export CRYPTOSCOPE_BLOCKED_PROVIDERS="$(python - <<'PY'
+          import glob, json, os
+          files = sorted(glob.glob("test-reports/live-test-*.json"), key=os.path.getmtime)
+          blocked = set()
+          if files:
+              report = json.load(open(files[-1], encoding="utf-8"))
+              for row in report.get("sections", {}).get("exchange_sources", []):
+                  if row.get("status") == "BLOCKED" and row.get("error") == "PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER":
+                      provider = str(row.get("provider", "")).lower()
+                      if provider.startswith("binance"):
+                          blocked.add("binance")
+                      elif provider == "bybit":
+                          blocked.add("bybit")
+          print(",".join(sorted(blocked)))
+          PY
+          )"
+          echo "Confirmed provider restrictions: ${CRYPTOSCOPE_BLOCKED_PROVIDERS:-none}"
           python tests/live_browser_smoke.py
 
       - name: Run Chromium against the current CryptoScope Enzonic test URL
