@@ -96,6 +96,8 @@ def test_mobile_drawer_has_accessible_open_close_paths():
 
 
 def test_each_page_uses_the_module_loader_and_only_declared_feature_modules():
+    portfolio_css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+    assert "@media(max-width:480px){.portfolio-holding" in portfolio_css
     loader = APP.read_text(encoding="utf-8")
     assert "pageModules" in loader
     assert "shared/core.js" in loader
@@ -258,10 +260,12 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        expected_style_version = (
-            "20261226-light-mobile2" if page.name in {"dashboard.html", "analysis.html"}
-            else "20261226-light-mobile1"
-        )
+        if page.name in {"dashboard.html", "analysis.html"}:
+            expected_style_version = "20261226-light-mobile2"
+        elif page.name in {"portfolio.html", "workspace.html"}:
+            expected_style_version = "20261226-portfolio-mobile2"
+        else:
+            expected_style_version = "20261226-light-mobile1"
         expected_app_version = "20261226-keylevels2"
         assert f"/static/style.css?v={expected_style_version}" in source
         assert f"/static/app.js?v={expected_app_version}" in source
