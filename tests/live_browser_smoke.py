@@ -788,10 +788,10 @@ def main():
                 item["partial"] = payload.get("partial")
                 item["reason"] = payload.get("reason")
                 item["response_excerpt"] = json.dumps(payload, ensure_ascii=False, sort_keys=True)[:1400]
-            if module == "Categories" and response.status == expected_status:
-                if not any(int(segment.get("active_pairs") or 0) > 0 for segment in payload.get("categories", []) if isinstance(segment, dict)):
-                    item["state"] = "empty"
-                    item["reason"] = "HTTP success but no active venue instruments in either market segment"
+            category_empty = module == "Categories" and response.status == expected_status and not any(
+                int(segment.get("active_pairs") or 0) > 0
+                for segment in payload.get("categories", []) if isinstance(segment, dict)
+            )
             if allow_auth and response.status in (401, 403):
                 item["state"] = "auth-gated"
                 item["reason"] = "authenticated account session required"
@@ -807,6 +807,9 @@ def main():
                 if count_keys and (count is None or count == 0):
                     item["state"] = "empty"
                     item["reason"] = "HTTP success but no verified records returned"
+            if category_empty and item.get("state") == "wired":
+                item["state"] = "empty"
+                item["reason"] = "HTTP success but no active venue instruments in either market segment"
             report["sidebar_module_checks"].append(item)
             return response, payload
 
