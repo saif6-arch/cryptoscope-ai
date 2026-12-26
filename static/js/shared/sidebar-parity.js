@@ -5,6 +5,7 @@
  const groups=[
   {en:"WORKSPACE",ar:"مساحة العمل",items:[
    ["/dashboard","Market Overview","نظرة عامة على السوق","◫"],
+   ["/start","Start Here","ابدأ من هنا","➜"],
    ["/analysis","Asset Intelligence","تحليل الأصول","⌁"],
    ["/global-market","Global Crypto Market","سوق العملات العالمي","◎"],
    ["/scanner","Smart Scanner","ماسح الأسواق الذكي","⌕"],
