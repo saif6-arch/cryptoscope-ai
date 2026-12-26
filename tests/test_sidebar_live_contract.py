@@ -12,7 +12,11 @@ def test_sidebar_live_market_contracts_have_provider_timestamps_and_ttl():
     assert '"ttl_seconds":90' in backend
     assert '"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS' in backend
     assert 'age>90' in backend
-    assert '"stale":bool(unavailable)' in backend
+    assert '"stale": bool(unavailable)' in backend
+    news = backend[backend.index('async def market_news'):backend.index('async def _okx_direction_snapshot')]
+    assert '"ttl_seconds": 300' in news
+    assert '"partial": bool(errors) and bool(response_items)' in news
+    assert '"reason": (' in news
 
 
 def test_watchlist_quotes_are_live_same_venue_and_stale_values_are_withheld():
