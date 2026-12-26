@@ -1,5 +1,7 @@
 """Explainable multi-factor market intelligence (not a prediction model)."""
 
+import math
+
 from .trend import ema_trend_direction
 
 
