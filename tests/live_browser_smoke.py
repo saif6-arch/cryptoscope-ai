@@ -116,7 +116,7 @@ def navigate_with_retries(page, url=None, *, reload=False, timeout=45000, attemp
 def record_http_error(report, response):
     if response.status < 400:
         return
-    if response.status in (401, 403) and re.search(r"/api/account/data/(paper-trading|watchlist)(?:\\?|$)", response.url):
+    if response.status in (401, 403) and re.search(r"/api/account/data/(paper-trading|watchlist)(?:\?|$)", response.url):
         report["expected_gated_responses"].append({
             "url": response.url, "status": response.status,
             "reason": "authenticated account session required"
