@@ -1323,6 +1323,9 @@ async def calculate_live_trade_risk(request: Request):
         "quantity":quantity,"position_notional":quantity*entry}
 
 
+MARKET_TICKER_MAX_AGE_SECONDS = 300  # Provider ticker timestamps can lag per symbol; allow a 5-minute verification window.
+
+
 @app.get("/api/market-tools/universe", tags=["market intelligence"])
 async def live_market_tools_universe(
     kind: str=Query("major",pattern="^(major|altcoin)$"),
@@ -1340,7 +1343,7 @@ async def live_market_tools_universe(
         try:
             ts=int(item.get("tickerAsOf") or 0); age=(now_ms-ts)/1000.0
             price=float(item.get("price")); volume=float(item.get("volume")); change=float(item.get("change24h"))
-            if ts<=0 or age < -60 or age>90 or not all(math.isfinite(v) for v in (price,volume,change)) or price<=0 or volume<0:
+            if ts<=0 or age < -60 or age>MARKET_TICKER_MAX_AGE_SECONDS or not all(math.isfinite(v) for v in (price,volume,change)) or price<=0 or volume<0:
                 raise ValueError("unverified ticker")
         except (TypeError,ValueError,OverflowError):
             stale_count+=1
@@ -1395,7 +1398,7 @@ async def live_watchlist_quotes(
             price = float((item or {}).get("price"))
             change = float((item or {}).get("change24h"))
             age = (now_ms - ts) / 1000.0
-            if ts <= 0 or age < -60 or age > 90 or not math.isfinite(price) or price <= 0 or not math.isfinite(change):
+            if ts <= 0 or age < -60 or age > MARKET_TICKER_MAX_AGE_SECONDS or not math.isfinite(price) or price <= 0 or not math.isfinite(change):
                 raise ValueError("Ticker timestamp or values failed freshness validation.")
         except (TypeError, ValueError, OverflowError):
             unavailable.append(symbol)
