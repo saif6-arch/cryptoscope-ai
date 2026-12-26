@@ -216,8 +216,13 @@ def main():
                     shot = Path("test-reports/workspace-screenshots") / f"workspace-{width}-ltr.png"
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
-                loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                if "20261226-keylevels2" not in loader_src:
+                if slug in {"major-coins", "altcoin-intelligence", "news-narratives", "ai-research", "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief"}:
+                    loader_src = page.locator('script[src*="/static/js/pages/market-tools.js"]').get_attribute("src") or ""
+                    expected_loader_key = "20261226-market-tools5"
+                else:
+                    loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
+                    expected_loader_key = "20261226-keylevels2"
+                if expected_loader_key not in loader_src:
                     raise AssertionError(f"Stale {slug} loader/cache key served: {loader_src}")
                 report.setdefault("page_loader_versions", {})[slug] = loader_src
                 if slug == "analysis":
