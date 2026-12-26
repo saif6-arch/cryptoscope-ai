@@ -75,6 +75,52 @@ def test_analyze_endpoint(monkeypatch):
     assert len(response.json()["candles"]) == 260
 
 
+def test_analyze_primary_upstream_timeout_returns_fast_explicit_error(monkeypatch):
+    async def slow_klines(*args, **kwargs):
+        await asyncio.sleep(0.1)
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", slow_klines)
+    monkeypatch.setattr(main, "ANALYSIS_CANDLE_TIMEOUT_SECONDS", 0.01)
+    started = main.time.monotonic()
+    response = client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h", "include_strategy": "false"},
+    )
+    elapsed = main.time.monotonic() - started
+
+    assert response.status_code == 503
+    assert elapsed < 0.5
+    payload = response.json()
+    assert payload["code"] == "analysis_upstream_timeout"
+    assert payload["freshness"]["status"] == "error"
+    assert payload["freshness"]["stale"] is True
+    assert "binance spot candle upstream exceeded" in payload["freshness"]["reason"].lower()
+    assert payload["freshness"]["upstream"] == "binance:spot:candles"
+    assert "key_levels" not in payload
+    assert "support" not in payload
+
+
+def test_analyze_strategy_upstream_timeout_is_degraded_not_a_hang(monkeypatch):
+    async def slow_strategy_klines(*args, **kwargs):
+        if len(args) > 2 and args[2] == 300:
+            await asyncio.sleep(0.1)
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", slow_strategy_klines)
+    monkeypatch.setattr(main, "ANALYSIS_STRATEGY_TIMEOUT_SECONDS", 0.01)
+    response = client.get(
+        "/api/analyze",
+        params={"symbol": "BTCUSDT", "interval": "1h"},
+    )
+
+    assert response.status_code == 200
+    strategy = response.json()["strategy_analysis"]
+    assert strategy["freshness"]["status"] == "error"
+    assert all(item["freshness"]["status"] == "error" for item in strategy["strategies"].values())
+    assert all("exceeded 0.01s strategy upstream budget" in item["freshness"]["reason"] for item in strategy["strategies"].values())
+
+
 def test_market_universe_uses_recent_cached_provider_snapshot_on_network_error(monkeypatch):
     class FailingClient:
         async def __aenter__(self):
