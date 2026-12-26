@@ -712,6 +712,75 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
+        # Exercise the standalone market-tools shell language switch, persistence,
+        # and translated metadata labels (the primary 22-route loop does not visit it).
+        market_tools_page = context.new_page()
+        market_tools_page.add_init_script("localStorage.setItem('cryptoscope-language', 'en');")
+        mt_response = market_tools_page.goto(f"{BASE}/major-coins", wait_until="domcontentloaded", timeout=30000)
+        if mt_response is None or mt_response.status >= 400:
+            raise AssertionError("Market tools route failed during language-switch verification")
+        market_tools_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        market_tools_page.wait_for_function("document.querySelector('#tool-description')?.textContent?.trim()", timeout=10000)
+        english_state = market_tools_page.evaluate("""() => ({
+            lang: document.documentElement.lang, dir: document.documentElement.dir,
+            toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+            sidebar: [...document.querySelectorAll('#primary-sidebar .nav-link')].map(a => a.textContent.trim()),
+            group: document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim(),
+            eyebrow: document.querySelector('.topbar .eyebrow')?.textContent.trim(),
+            market: document.querySelector('.topbar .market-status')?.textContent.trim(),
+            workspace: document.querySelector('.topbar .user-mode')?.textContent.trim(),
+            metadata: document.querySelector('#tool-metadata')?.textContent.trim(),
+            description: document.querySelector('#tool-description')?.textContent.trim()
+        })""")
+        if (english_state["lang"], english_state["dir"], english_state["toggle"]) != ("en", "ltr", "العربية"):
+            raise AssertionError(f"Market tools English initial state is inconsistent: {english_state}")
+        if "Market Overview" not in english_state["sidebar"] or "LIVE MARKET TOOLS" != english_state["eyebrow"]:
+            raise AssertionError(f"Market tools English shell labels are not applied: {english_state}")
+        market_tools_page.locator("#language-toggle").click()
+        market_tools_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
+        arabic_state = market_tools_page.evaluate("""() => ({
+            lang: document.documentElement.lang, dir: document.documentElement.dir,
+            toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+            sidebar: [...document.querySelectorAll('#primary-sidebar .nav-link')].map(a => a.textContent.trim()),
+            group: document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim(),
+            eyebrow: document.querySelector('.topbar .eyebrow')?.textContent.trim(),
+            market: document.querySelector('.topbar .market-status')?.textContent.trim(),
+            workspace: document.querySelector('.topbar .user-mode')?.textContent.trim(),
+            metadata: document.querySelector('#tool-metadata')?.textContent.trim(),
+            description: document.querySelector('#tool-description')?.textContent.trim()
+        })""")
+        if (arabic_state["lang"], arabic_state["dir"], arabic_state["toggle"]) != ("ar", "rtl", "English"):
+            raise AssertionError(f"Market tools Arabic toggle state is inconsistent: {arabic_state}")
+        if ("نظرة عامة على السوق" not in arabic_state["sidebar"] or arabic_state["group"] != "مساحة العمل"
+                or arabic_state["eyebrow"] != "أدوات السوق المباشرة" or "المصدر" not in arabic_state["metadata"]
+                or "أعلى 20" not in arabic_state["description"]):
+            raise AssertionError(f"Market tools Arabic shell/content labels did not switch together: {arabic_state}")
+        market_tools_page.reload(wait_until="domcontentloaded", timeout=30000)
+        market_tools_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        market_tools_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
+        persisted_state = market_tools_page.evaluate("""() => ({
+            lang: document.documentElement.lang, dir: document.documentElement.dir,
+            toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+            overview: [...document.querySelectorAll('#primary-sidebar .nav-link')].some(a => a.textContent.includes('نظرة عامة على السوق')),
+            metadata: document.querySelector('#tool-metadata')?.textContent.trim()
+        })""")
+        if persisted_state["lang"] != "ar" or persisted_state["dir"] != "rtl" or persisted_state["toggle"] != "English" or not persisted_state["overview"] or "المصدر" not in persisted_state["metadata"]:
+            raise AssertionError(f"Market tools Arabic preference did not persist after reload: {persisted_state}")
+        market_tools_page.locator("#language-toggle").click()
+        market_tools_page.wait_for_function("document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr'", timeout=5000)
+        final_state = market_tools_page.evaluate("""() => ({
+            lang: document.documentElement.lang, dir: document.documentElement.dir,
+            toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+            overview: [...document.querySelectorAll('#primary-sidebar .nav-link')].some(a => a.textContent.includes('Market Overview'))
+        })""")
+        if final_state != {"lang":"en","dir":"ltr","toggle":"العربية","overview":True}:
+            raise AssertionError(f"Market tools English restore failed: {final_state}")
+        report["market_tools_language_toggle"] = {
+            "status":"pass", "english_initial":english_state, "arabic_after_toggle":arabic_state,
+            "arabic_after_reload":persisted_state, "english_after_second_toggle":final_state
+        }
+        market_tools_page.close()
+
         # Verify the expanded six-group sidebar and its 21 independently routed pages.
         # Unsupported AI modules remain excluded until verified upstream feeds exist.
         report["sidebar_route_checks"] = []
