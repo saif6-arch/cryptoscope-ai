@@ -32,3 +32,6 @@ def test_market_tools_asset_version_changes_without_changing_sidebar_asset_key()
     main = Path("app/main.py").read_text()
     assert "market-tools.js?v=20261226-market-tools3" in html
     assert "sidebar-parity.js?v=20261226-sidebar2" in main
+    sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
+    assert "const brand=sidebar.querySelector" in sidebar
+    assert "const bottom=sidebar.querySelector" not in sidebar
