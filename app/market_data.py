@@ -584,6 +584,11 @@ async def market_instruments(
             for item in prices
             if item.get("symbol") in instruments
         }
+        for ticker_item in tickers.values():
+            try:
+                ticker_item["tickerAsOf"] = int(ticker_item.get("closeTime") or 0) or None
+            except (TypeError, ValueError, OverflowError):
+                ticker_item["tickerAsOf"] = None
 
     elif exchange == "bybit":
         category = "linear" if market == "futures" else "spot"
@@ -636,11 +641,17 @@ async def market_instruments(
         if not isinstance(data, dict) or data.get("retCode") != 0:
             data = {"result": {"list": []}}
 
+        provider_time = data.get("time")
         tickers = {
             item["symbol"]: item
             for item in data.get("result", {}).get("list", [])
             if item.get("symbol") in instruments
         }
+        for ticker_item in tickers.values():
+            try:
+                ticker_item["tickerAsOf"] = int(ticker_item.get("ts") or provider_time or 0) or None
+            except (TypeError, ValueError, OverflowError):
+                ticker_item["tickerAsOf"] = None
 
     else:
         inst_type = "SWAP" if market == "futures" else "SPOT"
@@ -686,6 +697,10 @@ async def market_instruments(
             inst_id = item.get("instId", "")
             symbol = inst_id.replace("-USDT-SWAP", "").replace("-USDT", "") + "USDT"
             if symbol in instruments:
+                try:
+                    item["tickerAsOf"] = int(item.get("ts") or 0) or None
+                except (TypeError, ValueError, OverflowError):
+                    item["tickerAsOf"] = None
                 tickers[symbol] = item
 
     results = []
@@ -736,6 +751,7 @@ async def market_instruments(
                 "change24h": change,
                 "volume": volume,
                 "tickerAvailable": True,
+                "tickerAsOf": item.get("tickerAsOf"),
             })
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             continue

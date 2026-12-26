@@ -992,3 +992,63 @@ def test_watchlist_prices_remain_visible_in_light_theme():
     assert ':root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }' in css
     assert ':root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }' in css
     assert '.six-asset-price{color:#FFFFFF!important}' in css
+
+
+
+def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavailable_feeds():
+    middleware=(ROOT/"app/main.py").read_text(encoding="utf-8")
+    nav=(ROOT/"static/js/shared/sidebar-parity.js").read_text(encoding="utf-8")
+    module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
+    page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
+    assert 'sidebar-parity.js?v=20261226-sidebar1' in middleware
+    for label in ("ابدأ من هنا","الفئات","اليوم","أبحاث الذكاء الاصطناعي","دردشة الذكاء الاصطناعي",
+                  "إجماع الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
+                  "العملات الرئيسية","ذكاء العملات البديلة","ماسح ميمكوين","ذكاء الحيتان",
+                  "الأخبار والروايات","قوائم المراقبة","الإعدادات"):
+        assert label in nav
+    assert 'aria-current' in nav and 'Escape' in nav
+    assert 'managedByApp' in nav
+    assert "غير متاح حاليًا" in module and 'dataset.stale' in module
+    assert "refreshMs" in module and 'dataset.candleCloseTime' in module
+    assert 'id="tool-metadata"' in page
+    assert "/api/live-price" in module and "/api/risk/calculate" in module
+    assert '["futures","Futures"]' not in module and '["short","Short"]' not in module
+    assert "/api/account/data/paper-trading" in module
+    assert 'data-page="market-tools"' in page and "20261226-sidebar1" in page
+
+
+
+def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_states():
+    js = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    assert '"Report not updated — one or more news feeds failed or headlines are stale."' in js
+    assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
+    assert 'const unavailable=(reason="upstream_not_configured")' in js
+    assert '"ai-research","ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"' in js
+    assert 'status.dataset.reason=meta.reason||""' in js
+    assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
+
+
+
+def test_analysis_trade_plan_numbers_are_isolated_inside_rtl_field_wrappers():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'wrapper.dir = rtl ? "rtl" : "ltr"' in analysis
+    assert 'wrapper.style.direction = rtl ? "rtl" : "ltr"' in analysis
+    assert 'node.dir = rtl ? "rtl" : "ltr"' in analysis
+    assert 'node.style.direction = rtl ? "rtl" : "ltr"' in analysis
+    assert 'numeric.dir = "ltr"' in analysis
+    language_sync = analysis.split("function syncTradePlanLabelsLanguage()", 1)[1].split("function syncTradePlanLivebarLanguage()", 1)[0]
+    assert '["plan-entry", "plan-target-1", "plan-confidence"]' in language_sync
+    assert 'node.querySelector("bdi[dir=\'ltr\']")' in language_sync
+    listener = analysis.split('document.addEventListener("cryptoscope:language-changed"', 1)[1].split('if (byId("scanner"))', 1)[0]
+    assert "void refreshTradePlanCrowding();" in listener
+    for field in ("plan-entry", "plan-target-1", "plan-confidence"):
+        assert f'setDirectionalNumber("{field}"' in analysis
+
+
+def test_trade_plan_client_validates_candle_timestamp_ttl_and_has_timeout_headroom():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert "candleTimestampMismatch" in analysis
+    assert "data.candle_freshness?.stale === true" in analysis
+    assert "ttlInvalid" in analysis
+    assert "Math.abs(candleCloseTime - candleAsOf) > 1000" in analysis
+    assert "}, 18000);" in analysis

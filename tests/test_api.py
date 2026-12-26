@@ -909,6 +909,10 @@ def test_unhandled_service_exception_is_reported_as_retryable_503():
 
 
 def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(monkeypatch):
+    # Align just after a 4h boundary so the older completed fixture candle
+    # remains inside the production 1.5x freshness window deterministically.
+    fixed_now_ms = (int(main.time.time() * 1000) // 14_400_000) * 14_400_000 + 30_000
+    monkeypatch.setattr(main.time, "time", lambda: fixed_now_ms / 1000.0)
     interval_ms = {"1h": 3_600_000, "4h": 14_400_000}
     calls = []
 
@@ -1063,6 +1067,9 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["candle_freshness"]["stale"] is False
+    assert payload["ttl_seconds"] == 75
+    assert payload["max_age_seconds"] == 90
+    assert payload["candle_close_time"] == payload["candle_as_of"]
     assert payload["plan"]["live_price"] == 110.0
     assert payload["plan"]["last_close"] == 102.0
     assert payload["plan"]["entry_zone_status"] == "above"
@@ -1155,3 +1162,115 @@ def test_strategy_analysis_blocks_scores_when_latest_candle_is_stale(monkeypatch
     assert data["freshness"]["stale"] is True
     assert all(item["status"] == "stale_data" and item["score"] is None
                for item in data["strategies"].values())
+
+
+
+def test_news_endpoint_exposes_ttl_and_marks_partial_upstream_failure_stale(monkeypatch):
+    main._NEWS_CACHE.update({"items": [], "expires": 0, "updated_at": None})
+    def feed(source, url):
+        if source == main._NEWS_FEEDS[0][0]:
+            return [{"title":"Verified headline","summary":"Publisher summary","url":"https://example.com/news/1",
+                     "source":source,"publishedAt":int(main.time.time())}]
+        raise RuntimeError("publisher timeout")
+    monkeypatch.setattr(main, "_read_news_feed", feed)
+    response = client.get("/api/news", params={"limit": 10, "lang": "en"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["ttl_seconds"] == 300
+    assert data["stale"] is True and data["partial"] is True
+    assert data["source"].startswith("publisher RSS:")
+    assert data["as_of"] > 0
+    assert data["reason"] and data["unavailableSources"]
+
+
+def test_market_tools_universe_filters_unverified_tickers_without_leaking_values(monkeypatch):
+    now_ms=int(main.time.time()*1000)
+    async def fake_market_instruments(market,exchange,force_refresh=False):
+        assert force_refresh is True
+        return [
+            {"symbol":"BTCUSDT","baseAsset":"BTC","price":100,"change24h":1,"volume":1000,"tickerAvailable":True,"tickerAsOf":now_ms},
+            {"symbol":"OLDUSDT","baseAsset":"OLD","price":999,"change24h":99,"volume":9999,"tickerAvailable":True,"tickerAsOf":now_ms-600_000},
+        ]
+    monkeypatch.setattr(main,"market_instruments",fake_market_instruments)
+    response=client.get("/api/market-tools/universe",params={"exchange":"binance","market":"spot","kind":"major"})
+    assert response.status_code==200
+    data=response.json()
+    assert data["stale"] is True and data["unavailable_count"]==1
+    assert [item["symbol"] for item in data["items"]]==["BTCUSDT"]
+    assert data["items"][0]["stale"] is False
+    assert data["items"][0]["source"]=="BINANCE public spot 24h ticker"
+
+
+def test_market_tools_universe_failure_is_explicit_and_never_uses_stale_cache(monkeypatch):
+    async def fail_market_instruments(market,exchange,force_refresh=False):
+        assert force_refresh is True
+        raise main.MarketDataError("venue unavailable")
+    monkeypatch.setattr(main,"market_instruments",fail_market_instruments)
+    response=client.get("/api/market-tools/universe",params={"exchange":"bybit"})
+    assert response.status_code==503
+    data=response.json()
+    assert data["stale"] is True and data["items"]==[]
+    assert data["source"]=="BYBIT public 24h ticker"
+
+
+def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
+    calls=[]
+    async def fail_ticker(symbol,market,exchange="binance"):
+        calls.append(exchange)
+        raise main.MarketDataError("Bybit ticker unavailable")
+    async def fake_klines(*args,**kwargs):
+        return []
+    monkeypatch.setattr(main,"ticker",fail_ticker)
+    monkeypatch.setattr(main,"klines",fake_klines)
+    monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[int(main.time.time()*1000)-1000]}))
+    monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
+    response=client.get("/api/live-price",params={"symbol":"BTCUSDT","market":"spot","exchange":"bybit"})
+    assert response.status_code==503 and calls==["bybit"]
+    detail=response.json()["detail"]
+    assert detail["stale"] is True and detail["exchange"]=="bybit"
+    assert detail["candle_close_time"] is None
+
+
+def test_risk_calculator_rejects_stop_on_wrong_side_of_verified_live_price(monkeypatch):
+    async def fake_snapshot(symbol,market,exchange,module="risk-calculator"):
+        return {"symbol":symbol,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":123456789,"price":100.0,"source":"BINANCE public spot ticker + completed 1m candles",
+            "as_of":123456789,"received_at":123456789,"age_seconds":1,"stale":False,
+            "freshness":{"status":"fresh","stale":False,"as_of":123456789}}
+    monkeypatch.setattr(main,"_strict_live_price_snapshot",fake_snapshot)
+    response=client.post("/api/risk/calculate",json={"symbol":"BTCUSDT","market":"spot","exchange":"binance",
+        "direction":"long","account_balance":1000,"risk_percent":1,"stop_price":100})
+    assert response.status_code==422
+
+
+
+def test_risk_calculator_rejects_unverified_futures_sizing_and_spot_shorts(monkeypatch):
+    async def unexpected_snapshot(*args, **kwargs):
+        raise AssertionError("Unsupported position types must be rejected before requesting a price")
+    monkeypatch.setattr(main,"_strict_live_price_snapshot",unexpected_snapshot)
+    base={"symbol":"BTCUSDT","exchange":"binance","account_balance":1000,"risk_percent":1,"stop_price":90}
+    futures=client.post("/api/risk/calculate",json={**base,"market":"futures","direction":"long"})
+    short=client.post("/api/risk/calculate",json={**base,"market":"spot","direction":"short"})
+    assert futures.status_code==422 and short.status_code==422
+
+
+
+def test_strict_live_price_cache_is_scoped_by_module_symbol_timeframe_and_candle_close(monkeypatch):
+    now_ms=int(main.time.time()*1000)
+    main._MARKET_TOOLS_CACHE.clear()
+    quote_calls=[]
+    async def fake_klines(*args,**kwargs):
+        return []
+    async def fake_ticker(symbol,market,exchange="binance"):
+        quote_calls.append((symbol,market,exchange))
+        return {"lastPrice":"100","closeTime":now_ms}
+    monkeypatch.setattr(main,"klines",fake_klines)
+    monkeypatch.setattr(main,"ticker",fake_ticker)
+    monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[now_ms-1000]}))
+    monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
+    first=asyncio.run(main._strict_live_price_snapshot("BTCUSDT","spot","binance",module="paper-trading"))
+    second=asyncio.run(main._strict_live_price_snapshot("BTCUSDT","spot","binance",module="paper-trading"))
+    assert first["cache_used"] is False
+    assert second["cache_used"] is True
+    assert quote_calls==[("BTCUSDT","spot","binance")]
+    assert ("paper-trading","BTCUSDT","1m",now_ms-1000,"binance","spot") in main._MARKET_TOOLS_CACHE

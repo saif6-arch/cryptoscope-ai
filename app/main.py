@@ -1,6 +1,7 @@
 """FastAPI application and HTTP endpoints for CryptoScope AI."""
 
 import asyncio
+import gzip
 import math
 import logging
 import email.utils
@@ -21,7 +22,7 @@ from fastapi import Cookie, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze, build_trade_plan, apply_live_price_to_trade_plan
@@ -86,6 +87,9 @@ HTML_NO_CACHE_HEADERS = {
 
 
 logger = logging.getLogger("cryptoscope.api")
+_MARKET_TOOLS_CACHE: dict[tuple, tuple[float, dict]] = {}
+_MARKET_TOOLS_CACHE_TTL_SECONDS = 5.0
+_MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
 
 app = FastAPI(
     title="CryptoScope AI",
@@ -135,7 +139,18 @@ async def protect_sensitive_api_responses(request, call_next):
 async def prevent_stale_html_cache(request: Request, call_next):
     response = await call_next(request)
     if response.headers.get("content-type", "").lower().startswith("text/html"):
-        response.headers.update(HTML_NO_CACHE_HEADERS)
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        if response.headers.get("content-encoding", "").lower() == "gzip":
+            body = gzip.decompress(body)
+        script = b'<script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar1"></script>'
+        if b"</head>" in body and script not in body:
+            body = body.replace(b"</head>", script + b"</head>", 1)
+        headers = dict(response.headers)
+        headers.pop("content-length", None)
+        headers.pop("content-encoding", None)
+        headers.pop("transfer-encoding", None)
+        headers.update(HTML_NO_CACHE_HEADERS)
+        return Response(content=body, status_code=response.status_code, headers=headers, media_type="text/html")
     return response
 
 
@@ -399,6 +414,15 @@ async def legacy_market_scanner_page():
     return RedirectResponse(url="/scanner", status_code=308)
 
 
+
+TOOL_PAGE_SLUGS = {"start","categories","today","ai-research","ai-chat","ai-consensus","risk-calculator","paper-trading","major-coins","altcoin-intelligence","memecoin-scanner","whale-intelligence","news-narratives","watchlists","settings"}
+
+@app.get("/{tool_slug}", include_in_schema=False)
+async def page_market_tool(tool_slug: str):
+    if tool_slug not in TOOL_PAGE_SLUGS:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return FileResponse(STATIC_DIR / "market-tools.html", headers=HTML_NO_CACHE_HEADERS)
+
 @app.get("/api/health", tags=["system"])
 async def health():
     return {"status": "ok", "version": app.version}
@@ -596,7 +620,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 klines(symbol, interval, 500, provider_market, exchange=provider),
                 ticker(symbol, provider_market, exchange=provider),
             )
-            raw, live = await asyncio.wait_for(request, timeout=8.0)
+            raw, live = await asyncio.wait_for(request, timeout=14.0)
             frame = completed_candles_frame(raw, interval, provider)
             candle_freshness = market_data_freshness(frame, interval)
             if candle_freshness["stale"]:
@@ -640,8 +664,10 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 "as_of": source_as_of, "timestamp_basis": "exchange",
                 "received_at": received_at, "age_seconds": round(age_seconds, 3),
                 "cache_used": False, "status": "live", "candle_count": len(frame),
+                "ttl_seconds": 75, "max_age_seconds": 90,
                 "candle_freshness": candle_freshness,
-                "candle_as_of": candle_freshness["as_of"], "plan": plan,
+                "candle_as_of": candle_freshness["as_of"],
+                "candle_close_time": int(frame.iloc[-1]["close_time"]), "plan": plan,
             }
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])
@@ -1093,6 +1119,174 @@ async def live_ticker(
         "market": market,
         "source": exchange,
         "asOf": __import__("time").time(),
+    }
+
+
+
+async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, module: str = "live-price") -> dict:
+    """Fetch a fresh candle scope, then use a 5s cache keyed by module/symbol/timeframe/close."""
+    normalized = validate_request(symbol, "1m", market, exchange)
+    now_ms = int(time.time() * 1000)
+    try:
+        raw = await klines(normalized, "1m", 80, market, exchange=exchange)
+        frame = completed_candles_frame(raw, "1m", exchange)
+        freshness = market_data_freshness(frame, "1m", now_ms)
+        if freshness.get("stale") or freshness.get("status") != "fresh":
+            raise MarketDataError("Selected venue's latest completed 1m candle is stale.")
+        candle_close_time = int(frame["close_time"].iloc[-1])
+        cache_key = (module, normalized, "1m", candle_close_time, exchange, market)
+        cached = _MARKET_TOOLS_CACHE.get(cache_key)
+        if cached and time.monotonic() - cached[0] < _MARKET_TOOLS_CACHE_TTL_SECONDS:
+            snapshot = dict(cached[1])
+            quote_age = (now_ms - int(snapshot["as_of"])) / 1000.0
+            if -60 <= quote_age <= 90:
+                snapshot.update({"cache_used": True, "received_at": now_ms,
+                                 "age_seconds": round(max(0.0, quote_age), 3)})
+                return snapshot
+        # No cached fallback is used after TTL expiry or on any upstream failure.
+        quote = await ticker(normalized, market, exchange=exchange)
+        price = float(quote.get("lastPrice"))
+        quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
+        if not math.isfinite(price) or price <= 0 or quote_as_of <= 0:
+            raise MarketDataError("Selected venue did not provide a verifiable quote timestamp.")
+        quote_age = (now_ms - quote_as_of) / 1000.0
+        if quote_age < -60 or quote_age > 90:
+            raise MarketDataError("Selected venue quote is stale or has an invalid future timestamp.")
+        snapshot = {"symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":candle_close_time,"price":price,
+            "source":f"{exchange.upper()} public {market} ticker + completed 1m candles",
+            "as_of":quote_as_of,"received_at":now_ms,"age_seconds":round(max(0.0,quote_age),3),
+            "stale":False,"cache_used":False,"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,"freshness":freshness}
+        if len(_MARKET_TOOLS_CACHE) >= _MARKET_TOOLS_CACHE_MAX_ENTRIES:
+            oldest = min(_MARKET_TOOLS_CACHE, key=lambda key: _MARKET_TOOLS_CACHE[key][0])
+            _MARKET_TOOLS_CACHE.pop(oldest, None)
+        _MARKET_TOOLS_CACHE[cache_key] = (time.monotonic(), snapshot)
+        return snapshot
+    except HTTPException:
+        raise
+    except (MarketDataError,KeyError,TypeError,ValueError,OverflowError) as exc:
+        raise HTTPException(status_code=503,detail={"code":"live_data_unavailable","stale":True,
+            "symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":None,"source":f"{exchange.upper()} public market feed","ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,
+            "reason":str(exc)[:180]}) from exc
+
+@app.get("/api/live-price", tags=["market data"])
+async def strict_live_price(symbol: str="BTCUSDT",market: str="spot",exchange: str="binance"):
+    return await _strict_live_price_snapshot(symbol,market,exchange.strip().lower())
+
+
+@app.post("/api/risk/calculate", tags=["risk"])
+async def calculate_live_trade_risk(request: Request):
+    try:
+        body=await request.json()
+        symbol=str(body.get("symbol","BTCUSDT")).strip().upper()
+        market=str(body.get("market","spot")).strip().lower()
+        exchange=str(body.get("exchange","binance")).strip().lower()
+        direction=str(body.get("direction","long")).strip().lower()
+        balance=float(body.get("account_balance"))
+        risk_percent=float(body.get("risk_percent"))
+        stop_price=float(body.get("stop_price"))
+    except (TypeError,ValueError,AttributeError) as exc:
+        raise HTTPException(status_code=422,detail="Provide valid account balance, risk percent and stop price.") from exc
+    if market != "spot" or direction != "long":
+        raise HTTPException(status_code=422,detail="Verified risk sizing currently supports spot long positions only; futures contract multipliers are not assumed.")
+    if not all(math.isfinite(v) for v in (balance,risk_percent,stop_price)):
+        raise HTTPException(status_code=422,detail="Risk inputs must be finite.")
+    if balance<=0 or not 0<risk_percent<=10 or stop_price<=0:
+        raise HTTPException(status_code=422,detail="Balance and stop must be positive; risk percent must be above 0 and at most 10.")
+    snapshot=await _strict_live_price_snapshot(symbol,market,exchange,module="risk-calculator")
+    entry=snapshot["price"]
+    if stop_price>=entry:
+        raise HTTPException(status_code=422,detail="Stop price must be below the verified live entry for a spot long position.")
+    risk_amount=balance*risk_percent/100.0
+    quantity=risk_amount/abs(entry-stop_price)
+    return {**snapshot,"direction":direction,"entry_price":entry,"stop_price":stop_price,
+        "account_balance":balance,"risk_percent":risk_percent,"risk_amount":risk_amount,
+        "quantity":quantity,"position_notional":quantity*entry}
+
+
+@app.get("/api/market-tools/universe", tags=["market intelligence"])
+async def live_market_tools_universe(
+    kind: str=Query("major",pattern="^(major|altcoin)$"),
+    market: str=Query("spot",pattern="^(spot|futures)$"),
+    exchange: str=Query("binance",pattern="^(binance|bybit|okx)$"),
+):
+    now_ms=int(time.time()*1000)
+    try:
+        raw_items=await market_instruments(market,exchange,force_refresh=True)
+    except MarketDataError as exc:
+        return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+            "as_of":None,"source":f"{exchange.upper()} public 24h ticker","stale":True,"items":[],"reason":str(exc)[:180]})
+    fresh=[]; stale_count=0
+    for item in raw_items:
+        try:
+            ts=int(item.get("tickerAsOf") or 0); age=(now_ms-ts)/1000.0
+            price=float(item.get("price")); volume=float(item.get("volume")); change=float(item.get("change24h"))
+            if ts<=0 or age < -60 or age>90 or not all(math.isfinite(v) for v in (price,volume,change)) or price<=0 or volume<0:
+                raise ValueError("unverified ticker")
+        except (TypeError,ValueError,OverflowError):
+            stale_count+=1
+            continue
+        if kind=="altcoin" and item.get("symbol") in {"BTCUSDT","ETHUSDT"}:
+            continue
+        fresh.append({**item,"as_of":ts,"source":f"{exchange.upper()} public {market} 24h ticker",
+            "timeframe":"24h-ticker","candle_close_time":None,"stale":False,"age_seconds":round(max(0.0,age),3)})
+    fresh.sort(key=lambda row:row["volume"],reverse=True)
+    if kind=="major": fresh=fresh[:20]
+    if not fresh:
+        return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+            "as_of":None,"source":f"{exchange.upper()} public {market} 24h ticker","stale":True,
+            "items":[],"unavailable_count":stale_count,"reason":"No venue tickers passed provider timestamp and freshness checks."})
+    return {"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+        "as_of":min(row["as_of"] for row in fresh),"source":f"{exchange.upper()} public {market} 24h ticker",
+        "received_at":now_ms,"ttl_seconds":90,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
+        "kind":kind,"exchange":exchange,"market":market,"items":fresh}
+
+
+@app.get("/api/market-tools/watchlist-quotes", tags=["market intelligence"])
+async def live_watchlist_quotes(
+    symbols: str = Query(..., min_length=2, max_length=420),
+    exchange: str = Query("binance", pattern="^(binance|bybit|okx)$"),
+):
+    requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
+    if not requested or len(requested) > 20 or any(not item.isalnum() or len(item) > 20 for item in requested):
+        raise HTTPException(status_code=400, detail="Provide between 1 and 20 valid symbols.")
+    now_ms = int(time.time() * 1000)
+    source = f"{exchange.upper()} public spot 24h ticker"
+    try:
+        universe = await market_instruments("spot", exchange, force_refresh=True)
+    except MarketDataError as exc:
+        return JSONResponse(status_code=503, content={
+            "items": [], "symbol": None, "timeframe": "24h-ticker", "candle_close_time": None,
+            "as_of": None, "source": source, "ttl_seconds": 90, "stale": True,
+            "reason": str(exc)[:180],
+        })
+    by_symbol = {item.get("symbol"): item for item in universe}
+    items, unavailable = [], []
+    for symbol in requested:
+        item = by_symbol.get(symbol)
+        try:
+            ts = int((item or {}).get("tickerAsOf") or 0)
+            price = float((item or {}).get("price"))
+            change = float((item or {}).get("change24h"))
+            age = (now_ms - ts) / 1000.0
+            if ts <= 0 or age < -60 or age > 90 or not math.isfinite(price) or price <= 0 or not math.isfinite(change):
+                raise ValueError("Ticker timestamp or values failed freshness validation.")
+        except (TypeError, ValueError, OverflowError):
+            unavailable.append(symbol)
+            continue
+        items.append({
+            "symbol": symbol, "price": price, "change24h": change, "as_of": ts,
+            "source": source, "timeframe": "24h-ticker", "candle_close_time": None,
+            "age_seconds": round(max(0.0, age), 3), "stale": False,
+        })
+    return {
+        "items": items, "unavailable": unavailable, "symbol": None,
+        "timeframe": "24h-ticker", "candle_close_time": None,
+        "as_of": min((item["as_of"] for item in items), default=None),
+        "source": source, "ttl_seconds": 90, "received_at": now_ms,
+        "stale": bool(unavailable),
+        "reason": "Some requested symbols have no fresh verified ticker." if unavailable else None,
     }
 
 
@@ -1732,10 +1926,15 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
         return {
             "items": cached_items,
             "asOf": _NEWS_CACHE.get("updated_at") or now,
+            "as_of": int((_NEWS_CACHE.get("updated_at") or now) * 1000),
             "cached": True,
+            "ttl_seconds": 300,
             "stale": False,
+            "partial": False,
+            "source": "publisher RSS: " + ", ".join(name for name, _ in _NEWS_FEEDS),
             "sources": [name for name, _ in _NEWS_FEEDS],
             "unavailableSources": [],
+            "reason": None,
         }
 
     tasks = [
@@ -1781,10 +1980,15 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
     return {
         "items": response_items,
         "asOf": as_of,
+        "as_of": int(as_of * 1000),
         "cached": stale,
-        "stale": stale,
+        "ttl_seconds": 300,
+        "stale": stale or bool(errors),
+        "partial": bool(errors) and bool(response_items),
+        "source": "publisher RSS: " + ", ".join(name for name, _ in _NEWS_FEEDS),
         "sources": [name for name, _ in _NEWS_FEEDS],
         "unavailableSources": errors,
+        "reason": ("Publisher feeds unavailable: " + ", ".join(errors)) if errors else ("No verified publisher headlines returned." if not response_items else None),
         "fallback": "stale_cache" if stale else ("empty" if not response_items else None),
     }
 

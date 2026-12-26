@@ -1001,6 +1001,26 @@ function syncTradePlanLabelsLanguage() {
     const node = byId("plan-label-" + key);
     if (node) node.textContent = value;
   });
+  // Keep the value container RTL even when no valid plan is currently available.
+  // Any rendered number remains explicitly isolated in its own LTR <bdi>.
+  const rtl = ar || document.documentElement.dir === "rtl" || document.body?.dir === "rtl";
+  ["plan-entry", "plan-target-1", "plan-confidence"].forEach(id => {
+    const node = byId(id);
+    if (!node) return;
+    node.dir = rtl ? "rtl" : "ltr";
+    node.style.direction = rtl ? "rtl" : "ltr";
+    node.style.unicodeBidi = "isolate";
+    const numeric = node.querySelector("bdi[dir='ltr']");
+    if (numeric) {
+      numeric.dir = "ltr";
+      numeric.style.direction = "ltr";
+      numeric.style.unicodeBidi = "isolate";
+    } else if (!node.textContent.trim() || node.textContent.trim() === "—") {
+      const card = node.closest(".trade-plan-grid > div");
+      if (card) card.hidden = true;
+      node.textContent = "";
+    }
+  });
 }
 function syncTradePlanLivebarLanguage() {
   const ar = currentLanguage === "ar";
@@ -1099,16 +1119,23 @@ function renderTradePlan(plan) {
   const setDirectionalNumber = (id, value) => {
     const node = byId(id);
     if (!node) return;
-    node.dir = (document.documentElement.dir === "rtl" || document.body?.dir === "rtl" || ar) ? "rtl" : "ltr";
-    node.style.unicodeBidi = "plaintext";
+    const wrapper = node.parentElement;
+    const rtl = ar || document.documentElement.dir === "rtl" || document.body?.dir === "rtl";
+    if (wrapper) {
+      wrapper.dir = rtl ? "rtl" : "ltr";
+      wrapper.style.direction = rtl ? "rtl" : "ltr";
+      wrapper.style.unicodeBidi = "isolate";
+    }
+    node.dir = rtl ? "rtl" : "ltr";
+    node.style.direction = rtl ? "rtl" : "ltr";
+    node.style.unicodeBidi = "isolate";
     node.replaceChildren();
     const formatted = value == null ? "—" : String(value);
     const missing = formatted === "—";
-    const valueContainer = node.closest("div");
-    if (valueContainer) valueContainer.hidden = missing;
+    if (wrapper) wrapper.hidden = missing;
     const card = node.closest(".trade-plan-grid > div");
     if (card) card.hidden = missing;
-    if (missing) { node.textContent = ""; return; }
+    if (missing) return;
     const numeric = document.createElement("bdi");
     numeric.dir = "ltr";
     numeric.style.unicodeBidi = "isolate";
@@ -1116,11 +1143,15 @@ function renderTradePlan(plan) {
     numeric.textContent = formatted;
     node.append(numeric);
   };
+  setDirectionalNumber("plan-last-close", formatPlanPrice(plan.last_close));
+  setDirectionalNumber("plan-atr", formatPlanPrice(plan.atr));
+  setDirectionalNumber("plan-support", formatPlanPrice(plan.support));
+  setDirectionalNumber("plan-resistance", formatPlanPrice(plan.resistance));
   setDirectionalNumber("plan-entry", plan.entry_low == null || plan.entry_high == null ? null : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
-  set("plan-stop",formatPlanPrice(plan.stop_loss));
+  setDirectionalNumber("plan-stop", formatPlanPrice(plan.stop_loss));
   setDirectionalNumber("plan-target-1", plan.take_profit_1 == null ? null : formatPlanPrice(plan.take_profit_1));
-  set("plan-target-2",formatPlanPrice(plan.take_profit_2));
-  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+  setDirectionalNumber("plan-target-2", formatPlanPrice(plan.take_profit_2));
+  setDirectionalNumber("plan-risk-reward", plan.risk_reward_1 == null || plan.risk_reward_2 == null ? null : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   setDirectionalNumber("plan-confidence", plan.confidence == null ? null : `${plan.confidence}/100`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
@@ -1353,7 +1384,7 @@ async function refreshTradePlan() {
   const exchange = byId("exchange")?.value || "okx";
   const key = [symbol, interval, market, exchange].join("|");
   let requestTimedOut = false;
-  const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 12000);
+  const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 18000);
   try {
     const exchange = byId("exchange")?.value || "okx";
     const query = new URLSearchParams({symbol, interval, market, exchange});
@@ -1365,7 +1396,15 @@ async function refreshTradePlan() {
     const incoming = data.plan;
     const snapshotAsOf = Number(data.as_of);
     const snapshotAgeMs = Number.isFinite(snapshotAsOf) ? Date.now() - snapshotAsOf * 1000 : Infinity;
-    const staleResponse = snapshotAgeMs > 90000 || data.status === "stale" || data.cache_used === true;
+    const candleCloseTime = Number(data.candle_close_time);
+    const candleAsOf = Number(data.candle_as_of ?? data.candle_freshness?.as_of);
+    const ttlSeconds = Number(data.ttl_seconds);
+    const candleTimestampMismatch = !Number.isFinite(candleCloseTime) || !Number.isFinite(candleAsOf) ||
+      Math.abs(candleCloseTime - candleAsOf) > 1000;
+    const candleStale = data.candle_freshness?.stale === true || candleTimestampMismatch;
+    const ttlInvalid = !Number.isFinite(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 90;
+    const staleResponse = snapshotAgeMs > Number(data.max_age_seconds || 90) * 1000 ||
+      data.status === "stale" || data.cache_used === true || candleStale || ttlInvalid;
     if (!Number.isFinite(snapshotAsOf) || snapshotAgeMs < -60000 || staleResponse) {
       tradePlanLastUpdatedAt = Number.isFinite(snapshotAsOf) ? snapshotAsOf * 1000 : 0;
       tradePlanRefreshFailed = true;
@@ -2134,8 +2173,9 @@ document.addEventListener("cryptoscope:language-changed", () => {
   if (latestTradePlan) {
     renderTradePlan(latestTradePlan);
     syncTradePlanTools(latestTradePlan);
-    void refreshTradePlanCrowding();
   }
+  // Re-localize independent funding evidence even when the Trade Plan is unavailable.
+  void refreshTradePlanCrowding();
 });
 if (byId("scanner")) {
   syncScannerLanguage(); refreshScanner();

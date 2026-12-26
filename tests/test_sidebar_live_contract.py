@@ -1,0 +1,52 @@
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_sidebar_live_market_contracts_have_provider_timestamps_and_ttl():
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert '@app.get("/api/market-tools/universe"' in backend
+    assert '@app.get("/api/market-tools/watchlist-quotes"' in backend
+    assert 'force_refresh=True' in backend
+    assert '"ttl_seconds":90' in backend
+    assert '"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS' in backend
+    assert 'age>90' in backend
+    assert '"stale": bool(unavailable)' in backend
+    news = backend[backend.index('async def market_news'):backend.index('async def _okx_direction_snapshot')]
+    assert '"ttl_seconds": 300' in news
+    assert '"partial": bool(errors) and bool(response_items)' in news
+    assert '"reason": (' in news
+
+
+def test_watchlist_quotes_are_live_same_venue_and_stale_values_are_withheld():
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    start = backend.index('async def live_watchlist_quotes')
+    end = backend.index('@app.get("/api/markets"', start)
+    endpoint = backend[start:end]
+    assert 'market_instruments("spot", exchange, force_refresh=True)' in endpoint
+    assert '"unavailable": unavailable' in endpoint
+    assert '"reason": "Some requested symbols have no fresh verified ticker." if unavailable else None' in endpoint
+    assert '"source": source' in endpoint
+    assert '"stale": False' in endpoint
+
+
+def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_refresh():
+    module = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    sidebar = (ROOT / "static" / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
+    assert 'status.dataset.reason=meta.reason||""' in module
+    assert 'reason="upstream_not_configured"' in module
+    assert 'refreshInFlight' in module
+    assert 'quoteBusy' in module
+    assert '/api/market-tools/watchlist-quotes' in module
+    assert '},30000)' in module
+    assert '["/major-coins","Major coins","العملات الرئيسية","◈"]' in sidebar
+
+
+def test_unverified_ai_whale_memecoin_and_categories_are_not_synthesized():
+    module = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    for slug in ('"categories"', '"ai-research"', '"ai-chat"', '"ai-consensus"',
+                 '"memecoin-scanner"', '"whale-intelligence"'):
+        assert slug in module
+    assert "No verified live provider is configured for this feature." in module
+    assert "No estimated scores or synthetic figures are shown." in module

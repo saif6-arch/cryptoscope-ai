@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><script>(function(){try{var l=localStorage.getItem("cryptoscope-language")==="ar"?"ar":"en";document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";}catch(_){document.documentElement.lang="en";document.documentElement.dir="ltr";}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08090C"><meta name="description" content="CryptoScope AI verified market tools.">
+<title>CryptoScope AI — Market Tools</title><link rel="stylesheet" href="/static/style.css?v=20261226-light-mobile2">
+<script defer src="/static/js/pages/market-tools.js?v=20261226-sidebar1"></script><style>
+.market-tools-shell{display:grid;gap:16px;max-width:1100px}
+.market-tools-panel{padding:clamp(16px,2.4vw,26px);border:1px solid #30343E;border-radius:14px;background:#17191F}
+.market-tools-muted{color:#9AA1AD}
+.market-tools-status{padding:12px 14px;border:1px solid #30343E;border-radius:10px;background:#20232B;color:#E6E8ED;line-height:1.7}
+.market-tools-status[data-freshness="error"],.market-tools-status[data-freshness="stale"]{border-color:#E34D59;color:#E34D59}
+.market-tools-status[data-freshness="fresh"]{border-color:#20B987;color:#20B987}
+.market-tools-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.market-tools-form label{display:grid;gap:6px;color:#9AA1AD;font-size:12px}
+.market-tools-form input,.market-tools-form select{width:100%;min-height:44px;padding:9px 11px;border:1px solid #30343E;border-radius:8px;background:#20232B;color:#E6E8ED}
+.market-tools-form button,.market-tools-action{min-height:44px;padding:10px 16px;border:1px solid #D6A84B;border-radius:8px;background:#D6A84B;color:#111;font-weight:800}
+.market-tools-table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+.market-tools-table th,.market-tools-table td{padding:10px 8px;border-bottom:1px solid #30343E;text-align:start;white-space:nowrap}
+.market-tools-table th{color:#9AA1AD;font-size:11px}.market-tools-table td{color:#E6E8ED}
+.market-tools-metric{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:14px}
+.market-tools-metric>div,.market-tools-list article{padding:12px;border:1px solid #30343E;border-radius:9px;background:#20232B}
+.market-tools-metric small,.market-tools-list small{display:block;color:#9AA1AD}
+.market-tools-metric strong{display:block;margin-top:5px;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.market-tools-list{display:grid;gap:10px;margin-top:14px}.market-tools-list a{color:#D6A84B;font-weight:700}
+@media(max-width:600px){.market-tools-table{display:block;overflow-x:auto}.market-tools-form{grid-template-columns:1fr}}
+:root[data-theme="light"] .market-tools-panel,:root[data-theme="light"] .market-tools-list article{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .market-tools-status{background:#F1F4F8;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .market-tools-form input,:root[data-theme="light"] .market-tools-form select{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .market-tools-table td{color:#172033}
+</style></head><body><div class="app-shell">
+<aside class="sidebar" id="primary-sidebar"><a class="brand" href="/dashboard" aria-label="CryptoScope AI home"><span class="brand-mark">◈</span><span>CryptoScope <strong>AI</strong></span></a>
+<div class="sidebar-label">WORKSPACE</div><nav class="main-nav" aria-label="Main navigation"><a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a><a class="nav-link" href="/analysis"><span>⌁</span> Asset Intelligence</a><a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a><a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a><a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a><a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a></nav>
+<div class="sidebar-label">INTELLIGENCE</div><nav class="main-nav" aria-label="Intelligence navigation"><a class="nav-link" href="/signals"><span>✧</span> Signals &amp; Confluence</a><a class="nav-link" href="/derivatives"><span>◈</span> Derivatives</a><a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a><a class="nav-link" href="/portfolio"><span>▤</span> Wallet &amp; Portfolio</a><a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a><a class="nav-link" href="/workspace"><span>✦</span> Professional Workspace</a></nav>
+<div class="sidebar-bottom"><div class="system-status"><span class="status-dot"></span> Market tools</div><div class="sidebar-version">CRYPTOSCOPE AI · BETA</div></div></aside>
+<button id="sidebar-backdrop" class="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1" hidden></button>
+<main class="main-content"><header class="topbar"><button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Open navigation" aria-controls="primary-sidebar" aria-expanded="false">☰</button><div class="topbar-heading"><p class="eyebrow">LIVE MARKET TOOLS</p><h1 id="tool-title">Market Tools</h1></div><div class="topbar-right"><button id="language-toggle" type="button">العربية</button><span class="market-status">Verified feeds only</span><a class="user-mode" href="/workspace">PRO WORKSPACE</a></div></header>
+<div class="page-content" data-page="market-tools" id="market-tools"><section class="market-tools-shell"><div id="tool-status" class="market-tools-status" role="status" aria-live="polite" data-freshness="loading">Loading verified module state…</div><p id="tool-metadata" class="market-tools-muted" aria-live="polite">source · as_of · timeframe · candle_close_time</p><section class="market-tools-panel"><h2 id="tool-heading">Market module</h2><p id="tool-description" class="market-tools-muted">Verified source data only; no synthetic values are generated.</p><div id="tool-content"></div></section></section></div></main></div></body></html>
