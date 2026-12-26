@@ -724,7 +724,7 @@ def main():
             "/dashboard", "/analysis", "/global-market", "/scanner", "/opportunities",
             "/market-breadth", "/signals", "/derivatives", "/alerts", "/portfolio",
             "/strategy-lab", "/workspace", "/major-coins", "/altcoin-intelligence",
-            "/news-narratives", "/ai-research", "/risk-calculator", "/paper-trading",
+            "/news-narratives", "/ai-research", "/daily-brief", "/risk-calculator", "/paper-trading",
             "/watchlists", "/settings", "/start"
         ]
         expected_sidebar_groups = [
