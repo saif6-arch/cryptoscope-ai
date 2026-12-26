@@ -215,6 +215,74 @@ def candles_to_frame(raw) -> pd.DataFrame:
 
 
 
+STRATEGY_PROFILE_INTERVALS = {
+    "scalping": "5m",
+    "intraday": "1h",
+    "swing": "4h",
+}
+
+
+async def load_strategy_assessment(symbol, chart_interval, market, exchange):
+    """Evaluate each strategy on its own canonical timeframe using fresh venue candles."""
+    async def evaluate_one(key, timeframe):
+        try:
+            if exchange == "binance":
+                raw = await klines(symbol, timeframe, 300, market)
+            else:
+                raw = await klines(symbol, timeframe, 300, market, exchange=exchange)
+            frame = completed_candles_frame(raw, timeframe, exchange)
+            freshness = market_data_freshness(frame, timeframe)
+            if freshness["stale"]:
+                return key, {
+                    "strategy": key, "status": "stale_data", "score": None,
+                    "direction": "Unknown", "timeframe": timeframe,
+                    "timeframe_fit": True, "components": {},
+                    "blockers": [freshness["reason"] or "Market data is stale."],
+                    "freshness": freshness, "data_source": f"{exchange.upper()} public {market} completed candles",
+                    "candle_count": len(frame),
+                    "as_of": int(frame["close_time"].iloc[-1]),
+                }
+            item = evaluate_strategies(calculate(frame), frame, timeframe, market)["strategies"][key]
+            item.update({
+                "timeframe": timeframe,
+                "timeframe_fit": True,
+                "freshness": freshness,
+                "data_source": f"{exchange.upper()} public {market} completed candles",
+                "candle_count": len(frame),
+                "as_of": int(frame["close_time"].iloc[-1]),
+            })
+            return key, item
+        except Exception as exc:
+            return key, {
+                "strategy": key, "status": "data_unavailable", "score": None,
+                "direction": "Unknown", "timeframe": timeframe,
+                "timeframe_fit": True, "components": {},
+                "blockers": [f"Unable to evaluate {timeframe} candles: {str(exc)[:160]}"],
+                "freshness": {"status": "unavailable", "stale": True, "reason": "Strategy timeframe data unavailable."},
+                "data_source": f"{exchange.upper()} public {market} completed candles",
+                "candle_count": 0, "as_of": None,
+            }
+
+    pairs = await asyncio.gather(*(
+        evaluate_one(key, timeframe)
+        for key, timeframe in STRATEGY_PROFILE_INTERVALS.items()
+    ))
+    strategies = dict(pairs)
+    return {
+        "symbol": symbol,
+        "interval": chart_interval,
+        "market": market,
+        "exchange": exchange,
+        "timeframe_mode": "independent_strategy_timeframes",
+        "strategy_timeframes": dict(STRATEGY_PROFILE_INTERVALS),
+        "strategies": strategies,
+        "disclaimer": (
+            "Educational decision support only. Scores are not win probabilities. "
+            "Each strategy uses its own confirmed-candle timeframe; no outcome is guaranteed."
+        ),
+    }
+
+
 def market_data_freshness(frame, interval: str, now_ms: int | None = None) -> dict:
     """Validate the age of the newest completed venue candle before publishing derived levels."""
     interval_seconds = {
@@ -457,16 +525,9 @@ async def api_analyze(
         result["exchange"] = exchange
 
         if include_strategy:
-            strategy_result = evaluate_strategies(indicators, frame, interval, market)
-            strategy_result["symbol"] = normalized_symbol
-            strategy_result["data_source"] = f"{exchange.upper()} public {market} completed candles"
-            strategy_result["candle_count"] = len(frame)
-            strategy_result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
-            strategy_result["freshness"] = freshness
-            if freshness["stale"]:
-                for item in strategy_result["strategies"].values():
-                    item.update({"status": "stale_data", "score": None, "direction": "Unknown",
-                                 "components": {}, "blockers": [freshness["reason"] or "Market data is stale."]})
+            strategy_result = await load_strategy_assessment(
+                normalized_symbol, interval, market, exchange
+            )
 
             if strategy == "all":
                 result["strategy_analysis"] = strategy_result
@@ -634,20 +695,9 @@ async def api_strategy_analysis(
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
-        raw = await klines(normalized_symbol, interval, limit, market) if exchange == "binance" else await klines(normalized_symbol, interval, limit, market, exchange=exchange)
-        frame = completed_candles_frame(raw, interval, exchange)
-        indicators = calculate(frame)
-        result = evaluate_strategies(indicators, frame, interval, market)
-        freshness = market_data_freshness(frame, interval)
-        result["freshness"] = freshness
-        if freshness["stale"]:
-            for item in result["strategies"].values():
-                item.update({"status": "stale_data", "score": None, "direction": "Unknown",
-                             "components": {}, "blockers": [freshness["reason"] or "Market data is stale."]})
-        result["symbol"] = normalized_symbol
-        result["data_source"] = f"{exchange.upper()} public {market} completed candles"
-        result["candle_count"] = len(frame)
-        result["as_of"] = int(frame["time"].iloc[-1]) if "time" in frame and len(frame) else None
+        result = await load_strategy_assessment(
+            normalized_symbol, interval, market, exchange
+        )
         if strategy == "all":
             return result
         return {
