@@ -1042,8 +1042,11 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert "/api/live-price" in module and "/api/risk/calculate" in module
     assert '["futures","Futures"]' not in module and '["short","Short"]' not in module
     assert "/api/account/data/paper-trading" in module
-    assert 'data-page="market-tools"' in page and "20261226-market-tools5" in page
+    assert 'data-page="market-tools"' in page and "20261226-market-tools6" in page
     assert 'pageRoot.dataset.page=tool' in module
+    assert "const applyShellLanguage=" in module
+    assert "shellLabels" in module
+    assert "cryptoscope:language-changed" in module
     assert 'document.documentElement.dataset.modulesReady="true"' in module
     assert 'cryptoscope:modules-ready' in module
 
