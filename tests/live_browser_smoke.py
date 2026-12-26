@@ -782,6 +782,16 @@ def main():
             item = {"module": module, "endpoint": endpoint, "http_status": response.status,
                     "response_keys": sorted(payload.keys())[:24] if isinstance(payload, dict) else [],
                     "record_count": count}
+            if isinstance(payload, dict):
+                item["source"] = payload.get("source")
+                item["stale"] = payload.get("stale")
+                item["partial"] = payload.get("partial")
+                item["reason"] = payload.get("reason")
+                item["response_excerpt"] = json.dumps(payload, ensure_ascii=False, sort_keys=True)[:1400]
+            if module == "Categories" and response.status == expected_status:
+                if not any(int(segment.get("active_pairs") or 0) > 0 for segment in payload.get("categories", []) if isinstance(segment, dict)):
+                    item["state"] = "empty"
+                    item["reason"] = "HTTP success but no active venue instruments in either market segment"
             if allow_auth and response.status in (401, 403):
                 item["state"] = "auth-gated"
                 item["reason"] = "authenticated account session required"
@@ -814,6 +824,7 @@ def main():
             report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
                 "http_status":risk_response.status,"state":"wired" if risk_response.status==200 else "blocked",
                 "response_keys":sorted(risk_data.keys())[:24] if isinstance(risk_data,dict) else [],
+                "response_excerpt":json.dumps(risk_data, ensure_ascii=False, sort_keys=True)[:1200] if isinstance(risk_data,dict) else "",
                 "reason":risk_data.get("detail") if risk_response.status!=200 else None})
             if risk_response.status != 200:
                 report["http_errors"].append({"url":f"{BASE}/api/risk/calculate","status":risk_response.status})
