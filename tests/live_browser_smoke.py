@@ -341,7 +341,7 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
                 if slug in {"major-coins", "altcoin-intelligence", "news-narratives", "ai-research", "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief"}:
                     loader_src = page.locator('script[src*="/static/js/pages/market-tools.js"]').get_attribute("src") or ""
-                    expected_loader_key = "20261226-market-tools6"
+                    expected_loader_key = "20261226-market-tools7"
                 else:
                     loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
                     expected_loader_key = "20261226-keylevels2"
