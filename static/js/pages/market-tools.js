@@ -22,7 +22,7 @@
   setTitle();id("tool-description").textContent=ar()?"ملخص مبني على اتساع السوق وفرص التحليل وعناوين الناشرين. كل قسم يعرض مصدره وحالة توفره؛ التوافق ليس احتمال ربح.":"A briefing from market breadth, explainable opportunity analysis and publisher headlines. Each panel reports its source and availability; alignment is not profit probability.";
   const form=node("form",null,"market-tools-form"),venueLabel=node("label",ar()?"منصة البيانات":"Data venue"),venue=node("select");
   venueOptions.forEach(([v,t])=>{const o=node("option",t);o.value=v;venue.append(o);});venue.value="okx";venueLabel.append(venue);form.append(venueLabel);
-  const marketLabel=node("label",ar()?"نوع السوق":"Market"),market=node("select");[["spot","Spot"],["futures","Futures"]].forEach(([v,t])=>{const o=node("option",t);o.value=v;market.append(o);});marketLabel.append(market);form.append(marketLabel);
+  const marketLabel=node("label",ar()?"نوع السوق":"Market"),market=node("select");[["spot","Spot"]].forEach(([v,t])=>{const o=node("option",t);o.value=v;market.append(o);});marketLabel.append(market);form.append(marketLabel);
   const load=node("button",ar()?"تحديث الموجز":"Refresh briefing");load.type="submit";form.append(load);
   const panels=node("div",null,"market-tools-list");content.replaceChildren(form,panels);
   const section=(heading,source)=>{const card=node("article"),h=node("strong",heading),meta=node("small",source);card.append(h,meta);panels.append(card);return card;};
