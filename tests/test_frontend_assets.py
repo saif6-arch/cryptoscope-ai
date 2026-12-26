@@ -1005,20 +1005,31 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
         '"/alerts"', '"/portfolio"', '"/strategy-lab"', '"/workspace"',
+        '"/major-coins"', '"/altcoin-intelligence"', '"/news-narratives"', '"/ai-research"',
+        '"/risk-calculator"', '"/paper-trading"', '"/watchlists"', '"/settings"', '"/start"',
     )
     for route in expected_routes:
         assert route in nav, route
     assert 'en:"WORKSPACE",ar:"مساحة العمل"' in nav
     assert 'en:"ADVANCED INTELLIGENCE",ar:"الذكاء المتقدم"' in nav
+    assert 'en:"MARKET INTELLIGENCE",ar:"استخبارات السوق"' in nav
+    assert 'en:"TRADING TOOLS",ar:"أدوات التداول"' in nav
+    assert 'en:"PERSONAL TOOLS",ar:"الأدوات الشخصية"' in nav
+    assert 'en:"GETTING STARTED",ar:"البدء والاستخدام"' in nav
     for removed in (
-        "ابدأ من هنا", "الفئات", "اليوم", "أبحاث الذكاء الاصطناعي", "الدردشة",
-        "الإجماع", "فرص التجارة", "تدفق الطلب", "حاسبة المخاطر", "التداول الورقي",
-        "العملات الرئيسية", "ذكاء العملات البديلة", "ماسح ميمكوين",
-        "ذكاء الحيتان", "الأخبار والروايات", "قوائم المراقبة", "الإعدادات",
-        "/categories", "/ai-chat", "/ai-consensus", "/memecoin-scanner", "/whale-intelligence",
+        "الفئات", "اليوم", "أبحاث الذكاء الاصطناعي", "الدردشة",
+        "الإجماع", "فرص التجارة", "تدفق الطلب", "ماسح ميمكوين",
+        "ذكاء الحيتان", "/categories", "/ai-chat", "/ai-consensus",
+        "/memecoin-scanner", "/whale-intelligence",
     ):
         assert removed not in nav, removed
-    assert nav.count('["/') == 12
+    assert nav.count('["/') == 21
+    tool_slugs = ("start", "risk-calculator", "paper-trading", "major-coins",
+                  "altcoin-intelligence", "news-narratives", "watchlists", "settings", "ai-research")
+    backend_slugs = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    for slug in tool_slugs:
+        assert f'"{slug}"' in backend_slugs
+        assert f'"{slug}"' in module
     assert 'aria-current' in nav and 'Escape' in nav
     assert 'managedByApp' in nav
     assert "غير متاح — " in module and "This module is explicitly unconfigured" in module and 'dataset.stale' in module
