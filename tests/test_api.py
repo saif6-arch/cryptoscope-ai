@@ -1021,6 +1021,47 @@ def test_trade_plan_live_quote_is_separate_from_completed_close_and_entry_zone()
     assert inside["entry_zone_status"] == "inside"
 
 
+
+def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    async def fake_ticker(*args, **kwargs):
+        return {"lastPrice": 110.0, "as_of": main.time.time(), "priceChangePercent": 0.0}
+
+    def fake_freshness(frame, interval):
+        return {"status": "fresh", "stale": False, "reason": None,
+                "age_seconds": 1.0, "max_age_seconds": 5400, "as_of": int(frame.close_time.iloc[-1])}
+
+    def fake_plan(*args, **kwargs):
+        return {
+            "status": "active_signal", "direction": "Bullish",
+            "last_close": 102.0, "atr": 5.0,
+            "support": 98.0, "entry_low": 100.0, "entry": 102.0,
+            "entry_high": 104.0, "resistance": 108.0,
+            "stop_loss": 95.0, "take_profit_1": 112.0, "take_profit_2": 117.0,
+            "risk_reward_1": 1.5, "risk_reward_2": 2.5,
+        }
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "ticker", fake_ticker)
+    monkeypatch.setattr(main, "market_data_freshness", fake_freshness)
+    monkeypatch.setattr(main, "build_trade_plan", fake_plan)
+    response = client.get(
+        "/api/trade-plan",
+        params={"symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "okx"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["candle_freshness"]["stale"] is False
+    assert payload["plan"]["live_price"] == 110.0
+    assert payload["plan"]["last_close"] == 102.0
+    assert payload["plan"]["entry_zone_status"] == "above"
+    assert payload["plan"]["setup_status"] == "active_signal"
+    assert payload["plan"]["status"] == "wait_for_entry"
+
+
+
 def test_trade_plan_endpoint_blocks_stale_completed_candles(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()
