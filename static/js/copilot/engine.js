@@ -41,7 +41,7 @@
     document.querySelectorAll("#tool-content .market-tools-metric > div").forEach(cell => {
       if (!visible(cell)) return;
       const label = cleanText(cell.querySelector("small"));
-      const value = cleanText(cell.querySelector("strong") || cell);
+      const value = cleanText(cell.querySelector("strong, bdi") || cell);
       if (label) metrics[label.toLowerCase()] = value;
     });
     return {

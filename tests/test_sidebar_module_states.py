@@ -30,7 +30,10 @@ def test_removed_provider_modules_are_not_exposed():
 def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
-    assert "/static/js/pages/market-tools.js?v=" in html
+    assert 'src="/static/js/pages/market-tools.js"' in html
+    assert "?v=" not in html
+    assert 'src="/static/js/copilot/engine.js"' in html
+    assert 'src="/static/js/copilot/controller.js"' in html
     assert 'js/shared/sidebar-parity.js' in main
     builder = Path("scripts/build_hashed_assets.py").read_text()
     assert 'manifest["assets"][relative]' in builder
@@ -73,8 +76,10 @@ def test_market_tools_theme_sidebar_and_freshness_contracts_are_present():
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
     js = Path("static/js/pages/market-tools.js").read_text()
-    assert 'theme.js?v=20261226-theme1' in html
-    assert 'market-tools.js?v=' in html
+    assert 'src="/static/js/shared/theme.js"' in html
+    assert 'src="/static/js/pages/market-tools.js"' in html
+    assert "?v=" not in html
+    assert 'src="/static/js/copilot/engine.js"' in html
     assert 'js/shared/sidebar-parity.js' in main
     assert 'meta.as_of??meta.asOf??meta.timestamp??meta.ticker_as_of??meta.updated_at' in js
     assert 'state==="partial"' in js
