@@ -200,7 +200,7 @@ async def prevent_stale_html_cache(request: Request, call_next):
         body = b"".join([chunk async for chunk in response.body_iterator])
         if response.headers.get("content-encoding", "").lower() == "gzip":
             body = gzip.decompress(body)
-        script = b'<script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar3"></script>'
+        script = b'<script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar4"></script>'
         if b"</head>" in body and script not in body:
             body = body.replace(b"</head>", script + b"</head>", 1)
         headers = dict(response.headers)
