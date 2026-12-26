@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
-from .strategy_engine import evaluate_strategies
+from .strategy_engine import PROFILES, evaluate_strategies
 from .backtest_engine import run_ema_backtest, run_strategy_backtest
 from .indicators import calculate
 from .market_data import MarketDataError, klines, klines_before, ticker, coinbase_klines, coinbase_ticker, market_instruments, derivatives_snapshot, order_book, funding_snapshot, close_http_client
@@ -234,7 +234,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
             freshness = market_data_freshness(frame, timeframe)
             if freshness["stale"]:
                 return key, {
-                    "strategy": key, "status": "stale_data", "score": None,
+                    "strategy": key, "name": PROFILES[key]["name"], "status": "stale_data", "score": None,
                     "direction": "Unknown", "timeframe": timeframe,
                     "timeframe_fit": True, "components": {},
                     "blockers": [freshness["reason"] or "Market data is stale."],
@@ -254,7 +254,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
             return key, item
         except Exception as exc:
             return key, {
-                "strategy": key, "status": "data_unavailable", "score": None,
+                "strategy": key, "name": PROFILES[key]["name"], "status": "data_unavailable", "score": None,
                 "direction": "Unknown", "timeframe": timeframe,
                 "timeframe_fit": True, "components": {},
                 "blockers": [f"Unable to evaluate {timeframe} candles: {str(exc)[:160]}"],
