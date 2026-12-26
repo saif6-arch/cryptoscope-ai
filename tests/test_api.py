@@ -911,6 +911,10 @@ def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(mo
             # Generate a realistic recent completed-candle window; epoch-zero
             # fixtures are intentionally stale under the production freshness gate.
             latest_open = (int(main.time.time() * 1000) // step - 1) * step
+            # Keep the 4h fixture one completed candle older than the 1h
+            # fixture so the test verifies timeframe-specific cache identity.
+            if interval == "4h":
+                latest_open -= step
             opened = latest_open - (259 - index) * step
             rows.append([
                 opened, str(close - 0.4), str(close + 1.0), str(close - 1.0),
