@@ -1001,6 +1001,26 @@ function syncTradePlanLabelsLanguage() {
     const node = byId("plan-label-" + key);
     if (node) node.textContent = value;
   });
+  // Keep the value container RTL even when no valid plan is currently available.
+  // Any rendered number remains explicitly isolated in its own LTR <bdi>.
+  const rtl = ar || document.documentElement.dir === "rtl" || document.body?.dir === "rtl";
+  ["plan-entry", "plan-target-1", "plan-confidence"].forEach(id => {
+    const node = byId(id);
+    if (!node) return;
+    node.dir = rtl ? "rtl" : "ltr";
+    node.style.direction = rtl ? "rtl" : "ltr";
+    node.style.unicodeBidi = "isolate";
+    const numeric = node.querySelector("bdi[dir='ltr']");
+    if (numeric) {
+      numeric.dir = "ltr";
+      numeric.style.direction = "ltr";
+      numeric.style.unicodeBidi = "isolate";
+    } else if (!node.textContent.trim() || node.textContent.trim() === "—") {
+      const card = node.closest(".trade-plan-grid > div");
+      if (card) card.hidden = true;
+      node.textContent = "";
+    }
+  });
 }
 function syncTradePlanLivebarLanguage() {
   const ar = currentLanguage === "ar";
@@ -1106,8 +1126,8 @@ function renderTradePlan(plan) {
       wrapper.style.direction = rtl ? "rtl" : "ltr";
       wrapper.style.unicodeBidi = "isolate";
     }
-    node.dir = "ltr";
-    node.style.direction = "ltr";
+    node.dir = rtl ? "rtl" : "ltr";
+    node.style.direction = rtl ? "rtl" : "ltr";
     node.style.unicodeBidi = "isolate";
     node.replaceChildren();
     const formatted = value == null ? "—" : String(value);
@@ -2153,8 +2173,9 @@ document.addEventListener("cryptoscope:language-changed", () => {
   if (latestTradePlan) {
     renderTradePlan(latestTradePlan);
     syncTradePlanTools(latestTradePlan);
-    void refreshTradePlanCrowding();
   }
+  // Re-localize independent funding evidence even when the Trade Plan is unavailable.
+  void refreshTradePlanCrowding();
 });
 if (byId("scanner")) {
   syncScannerLanguage(); refreshScanner();
