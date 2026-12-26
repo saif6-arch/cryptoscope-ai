@@ -35,9 +35,6 @@
    ["/watchlists","Watchlists","قوائم المراقبة","☆"],
    ["/settings","Settings","الإعدادات","⚙"]
   ]},
-  {en:"GETTING STARTED",ar:"البدء والاستخدام",items:[
-   ["/start","Start Here","ابدأ من هنا","➜"]
-  ]}
  ];
  const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
  const extra=document.createElement("div");extra.className="sidebar-extra-nav";
