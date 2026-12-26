@@ -30,8 +30,8 @@ def test_removed_provider_modules_are_not_exposed():
 def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
-    assert "market-tools.js?v=20261226-market-tools5" in html
-    assert "sidebar-parity.js?v=20261226-sidebar3" in main
+    assert "market-tools.js?v=20261226-market-tools6" in html
+    assert "sidebar-parity.js?v=20261226-sidebar4" in main
     sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
     assert "const brand=sidebar.querySelector" in sidebar
     assert "const bottom=sidebar.querySelector" not in sidebar
