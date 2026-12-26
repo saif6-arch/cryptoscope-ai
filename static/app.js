@@ -49,14 +49,14 @@
   };
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
   const syncSidebarActiveLink = () => {
-    const current = location.pathname.replace(/\\/+$/, "") || "/dashboard";
+    const current = location.pathname.replace(/\/+$/, "") || "/dashboard";
     const links = [...document.querySelectorAll("#primary-sidebar .nav-link[href]")];
     let activeLink = links.find(link =>
-      new URL(link.getAttribute("href"), location.href).pathname.replace(/\\/+$/, "") === current
+      new URL(link.getAttribute("href"), location.href).pathname.replace(/\/+$/, "") === current
     );
     if (!activeLink && current === "/") {
       activeLink = links.find(link =>
-        new URL(link.getAttribute("href"), location.href).pathname.replace(/\\/+$/, "") === "/dashboard"
+        new URL(link.getAttribute("href"), location.href).pathname.replace(/\/+$/, "") === "/dashboard"
       );
     }
     links.forEach(link => {
