@@ -90,10 +90,30 @@ def inspect_alerts_layout(page, width, direction):
             "label_bindings":expected,"numeric_fields_ltr":True}
 
 
+
+def navigate_with_retries(page, url=None, *, reload=False, timeout=45000, attempts=4):
+    """Retry transient gateway failures without converting a persistent failure into a pass."""
+    history = []
+    response = None
+    for attempt in range(attempts):
+        try:
+            response = page.reload(wait_until="domcontentloaded", timeout=timeout) if reload else page.goto(
+                url, wait_until="domcontentloaded", timeout=timeout
+            )
+            status = response.status if response is not None else None
+            history.append({"attempt": attempt + 1, "status": status})
+            if response is not None and status not in (502, 503, 504):
+                return response, history
+        except Exception as exc:
+            history.append({"attempt": attempt + 1, "error": str(exc)[:300]})
+        if attempt < attempts - 1:
+            page.wait_for_timeout(2000 * (2 ** attempt))
+    return response, history
+
 def main():
     report = {"base_url": BASE, "pages": [], "http_errors": [], "expected_gated_responses": [], "request_failures": [],
               "console_errors": [], "page_errors": [], "api_responses": [],
-              "api_responses_are_live": True, "page_navigation_failures": [], "module_readiness_failures": [],
+              "api_responses_are_live": True, "page_navigation_failures": [], "navigation_retries": [], "module_readiness_failures": [],
               "workspace_visual_checks": [], "workspace_screenshots": [],
               "pair_universe_ui_checks": [], "pair_universe_unavailable": [], "provider_unavailable": [],
               "alerts_visual_checks": [], "alerts_screenshots": [],
@@ -116,16 +136,16 @@ def main():
                 if "/api/" in r.url else None)
             page_response = None
             navigation_error = ""
-            for attempt in range(2):
-                try:
-                    page_response = page.goto(f"{BASE}/{slug}", wait_until="domcontentloaded", timeout=30000)
-                    if page_response is not None and page_response.status < 400:
-                        break
+            try:
+                page_response, navigation_attempts = navigate_with_retries(
+                    page, f"{BASE}/{slug}", timeout=30000
+                )
+                if len(navigation_attempts) > 1:
+                    report["navigation_retries"].append({"path": f"/{slug}", "attempts": navigation_attempts})
+                if page_response is None or page_response.status >= 400:
                     navigation_error = f"HTTP {page_response.status if page_response else 'no response'}"
-                except Exception as exc:
-                    navigation_error = str(exc)[:300]
-                if attempt == 0:
-                    page.wait_for_timeout(1200)
+            except Exception as exc:
+                navigation_error = str(exc)[:300]
             if page_response is None or page_response.status >= 400:
                 report["page_navigation_failures"].append({"path": f"/{slug}", "reason": navigation_error})
                 report["pages"].append({"path": f"/{slug}", "status": page_response.status if page_response else None, "viewports": []})
@@ -445,7 +465,11 @@ def main():
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if slug == "analysis":
                 page.set_viewport_size({"width": 1366, "height": 900})
-                page.reload(wait_until="domcontentloaded", timeout=45000)
+                reload_response, reload_attempts = navigate_with_retries(page, reload=True, timeout=45000)
+                if reload_response is None or reload_response.status >= 400:
+                    raise AssertionError(f"Analysis hard reload failed after retries: {reload_attempts}")
+                if len(reload_attempts) > 1:
+                    report["navigation_retries"].append({"path": "/analysis", "operation": "hard_reload", "attempts": reload_attempts})
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
                 page.wait_for_function(
                     "['live','error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '')",
@@ -507,10 +531,18 @@ def main():
                         "stop_loss":48392.65,"take_profit_1":49605.17,"take_profit_2":49954.58,
                         "risk_reward_1":2.319,"risk_reward_2":3.275,"confidence":83,"activation_conditions":[]}}
                 stale_page.route("**/api/trade-plan**", lambda route: route.fulfill(status=200,content_type="application/json",body=json.dumps(stale_payload)))
-                stale_page.goto(f"{BASE}/analysis",wait_until="domcontentloaded",timeout=45000)
+                stale_response, stale_attempts = navigate_with_retries(stale_page, f"{BASE}/analysis", timeout=45000)
+                if stale_response is None or stale_response.status >= 400:
+                    raise AssertionError(f"Stale-analysis page navigation failed after retries: {stale_attempts}")
+                if len(stale_attempts) > 1:
+                    report["navigation_retries"].append({"path": "/analysis", "operation": "stale_fixture", "attempts": stale_attempts})
                 stale_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'",timeout=20000)
                 stale_page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.freshness === 'stale'",timeout=20000)
-                stale_page.reload(wait_until="domcontentloaded",timeout=45000)
+                stale_reload_response, stale_reload_attempts = navigate_with_retries(stale_page, reload=True, timeout=45000)
+                if stale_reload_response is None or stale_reload_response.status >= 400:
+                    raise AssertionError(f"Stale-analysis hard reload failed after retries: {stale_reload_attempts}")
+                if len(stale_reload_attempts) > 1:
+                    report["navigation_retries"].append({"path": "/analysis", "operation": "stale_hard_reload", "attempts": stale_reload_attempts})
                 stale_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'",timeout=20000)
                 stale_page.wait_for_function("document.querySelector('#trade-plan-source')?.dataset.freshness === 'stale'",timeout=20000)
                 stale_check = stale_page.evaluate("""() => {
