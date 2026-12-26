@@ -287,6 +287,13 @@ def main():
             page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
             if page.locator("html").get_attribute("dir") != "rtl":
                 raise AssertionError(f"RTL toggle failed: {slug}")
+            arabic_shell = page.evaluate("""() => ({
+                toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+                overview: document.querySelector('#primary-sidebar .nav-link')?.textContent.trim(),
+                group: document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim()
+            })""")
+            if arabic_shell["toggle"] != "English" or "نظرة عامة على السوق" not in arabic_shell["overview"] or arabic_shell["group"] != "مساحة العمل":
+                raise AssertionError(f"Arabic shell translation did not apply consistently on /{slug}: {arabic_shell}")
             if slug == "alerts":
                 for width in WIDTHS:
                     page.set_viewport_size({"width": width, "height": 900})
@@ -329,6 +336,13 @@ def main():
                     report["workspace_screenshots"].append(str(shot))
             page.locator("#language-toggle").click()
             page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
+            english_shell = page.evaluate("""() => ({
+                toggle: document.querySelector('#language-toggle')?.textContent.trim(),
+                overview: document.querySelector('#primary-sidebar .nav-link')?.textContent.trim(),
+                group: document.querySelector('#primary-sidebar .sidebar-label')?.textContent.trim()
+            })""")
+            if english_shell["toggle"] != "العربية" or "Market Overview" not in english_shell["overview"] or english_shell["group"] != "WORKSPACE":
+                raise AssertionError(f"English shell translation did not restore consistently on /{slug}: {english_shell}")
             page.set_viewport_size({"width": 360, "height": 900})
             page.locator("#mobile-nav-toggle").click()
             page.wait_for_function("document.getElementById('mobile-nav-toggle')?.getAttribute('aria-expanded') === 'true'", timeout=3000)
