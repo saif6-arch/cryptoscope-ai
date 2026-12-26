@@ -49,7 +49,7 @@
   const style = document.createElement("style");
   style.id = "cs-account-styles";
   style.textContent = [
-    "#cs-account-trigger{min-height:36px;padding:0 13px;border:1px solid #6A5125;border-radius:9px;background:#211A0D;color:#F0D18C;font-size:10px;font-weight:800}",
+    "#cs-account-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-width:max-content;min-height:40px;padding:0 12px;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;border:1px solid #6A5125;border-radius:9px;background:#211A0D;color:#F0D18C;font-size:10px;font-weight:800}",
     "#cs-account-modal{position:fixed;inset:0;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:18px;box-sizing:border-box;overflow-x:clip;background:#000b}",
     "#cs-account-modal[hidden]{display:none!important}",
     "#cs-account-modal,#cs-account-modal *{box-sizing:border-box;min-width:0;max-width:100%}",
@@ -76,7 +76,17 @@
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.id = "cs-account-trigger";
-  trigger.textContent = copy().account;
+  const renderTrigger = (label) => {
+    trigger.replaceChildren();
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24"); icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor"); icon.setAttribute("stroke-width", "1.8");
+    icon.setAttribute("stroke-linecap", "round"); icon.setAttribute("stroke-linejoin", "round");
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = '<circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.8-3.4 3.1-5.1 7-5.1s6.2 1.7 7 5.1"></path>';
+    const labelNode = document.createElement("span"); labelNode.textContent = label; trigger.append(icon, labelNode);
+  };
+  renderTrigger(copy().account);
   const topbar = document.querySelector(".topbar-right");
   if (topbar) topbar.append(trigger);
 
@@ -411,7 +421,7 @@
   }
   async function render() {
     const t = copy();
-    trigger.textContent = currentUser ? t.account + " · " + (currentUser.email || "") : t.account;
+    renderTrigger(currentUser ? t.account + " · " + (currentUser.email || "") : t.account);
     body.replaceChildren();
     if (currentUser) {
       title.textContent = t.account;
