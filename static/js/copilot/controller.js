@@ -71,7 +71,7 @@
   const capture=()=>{if(capturePages.has(page))engine.captureVisibleContext();};
   const init=()=>{
     if(capturePages.has(page)){const target=id("tool-content");if(target){let pending=false;const schedule=()=>{if(pending)return;pending=true;window.setTimeout(()=>{pending=false;capture();},80);};new MutationObserver(schedule).observe(target,{childList:true,subtree:true,characterData:true});target.addEventListener("input",schedule);target.addEventListener("change",schedule);schedule();}}
-    if(page==="ai-research"){renderPanel();engine.hydrateSnapshots().then(()=>{const output=id("local-copilot-output");if(output){const context=engine.readPageContext();const rows=context.marketRows.length;const news=context.news.length;output.textContent=arabic()?"تم تحميل السياق المحفوظ: "+rows+" زوجًا و"+news+" عنوانًا.":"Loaded saved context: "+rows+" pairs and "+news+" headlines.";renderPanel();}}).catch(()=>{});}
+    if(page==="ai-research"){renderPanel();const context=engine.readPageContext();const output=id("local-copilot-output");if(output){const rows=context.marketRows.length;const news=context.news.length;output.textContent=rows||news?(arabic()?"تم تحميل السياق المحفوظ: "+rows+" زوجًا و"+news+" عنوانًا.":"Loaded saved context: "+rows+" pairs and "+news+" headlines."):(arabic()?"لا توجد لقطة محفوظة بعد. استخدم «جلب لقطة السوق الآن» للحصول على بيانات موثقة دون مغادرة الصفحة.":"No saved snapshot yet. Use “Fetch market snapshot now” to load verified data without leaving this page.");}}
     document.addEventListener("cryptoscope:language-changed",()=>{if(page==="ai-research")renderPanel();else capture();});
   };
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
