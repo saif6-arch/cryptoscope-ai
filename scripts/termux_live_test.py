@@ -65,16 +65,20 @@ def api(base,method,path,params):
  r["data_age_seconds"]=round(time.time()-stamp,2) if stamp else None
  r["freshness"]="MEASURED" if stamp else "NOT_EXPOSED_BY_ENDPOINT"
  if path=="/api/analyze":
-  freshness=data.get("freshness") or data.get("market_data_freshness") or {}
-  r["analysis_check"]={
-   "http_status":r.get("http_status"),
-   "latency_ms":r.get("latency_ms"),
-   "latency_budget_ms":10000,
-   "within_latency_budget":r.get("latency_ms",0)<=10000,
-   "freshness_status":freshness.get("status"),
-   "freshness_reason":freshness.get("reason") or data.get("detail"),
-   "error_code":data.get("code"),
-  }
+  if isinstance(data,dict):
+   freshness=data.get("freshness") or data.get("market_data_freshness") or {}
+   r["analysis_check"]={
+    "http_status":r.get("http_status"),
+    "latency_ms":r.get("latency_ms"),
+    "latency_budget_ms":10000,
+    "within_latency_budget":r.get("latency_ms",0)<=10000,
+    "freshness_status":freshness.get("status"),
+    "freshness_reason":freshness.get("reason") or data.get("detail"),
+    "error_code":data.get("code"),
+   }
+  else:
+   r["analysis_check"]={"http_status":r.get("http_status"),"freshness_status":"unavailable","error":"NON_OBJECT_ANALYSIS_RESPONSE"}
+   r.update(status="FAIL",error="NON_OBJECT_ANALYSIS_RESPONSE")
   if r.get("latency_ms",0)>10000:
    r.update(status="FAIL",error="ANALYZE_RESPONSE_EXCEEDED_10S_BUDGET")
  return r,data
