@@ -56,25 +56,26 @@ jobs:
           echo "$result" > test-reports/local-test-exit-code.txt
           exit "$result"
 
-      - name: Verify the Enzonic origin directly without deploying
+      - name: Verify the Enzonic origin directly after SFTP deployment
         if: github.ref == 'refs/heads/feat/multipage-architecture'
-        continue-on-error: true
         run: |
           set -euo pipefail
           origin=http://lon-two.enzonic.com:25649
           identity_result=1
-          for attempt in $(seq 1 15); do
+          # The deploy workflow runs independently on the same push. Wait for
+          # its exact SHA marker rather than racing the upload or accepting an old process.
+          for attempt in $(seq 1 90); do
             if python scripts/check_deployed_commit.py --base-url "$origin" --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1; then
               identity_result=0
               break
             fi
-            echo "Waiting for the Enzonic origin to serve the exact pushed commit (attempt $attempt/15)."
+            echo "Waiting for the Enzonic origin to serve the exact pushed commit (attempt $attempt/90)."
             sleep 3
           done
           echo "$identity_result" > test-reports/lon-two-build-identity-exit-code.txt
           if [ "$identity_result" -ne 0 ]; then
             cat test-reports/lon-two-build-identity.json
-            echo "The Enzonic origin did not expose the expected commit."
+            echo "The Enzonic origin did not expose the expected commit after SFTP deployment."
             exit 1
           fi
           set +e
