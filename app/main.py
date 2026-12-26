@@ -24,7 +24,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from .analysis_engine import analyze, build_trade_plan, invalidate_trade_plan_for_live_price
+from .analysis_engine import analyze, build_trade_plan, apply_live_price_to_trade_plan
 from .strategy_engine import PROFILES, evaluate_strategies
 from .backtest_engine import run_ema_backtest, run_strategy_backtest
 from .indicators import calculate
@@ -585,46 +585,64 @@ async def api_analyze(
 
 
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
-    """Build plan and quote from one venue; expose the quote's exchange timestamp when supplied."""
+    """Build a plan only from fresh completed candles and a fresh quote from one venue."""
     labels = {"okx": "OKX", "binance": "Binance"}
-    # Do not silently mix venues: the selected exchange must supply both candles and quote.
+    # Never silently mix venues: candles and live quote must come from the same provider.
     attempts = [(preferred_exchange, labels[preferred_exchange], market)]
     errors = []
     for provider, label, provider_market in attempts:
         try:
-            if provider == "coinbase":
-                request = asyncio.gather(coinbase_klines(symbol, interval, 500), coinbase_ticker(symbol))
-            else:
-                request = asyncio.gather(klines(symbol, interval, 500, provider_market, exchange=provider), ticker(symbol, provider_market, exchange=provider))
+            request = asyncio.gather(
+                klines(symbol, interval, 500, provider_market, exchange=provider),
+                ticker(symbol, provider_market, exchange=provider),
+            )
             raw, live = await asyncio.wait_for(request, timeout=8.0)
-            frame_exchange = "binance" if provider in {"binance", "coinbase"} else "okx"
-            frame = completed_candles_frame(raw, interval, frame_exchange)
-            plan = build_trade_plan(calculate(frame), frame, provider_market, interval)
-            live_price = float(live["lastPrice"])
-            completed_close = float(frame.iloc[-1]["close"])
-            plan = invalidate_trade_plan_for_live_price(plan, completed_close)
+            frame = completed_candles_frame(raw, interval, provider)
+            candle_freshness = market_data_freshness(frame, interval)
+            if candle_freshness["stale"]:
+                raise MarketDataError(
+                    f"{label} completed candles are stale: {candle_freshness['reason']}"
+                )
+
             received_at = time.time()
             raw_source_time = live.get("as_of") or live.get("closeTime")
             try:
-                source_as_of = float(raw_source_time) / (1000 if float(raw_source_time) > 10_000_000_000 else 1) if raw_source_time else None
+                source_as_of = (
+                    float(raw_source_time) /
+                    (1000 if float(raw_source_time) > 10_000_000_000 else 1)
+                    if raw_source_time else None
+                )
             except (TypeError, ValueError):
                 source_as_of = None
             if not source_as_of or not (1_600_000_000 <= source_as_of <= received_at + 60):
                 raise MarketDataError(f"{label} did not provide a valid exchange timestamp")
-            timestamp_basis = "exchange"
-            as_of = source_as_of
-            age_seconds = max(0.0, received_at - as_of)
+            age_seconds = max(0.0, received_at - source_as_of)
             if age_seconds > 90:
                 raise MarketDataError(f"{label} quote is stale ({age_seconds:.1f}s old; maximum 90s)")
+            try:
+                live_price = float(live["lastPrice"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise MarketDataError(f"{label} did not provide a valid live price") from exc
+            if not math.isfinite(live_price) or live_price <= 0:
+                raise MarketDataError(f"{label} did not provide a valid positive live price")
+
+            indicators = calculate(frame)
+            plan = build_trade_plan(indicators, frame, provider_market, interval)
+            completed_close = float(frame.iloc[-1]["close"])
+            plan = apply_live_price_to_trade_plan(plan, live_price, completed_close)
             market_label = "Spot" if provider_market == "spot" else "Futures"
             source_label = f"{label} · {market_label}"
-            plan["source"], plan["live_price"] = source_label, live_price
-            return {"symbol": symbol, "interval": interval, "market": provider_market, "source": source_label,
-                    "source_exchange": provider, "price": live_price,
-                    "change24h": float(live.get("priceChangePercent", 0)), "as_of": as_of,
-                    "timestamp_basis": timestamp_basis, "received_at": received_at,
-                    "age_seconds": round(age_seconds, 3), "cache_used": False, "status": "live",
-                    "candle_count": len(frame), "plan": plan}
+            plan["source"] = source_label
+            return {
+                "symbol": symbol, "interval": interval, "market": provider_market,
+                "source": source_label, "source_exchange": provider,
+                "price": live_price, "change24h": float(live.get("priceChangePercent", 0)),
+                "as_of": source_as_of, "timestamp_basis": "exchange",
+                "received_at": received_at, "age_seconds": round(age_seconds, 3),
+                "cache_used": False, "status": "live", "candle_count": len(frame),
+                "candle_freshness": candle_freshness,
+                "candle_as_of": candle_freshness["as_of"], "plan": plan,
+            }
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])
     raise HTTPException(status_code=502, detail="All trade-plan data sources are unavailable: " + " | ".join(errors))
