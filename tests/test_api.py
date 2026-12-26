@@ -1197,10 +1197,12 @@ def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
     async def fail_ticker(symbol,market,exchange="binance"):
         calls.append(exchange)
         raise main.MarketDataError("Bybit ticker unavailable")
-    async def unexpected_klines(*args,**kwargs):
-        raise AssertionError("Candles must not be requested after ticker failure")
+    async def fake_klines(*args,**kwargs):
+        return []
     monkeypatch.setattr(main,"ticker",fail_ticker)
-    monkeypatch.setattr(main,"klines",unexpected_klines)
+    monkeypatch.setattr(main,"klines",fake_klines)
+    monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[int(main.time.time()*1000)-1000]}))
+    monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
     response=client.get("/api/live-price",params={"symbol":"BTCUSDT","market":"spot","exchange":"bybit"})
     assert response.status_code==503 and calls==["bybit"]
     detail=response.json()["detail"]
@@ -1209,7 +1211,7 @@ def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
 
 
 def test_risk_calculator_rejects_stop_on_wrong_side_of_verified_live_price(monkeypatch):
-    async def fake_snapshot(symbol,market,exchange):
+    async def fake_snapshot(symbol,market,exchange,module="risk-calculator"):
         return {"symbol":symbol,"market":market,"exchange":exchange,"timeframe":"1m",
             "candle_close_time":123456789,"price":100.0,"source":"BINANCE public spot ticker + completed 1m candles",
             "as_of":123456789,"received_at":123456789,"age_seconds":1,"stale":False,
@@ -1229,3 +1231,25 @@ def test_risk_calculator_rejects_unverified_futures_sizing_and_spot_shorts(monke
     futures=client.post("/api/risk/calculate",json={**base,"market":"futures","direction":"long"})
     short=client.post("/api/risk/calculate",json={**base,"market":"spot","direction":"short"})
     assert futures.status_code==422 and short.status_code==422
+
+
+
+def test_strict_live_price_cache_is_scoped_by_module_symbol_timeframe_and_candle_close(monkeypatch):
+    now_ms=int(main.time.time()*1000)
+    main._MARKET_TOOLS_CACHE.clear()
+    quote_calls=[]
+    async def fake_klines(*args,**kwargs):
+        return []
+    async def fake_ticker(symbol,market,exchange="binance"):
+        quote_calls.append((symbol,market,exchange))
+        return {"lastPrice":"100","closeTime":now_ms}
+    monkeypatch.setattr(main,"klines",fake_klines)
+    monkeypatch.setattr(main,"ticker",fake_ticker)
+    monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[now_ms-1000]}))
+    monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
+    first=asyncio.run(main._strict_live_price_snapshot("BTCUSDT","spot","binance",module="paper-trading"))
+    second=asyncio.run(main._strict_live_price_snapshot("BTCUSDT","spot","binance",module="paper-trading"))
+    assert first["cache_used"] is False
+    assert second["cache_used"] is True
+    assert quote_calls==[("BTCUSDT","spot","binance")]
+    assert ("paper-trading","BTCUSDT","1m",now_ms-1000,"binance","spot") in main._MARKET_TOOLS_CACHE

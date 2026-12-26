@@ -87,6 +87,9 @@ HTML_NO_CACHE_HEADERS = {
 
 
 logger = logging.getLogger("cryptoscope.api")
+_MARKET_TOOLS_CACHE: dict[tuple, tuple[float, dict]] = {}
+_MARKET_TOOLS_CACHE_TTL_SECONDS = 5.0
+_MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
 
 app = FastAPI(
     title="CryptoScope AI",
@@ -1118,10 +1121,27 @@ async def live_ticker(
 
 
 
-async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str) -> dict:
+async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, module: str = "live-price") -> dict:
+    """Fetch a fresh candle scope, then use a 5s cache keyed by module/symbol/timeframe/close."""
     normalized = validate_request(symbol, "1m", market, exchange)
     now_ms = int(time.time() * 1000)
     try:
+        raw = await klines(normalized, "1m", 80, market, exchange=exchange)
+        frame = completed_candles_frame(raw, "1m", exchange)
+        freshness = market_data_freshness(frame, "1m", now_ms)
+        if freshness.get("stale") or freshness.get("status") != "fresh":
+            raise MarketDataError("Selected venue's latest completed 1m candle is stale.")
+        candle_close_time = int(frame["close_time"].iloc[-1])
+        cache_key = (module, normalized, "1m", candle_close_time, exchange, market)
+        cached = _MARKET_TOOLS_CACHE.get(cache_key)
+        if cached and time.monotonic() - cached[0] < _MARKET_TOOLS_CACHE_TTL_SECONDS:
+            snapshot = dict(cached[1])
+            quote_age = (now_ms - int(snapshot["as_of"])) / 1000.0
+            if -60 <= quote_age <= 90:
+                snapshot.update({"cache_used": True, "received_at": now_ms,
+                                 "age_seconds": round(max(0.0, quote_age), 3)})
+                return snapshot
+        # No cached fallback is used after TTL expiry or on any upstream failure.
         quote = await ticker(normalized, market, exchange=exchange)
         price = float(quote.get("lastPrice"))
         quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
@@ -1130,16 +1150,16 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str) -
         quote_age = (now_ms - quote_as_of) / 1000.0
         if quote_age < -60 or quote_age > 90:
             raise MarketDataError("Selected venue quote is stale or has an invalid future timestamp.")
-        raw = await klines(normalized, "1m", 80, market, exchange=exchange)
-        frame = completed_candles_frame(raw, "1m", exchange)
-        freshness = market_data_freshness(frame, "1m", now_ms)
-        if freshness.get("stale") or freshness.get("status") != "fresh":
-            raise MarketDataError("Selected venue's latest completed 1m candle is stale.")
-        return {"symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
-            "candle_close_time":int(frame["close_time"].iloc[-1]),"price":price,
+        snapshot = {"symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":candle_close_time,"price":price,
             "source":f"{exchange.upper()} public {market} ticker + completed 1m candles",
             "as_of":quote_as_of,"received_at":now_ms,"age_seconds":round(max(0.0,quote_age),3),
-            "stale":False,"freshness":freshness}
+            "stale":False,"cache_used":False,"freshness":freshness}
+        if len(_MARKET_TOOLS_CACHE) >= _MARKET_TOOLS_CACHE_MAX_ENTRIES:
+            oldest = min(_MARKET_TOOLS_CACHE, key=lambda key: _MARKET_TOOLS_CACHE[key][0])
+            _MARKET_TOOLS_CACHE.pop(oldest, None)
+        _MARKET_TOOLS_CACHE[cache_key] = (time.monotonic(), snapshot)
+        return snapshot
     except HTTPException:
         raise
     except (MarketDataError,KeyError,TypeError,ValueError,OverflowError) as exc:
@@ -1147,7 +1167,6 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str) -
             "symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
             "candle_close_time":None,"source":f"{exchange.upper()} public market feed",
             "reason":str(exc)[:180]}) from exc
-
 
 @app.get("/api/live-price", tags=["market data"])
 async def strict_live_price(symbol: str="BTCUSDT",market: str="spot",exchange: str="binance"):
@@ -1173,7 +1192,7 @@ async def calculate_live_trade_risk(request: Request):
         raise HTTPException(status_code=422,detail="Risk inputs must be finite.")
     if balance<=0 or not 0<risk_percent<=10 or stop_price<=0:
         raise HTTPException(status_code=422,detail="Balance and stop must be positive; risk percent must be above 0 and at most 10.")
-    snapshot=await _strict_live_price_snapshot(symbol,market,exchange)
+    snapshot=await _strict_live_price_snapshot(symbol,market,exchange,module="risk-calculator")
     entry=snapshot["price"]
     if stop_price>=entry:
         raise HTTPException(status_code=422,detail="Stop price must be below the verified live entry for a spot long position.")
