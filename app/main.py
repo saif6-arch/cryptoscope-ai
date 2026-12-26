@@ -478,6 +478,7 @@ async def api_analyze(
                     "selected": strategy,
                     "result": strategy_result["strategies"][strategy],
                     "disclaimer": strategy_result["disclaimer"],
+                    "freshness": freshness,
                 }
 
         # Optional futures context must never break the technical analysis response.
