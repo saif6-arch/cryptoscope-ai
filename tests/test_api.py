@@ -908,7 +908,10 @@ def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(mo
         rows = []
         for index in range(260):
             close = base + index * (0.2 if symbol == "BTCUSDT" else 0.5)
-            opened = index * step
+            # Generate a realistic recent completed-candle window; epoch-zero
+            # fixtures are intentionally stale under the production freshness gate.
+            latest_open = (int(main.time.time() * 1000) // step - 1) * step
+            opened = latest_open - (259 - index) * step
             rows.append([
                 opened, str(close - 0.4), str(close + 1.0), str(close - 1.0),
                 str(close), "1000", opened + step - 1, "100000", 10, "500", "50000", "0",
