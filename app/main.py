@@ -268,6 +268,11 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         for key, timeframe in STRATEGY_PROFILE_INTERVALS.items()
     ))
     strategies = dict(pairs)
+    profile_freshness = {
+        key: item.get("freshness", {"status": "unavailable", "stale": True})
+        for key, item in strategies.items()
+    }
+    all_stale = all(item.get("stale", True) for item in profile_freshness.values())
     return {
         "symbol": symbol,
         "interval": chart_interval,
@@ -275,6 +280,12 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         "exchange": exchange,
         "timeframe_mode": "independent_strategy_timeframes",
         "strategy_timeframes": dict(STRATEGY_PROFILE_INTERVALS),
+        "freshness": {
+            "status": "stale" if all_stale else ("partial" if any(item.get("stale", True) for item in profile_freshness.values()) else "fresh"),
+            "stale": all_stale,
+            "profiles": profile_freshness,
+        },
+        "data_source": f"{exchange.upper()} public {market} completed candles · independent strategy timeframes",
         "strategies": strategies,
         "disclaimer": (
             "Educational decision support only. Scores are not win probabilities. "
