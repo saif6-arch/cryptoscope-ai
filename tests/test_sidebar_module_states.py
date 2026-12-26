@@ -27,11 +27,11 @@ def test_removed_provider_modules_are_not_exposed():
         assert f'"{slug}"' not in backend
 
 
-def test_market_tools_asset_version_changes_without_changing_sidebar_asset_key():
+def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
-    assert "market-tools.js?v=20261226-market-tools3" in html
-    assert "sidebar-parity.js?v=20261226-sidebar2" in main
+    assert "market-tools.js?v=20261226-market-tools4" in html
+    assert "sidebar-parity.js?v=20261226-sidebar3" in main
     sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
     assert "const brand=sidebar.querySelector" in sidebar
     assert "const bottom=sidebar.querySelector" not in sidebar
