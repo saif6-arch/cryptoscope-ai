@@ -1106,4 +1106,5 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert "unicode-bidi:isolate" in html
     assert 'const bdiText=(value,dir="ltr",cls="")' in tools
     assert 'n.dir=dir' in tools
-    assert 'meta.timeframe||"not-applicable"' in tools
+    assert 'meta.timeframe||meta.interval' in tools
+    assert '?"snapshot":"not-applicable"' in tools
