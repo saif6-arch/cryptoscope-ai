@@ -57,7 +57,7 @@
     panel.append(make("h3",copy.title),make("p",copy.subtitle,"local-copilot-subtitle"));
     const actions=make("div",undefined,"local-copilot-actions");
     const output=make("div",copy.empty,"local-copilot-output");output.id="local-copilot-output";output.setAttribute("role","status");output.setAttribute("aria-live","polite");output.dir="auto";
-    const run=(intent,query="")=>{const result=engine.runRule(intent,engine.readPageContext(),query);renderFormatted(output,result.text);output.dataset.intent=result.intent;output.dataset.tone=result.tone;};
+    const run=(intent,query="")=>{const result=engine.runRule(intent, engine.readPageContext(), query);renderFormatted(output,result.text);output.dataset.intent=result.intent;output.dataset.tone=result.tone;};
     [["market_summary",copy.summary],["risk_check",copy.risk],["freshness_check",copy.freshness]].forEach(([intent,label])=>{const button=make("button",label);button.type="button";button.addEventListener("click",()=>run(intent));actions.append(button);});
     const fetchButton=make("button",copy.fetch,"local-copilot-fetch");fetchButton.type="button";fetchButton.addEventListener("click",async()=>{
       fetchButton.disabled=true;fetchButton.textContent=arabic()?"جارٍ جلب اللقطة…":"Fetching snapshot…";
