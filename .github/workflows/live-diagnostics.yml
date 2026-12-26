@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   live-diagnostics:
@@ -56,14 +57,43 @@ jobs:
           echo "$result" > test-reports/local-test-exit-code.txt
           exit "$result"
 
+      - name: Wait for the matching SFTP deployment to complete successfully
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/multipage-architecture'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 180); do
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-enzonic-sftp.yml/runs?branch=feat%2Fmultipage-architecture&per_page=20" --jq ".workflow_runs[] | select(.head_sha == \\"$GITHUB_SHA\\") | .id" | head -n 1)
+            if [ -z "$run_id" ]; then
+              echo "Waiting for the SFTP workflow run for $GITHUB_SHA (attempt $attempt/180)."
+              sleep 5
+              continue
+            fi
+            run_status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.status')
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq '.conclusion // ""')
+            if [ "$run_status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "SFTP deployment $run_id completed successfully for $GITHUB_SHA."
+                exit 0
+              fi
+              echo "::error::SFTP deployment $run_id completed with conclusion '$conclusion'."
+              exit 1
+            fi
+            echo "SFTP deployment $run_id is $run_status (attempt $attempt/180)."
+            sleep 5
+          done
+          echo "::error::Timed out waiting for the matching SFTP deployment."
+          exit 1
+
       - name: Verify the Enzonic origin directly after SFTP deployment
         if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
           set -euo pipefail
           origin=http://lon-two.enzonic.com:25649
           identity_result=1
-          # The deploy workflow runs independently on the same push. Wait for
-          # its exact SHA marker rather than racing the upload or accepting an old process.
+          # The preceding workflow step has already confirmed SFTP completion.
+          # Now verify the running origin and all deployed API/page behavior.
           for attempt in $(seq 1 90); do
             if python scripts/check_deployed_commit.py --base-url "$origin" --expected-commit "$GITHUB_SHA" > test-reports/lon-two-build-identity.json 2>&1; then
               identity_result=0
