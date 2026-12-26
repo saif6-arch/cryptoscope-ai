@@ -47,18 +47,23 @@ def main():
         page.on("requestfailed", lambda request: errors.append({"url":request.url,"error":request.failure}) if "/api/" in request.url else None)
         response = None
         loader_src = ""
+        loader_sources = []
         attempts = 24 if EXPECTED_ASSET_VERSION else 1
         for attempt in range(attempts):
             response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
             if response is None or response.status >= 400:
                 raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
-            loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-            if not EXPECTED_ASSET_VERSION or EXPECTED_ASSET_VERSION in loader_src:
+            loader_sources = page.locator('script[src*="/static/app.js"]').evaluate_all(
+                "(nodes) => nodes.map(node => node.getAttribute('src') || '')"
+            )
+            matching_loaders = [src for src in loader_sources if EXPECTED_ASSET_VERSION in src] if EXPECTED_ASSET_VERSION else loader_sources
+            loader_src = matching_loaders[0] if matching_loaders else (loader_sources[0] if loader_sources else "")
+            if not EXPECTED_ASSET_VERSION or matching_loaders:
                 break
             if attempt + 1 < attempts:
                 page.wait_for_timeout(5000)
         if EXPECTED_ASSET_VERSION and EXPECTED_ASSET_VERSION not in loader_src:
-            raise RuntimeError(f"Production HTML did not expose expected cache-busted loader {EXPECTED_ASSET_VERSION}: {loader_src}")
+            raise RuntimeError(f"Production HTML did not expose expected cache-busted loader {EXPECTED_ASSET_VERSION}: {loader_sources}")
         page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
         page.wait_for_timeout(1200)
         cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
@@ -97,6 +102,7 @@ def main():
         })""")
         report = {
             "base_url": BASE, "build": build, "http_page_status": response.status, "app_loader_src": loader_src,
+            "app_loader_sources": loader_sources, "app_loader_count": len(loader_sources),
             "api_ttfb_ms": {"count":len(ttfb),"p50":percentile(ttfb,.50),"p95":percentile(ttfb,.95),"samples": [round(x,2) for x in ttfb]},
             "context_switch_to_data_paint_ms": {"samples":switches,"p50":percentile([x for x in switches if x is not None],.50),"p95":percentile([x for x in switches if x is not None],.95),"under_100ms": all(x is not None and x < 100 for x in switches)},
             "cache_probe": cache_probe, "api_responses":api_responses, "api_request_failures":errors
