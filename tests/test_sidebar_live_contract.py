@@ -40,6 +40,11 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert 'quoteBusy' in module
     assert '/api/market-tools/watchlist-quotes' in module
     assert '},30000)' in module
+    assert 'const venueOptions=[["binance","Binance"],["bybit","Bybit"],["okx","OKX"]]' in module
+    assert 'exchange:selectedMarketExchange' in module
+    assert 'exchange:selectedWatchlistExchange' in module
+    assert 'مصدر البيانات' in module and 'Data source' in module
+    assert 'مصدر الأسعار' in module and 'Quote source' in module
     expected_routes = (
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
