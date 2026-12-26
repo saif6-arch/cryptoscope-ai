@@ -259,8 +259,7 @@ def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
         expected_style_version = (
-            "20261226-light-mobile1" if page.name == "workspace.html"
-            else "20261226-light-mobile1" if page.name == "alerts.html"
+            "20261226-light-mobile2" if page.name == "dashboard.html"
             else "20261226-light-mobile1"
         )
         expected_app_version = (
@@ -989,3 +988,10 @@ def test_light_theme_contrast_and_touch_header_regressions_are_locked():
     assert "--muted:#526078" in css
     assert "renderTrigger(currentUser" in account
     assert "toggle.innerHTML" in mobile
+
+
+def test_watchlist_prices_remain_visible_in_light_theme():
+    css = CSS.read_text(encoding="utf-8")
+    assert ':root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }' in css
+    assert ':root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }' in css
+    assert '.six-asset-price{color:#FFFFFF!important}' in css
