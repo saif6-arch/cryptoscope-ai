@@ -1001,11 +1001,11 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
     page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
     assert 'sidebar-parity.js?v=20261226-sidebar1' in middleware
-    for label in ("ابدأ من هنا","الفئات","اليوم","أبحاث الذكاء الاصطناعي","دردشة الذكاء الاصطناعي",
-                  "إجماع الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
-                  "العملات الرئيسية","ذكاء العملات البديلة","ماسح ميمكوين","ذكاء الحيتان",
-                  "الأخبار والروايات","قوائم المراقبة","الإعدادات"):
+    for label in ("ابدأ من هنا","اليوم","أبحاث الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
+                  "العملات الرئيسية","ذكاء العملات البديلة","الأخبار والروايات","قوائم المراقبة","الإعدادات"):
         assert label in nav
+    for removed in ("/categories", "/ai-chat", "/ai-consensus", "/memecoin-scanner", "/whale-intelligence"):
+        assert removed not in nav
     assert 'aria-current' in nav and 'Escape' in nav
     assert 'managedByApp' in nav
     assert "غير متاح — " in module and "This module is explicitly unconfigured" in module and 'dataset.stale' in module
@@ -1024,10 +1024,6 @@ def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_state
     assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
     assert 'const unavailable=(reason="upstream_not_configured")' in js
     assert 'if(tool==="ai-research")return research()' in js
-    assert 'verified_llm_provider_not_configured' in js
-    assert 'verified_consensus_feed_not_configured' in js
-    assert 'verified_memecoin_classification_feed_not_configured' in js
-    assert 'verified_large_trade_flow_feed_not_configured' in js
     assert 'status.dataset.reason=meta.reason||""' in js
     assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
 
@@ -1062,20 +1058,16 @@ def test_trade_plan_client_validates_candle_timestamp_ttl_and_has_timeout_headro
 def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     html = (ROOT / "static" / "market-tools.html").read_text(encoding="utf-8")
-    assert 'if(tool==="categories")return categories()' in tools
-    assert '"/api/market-categories?"' in tools
     assert 'if(tool==="ai-research")return research()' in tools
     assert '"/api/analyze?"' in tools
+    for removed in ("categories", "ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"):
+        assert removed not in tools
     assert '"/api/evidence-intelligence?"' in tools
     assert '"/api/market-tools/universe?"' in tools
     assert '"/api/news?limit=20&lang="' in tools
     assert '"/api/risk/calculate"' in tools
     assert '"/api/live-price?"' in tools
     assert '"/api/account/data/paper-trading"' in tools
-    assert 'if(tool==="ai-chat")' in tools
-    assert 'if(tool==="ai-consensus")' in tools
-    assert 'if(tool==="memecoin-scanner")' in tools
-    assert 'if(tool==="whale-intelligence")' in tools
     assert '<span class="market-status" dir="ltr"><bdi dir="ltr">Verified feeds only</bdi></span>' in html
     assert "unicode-bidi:isolate" in html
     assert 'isolated.dir="ltr"' in tools
