@@ -193,10 +193,11 @@ def main():
                     shot = Path("test-reports/workspace-screenshots") / f"workspace-{width}-ltr.png"
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
+                loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
+                if "20261226-keylevels2" not in loader_src:
+                    raise AssertionError(f"Stale {slug} loader/cache key served: {loader_src}")
+                report.setdefault("page_loader_versions", {})[slug] = loader_src
                 if slug == "analysis":
-                    loader_src = page.locator('script[src*="/static/app.js"]').get_attribute("src") or ""
-                    if "20261226-keylevels2" not in loader_src:
-                        raise AssertionError(f"Stale analysis loader/cache key served: {loader_src}")
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
                         const rect = selector => {
