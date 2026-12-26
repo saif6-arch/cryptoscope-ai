@@ -1001,11 +1001,24 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
     page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
     assert 'sidebar-parity.js?v=20261226-sidebar1' in middleware
-    for label in ("ابدأ من هنا","اليوم","أبحاث الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
-                  "العملات الرئيسية","ذكاء العملات البديلة","الأخبار والروايات","قوائم المراقبة","الإعدادات"):
-        assert label in nav
-    for removed in ("/categories", "/ai-chat", "/ai-consensus", "/memecoin-scanner", "/whale-intelligence"):
-        assert removed not in nav
+    expected_routes = (
+        '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
+        '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
+        '"/alerts"', '"/portfolio"', '"/strategy-lab"', '"/workspace"',
+    )
+    for route in expected_routes:
+        assert route in nav, route
+    assert 'en:"WORKSPACE",ar:"مساحة العمل"' in nav
+    assert 'en:"ADVANCED INTELLIGENCE",ar:"الذكاء المتقدم"' in nav
+    for removed in (
+        "ابدأ من هنا", "الفئات", "اليوم", "أبحاث الذكاء الاصطناعي", "الدردشة",
+        "الإجماع", "فرص التجارة", "تدفق الطلب", "حاسبة المخاطر", "التداول الورقي",
+        "العملات الرئيسية", "ذكاء العملات البديلة", "ماسح ميمكوين",
+        "ذكاء الحيتان", "الأخبار والروايات", "قوائم المراقبة", "الإعدادات",
+        "/categories", "/ai-chat", "/ai-consensus", "/memecoin-scanner", "/whale-intelligence",
+    ):
+        assert removed not in nav, removed
+    assert nav.count('["/') == 12
     assert 'aria-current' in nav and 'Escape' in nav
     assert 'managedByApp' in nav
     assert "غير متاح — " in module and "This module is explicitly unconfigured" in module and 'dataset.stale' in module
