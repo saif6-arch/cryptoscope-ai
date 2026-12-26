@@ -693,6 +693,111 @@ def main():
                     json.dumps(checkpoint, indent=2), encoding="utf-8"
                 )
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
+        # Exercise every injected sidebar route and its real backend feed on the
+        # same origin. Authenticated account storage is reported as auth-gated,
+        # never mislabeled as a broken market-data provider.
+        tool_routes = (
+            "start", "categories", "today", "ai-research", "ai-chat", "ai-consensus",
+            "risk-calculator", "paper-trading", "major-coins", "altcoin-intelligence",
+            "memecoin-scanner", "whale-intelligence", "news-narratives", "watchlists", "settings",
+        )
+        report["sidebar_route_checks"] = []
+        for tool_slug in tool_routes:
+            tool_page = context.new_page()
+            response = tool_page.goto(f"{BASE}/{tool_slug}", wait_until="domcontentloaded", timeout=30000)
+            route_check = {"module": tool_slug, "route": f"/{tool_slug}", "http_status": response.status if response else None}
+            if response is None or response.status >= 400:
+                report["sidebar_route_checks"].append({**route_check, "state": "blocked", "reason": "route_http_error"})
+                tool_page.close()
+                continue
+            tool_page.wait_for_selector("#tool-status", timeout=10000)
+            tool_page.wait_for_timeout(300)
+            route_check["ui_state"] = tool_page.locator("#tool-status").get_attribute("data-freshness")
+            route_check["reason"] = tool_page.locator("#tool-status").get_attribute("data-reason") or ""
+            route_check["state"] = "route_ready"
+            if tool_slug == "categories":
+                tool_page.locator("#tool-metadata bdi").first.wait_for(timeout=10000)
+                tool_page.locator("#language-toggle").click()
+                tool_page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
+                bidi = tool_page.evaluate("""() => ({
+                    header: (() => { const n=document.querySelector('.market-status bdi'); return n ? {dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent} : null; })(),
+                    metadata: [...document.querySelectorAll('#tool-metadata bdi')].map(n=>({dir:n.dir,unicodeBidi:getComputedStyle(n).unicodeBidi,text:n.textContent}))
+                })""")
+                route_check["rtl_badges"] = bidi
+                if not bidi["header"] or bidi["header"]["dir"] != "ltr" or bidi["header"]["unicodeBidi"] != "isolate" or not bidi["metadata"] or any(x["dir"] != "ltr" or x["unicodeBidi"] != "isolate" for x in bidi["metadata"]):
+                    raise AssertionError(f"RTL status/header badge punctuation is not isolated: {bidi}")
+            if tool_slug in {"ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"}:
+                if route_check["ui_state"] != "error" or not route_check["reason"]:
+                    raise AssertionError(f"Unsupported sidebar module must expose an explicit blocker: {route_check}")
+            report["sidebar_route_checks"].append(route_check)
+            tool_page.close()
+
+        report["sidebar_module_checks"] = []
+        def probe_sidebar_api(module, endpoint, *, expected_status=200, count_keys=(), allow_auth=False):
+            response = context.request.get(f"{BASE}{endpoint}", timeout=25000)
+            try:
+                payload = response.json()
+            except Exception:
+                payload = {}
+            count = None
+            for key in count_keys:
+                value = payload.get(key)
+                if isinstance(value, list):
+                    count = len(value)
+                    break
+            item = {"module": module, "endpoint": endpoint, "http_status": response.status,
+                    "response_keys": sorted(payload.keys())[:24] if isinstance(payload, dict) else [],
+                    "record_count": count}
+            if allow_auth and response.status in (401, 403):
+                item["state"] = "auth-gated"
+                item["reason"] = "authenticated account session required"
+            elif response.status != expected_status:
+                item["state"] = "blocked"
+                item["reason"] = str(payload.get("detail") or payload.get("reason") or f"HTTP {response.status}")[:220]
+                report["http_errors"].append({"url": f"{BASE}{endpoint}", "status": response.status})
+            else:
+                item["state"] = "wired"
+                if count_keys and (count is None or count == 0):
+                    item["state"] = "empty"
+                    item["reason"] = "HTTP success but no verified records returned"
+            report["sidebar_module_checks"].append(item)
+            return response, payload
+
+        probe_sidebar_api("Categories", "/api/market-categories?exchange=binance", count_keys=("categories",))
+        probe_sidebar_api("AI Analyst", "/api/analyze?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance&include_strategy=false&limit=500")
+        probe_sidebar_api("AI Analyst evidence", "/api/evidence-intelligence?symbol=BTCUSDT&interval=1h&market=spot&exchange=binance")
+        probe_sidebar_api("Trading Desk order book", "/api/order-book?symbol=BTCUSDT&market=spot&exchange=binance&limit=20")
+        probe_sidebar_api("Trading Desk derivatives", "/api/derivatives?symbol=BTCUSDT&exchange=binance")
+        price_response, price_payload = probe_sidebar_api("Trading Desk live price", "/api/live-price?symbol=BTCUSDT&market=spot&exchange=binance")
+        if price_response.status == 200 and price_payload.get("price"):
+            risk_payload = {"symbol":"BTCUSDT","market":"spot","exchange":"binance","direction":"long",
+                            "account_balance":1000,"risk_percent":1,"stop_price":float(price_payload["price"])*0.99}
+            risk_response = context.request.post(f"{BASE}/api/risk/calculate", data=risk_payload, timeout=25000)
+            risk_data = risk_response.json() if risk_response.headers.get("content-type","").startswith("application/json") else {}
+            report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
+                "http_status":risk_response.status,"state":"wired" if risk_response.status==200 else "blocked",
+                "response_keys":sorted(risk_data.keys())[:24] if isinstance(risk_data,dict) else [],
+                "reason":risk_data.get("detail") if risk_response.status!=200 else None})
+            if risk_response.status != 200:
+                report["http_errors"].append({"url":f"{BASE}/api/risk/calculate","status":risk_response.status})
+        else:
+            report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
+                "http_status":None,"state":"blocked","reason":"verified live price endpoint did not return a usable price"})
+        probe_sidebar_api("Trading Desk paper-trading account", "/api/account/data/paper-trading", allow_auth=True)
+        probe_sidebar_api("Market Intelligence major coins", "/api/market-tools/universe?kind=major&exchange=binance&market=spot", count_keys=("items",))
+        probe_sidebar_api("Market Intelligence altcoins", "/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot", count_keys=("items",))
+        probe_sidebar_api("Market Intelligence news", "/api/news?limit=10&lang=en", count_keys=("items",))
+        probe_sidebar_api("Market Intelligence watchlist quotes", "/api/market-tools/watchlist-quotes?symbols=BTCUSDT&exchange=binance", count_keys=("items",))
+        probe_sidebar_api("Watchlist account storage", "/api/account/data/watchlist", allow_auth=True)
+        for module, reason in (("AI Chat","verified_llm_provider_not_configured"),
+                               ("AI Consensus","verified_consensus_feed_not_configured"),
+                               ("Memecoin Scanner","verified_memecoin_classification_feed_not_configured"),
+                               ("Whale Intelligence","verified_large_trade_flow_feed_not_configured")):
+            report["sidebar_module_checks"].append({"module":module,"endpoint":"none — no configured verified upstream",
+                "http_status":None,"state":"blocked","reason":reason})
+        if any(item["state"] in {"blocked","empty"} for item in report["sidebar_module_checks"] if item["module"] not in {"Trading Desk paper-trading account","Watchlist account storage","AI Chat","AI Consensus","Memecoin Scanner","Whale Intelligence"}):
+            raise AssertionError(f"Sidebar module feed audit found blocked/empty real-source modules: {report['sidebar_module_checks']}")
+
         # Emulate Android Chrome's desktop-site mode on a touch display:
         # a wide desktop layout viewport with coarse pointer / no hover.
         touch_context = browser.new_context(
