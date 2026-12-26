@@ -1364,7 +1364,7 @@ async function refreshTradePlan() {
   const exchange = byId("exchange")?.value || "okx";
   const key = [symbol, interval, market, exchange].join("|");
   let requestTimedOut = false;
-  const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 12000);
+  const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 18000);
   try {
     const exchange = byId("exchange")?.value || "okx";
     const query = new URLSearchParams({symbol, interval, market, exchange});
@@ -1376,7 +1376,15 @@ async function refreshTradePlan() {
     const incoming = data.plan;
     const snapshotAsOf = Number(data.as_of);
     const snapshotAgeMs = Number.isFinite(snapshotAsOf) ? Date.now() - snapshotAsOf * 1000 : Infinity;
-    const staleResponse = snapshotAgeMs > 90000 || data.status === "stale" || data.cache_used === true;
+    const candleCloseTime = Number(data.candle_close_time);
+    const candleAsOf = Number(data.candle_as_of ?? data.candle_freshness?.as_of);
+    const ttlSeconds = Number(data.ttl_seconds);
+    const candleTimestampMismatch = !Number.isFinite(candleCloseTime) || !Number.isFinite(candleAsOf) ||
+      Math.abs(candleCloseTime - candleAsOf) > 1000;
+    const candleStale = data.candle_freshness?.stale === true || candleTimestampMismatch;
+    const ttlInvalid = !Number.isFinite(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 90;
+    const staleResponse = snapshotAgeMs > Number(data.max_age_seconds || 90) * 1000 ||
+      data.status === "stale" || data.cache_used === true || candleStale || ttlInvalid;
     if (!Number.isFinite(snapshotAsOf) || snapshotAgeMs < -60000 || staleResponse) {
       tradePlanLastUpdatedAt = Number.isFinite(snapshotAsOf) ? snapshotAsOf * 1000 : 0;
       tradePlanRefreshFailed = true;
