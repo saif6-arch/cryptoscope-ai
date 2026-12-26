@@ -48,5 +48,5 @@ def test_unverified_ai_whale_memecoin_and_categories_are_not_synthesized():
     for slug in ('"categories"', '"ai-research"', '"ai-chat"', '"ai-consensus"',
                  '"memecoin-scanner"', '"whale-intelligence"'):
         assert slug in module
-    assert "No verified live provider is configured for this feature." in module
+    assert "This module is explicitly unconfigured; no provider is connected and no estimated data is shown." in module
     assert "No estimated scores or synthetic figures are shown." in module
