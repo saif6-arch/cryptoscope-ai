@@ -46,6 +46,11 @@ def test_timeframe_fit_is_independent_per_strategy():
     assert result["scalping"]["timeframe_fit"] is False
     assert result["intraday"]["timeframe_fit"] is True
     assert result["swing"]["timeframe_fit"] is False
+    for key in ("scalping", "swing"):
+        assert result[key]["score"] is None
+        assert result[key]["components"] == {}
+        assert result[key]["score_weights"] == {}
+        assert any("Timeframe" in blocker for blocker in result[key]["blockers"])
 
 
 def test_wrong_timeframe_cannot_become_candidate():
