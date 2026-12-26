@@ -33,8 +33,12 @@ def test_strategy_scores_are_bounded():
         calculate(frame), frame, "1h", "spot"
     )
     for strategy in result["strategies"].values():
-        if "score" in strategy:
-            assert 0 <= strategy["score"] <= 100
+        score = strategy.get("score")
+        if score is not None:
+            assert 0 <= score <= 100
+        else:
+            assert strategy["status"] == "not_ready"
+            assert strategy["components"] == {}
 
 
 def test_timeframe_fit_is_independent_per_strategy():
