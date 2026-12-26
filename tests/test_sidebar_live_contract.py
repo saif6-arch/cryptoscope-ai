@@ -44,11 +44,16 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
         '"/alerts"', '"/portfolio"', '"/strategy-lab"', '"/workspace"',
+        '"/major-coins"', '"/altcoin-intelligence"', '"/news-narratives"', '"/ai-research"',
+        '"/risk-calculator"', '"/paper-trading"', '"/watchlists"', '"/settings"', '"/start"',
     )
     for route in expected_routes:
         assert route in sidebar, route
-    assert '"/major-coins"' not in sidebar
-    assert "العملات الرئيسية" not in sidebar
+    assert sidebar.count('["/') == 21
+    for label in ("العملات الرئيسية", "ذكاء العملات البديلة", "الأخبار والروايات",
+                  "بحث الأدلة", "حاسبة المخاطر", "التداول الورقي",
+                  "قوائم المراقبة", "الإعدادات", "ابدأ من هنا"):
+        assert label in sidebar, label
 
 
 def test_removed_sidebar_modules_are_not_routed_or_exposed():
