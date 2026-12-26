@@ -56,12 +56,17 @@
     (d.items||[]).slice(0,5).forEach(x=>radar.append(node("p",x.symbol+" · "+(x.opportunity_status||"—")+" · "+(x.technical_bias||"—")+" · "+(x.directional_alignment_percent??"—")+"% · "+(x.source_exchange||d.exchange))));
     radar.append(node("small",d.ranking_warning||""));
    }else renderError(radar,settled[1].reason?.message||"provider_error");
-   const newsCard=section(ar()?"عناوين الناشرين":"Publisher headlines","/api/news · CoinDesk / Cointelegraph RSS");
+   const newsCard=section(ar()?"نبض الأخبار":"News pulse","/api/news · publisher RSS metadata; headlines live on News & Narratives");
    if(settled[2].status==="fulfilled"){
     const d=settled[2].value;available++;partial=partial||!!d.stale||!!d.partial;
-    if(d.stale||d.partial)newsCard.append(node("p",ar()?"العناوين جزئية أو قديمة؛ راجع وقت النشر.":"Headlines are partial or stale; check publication times.","market-tools-muted"));
-    (d.items||[]).slice(0,8).forEach(x=>{if(!x.url?.startsWith("https://"))return;const a=node("a",ar()?(x.titleAr||x.title):x.title);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";newsCard.append(a,node("small",[x.source,x.publishedAt?new Date(x.publishedAt*1000).toLocaleString():""].filter(Boolean).join(" · ")));});
-    if(!(d.items||[]).length)renderError(newsCard,d.reason||"no_verified_headlines");
+    const items=d.items||[],publishers=[...new Set(items.map(x=>x.source).filter(Boolean))];
+    const latest=items.reduce((max,x)=>Math.max(max,Number(x.publishedAt)||0),0);
+    newsCard.append(node("p",(ar()?"عناوين موثقة متاحة: ":"Verified headlines available: ")+items.length));
+    newsCard.append(node("p",(ar()?"الناشرون: ":"Publishers: ")+(publishers.join(" · ")||"—")));
+    if(latest)newsCard.append(node("small",(ar()?"أحدث وقت نشر: ":"Latest publication time: ")+new Date(latest*1000).toLocaleString()));
+    const detail=node("a",ar()?"افتح الأخبار والروايات لقراءة العناوين":"Open News & Narratives to read the headlines");detail.href="/news-narratives";newsCard.append(detail);
+    if(d.stale||d.partial)newsCard.append(node("p",ar()?"تغطية الأخبار جزئية أو قديمة؛ راجع حالة المصدر.":"News coverage is partial or stale; review source status.","market-tools-muted"));
+    if(!items.length)renderError(newsCard,d.reason||"no_verified_headlines");
    }else renderError(newsCard,settled[2].reason?.message||"publisher_feed_unavailable");
    const failed=settled.filter(x=>x.status==="rejected").length;
    setStatus(available===0?(ar()?"تعذر تحميل الموجز من جميع المصادر.":"All briefing sources failed."):(failed||partial?(ar()?"موجز جزئي — راجع حالة كل مصدر.":"Partial briefing — review each source state."):(ar()?"اكتمل الموجز من المصادر المتاحة.":"Briefing assembled from available sources.")),available===0?"error":(failed||partial?"stale":"fresh"),available===0||!!failed||partial,{source:"market-intelligence / opportunity-radar / publisher RSS",timeframe:"1h analysis; 24h ticker breadth; publisher timestamps",reason:failed?failed+" source(s) unavailable":""});
