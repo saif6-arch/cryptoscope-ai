@@ -539,7 +539,8 @@ async def api_analyze(
                     "selected": strategy,
                     "result": strategy_result["strategies"][strategy],
                     "disclaimer": strategy_result["disclaimer"],
-                    "freshness": freshness,
+                    "freshness": strategy_result["strategies"][strategy]["freshness"],
+                    "timeframe_mode": strategy_result["timeframe_mode"],
                 }
 
         # Optional futures context must never break the technical analysis response.
@@ -707,10 +708,11 @@ async def api_strategy_analysis(
             "selected": strategy,
             "result": result["strategies"][strategy],
             "disclaimer": result["disclaimer"],
-            "data_source": result["data_source"],
-            "candle_count": result["candle_count"],
-            "as_of": result["as_of"],
-            "freshness": freshness,
+            "data_source": result["strategies"][strategy]["data_source"],
+            "candle_count": result["strategies"][strategy]["candle_count"],
+            "as_of": result["strategies"][strategy]["as_of"],
+            "freshness": result["strategies"][strategy]["freshness"],
+            "timeframe_mode": result["timeframe_mode"],
         }
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
