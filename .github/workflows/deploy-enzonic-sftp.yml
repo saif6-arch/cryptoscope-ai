@@ -45,6 +45,7 @@ jobs:
           cp static/market-tools.html /tmp/enzonic-source/static/market-tools.html
           cp static/js/pages/market-tools.js /tmp/enzonic-source/static/js/pages/market-tools.js
           cp static/js/shared/sidebar-parity.js /tmp/enzonic-source/static/js/shared/sidebar-parity.js
+          cp static/js/shared/theme.js /tmp/enzonic-source/static/js/shared/theme.js
 
       - name: Build minified frontend assets
         run: bash scripts/build_assets.sh
@@ -149,6 +150,7 @@ jobs:
           get static/market-tools.html /tmp/enzonic-verify/market-tools.html
           get static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           get static/js/shared/sidebar-parity.js /tmp/enzonic-verify/sidebar-parity.js
+          get static/js/shared/theme.js /tmp/enzonic-verify/theme.js
           get app/analysis_engine.py /tmp/enzonic-verify/analysis_engine.py
           get app/market_data.py /tmp/enzonic-verify/market_data.py
           get app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
@@ -175,6 +177,7 @@ jobs:
           cmp -s static/market-tools.html /tmp/enzonic-verify/market-tools.html
           cmp -s static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           cmp -s static/js/shared/sidebar-parity.js /tmp/enzonic-verify/sidebar-parity.js
+          cmp -s static/js/shared/theme.js /tmp/enzonic-verify/theme.js
           cmp -s app/analysis_engine.py /tmp/enzonic-verify/analysis_engine.py
           cmp -s app/market_data.py /tmp/enzonic-verify/market_data.py
           cmp -s app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
