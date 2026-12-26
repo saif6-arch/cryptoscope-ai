@@ -1000,7 +1000,7 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     nav=(ROOT/"static/js/shared/sidebar-parity.js").read_text(encoding="utf-8")
     module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
     page=(ROOT/"static/market-tools.html").read_text(encoding="utf-8")
-    assert 'sidebar-parity.js?v=20261226-sidebar2' in middleware
+    assert 'sidebar-parity.js?v=20261226-sidebar3' in middleware
     expected_routes = (
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
