@@ -1162,6 +1162,24 @@ def test_strategy_analysis_blocks_scores_when_latest_candle_is_stale(monkeypatch
 
 
 
+def test_news_endpoint_exposes_ttl_and_marks_partial_upstream_failure_stale(monkeypatch):
+    main._NEWS_CACHE.update({"items": [], "expires": 0, "updated_at": None})
+    def feed(source, url):
+        if source == main._NEWS_FEEDS[0][0]:
+            return [{"title":"Verified headline","summary":"Publisher summary","url":"https://example.com/news/1",
+                     "source":source,"publishedAt":int(main.time.time())}]
+        raise RuntimeError("publisher timeout")
+    monkeypatch.setattr(main, "_read_news_feed", feed)
+    response = client.get("/api/news", params={"limit": 10, "lang": "en"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["ttl_seconds"] == 300
+    assert data["stale"] is True and data["partial"] is True
+    assert data["source"].startswith("publisher RSS:")
+    assert data["as_of"] > 0
+    assert data["reason"] and data["unavailableSources"]
+
+
 def test_market_tools_universe_filters_unverified_tickers_without_leaking_values(monkeypatch):
     now_ms=int(main.time.time()*1000)
     async def fake_market_instruments(market,exchange,force_refresh=False):
