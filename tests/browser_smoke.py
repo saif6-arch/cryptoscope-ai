@@ -50,13 +50,13 @@ PAGE_MODULES = {
 def build_document(slug: str) -> str:
     html = (STATIC / "pages" / f"{slug}.html").read_text(encoding="utf-8")
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    html = re.sub(r'<link rel="stylesheet" href="/static/style.css\\?v=[^"]+">', lambda _: f"<style>{css}</style>", html)
+    html = re.sub(r'<link rel="stylesheet" href="/static/style.css\?v=[^"]+">', lambda _: f"<style>{css}</style>", html)
     html = html.replace(
         '<script defer src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>',
         "",
     )
-    html = re.sub(r'<script defer src="/static/config.js\\?v=[^"]+"></script>', '<script>window.CRYPTOSCOPE_API_BASE = "";<\/script>', html)
-    html = re.sub(r'<script defer src="/static/assets/app\\.[a-f0-9]{16}\\.js"></script>', "", html)
+    html = re.sub(r'<script defer src="/static/config.js\?v=[^"]+"></script>', '<script>window.CRYPTOSCOPE_API_BASE = "";<\/script>', html)
+    html = re.sub(r'<script defer src="/static/assets/app\.[a-f0-9]{16}\.js"></script>', "", html)
     html = html.replace(
         "<head>",
         "<head><base href='https://cryptoscope.test/static/'>"
