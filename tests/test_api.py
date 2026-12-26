@@ -1067,6 +1067,9 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["candle_freshness"]["stale"] is False
+    assert payload["ttl_seconds"] == 75
+    assert payload["max_age_seconds"] == 90
+    assert payload["candle_close_time"] == payload["candle_as_of"]
     assert payload["plan"]["live_price"] == 110.0
     assert payload["plan"]["last_close"] == 102.0
     assert payload["plan"]["entry_zone_status"] == "above"
