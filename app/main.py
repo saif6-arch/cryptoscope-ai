@@ -1154,7 +1154,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
             "candle_close_time":candle_close_time,"price":price,
             "source":f"{exchange.upper()} public {market} ticker + completed 1m candles",
             "as_of":quote_as_of,"received_at":now_ms,"age_seconds":round(max(0.0,quote_age),3),
-            "stale":False,"cache_used":False,"freshness":freshness}
+            "stale":False,"cache_used":False,"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,"freshness":freshness}
         if len(_MARKET_TOOLS_CACHE) >= _MARKET_TOOLS_CACHE_MAX_ENTRIES:
             oldest = min(_MARKET_TOOLS_CACHE, key=lambda key: _MARKET_TOOLS_CACHE[key][0])
             _MARKET_TOOLS_CACHE.pop(oldest, None)
@@ -1237,7 +1237,7 @@ async def live_market_tools_universe(
             "items":[],"unavailable_count":stale_count,"reason":"No venue tickers passed provider timestamp and freshness checks."})
     return {"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
         "as_of":min(row["as_of"] for row in fresh),"source":f"{exchange.upper()} public {market} 24h ticker",
-        "received_at":now_ms,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
+        "received_at":now_ms,"ttl_seconds":90,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
         "kind":kind,"exchange":exchange,"market":market,"items":fresh}
 
 
