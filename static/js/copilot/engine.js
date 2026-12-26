@@ -58,10 +58,50 @@
     };
   };
   const readStoredSnapshots = () => {
-    try {
-      const parsed = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || "{}");
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch { return {}; }
+    const read = storage => {
+      try {
+        const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "{}");
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      } catch { return {}; }
+    };
+    return { ...read(window.localStorage), ...read(window.sessionStorage) };
+  };
+  const persistSnapshots = snapshots => {
+    const serialized = JSON.stringify(snapshots);
+    try { window.localStorage.setItem(STORAGE_KEY, serialized); } catch {}
+    try { window.sessionStorage.setItem(STORAGE_KEY, serialized); } catch {}
+  };
+  const hydrateSnapshots = async () => {
+    const snapshots = readStoredSnapshots();
+    const endpoints = [
+      ["major-coins", "/api/market-tools/universe?kind=major&exchange=binance&market=spot"],
+      ["altcoin-intelligence", "/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"],
+      ["news-narratives", "/api/news?limit=12&lang=" + (document.documentElement.lang === "ar" ? "ar" : "en")]
+    ];
+    const results = await Promise.allSettled(endpoints.map(async ([page, url]) => {
+      const response = await fetch(url, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      const rows = (data.items || []).map(item => ({
+        symbol: String(item.symbol || "").toUpperCase(),
+        price: numberFrom(item.price),
+        change24h: numberFrom(item.change24h),
+        volume: numberFrom(item.volume),
+        asOf: item.as_of || item.asOf || ""
+      })).filter(item => item.symbol);
+      const news = page === "news-narratives" ? (data.items || []).map(item => [item.title, item.summary].filter(Boolean).join(" — ")).filter(Boolean) : [];
+      if (!rows.length && !news.length) throw new Error("No verified rows returned");
+      snapshots[page] = {
+        capturedAt: Date.now(), freshness: data.stale || data.partial ? "partial" : "fresh",
+        stale: !!data.stale, source: (data.sources || []).join(", ") || data.source || (page === "news-narratives" ? "publisher RSS" : "verified exchange feed"),
+        asOf: data.as_of || data.asOf || "", timeframe: data.timeframe || (page === "news-narratives" ? "news-feed" : "24h"),
+        reason: data.reason || "", rows, news
+      };
+      return { page, count: rows.length || news.length };
+    }));
+    persistSnapshots(snapshots);
+    return { snapshots, results: results.map((result, index) => result.status === "fulfilled"
+      ? result.value : { page: endpoints[index][0], error: String(result.reason?.message || result.reason) }) };
   };
   const captureVisibleContext = () => {
     const current = readVisiblePage();
@@ -72,7 +112,7 @@
         source: current.source, asOf: current.asOf, timeframe: current.timeframe,
         reason: current.reason, rows: current.rows, news: current.news
       };
-      try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshots)); } catch {}
+      persistSnapshots(snapshots);
     }
     if (current.page === "risk-calculator" && Object.keys(current.form).length) {
       snapshots["risk-calculator"] = {
@@ -82,7 +122,7 @@
         form: Object.fromEntries(["symbol", "exchange", "market", "direction", "account_balance", "risk_percent", "stop_price"].filter(key => current.form[key] !== undefined).map(key => [key, current.form[key]])),
         metrics: current.metrics
       };
-      try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshots)); } catch {}
+      persistSnapshots(snapshots);
     }
     return current;
   };
@@ -90,6 +130,7 @@
     const current = readVisiblePage();
     const snapshots = readStoredSnapshots();
     if (MARKET_PAGES.has(current.page) && (current.rows.length || current.news.length)) snapshots[current.page] = current;
+    persistSnapshots(snapshots);
     if (current.page === "risk-calculator" && Object.keys(current.form).length) snapshots["risk-calculator"] = current;
     const marketRows = ["major-coins", "altcoin-intelligence"].flatMap(page => snapshots[page]?.rows || []);
     const news = snapshots["news-narratives"]?.news || [];
@@ -100,6 +141,7 @@
     if (/(ملخص|ملخص السوق|اتجاه السوق|السوق اليوم|market summary|summari[sz]e|market overview)/i.test(q)) return "market_summary";
     if (/(صفقت|مخاطر|حاسب|وقف الخسار|حجم المركز|risk|trade check|position size|stop.?loss)/i.test(q)) return "risk_check";
     if (/(حداث|تحديث|طاز|مصدر|وقت البيانات|آخر تحديث|freshness|data age|data fresh|last update|source time)/i.test(q)) return "freshness_check";
+    if (/(سعر|بكام|كم|bitcoin|btc|ethereum|eth|ticker|price|quote)/i.test(q)) return "ticker_price";
     return null;
   };
   const disclaimer = arabic => arabic
@@ -160,6 +202,25 @@
     }
     return result;
   };
+  const tickerPrice = (context, query, arabic) => {
+    const q = normalizeDigits(query).toUpperCase();
+    const aliases = [["BTC", /\bBTC\b|BITCOIN|بيتكوين|بتكوين/], ["ETH", /\bETH\b|ETHEREUM|إيثريوم|ايثريوم/], ["BNB", /\bBNB\b|BINANCE COIN|بينانس/], ["SOL", /\bSOL\b|SOLANA|سولانا/], ["XRP", /\bXRP\b|RIPPLE|ريبل/]];
+    const found = aliases.find(([, pattern]) => pattern.test(q));
+    const base = found?.[0] || q.match(/\b[A-Z0-9]{2,12}(?=USDT\b)/)?.[0];
+    if (!base) return arabic
+      ? "حدد الرمز الذي تقصده (مثل BTC أو ETH). سأبحث في اللقطة المحفوظة، ولن أخمّن سعرًا."
+      : "Name a ticker (such as BTC or ETH). I will check the saved snapshot and will not guess a price.";
+    const rows = context.marketRows || [];
+    const match = rows.find(row => String(row.symbol || "").replace(/[^A-Z0-9]/g, "").startsWith(base) && Number.isFinite(row.price));
+    if (!match) return (arabic
+      ? "لم أجد " + base + " في اللقطات المحفوظة، لذلك لا أستطيع تأكيد سعره الآن. يمكنك جلب لقطة السوق أو إدخال سعر الدخول والوقف ورأس المال لحساب المخاطرة."
+      : "Ticker " + base + " is missing from saved snapshots, so I cannot verify its current price. Fetch a market snapshot or enter entry, stop, and capital for a risk calculation.")
+      + "\n" + (arabic ? "لا يوجد سعر تقديري." : "No estimated price is shown.");
+    return (arabic ? "السعر المحفوظ لـ " : "Saved snapshot price for ") + match.symbol + ": " + formatNumber(match.price)
+      + (match.change24h !== null ? (arabic ? "؛ تغير 24 ساعة " : "; 24h change ") + formatNumber(match.change24h) + "%" : "")
+      + (match.asOf ? (arabic ? "\nوقت المصدر: " : "\nSource time: ") + match.asOf : "")
+      + (arabic ? "\nهذه لقطة محفوظة وليست سعرًا لحظيًا مضمونًا." : "\nThis is a cached snapshot, not a guaranteed live quote.");
+  };
   const freshnessCheck = (context, arabic) => {
     const candidates = Object.entries(context.snapshots || {}).map(([page, data]) => ({ page, ...data }));
     if (context.current?.page !== "ai-research" && context.current?.freshness !== "idle" && (context.current?.source || context.current?.asOf)) candidates.push({ page: context.current.page, ...context.current });
@@ -184,10 +245,11 @@
     if (selected === "market_summary") text = summarizeMarket(context || readPageContext(), arabic);
     else if (selected === "risk_check") text = riskCheck(context || readPageContext(), query, arabic);
     else if (selected === "freshness_check") text = freshnessCheck(context || readPageContext(), arabic);
+    else if (selected === "ticker_price") text = tickerPrice(context || readPageContext(), query, arabic);
     else text = arabic
       ? "أستطيع تنفيذ ثلاث مهام محلية: ملخص السوق، فحص صفقتك، وفحص حداثة البيانات. اختر زرًا أو اكتب سؤالك."
       : "I can run three local tasks: market summary, risk check, and data freshness. Choose a quick action or ask in the input.";
     return { intent: selected || "help", text: text + "\n\n" + disclaimer(arabic), tone: "neutral" };
   };
-  window.CryptoScopeLocalCopilot = { readPageContext, captureVisibleContext, inferIntent, runRule };
+  window.CryptoScopeLocalCopilot = { readPageContext, captureVisibleContext, hydrateSnapshots, inferIntent, runRule };
 })();
