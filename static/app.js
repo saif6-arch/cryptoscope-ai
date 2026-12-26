@@ -45,17 +45,6 @@
       "pages/dashboard.js", "pages/alerts.js", "pages/portfolio.js",
       "pages/strategy-backtest.js", "pages/opportunities.js"
     ],
-    "major-coins": ["pages/market-tools.js"],
-    "altcoin-intelligence": ["pages/market-tools.js"],
-    "news-narratives": ["pages/market-tools.js"],
-    "ai-research": ["pages/market-tools.js"],
-    "risk-calculator": ["pages/market-tools.js"],
-    "paper-trading": ["pages/market-tools.js"],
-    watchlists: ["pages/market-tools.js"],
-    settings: ["pages/market-tools.js"],
-    start: ["pages/market-tools.js"],
-    "daily-brief": ["pages/market-tools.js"],
-    today: ["pages/market-tools.js"]
   };
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
   const moduleBase = new URL("./js/", document.currentScript?.src || location.href);
