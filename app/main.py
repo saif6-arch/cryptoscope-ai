@@ -587,7 +587,7 @@ async def build_version():
         "build_id": "cryptoscope-platform-expansion-20261226-r1",
         "commit": commit,
         "static_root_present": STATIC_DIR.is_dir(),
-        "pages_directory_present": pages_dir.is_dir(),
+        "pages_directory_present": (STATIC_DIR / "pages").is_dir(),
         "pages_available": len(available_pages),
         "pages_expected": len(required_pages),
     })
