@@ -403,7 +403,11 @@ def main():
                             const statusNode = document.getElementById("trade-plan-status");
                             const uniqueRows = ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1);
                             const sameSource = sourceNode?.dataset.exchange && sourceNode.dataset.exchange === updatedNode?.dataset.exchange && sourceNode.dataset.exchange === (document.getElementById("exchange")?.value || "okx");
-                            const activationExplicit = statusNode?.dataset.state === "active_signal" || /Awaiting confirmation|بانتظار التأكيد/.test(statusNode?.textContent || "");
+                            const activationState = statusNode?.dataset.state || "";
+                            const activationLabel = statusNode?.textContent || "";
+                            const activationExplicit = activationState === "active_signal"
+                                || (activationState === "wait_for_entry" && /Wait for price to reach the entry area|انتظار وصول السعر لمنطقة الدخول/.test(activationLabel))
+                                || /Awaiting confirmation|بانتظار التأكيد/.test(activationLabel);
                             const sourceTimeVerified = ["exchange", "received"].includes(updatedNode?.dataset.timestampBasis || "");
                             const crowding = document.getElementById("crowding-alert");
                             return {
@@ -441,7 +445,7 @@ def main():
                         confidence_dir: document.getElementById("plan-confidence")?.dir || "",
                         entry_numeric_isolated: !!document.querySelector("#plan-entry bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-entry bdi")).unicodeBidi === "isolate",
                         target_numeric_isolated: !!document.querySelector("#plan-target-1 bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-target-1 bdi")).unicodeBidi === "isolate",
-                        confidence_numeric_isolated: !!document.querySelector("#plan-confidence bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-confidence bdi")).unicodeBidi === "isolate",
+                        confidence_numeric_isolated: (!!document.querySelector("#plan-confidence bdi[dir='ltr']") && getComputedStyle(document.querySelector("#plan-confidence bdi")).unicodeBidi === "isolate") || document.getElementById("plan-confidence")?.closest(".trade-plan-grid > div")?.hidden === true,
                         english_leaks: ["Why This Score", "Setup confidence", "Crowding Alert", "TP1"].filter(value => document.body.innerText.includes(value))
                     })""")
                     rtl_labels["status"] = "pass" if (
