@@ -5,6 +5,7 @@ import json
 import sys
 import urllib.error
 import urllib.request
+import urllib.parse
 
 
 def main():
@@ -12,8 +13,14 @@ def main():
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--expected-commit", required=True)
     args = parser.parse_args()
-    url = args.base_url.rstrip("/") + "/api/build/version"
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    nonce = urllib.parse.quote(args.expected_commit, safe="")
+    url = args.base_url.rstrip("/") + f"/api/build/version?verify={nonce}"
+    request = urllib.request.Request(url, headers={
+        "Accept": "application/json",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+        "User-Agent": "CryptoScope-deploy-verifier/1.0",
+    })
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             payload = json.loads(response.read().decode("utf-8"))
