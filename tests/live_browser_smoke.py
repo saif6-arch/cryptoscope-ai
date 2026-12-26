@@ -728,7 +728,8 @@ def main():
                 print("ALERT_RELOAD_CHECK " + json.dumps(checkpoint, ensure_ascii=False))
         # Exercise the standalone market-tools shell language switch, persistence,
         # and translated metadata labels (the primary 22-route loop does not visit it).
-        market_tools_page = context.new_page()
+        market_tools_context = browser.new_context(viewport={"width": 1366, "height": 900})
+        market_tools_page = market_tools_context.new_page()
         market_tools_page.add_init_script("localStorage.setItem('cryptoscope-language', 'en');")
         mt_response = market_tools_page.goto(f"{BASE}/major-coins", wait_until="domcontentloaded", timeout=30000)
         if mt_response is None or mt_response.status >= 400:
@@ -793,7 +794,7 @@ def main():
             "status":"pass", "english_initial":english_state, "arabic_after_toggle":arabic_state,
             "arabic_after_reload":persisted_state, "english_after_second_toggle":final_state
         }
-        market_tools_page.close()
+        market_tools_context.close()
 
         # Verify the expanded six-group sidebar and its 21 independently routed pages.
         # Unsupported AI modules remain excluded until verified upstream feeds exist.
