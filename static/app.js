@@ -23,6 +23,7 @@
     try { localStorage.setItem(key, event.target.value); } catch {}
   });
   const shared = [
+    "shared/sidebar-parity.js",
     "shared/core.js",
     "shared/language-state.js",
     "shared/language-ui.js",
