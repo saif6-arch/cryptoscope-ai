@@ -203,7 +203,20 @@ def apply_live_price_to_trade_plan(plan: dict, live_price: float, completed_clos
         zone_status = "inside"
     result["entry_zone_status"] = zone_status
     result["setup_status"] = result.get("status")
+    checks = result.get("activation_checks")
+    if isinstance(checks, dict):
+        checks = dict(checks)
+        checks["entry_zone"] = zone_status == "inside"
+        result["activation_checks"] = checks
+        result["activation_missing"] = [key for key, passed in checks.items() if not passed]
+    values = result.get("activation_values")
+    if isinstance(values, dict):
+        values = dict(values)
+        values["entry_zone"] = zone_status == "inside"
+        result["activation_values"] = values
     if zone_status != "inside" and result.get("status") in {"active_signal", "watchlist_candidate"}:
+        result["setup_confidence"] = result.get("confidence")
+        result["confidence"] = None
         result["status"] = "wait_for_entry"
         result["reason"] = (
             "Live quote is outside the calculated entry area; wait for price to return "
