@@ -405,9 +405,23 @@ function renderStrategyAnalysis(analysis) {
       card.append(p);
     }
 
+    if (item.timeframe) {
+      const p = document.createElement("p");
+      p.className = "strategy-timeframe";
+      p.textContent = ar ? `إطار الاستراتيجية: ${item.timeframe}` : `Strategy timeframe: ${item.timeframe}`;
+      card.append(p);
+    }
+
     if (item.timeframe_fit !== undefined) {
       const p = document.createElement("p");
       p.textContent = `${t.timeframe}: ${item.timeframe_fit ? t.yes : t.no}`;
+      card.append(p);
+    }
+
+    if (item.freshness?.stale || item.status === "data_unavailable") {
+      const p = document.createElement("p");
+      p.className = "strategy-data-warning";
+      p.textContent = ar ? "بيانات هذا الإطار غير متاحة أو غير محدثة؛ تم إيقاف التقييم." : "This timeframe's data is unavailable or stale; assessment is blocked.";
       card.append(p);
     }
 
