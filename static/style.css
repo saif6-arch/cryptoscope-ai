@@ -1671,6 +1671,7 @@ html[dir="rtl"] .metric-card h3,html[dir="rtl"] .data-list dd,html[dir="rtl"] .c
 .metric-card h3,.portfolio-metrics strong{max-width:100%;font-variant-numeric:tabular-nums}
 .whitespace-nowrap{white-space:nowrap}
 .portfolio-holding-price,.portfolio-asset-details{min-width:0;max-width:100%}
+@media(max-width:480px){.portfolio-holding{align-items:flex-start;gap:8px}.portfolio-asset{flex:1 1 0;min-width:0}.portfolio-holding-price{flex:0 0 46%;max-width:46%;display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:end}.portfolio-holding-price>strong,.portfolio-holding-price>span{max-width:100%;text-align:end}}
 
 /* Keep long LTR derivative figures fully visible in the compact workspace metric cards. */
 .professional-workspace-shell .derivatives-metrics .metric-card h3{font-size:clamp(11px,.88vw,12px);letter-spacing:-.25px}
