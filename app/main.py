@@ -1165,7 +1165,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
     except (MarketDataError,KeyError,TypeError,ValueError,OverflowError) as exc:
         raise HTTPException(status_code=503,detail={"code":"live_data_unavailable","stale":True,
             "symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
-            "candle_close_time":None,"source":f"{exchange.upper()} public market feed",
+            "candle_close_time":None,"source":f"{exchange.upper()} public market feed","ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,
             "reason":str(exc)[:180]}) from exc
 
 @app.get("/api/live-price", tags=["market data"])
@@ -1239,6 +1239,53 @@ async def live_market_tools_universe(
         "as_of":min(row["as_of"] for row in fresh),"source":f"{exchange.upper()} public {market} 24h ticker",
         "received_at":now_ms,"ttl_seconds":90,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
         "kind":kind,"exchange":exchange,"market":market,"items":fresh}
+
+
+@app.get("/api/market-tools/watchlist-quotes", tags=["market intelligence"])
+async def live_watchlist_quotes(
+    symbols: str = Query(..., min_length=2, max_length=420),
+    exchange: str = Query("binance", pattern="^(binance|bybit|okx)$"),
+):
+    requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
+    if not requested or len(requested) > 20 or any(not item.isalnum() or len(item) > 20 for item in requested):
+        raise HTTPException(status_code=400, detail="Provide between 1 and 20 valid symbols.")
+    now_ms = int(time.time() * 1000)
+    source = f"{exchange.upper()} public spot 24h ticker"
+    try:
+        universe = await market_instruments("spot", exchange, force_refresh=True)
+    except MarketDataError as exc:
+        return JSONResponse(status_code=503, content={
+            "items": [], "symbol": None, "timeframe": "24h-ticker", "candle_close_time": None,
+            "as_of": None, "source": source, "ttl_seconds": 90, "stale": True,
+            "reason": str(exc)[:180],
+        })
+    by_symbol = {item.get("symbol"): item for item in universe}
+    items, unavailable = [], []
+    for symbol in requested:
+        item = by_symbol.get(symbol)
+        try:
+            ts = int((item or {}).get("tickerAsOf") or 0)
+            price = float((item or {}).get("price"))
+            change = float((item or {}).get("change24h"))
+            age = (now_ms - ts) / 1000.0
+            if ts <= 0 or age < -60 or age > 90 or not math.isfinite(price) or price <= 0 or not math.isfinite(change):
+                raise ValueError("Ticker timestamp or values failed freshness validation.")
+        except (TypeError, ValueError, OverflowError):
+            unavailable.append(symbol)
+            continue
+        items.append({
+            "symbol": symbol, "price": price, "change24h": change, "as_of": ts,
+            "source": source, "timeframe": "24h-ticker", "candle_close_time": None,
+            "age_seconds": round(max(0.0, age), 3), "stale": False,
+        })
+    return {
+        "items": items, "unavailable": unavailable, "symbol": None,
+        "timeframe": "24h-ticker", "candle_close_time": None,
+        "as_of": min((item["as_of"] for item in items), default=None),
+        "source": source, "ttl_seconds": 90, "received_at": now_ms,
+        "stale": bool(unavailable),
+        "reason": "Some requested symbols have no fresh verified ticker." if unavailable else None,
+    }
 
 
 @app.get("/api/markets", tags=["market data"])
