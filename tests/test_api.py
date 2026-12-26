@@ -1183,6 +1183,39 @@ def test_news_endpoint_exposes_ttl_and_marks_partial_upstream_failure_stale(monk
     assert data["reason"] and data["unavailableSources"]
 
 
+def test_market_categories_uses_live_exchange_instruments_and_provider_timestamps(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
+    async def fake_market_instruments(market, exchange, force_refresh=False):
+        assert exchange == "binance"
+        assert force_refresh is True
+        return [
+            {"symbol": "BTCUSDT", "tickerAvailable": True, "tickerAsOf": now_ms},
+            {"symbol": "ETHUSDT", "tickerAvailable": True, "tickerAsOf": now_ms - 1000},
+            {"symbol": "OLDUSDT", "tickerAvailable": True, "tickerAsOf": now_ms - 600_000},
+        ]
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    response = client.get("/api/market-categories", params={"exchange": "binance"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["stale"] is True and data["partial"] is True
+    assert data["definition"].startswith("Venue-defined market segments only")
+    assert {item["market"] for item in data["categories"]} == {"spot", "futures"}
+    assert all(item["active_pairs"] == 3 for item in data["categories"])
+    assert all(item["verified_tickers"] == 2 and item["unavailable_tickers"] == 1 for item in data["categories"])
+
+
+def test_market_categories_failure_is_explicit_when_both_venue_segments_fail(monkeypatch):
+    async def fail_market_instruments(market, exchange, force_refresh=False):
+        assert force_refresh is True
+        raise main.MarketDataError("venue feed unavailable")
+    monkeypatch.setattr(main, "market_instruments", fail_market_instruments)
+    response = client.get("/api/market-categories", params={"exchange": "okx"})
+    assert response.status_code == 503
+    data = response.json()
+    assert data["stale"] is True and data["categories"]
+    assert all(item["active_pairs"] == 0 and item["reason"] for item in data["categories"])
+
+
 def test_market_tools_universe_filters_unverified_tickers_without_leaking_values(monkeypatch):
     now_ms=int(main.time.time()*1000)
     async def fake_market_instruments(market,exchange,force_refresh=False):
