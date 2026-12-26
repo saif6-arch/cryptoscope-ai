@@ -748,7 +748,7 @@ def main():
         })""")
         if (english_state["lang"], english_state["dir"], english_state["toggle"]) != ("en", "ltr", "العربية"):
             raise AssertionError(f"Market tools English initial state is inconsistent: {english_state}")
-        if "Market Overview" not in english_state["sidebar"] or "LIVE MARKET TOOLS" != english_state["eyebrow"]:
+        if not any("Market Overview" in item for item in english_state["sidebar"]) or "LIVE MARKET TOOLS" != english_state["eyebrow"]:
             raise AssertionError(f"Market tools English shell labels are not applied: {english_state}")
         market_tools_page.locator("#language-toggle").click()
         market_tools_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
@@ -765,7 +765,7 @@ def main():
         })""")
         if (arabic_state["lang"], arabic_state["dir"], arabic_state["toggle"]) != ("ar", "rtl", "English"):
             raise AssertionError(f"Market tools Arabic toggle state is inconsistent: {arabic_state}")
-        if ("نظرة عامة على السوق" not in arabic_state["sidebar"] or arabic_state["group"] != "مساحة العمل"
+        if (not any("نظرة عامة على السوق" in item for item in arabic_state["sidebar"]) or arabic_state["group"] != "مساحة العمل"
                 or arabic_state["eyebrow"] != "أدوات السوق المباشرة" or "المصدر" not in arabic_state["metadata"]
                 or "أعلى 20" not in arabic_state["description"]):
             raise AssertionError(f"Market tools Arabic shell/content labels did not switch together: {arabic_state}")
