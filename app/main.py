@@ -1243,6 +1243,73 @@ async def live_market_tools_universe(
         "kind":kind,"exchange":exchange,"market":market,"items":fresh}
 
 
+@app.get("/api/market-categories", tags=["market intelligence"])
+async def live_market_categories(exchange: str = Query("binance", pattern="^(binance|bybit|okx)$")):
+    """Return live venue-defined Spot and perpetual-market categories from exchange instruments."""
+    now_ms = int(time.time() * 1000)
+
+    async def category_snapshot(market: str):
+        try:
+            instruments = await market_instruments(market, exchange, force_refresh=True)
+            if not instruments:
+                raise MarketDataError(f"No active {exchange.upper()} {market} instruments")
+            verified = []
+            stale_count = 0
+            for item in instruments:
+                try:
+                    stamp = int(item.get("tickerAsOf") or 0)
+                    age = (now_ms - stamp) / 1000.0
+                    if not stamp or age < -60 or age > 90 or item.get("tickerAvailable") is False:
+                        raise ValueError("Ticker timestamp is missing or stale")
+                    verified.append(stamp)
+                except (TypeError, ValueError, OverflowError):
+                    stale_count += 1
+            return {
+                "category": "Spot markets" if market == "spot" else "Perpetual futures",
+                "market": market,
+                "exchange": exchange,
+                "active_pairs": len(instruments),
+                "verified_tickers": len(verified),
+                "unavailable_tickers": stale_count,
+                "as_of": min(verified) if verified else None,
+                "source": f"{exchange.upper()} public {market} instruments and 24h tickers",
+                "stale": not bool(verified) or stale_count > 0,
+                "reason": "Some tickers failed the 90-second provider timestamp check." if stale_count else (None if verified else "No ticker passed provider timestamp validation."),
+            }
+        except MarketDataError as exc:
+            return {
+                "category": "Spot markets" if market == "spot" else "Perpetual futures",
+                "market": market,
+                "exchange": exchange,
+                "active_pairs": 0,
+                "verified_tickers": 0,
+                "unavailable_tickers": 0,
+                "as_of": None,
+                "source": f"{exchange.upper()} public {market} instruments and 24h tickers",
+                "stale": True,
+                "reason": str(exc)[:180],
+            }
+
+    categories = await asyncio.gather(category_snapshot("spot"), category_snapshot("futures"))
+    available = [item for item in categories if item["active_pairs"] > 0]
+    if not available:
+        return JSONResponse(status_code=503, content={
+            "exchange": exchange, "categories": categories, "as_of": None,
+            "source": f"{exchange.upper()} public exchange instruments",
+            "stale": True, "partial": False, "reason": "No market category could be loaded from the selected venue.",
+        })
+    return {
+        "exchange": exchange,
+        "categories": categories,
+        "as_of": min((item["as_of"] for item in available if item["as_of"]), default=None),
+        "source": f"{exchange.upper()} public exchange instruments and 24h tickers",
+        "stale": len(available) != len(categories) or any(item["stale"] for item in available),
+        "partial": len(available) != len(categories) or any(item["stale"] for item in available),
+        "reason": next((item["reason"] for item in categories if item["reason"]), None),
+        "definition": "Venue-defined market segments only: Spot and perpetual futures. This endpoint does not claim sector or industry classifications.",
+    }
+
+
 @app.get("/api/market-tools/watchlist-quotes", tags=["market intelligence"])
 async def live_watchlist_quotes(
     symbols: str = Query(..., min_length=2, max_length=420),
