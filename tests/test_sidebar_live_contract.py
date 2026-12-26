@@ -40,7 +40,15 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert 'quoteBusy' in module
     assert '/api/market-tools/watchlist-quotes' in module
     assert '},30000)' in module
-    assert '["/major-coins","Major coins","العملات الرئيسية","◈"]' in sidebar
+    expected_routes = (
+        '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
+        '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
+        '"/alerts"', '"/portfolio"', '"/strategy-lab"', '"/workspace"',
+    )
+    for route in expected_routes:
+        assert route in sidebar, route
+    assert '"/major-coins"' not in sidebar
+    assert "العملات الرئيسية" not in sidebar
 
 
 def test_removed_sidebar_modules_are_not_routed_or_exposed():
