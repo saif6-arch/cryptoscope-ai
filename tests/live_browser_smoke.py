@@ -10,7 +10,9 @@ BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 # Run the persistence-critical alerts scenario first so unrelated page regressions
 # cannot prevent the reload assertion and its dedicated report from being recorded.
 PAGES = ("analysis", "alerts", "dashboard", "global-market", "scanner", "opportunities",
-         "market-breadth", "signals", "derivatives", "portfolio", "strategy-lab", "workspace")
+         "market-breadth", "signals", "derivatives", "portfolio", "strategy-lab", "workspace",
+         "major-coins", "altcoin-intelligence", "news-narratives", "ai-research",
+         "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief")
 WIDTHS = (360, 390, 768, 1366)
 
 
