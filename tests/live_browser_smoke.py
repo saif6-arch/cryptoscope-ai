@@ -703,6 +703,7 @@ def main():
         )
         report["sidebar_route_checks"] = []
         report["sidebar_ui_failures"] = []
+        strict_public_sidebar_probe = BASE.startswith("https://cryptoscope-ai.enzonic.dev")
         for tool_slug in tool_routes:
             tool_page = context.new_page()
             tool_page.on("pageerror", lambda e, slug=tool_slug: report["page_errors"].append({"page": slug, "text": str(e)}))
@@ -766,7 +767,6 @@ def main():
             tool_page.close()
 
         report["sidebar_module_checks"] = []
-        strict_public_sidebar_probe = BASE.startswith("https://cryptoscope-ai.enzonic.dev")
         def probe_sidebar_api(module, endpoint, *, expected_status=200, count_keys=(), allow_auth=False):
             response = context.request.get(f"{BASE}{endpoint}", timeout=25000)
             try:
