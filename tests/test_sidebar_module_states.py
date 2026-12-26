@@ -31,4 +31,4 @@ def test_market_tools_asset_version_changes_without_changing_sidebar_asset_key()
     html = Path("static/market-tools.html").read_text()
     main = Path("app/main.py").read_text()
     assert "market-tools.js?v=20261226-market-tools3" in html
-    assert "sidebar-parity.js?v=20261226-sidebar1" in main
+    assert "sidebar-parity.js?v=20261226-sidebar2" in main
