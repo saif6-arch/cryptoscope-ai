@@ -1062,7 +1062,7 @@ function renderTradePlan(plan) {
   const hasLevels = hasTradePlanLevels(plan);
   const displayStatus = hasLevels && ["no_setup", "insufficient_data", "waiting_for_signal"].includes(rawStatus)
     ? "watchlist_candidate" : rawStatus;
-  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "expired_setup", "invalid_data", "stale_data", "error"].includes(displayStatus);
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "wait_for_entry", "expired_setup", "invalid_data", "stale_data", "error"].includes(displayStatus);
   set("trade-plan-status", labels[displayStatus] || (noClearSetup
     ? (ar ? "بانتظار بيانات كافية لإعادة الحساب" : "Awaiting sufficient data to recalculate")
     : (displayStatus || "—")));
@@ -1076,7 +1076,9 @@ function renderTradePlan(plan) {
      "Watchlist setup: levels are estimated from current swings and ATR; wait for the listed confirmation.":"إعداد للمراقبة: المستويات تقديرية من القمم والقيعان وATR؛ انتظر شروط التأكيد الموضحة.",
      "All strict trend, momentum, volatility, volume and completed-candle conditions are aligned.":"اكتملت شروط الاتجاه والزخم والتذبذب والحجم وإغلاق الشمعة."
   };
-  set("trade-plan-reason", displayStatus === "expired_setup"
+  set("trade-plan-reason", displayStatus === "wait_for_entry"
+    ? (ar ? "السعر خارج منطقة الدخول الحالية؛ انتظر عودته إليها ثم أعد تقييم الشروط. لا تطارد السعر." : "Live price is outside the entry area; wait for it to return and reassess the conditions. Do not chase price.")
+    : displayStatus === "expired_setup"
     ? (ar ? "أغلقت شمعة مكتملة بعد مستوى وقف الخسارة؛ انتهى الإعداد مع الاحتفاظ بجميع المستويات المرجعية." : "A completed candle closed beyond the stop-loss; the setup expired while all reference levels remain visible.")
     : noClearSetup
       ? (hasLevels
@@ -1180,7 +1182,7 @@ function renderTradePlan(plan) {
   }
   const status=byId("trade-plan-status");
   if(status) {
-    status.dataset.state = rawStatus === "active_signal" ? "active_signal" : (rawStatus === "expired_setup" ? "expired_setup" : (hasLevels ? "watchlist_candidate" : (plan.status || "unknown")));
+    status.dataset.state = ["active_signal", "wait_for_entry", "expired_setup"].includes(rawStatus) ? rawStatus : (hasLevels ? "watchlist_candidate" : (plan.status || "unknown"));
     status.setAttribute("aria-label", status.textContent);
   }
 }
