@@ -1076,7 +1076,7 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert 'if(tool==="ai-consensus")' in tools
     assert 'if(tool==="memecoin-scanner")' in tools
     assert 'if(tool==="whale-intelligence")' in tools
-    assert '<span class="market-status" dir="ltr"><bdi>Verified feeds only</bdi></span>' in html
+    assert '<span class="market-status" dir="ltr"><bdi dir="ltr">Verified feeds only</bdi></span>' in html
     assert "unicode-bidi:isolate" in html
     assert 'isolated.dir="ltr"' in tools
     assert 'meta.timeframe||"not-applicable"' in tools
