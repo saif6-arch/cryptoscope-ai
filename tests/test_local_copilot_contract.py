@@ -8,8 +8,8 @@ HTML = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
 
 
 def test_context_is_persisted_across_tabs_and_sessions():
-    assert "window.localStorage.getItem(STORAGE_KEY)" in ENGINE
-    assert "window.sessionStorage.getItem(STORAGE_KEY)" in ENGINE
+    assert "read(window.localStorage)" in ENGINE
+    assert "read(window.sessionStorage)" in ENGINE
     assert "window.localStorage.setItem(STORAGE_KEY" in ENGINE
     assert "window.sessionStorage.setItem(STORAGE_KEY" in ENGINE
 
