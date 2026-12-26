@@ -54,7 +54,7 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     )
     for route in expected_routes:
         assert route in sidebar, route
-    assert sidebar.count('["/') == 21
+    assert sidebar.count('["/') == 22
     for label in ("العملات الرئيسية", "ذكاء العملات البديلة", "الأخبار والروايات",
                   "بحث الأدلة", "حاسبة المخاطر", "التداول الورقي",
                   "قوائم المراقبة", "الإعدادات", "ابدأ من هنا"):
