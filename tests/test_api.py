@@ -769,23 +769,34 @@ def test_candle_history_endpoint_returns_older_completed_candles(monkeypatch):
     assert payload["has_more"] is False
 
 
-def test_strategy_analysis_endpoint_returns_deferred_assessment(monkeypatch):
-    async def fake_klines(*args, **kwargs):
+def test_strategy_analysis_endpoint_uses_independent_profile_timeframes(monkeypatch):
+    requested = []
+
+    async def fake_klines(symbol, interval, limit, market):
+        requested.append(interval)
         return raw_klines()
 
     monkeypatch.setattr(main, "klines", fake_klines)
-    monkeypatch.setattr(main, "evaluate_strategies", lambda *args: {
-        "strategies": {"scalping": {"status": "watchlist_candidate"}, "intraday": {}, "swing": {}},
-        "disclaimer": "Evidence only",
+    monkeypatch.setattr(main, "market_data_freshness", lambda frame, interval: {
+        "status": "fresh", "stale": False, "reason": None,
+        "age_seconds": 1, "max_age_seconds": 90, "as_of": int(frame["close_time"].iloc[-1]),
     })
     response = client.get(
         "/api/strategy-analysis",
         params={"symbol": "BTCUSDT", "interval": "1h", "limit": 500, "exchange": "binance"},
     )
     assert response.status_code == 200
-    assert response.json()["symbol"] == "BTCUSDT"
-    assert response.json()["candle_count"] == 260
-    assert "strategies" in response.json()
+    payload = response.json()
+    assert payload["symbol"] == "BTCUSDT"
+    assert payload["timeframe_mode"] == "independent_strategy_timeframes"
+    assert payload["strategy_timeframes"] == {"scalping": "5m", "intraday": "1h", "swing": "4h"}
+    assert set(requested) == {"5m", "1h", "4h"}
+    for key, timeframe in payload["strategy_timeframes"].items():
+        item = payload["strategies"][key]
+        assert item["timeframe"] == timeframe
+        assert item["timeframe_fit"] is True
+        assert item["freshness"]["stale"] is False
+        assert item["candle_count"] == 260
 
 
 def test_live_evidence_endpoint_returns_funding_okx_direction_and_quote_depth(monkeypatch):
