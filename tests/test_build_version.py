@@ -14,7 +14,7 @@ def test_build_version_reports_commit_and_static_page_readiness(monkeypatch):
     assert payload["version"] == main.app.version
     assert payload["static_root_present"] is True
     assert payload["pages_directory_present"] is True
-    assert payload["pages_available"] == payload["pages_expected"] == 12
+    assert payload["pages_available"] == payload["pages_expected"] == 22
 
 
 def test_build_version_falls_back_safely_when_git_metadata_is_unavailable(monkeypatch):
