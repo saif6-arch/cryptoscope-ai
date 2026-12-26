@@ -314,6 +314,16 @@ def _evaluate_profile(key, profile, indicators, frame, interval, market):
     else:
         status = "watchlist_candidate"
 
+    # A profile evaluated on an unsupported timeframe is not a valid strategy
+    # assessment for that horizon. Keep its incompatibility blocker and EMA
+    # direction context, but never publish a score or component grades that
+    # could be mistaken for an applicable setup.
+    if not timeframe_fit:
+        score = None
+        score_weights = {}
+        available = {}
+        components = {}
+
     risk_flags = []
     if market == "futures":
         risk_flags.append("Leverage and liquidation risk are not modeled.")
