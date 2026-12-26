@@ -772,7 +772,7 @@ def main():
         if price_response.status == 200 and price_payload.get("price"):
             risk_payload = {"symbol":"BTCUSDT","market":"spot","exchange":"binance","direction":"long",
                             "account_balance":1000,"risk_percent":1,"stop_price":float(price_payload["price"])*0.99}
-            risk_response = context.request.post(f"{BASE}/api/risk/calculate", data=risk_payload, timeout=25000)
+            risk_response = context.request.post(f"{BASE}/api/risk/calculate", data=json.dumps(risk_payload), headers={"Content-Type":"application/json"}, timeout=25000)
             risk_data = risk_response.json() if risk_response.headers.get("content-type","").startswith("application/json") else {}
             report["sidebar_module_checks"].append({"module":"Trading Desk risk calculator","endpoint":"/api/risk/calculate",
                 "http_status":risk_response.status,"state":"wired" if risk_response.status==200 else "blocked",
