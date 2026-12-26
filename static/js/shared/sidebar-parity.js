@@ -68,7 +68,7 @@
  render();
  if(bottom)sidebar.insertBefore(extra,bottom);else sidebar.append(extra);
  document.addEventListener("cryptoscope:language-changed",render);
- const managedByApp=!!document.querySelector('script[src*="/static/app.js"]');
+ const managedByApp=!!document.querySelector('script[src*="/static/app.js"],script[src*="/static/assets/app."]');
  if(!managedByApp){
   const close=(restore=false)=>{sidebar.classList.remove("mobile-open");document.body.classList.remove("nav-drawer-open","sidebar-open");if(backdrop)backdrop.hidden=true;if(toggle){toggle.setAttribute("aria-expanded","false");if(restore)toggle.focus();}};
   const open=()=>{sidebar.classList.add("mobile-open");document.body.classList.add("nav-drawer-open");if(backdrop)backdrop.hidden=false;if(toggle){toggle.setAttribute("aria-expanded","true");sidebar.querySelector(".nav-link")?.focus({preventScroll:true});}};
