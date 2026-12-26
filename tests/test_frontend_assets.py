@@ -1015,3 +1015,14 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
     assert '["futures","Futures"]' not in module and '["short","Short"]' not in module
     assert "/api/account/data/paper-trading" in module
     assert 'data-page="market-tools"' in page and "20261226-sidebar1" in page
+
+
+
+def test_market_tools_news_and_unsupported_modules_expose_honest_freshness_states():
+    js = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    assert '"Report not updated — one or more news feeds failed or headlines are stale."' in js
+    assert '"reason":' not in js  # reasons are carried in metadata, never synthesized as data
+    assert 'const unavailable=(reason="upstream_not_configured")' in js
+    assert '"ai-research","ai-chat","ai-consensus","memecoin-scanner","whale-intelligence"' in js
+    assert 'status.dataset.reason=meta.reason||""' in js
+    assert 'if(refreshInFlight||document.visibilityState!=="visible")return' in js
