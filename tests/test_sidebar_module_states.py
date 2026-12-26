@@ -19,6 +19,7 @@ def test_account_storage_401_has_dedicated_sign_in_state():
 
 def test_removed_provider_modules_are_not_exposed():
     js = Path("static/js/pages/market-tools.js").read_text()
+    assert "unconfiguredProviders" not in js
     sidebar = Path("static/js/shared/sidebar-parity.js").read_text()
     backend = Path("app/main.py").read_text()
     for slug in ("ai-chat", "ai-consensus", "memecoin-scanner", "whale-intelligence"):
