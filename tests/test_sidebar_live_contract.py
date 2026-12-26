@@ -82,6 +82,7 @@ def test_daily_market_brief_is_a_real_independent_route_with_live_source_contrac
     assert '"/api/opportunity-radar?"' in module
     assert '"/api/news?"' in module
     assert 'Promise.allSettled' in module
+    assert 'tool==="daily-brief"?300000' in module
     assert 'd.source_fallback' in module
     assert 'd.ranking_warning' in module
     assert 'موجز السوق اليومي' in sidebar
