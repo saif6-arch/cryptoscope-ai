@@ -1099,16 +1099,23 @@ function renderTradePlan(plan) {
   const setDirectionalNumber = (id, value) => {
     const node = byId(id);
     if (!node) return;
-    node.dir = (document.documentElement.dir === "rtl" || document.body?.dir === "rtl" || ar) ? "rtl" : "ltr";
-    node.style.unicodeBidi = "plaintext";
+    const wrapper = node.parentElement;
+    const rtl = ar || document.documentElement.dir === "rtl" || document.body?.dir === "rtl";
+    if (wrapper) {
+      wrapper.dir = rtl ? "rtl" : "ltr";
+      wrapper.style.direction = rtl ? "rtl" : "ltr";
+      wrapper.style.unicodeBidi = "isolate";
+    }
+    node.dir = "ltr";
+    node.style.direction = "ltr";
+    node.style.unicodeBidi = "isolate";
     node.replaceChildren();
     const formatted = value == null ? "—" : String(value);
     const missing = formatted === "—";
-    const valueContainer = node.closest("div");
-    if (valueContainer) valueContainer.hidden = missing;
+    if (wrapper) wrapper.hidden = missing;
     const card = node.closest(".trade-plan-grid > div");
     if (card) card.hidden = missing;
-    if (missing) { node.textContent = ""; return; }
+    if (missing) return;
     const numeric = document.createElement("bdi");
     numeric.dir = "ltr";
     numeric.style.unicodeBidi = "isolate";
@@ -1116,11 +1123,15 @@ function renderTradePlan(plan) {
     numeric.textContent = formatted;
     node.append(numeric);
   };
+  setDirectionalNumber("plan-last-close", formatPlanPrice(plan.last_close));
+  setDirectionalNumber("plan-atr", formatPlanPrice(plan.atr));
+  setDirectionalNumber("plan-support", formatPlanPrice(plan.support));
+  setDirectionalNumber("plan-resistance", formatPlanPrice(plan.resistance));
   setDirectionalNumber("plan-entry", plan.entry_low == null || plan.entry_high == null ? null : `${formatPlanPrice(plan.entry_low)} – ${formatPlanPrice(plan.entry_high)}`);
-  set("plan-stop",formatPlanPrice(plan.stop_loss));
+  setDirectionalNumber("plan-stop", formatPlanPrice(plan.stop_loss));
   setDirectionalNumber("plan-target-1", plan.take_profit_1 == null ? null : formatPlanPrice(plan.take_profit_1));
-  set("plan-target-2",formatPlanPrice(plan.take_profit_2));
-  set("plan-risk-reward",plan.risk_reward_1 == null || plan.risk_reward_2 == null ? "—" : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
+  setDirectionalNumber("plan-target-2", formatPlanPrice(plan.take_profit_2));
+  setDirectionalNumber("plan-risk-reward", plan.risk_reward_1 == null || plan.risk_reward_2 == null ? null : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   setDirectionalNumber("plan-confidence", plan.confidence == null ? null : `${plan.confidence}/100`);
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
