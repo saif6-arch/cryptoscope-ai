@@ -49,16 +49,13 @@
   };
   const files = [...shared, ...(pageModules[page] || pageModules.dashboard), "shared/bootstrap.js", "shared/mobile-nav.js", "shared/account-ui.js"];
   const syncSidebarActiveLink = () => {
-    const current = location.pathname.replace(/\/+$/, "") || "/dashboard";
+    const pageSlug = document.querySelector("[data-page]")?.dataset.page || "dashboard";
+    const routePath = location.pathname.replace(/\\/+$/, "");
+    const current = routePath || `/${pageSlug}`;
     const links = [...document.querySelectorAll("#primary-sidebar .nav-link[href]")];
-    let activeLink = links.find(link =>
-      new URL(link.getAttribute("href"), location.href).pathname.replace(/\/+$/, "") === current
-    );
-    if (!activeLink && current === "/") {
-      activeLink = links.find(link =>
-        new URL(link.getAttribute("href"), location.href).pathname.replace(/\/+$/, "") === "/dashboard"
-      );
-    }
+    const pathOf = link => (link.pathname || "").replace(/\\/+$/, "");
+    let activeLink = links.find(link => pathOf(link) === current);
+    if (!activeLink) activeLink = links.find(link => pathOf(link) === `/${pageSlug}`);
     links.forEach(link => {
       const active = link === activeLink;
       link.classList.toggle("active", active);
