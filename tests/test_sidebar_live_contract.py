@@ -85,5 +85,11 @@ def test_daily_market_brief_is_a_real_independent_route_with_live_source_contrac
     assert 'tool==="daily-brief"?300000' in module
     assert 'd.source_fallback' in module
     assert 'd.ranking_warning' in module
+    brief_start = module.index('const dailyBrief=async')
+    brief_end = module.index('let refreshInFlight=', brief_start)
+    brief = module[brief_start:brief_end]
+    assert 'News pulse' in brief and 'News & Narratives' in brief
+    assert 'x.title' not in brief
+    assert 'افتح الأخبار والروايات لقراءة العناوين' in brief
     assert 'موجز السوق اليومي' in sidebar
     assert 'Daily Market Brief' in module
