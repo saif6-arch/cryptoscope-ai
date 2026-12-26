@@ -712,7 +712,7 @@ def main():
                 navGroups: [...root.querySelectorAll(':scope > nav.main-nav')].map(n => ({
                     label: n.getAttribute('aria-label'),
                     links: [...n.querySelectorAll(':scope > a.nav-link')].map(a => ({
-                        path: new URL(a.href, location.href).pathname.replace(/\\/$/, '') || '/dashboard',
+                        path: new URL(a.href, location.href).pathname.replace(/\/$/, '') || '/dashboard',
                         label: a.textContent.trim()
                     }))
                 })),
