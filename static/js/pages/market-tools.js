@@ -2,11 +2,43 @@
 (() => {
  const id=x=>document.getElementById(x),tool=location.pathname.split("/").filter(Boolean).pop()||"start",status=id("tool-status"),content=id("tool-content");
  const pageRoot=document.querySelector("[data-page]");if(pageRoot)pageRoot.dataset.page=tool;
+
  const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
+ const shellLabels={
+  "/dashboard":["نظرة عامة على السوق","Market Overview"],"/analysis":["تحليل الأصول","Asset Intelligence"],
+  "/global-market":["سوق العملات العالمي","Global Crypto Market"],"/scanner":["ماسح الأسواق الذكي","Smart Scanner"],
+  "/opportunities":["فرص التداول المباشرة","Live Opportunities"],"/market-breadth":["اتساع السوق","Market Breadth"],
+  "/signals":["الإشارات وتوافق الأدلة","Signals & Confluence"],"/derivatives":["المشتقات","Derivatives"],
+  "/alerts":["التنبيهات الذكية","Smart Alerts"],"/portfolio":["المحفظة","Portfolio"],
+  "/strategy-lab":["مختبر الاستراتيجيات","Strategy Lab"],"/workspace":["مساحة العمل الاحترافية","Professional Workspace"]
+ };
+ const applyShellLanguage=()=>{
+  const isAr=ar(),index=isAr?0:1;
+  document.documentElement.lang=isAr?"ar":"en";document.documentElement.dir=isAr?"rtl":"ltr";
+  const toggle=id("language-toggle");
+  if(toggle){toggle.textContent=isAr?"English":"العربية";toggle.setAttribute("aria-label",isAr?"Switch language to English":"تغيير اللغة إلى العربية");toggle.title=isAr?"Switch language to English":"تغيير اللغة إلى العربية";}
+  document.querySelectorAll("#primary-sidebar .nav-link").forEach(link=>{
+   let path;try{path=new URL(link.href,location.href).pathname;}catch{return;}
+   const label=shellLabels[path];if(!label)return;const icon=link.querySelector("span");
+   link.replaceChildren(...(icon?[icon,document.createTextNode(" "+label[index])]:[document.createTextNode(label[index])]));
+  });
+  const groups=document.querySelectorAll("#primary-sidebar .sidebar-label");
+  if(groups[0])groups[0].textContent=isAr?"مساحة العمل":"WORKSPACE";
+  if(groups[1])groups[1].textContent=isAr?"الذكاء المتقدم":"INTELLIGENCE";
+  const system=document.querySelector("#primary-sidebar .system-status");
+  if(system){const dot=system.querySelector(".status-dot");system.replaceChildren(...(dot?[dot,document.createTextNode(isAr?" أدوات السوق":" Market tools")]:[document.createTextNode(isAr?"أدوات السوق":"Market tools")]));}
+  const eyebrow=document.querySelector(".topbar .eyebrow");if(eyebrow)eyebrow.textContent=isAr?"أدوات السوق المباشرة":"LIVE MARKET TOOLS";
+  const market=document.querySelector(".topbar .market-status bdi");if(market)market.textContent=isAr?"مصادر بيانات موثقة فقط":"Verified feeds only";
+  const workspace=document.querySelector(".topbar .user-mode");if(workspace)workspace.textContent=isAr?"مساحة المحترفين":"PRO WORKSPACE";
+  const mobile=id("mobile-nav-toggle");if(mobile)mobile.setAttribute("aria-label",isAr?"فتح القائمة":"Open navigation");
+  const backdrop=id("sidebar-backdrop");if(backdrop)backdrop.setAttribute("aria-label",isAr?"إغلاق القائمة":"Close navigation");
+  const metadata=id("tool-metadata");if(metadata)metadata.textContent=isAr?"المصدر · وقت التحديث · الإطار الزمني · وقت إغلاق الشمعة":"Source · Updated · Timeframe · Candle close";
+ };
+
  const names={"daily-brief":["Daily Market Brief","موجز السوق اليومي"],start:["Start here","ابدأ من هنا"],today:["Today","اليوم"],"ai-research":["AI research","أبحاث الذكاء الاصطناعي"],"risk-calculator":["Risk calculator","حاسبة المخاطر"],"paper-trading":["Paper trading","التداول الورقي"],"major-coins":["Major coins","العملات الرئيسية"],"altcoin-intelligence":["Altcoin intelligence","ذكاء العملات البديلة"],"news-narratives":["News & narratives","الأخبار والروايات"],watchlists:["Watchlists","قوائم المراقبة"],settings:["Settings","الإعدادات"]};
  const title=names[tool]||["Market tools","أدوات السوق"],node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
  const setTitle=()=>{id("tool-title").textContent=ar()?title[1]:title[0];id("tool-heading").textContent=ar()?title[1]:title[0];};
- const setStatus=(text,state="fresh",stale=false,meta={})=>{status.textContent=text;status.dataset.freshness=state;status.dataset.stale=String(stale);status.dataset.source=meta.source||"unavailable";status.dataset.asOf=meta.as_of?String(meta.as_of):"";status.dataset.timeframe=meta.timeframe||"not-applicable";status.dataset.candleCloseTime=meta.candle_close_time==null?"":String(meta.candle_close_time);status.dataset.cacheUsed=String(!!meta.cache_used);status.dataset.reason=meta.reason||"";const line=id("tool-metadata");if(line){const raw=meta.as_of;const stamp=typeof raw==="number"?new Date(raw<1e12?raw*1000:raw).toLocaleString():(raw||"—");const values=[meta.source||"unavailable",stamp,meta.timeframe||"not-applicable",meta.candle_close_time==null?"not-applicable":meta.candle_close_time];line.replaceChildren();values.forEach((value,index)=>{if(index){const separator=document.createElement("span");separator.className="meta-separator";separator.textContent="·";separator.setAttribute("aria-hidden","true");line.append(separator);}const isolated=document.createElement("bdi");isolated.dir="ltr";isolated.textContent=String(value);line.append(isolated);});}};
+ const setStatus=(text,state="fresh",stale=false,meta={})=>{status.textContent=text;status.dataset.freshness=state;status.dataset.stale=String(stale);status.dataset.source=meta.source||"unavailable";status.dataset.asOf=meta.as_of?String(meta.as_of):"";status.dataset.timeframe=meta.timeframe||"not-applicable";status.dataset.candleCloseTime=meta.candle_close_time==null?"":String(meta.candle_close_time);status.dataset.cacheUsed=String(!!meta.cache_used);status.dataset.reason=meta.reason||"";const line=id("tool-metadata");if(line){const raw=meta.as_of;const stamp=typeof raw==="number"?new Date(raw<1e12?raw*1000:raw).toLocaleString():(raw||"—");const values=[(ar()?"المصدر: ":"Source: ")+(meta.source||"unavailable"),(ar()?"التحديث: ":"Updated: ")+stamp,(ar()?"الإطار: ":"Timeframe: ")+(meta.timeframe||"not-applicable"),(ar()?"إغلاق الشمعة: ":"Candle close: ")+(meta.candle_close_time==null?"not-applicable":meta.candle_close_time)];line.replaceChildren();values.forEach((value,index)=>{if(index){const separator=document.createElement("span");separator.className="meta-separator";separator.textContent="·";separator.setAttribute("aria-hidden","true");line.append(separator);}const isolated=document.createElement("bdi");isolated.dir="ltr";isolated.textContent=String(value);line.append(isolated);});}};
  const unavailable=(reason="upstream_not_configured")=>{setStatus((ar()?"غير متاح — ":"Unavailable — ")+reason,"error",true,{source:"unavailable",timeframe:"not-applicable",candle_close_time:null,reason});const p=node("p",ar()?"الميزة غير مهيأة؛ لم يتم توصيل مزود أو عرض بيانات تقديرية.":"This module is explicitly unconfigured; no provider is connected and no estimated data is shown.","market-tools-muted");const code=node("code",reason);const wrap=node("div",null,"market-tools-provider-state");wrap.append(p,code);content.replaceChildren(wrap);};const signInRequired=()=>{setStatus(ar()?"تسجيل الدخول مطلوب للوصول إلى بيانات الحساب.":"Sign-in required to access account storage.","error",false,{source:"authenticated account storage",timeframe:"account-session",reason:"authentication_required"});const panel=node("section",null,"market-tools-provider-state");panel.append(node("h3",ar()?"تسجيل الدخول مطلوب":"Sign-in required"),node("p",ar()?"سجّل الدخول لعرض وحفظ بيانات هذه الميزة.":"Sign in to view and save this account data.","market-tools-muted"));const link=node("a",ar()?"فتح صفحة الحساب":"Open account sign-in");link.href="/workspace#account";panel.append(link);content.replaceChildren(panel);};
  const get=async(url,opts={})=>{const r=await fetch(url,{cache:"no-store",credentials:"same-origin",...opts}),p=await r.json().catch(()=>({}));if(!r.ok){const d=p.detail,e=new Error(typeof d==="string"?d:d?.reason||d?.code||"Live source unavailable");e.status=r.status;throw e;}return p;};
  const table=(rows,headers)=>{const t=node("table",null,"market-tools-table"),h=node("thead"),hr=node("tr");headers.forEach(x=>hr.append(node("th",x)));h.append(hr);t.append(h);const b=node("tbody");rows.forEach(row=>{const tr=node("tr");row.forEach(v=>tr.append(node("td",v)));b.append(tr);});t.append(b);content.append(t);};
@@ -76,8 +108,9 @@
   form.requestSubmit();
  };
 let refreshInFlight=false;const render=()=>{content.replaceChildren();if(tool==="daily-brief")return dailyBrief();if(tool==="start"){setTitle();setStatus(ar()?"اختر وحدة موثقة؛ الميزات غير المتاحة معلّمة بوضوح.":"Choose a verified module; unsupported features are clearly labeled.","fresh");const list=node("div",null,"market-tools-list");[["/dashboard","Market overview"],["/analysis","Asset analysis"],["/global-market","Global market"],["/opportunities","Trading opportunities"],["/derivatives","Order flow"],["/risk-calculator","Risk calculator"],["/paper-trading","Paper trading"]].forEach(([href,text])=>{const a=node("a",text);a.href=href;const card=node("article");card.append(a);list.append(card);});content.append(list);return;}if(tool==="ai-research")return research();if(tool==="major-coins")return universe("major");if(tool==="altcoin-intelligence")return universe("altcoin");if(tool==="today"||tool==="news-narratives")return news();if(tool==="risk-calculator")return risk();if(tool==="paper-trading")return paper();if(tool==="watchlists")return watchlists();if(tool==="settings"){setTitle();setStatus(ar()?"استخدم زر اللغة ومظهر النظام من عناصر الواجهة الحالية.":"Use the existing language and appearance controls.","fresh");return;}setTitle();return unavailable();};
- id("language-toggle")?.addEventListener("click",()=>{const lang=ar()?"en":"ar";document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";try{localStorage.setItem("cryptoscope-language",lang);}catch{}document.dispatchEvent(new CustomEvent("cryptoscope:language-changed"));render();});
- setTitle();render();
+ document.addEventListener("cryptoscope:language-changed",()=>{applyShellLanguage();render();});
+ id("language-toggle")?.addEventListener("click",()=>{const lang=ar()?"en":"ar";document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";try{localStorage.setItem("cryptoscope-language",lang);}catch{}document.dispatchEvent(new CustomEvent("cryptoscope:language-changed"));});
+ applyShellLanguage();setTitle();render();
  document.documentElement.dataset.modulesReady="true";document.dispatchEvent(new CustomEvent("cryptoscope:modules-ready",{detail:{page:tool,modules:["pages/market-tools.js"]}}));
  const refreshMs=tool==="daily-brief"?300000:(["major-coins","altcoin-intelligence"].includes(tool)?30000:(["today","news-narratives"].includes(tool)?300000:0));
  if(refreshMs){const refresh=async()=>{if(refreshInFlight||document.visibilityState!=="visible")return;refreshInFlight=true;try{await render();}finally{refreshInFlight=false;}};window.setInterval(refresh,refreshMs);document.addEventListener("visibilitychange",refresh);}
