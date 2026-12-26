@@ -446,21 +446,32 @@ async def database_health():
 async def build_version():
     """Expose non-secret build identity and static asset readiness for deployment diagnostics."""
     from fastapi.responses import JSONResponse
-    commit = next(
-        (
-            os.getenv(name, "").strip()
-            for name in (
-                "CRYPTOSCOPE_BUILD_COMMIT",
-                "GIT_COMMIT",
-                "SOURCE_COMMIT",
-                "SOURCE_VERSION",
-                "COMMIT_SHA",
-                "GITHUB_SHA",
-            )
-            if os.getenv(name, "").strip()
-        ),
-        None,
-    )
+    # The SFTP deployment writes this marker from the exact source SHA on every
+    # upload. Prefer it over host-provided environment variables, which can remain
+    # pinned to an older deployment and otherwise mask the files actually installed.
+    commit = None
+    try:
+        candidate = (ROOT_DIR / "app" / "build_commit.txt").read_text(encoding="utf-8").strip()
+        if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
+            commit = candidate.lower()
+    except OSError:
+        pass
+    if not commit:
+        commit = next(
+            (
+                os.getenv(name, "").strip()
+                for name in (
+                    "CRYPTOSCOPE_BUILD_COMMIT",
+                    "GIT_COMMIT",
+                    "SOURCE_COMMIT",
+                    "SOURCE_VERSION",
+                    "COMMIT_SHA",
+                    "GITHUB_SHA",
+                )
+                if os.getenv(name, "").strip()
+            ),
+            None,
+        )
     if not commit:
         try:
             git_result = subprocess.run(
@@ -476,15 +487,6 @@ async def build_version():
         except (OSError, subprocess.SubprocessError):
             # Some hosts deploy source archives without the .git directory.
             commit = None
-    if not commit:
-        # Enzonic may deploy source without Git metadata or commit environment variables.
-        # The SFTP deploy workflow writes this non-secret marker from the exact pushed SHA.
-        try:
-            candidate = (ROOT_DIR / "app" / "build_commit.txt").read_text(encoding="utf-8").strip()
-            if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
-                commit = candidate.lower()
-        except OSError:
-            pass
     pages_dir = STATIC_DIR / "pages"
     required_pages = (
         "dashboard.html", "analysis.html", "global-market.html", "scanner.html",
