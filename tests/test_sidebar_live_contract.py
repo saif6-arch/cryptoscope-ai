@@ -70,3 +70,19 @@ def test_removed_sidebar_modules_are_not_routed_or_exposed():
         assert slug not in sidebar
         assert f'"{slug}"' not in backend
     assert '@app.get("/api/market-categories"' not in backend
+
+
+def test_daily_market_brief_is_a_real_independent_route_with_live_source_contracts():
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    module = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    sidebar = (ROOT / "static" / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
+    assert '"daily-brief"' in backend[backend.index("TOOL_PAGE_SLUGS"):backend.index("@app.get(\"/api/health\"")]
+    assert '"/daily-brief"' in sidebar
+    assert '"/api/market-intelligence?"' in module
+    assert '"/api/opportunity-radar?"' in module
+    assert '"/api/news?"' in module
+    assert 'Promise.allSettled' in module
+    assert 'd.source_fallback' in module
+    assert 'd.ranking_warning' in module
+    assert 'موجز السوق اليومي' in sidebar
+    assert 'Daily Market Brief' in module
