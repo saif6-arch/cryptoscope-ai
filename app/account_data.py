@@ -18,7 +18,7 @@ from .database import database, initialize_database
 from .entitlements import resolve_entitlements
 
 router = APIRouter(prefix="/api/account/data", tags=["account data"])
-ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio", "watchlist"}
+ALLOWED_NAMESPACES = {"preferences", "alerts", "portfolio", "watchlist", "paper-trading"}
 MAX_PAYLOAD_BYTES = 64 * 1024
 _NAMESPACE_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
@@ -61,7 +61,7 @@ def put_account_data(
     _origin: Annotated[None, Depends(_require_allowed_origin)],
 ):
     namespace = _namespace(namespace)
-    if namespace in {"alerts", "portfolio", "watchlist"} and not isinstance(body.payload, list):
+    if namespace in {"alerts", "portfolio", "watchlist", "paper-trading"} and not isinstance(body.payload, list):
         raise HTTPException(status_code=422, detail="This saved data namespace requires a list")
     if namespace == "preferences" and not isinstance(body.payload, dict):
         raise HTTPException(status_code=422, detail="Preferences must be a JSON object")

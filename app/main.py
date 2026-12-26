@@ -1,6 +1,7 @@
 """FastAPI application and HTTP endpoints for CryptoScope AI."""
 
 import asyncio
+import gzip
 import math
 import logging
 import email.utils
@@ -21,7 +22,7 @@ from fastapi import Cookie, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .analysis_engine import analyze, build_trade_plan, apply_live_price_to_trade_plan
@@ -135,7 +136,18 @@ async def protect_sensitive_api_responses(request, call_next):
 async def prevent_stale_html_cache(request: Request, call_next):
     response = await call_next(request)
     if response.headers.get("content-type", "").lower().startswith("text/html"):
-        response.headers.update(HTML_NO_CACHE_HEADERS)
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        if response.headers.get("content-encoding", "").lower() == "gzip":
+            body = gzip.decompress(body)
+        script = b'<script defer src="/static/js/shared/sidebar-parity.js?v=20261226-sidebar1"></script>'
+        if b"</head>" in body and script not in body:
+            body = body.replace(b"</head>", script + b"</head>", 1)
+        headers = dict(response.headers)
+        headers.pop("content-length", None)
+        headers.pop("content-encoding", None)
+        headers.pop("transfer-encoding", None)
+        headers.update(HTML_NO_CACHE_HEADERS)
+        return Response(content=body, status_code=response.status_code, headers=headers, media_type="text/html")
     return response
 
 
@@ -398,6 +410,15 @@ async def page_workspace():
 async def legacy_market_scanner_page():
     return RedirectResponse(url="/scanner", status_code=308)
 
+
+
+TOOL_PAGE_SLUGS = {"start","categories","today","ai-research","ai-chat","ai-consensus","risk-calculator","paper-trading","major-coins","altcoin-intelligence","memecoin-scanner","whale-intelligence","news-narratives","watchlists","settings"}
+
+@app.get("/{tool_slug}", include_in_schema=False)
+async def page_market_tool(tool_slug: str):
+    if tool_slug not in TOOL_PAGE_SLUGS:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return FileResponse(STATIC_DIR / "pages" / "market-tools.html", headers=HTML_NO_CACHE_HEADERS)
 
 @app.get("/api/health", tags=["system"])
 async def health():
@@ -1094,6 +1115,109 @@ async def live_ticker(
         "source": exchange,
         "asOf": __import__("time").time(),
     }
+
+
+
+async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str) -> dict:
+    normalized = validate_request(symbol, "1m", market, exchange)
+    now_ms = int(time.time() * 1000)
+    try:
+        quote = await ticker(normalized, market, exchange=exchange)
+        price = float(quote.get("lastPrice"))
+        quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
+        if not math.isfinite(price) or price <= 0 or quote_as_of <= 0:
+            raise MarketDataError("Selected venue did not provide a verifiable quote timestamp.")
+        quote_age = (now_ms - quote_as_of) / 1000.0
+        if quote_age < -60 or quote_age > 90:
+            raise MarketDataError("Selected venue quote is stale or has an invalid future timestamp.")
+        raw = await klines(normalized, "1m", 80, market, exchange=exchange)
+        frame = completed_candles_frame(raw, "1m", exchange)
+        freshness = market_data_freshness(frame, "1m", now_ms)
+        if freshness.get("stale") or freshness.get("status") != "fresh":
+            raise MarketDataError("Selected venue's latest completed 1m candle is stale.")
+        return {"symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":int(frame["close_time"].iloc[-1]),"price":price,
+            "source":f"{exchange.upper()} public {market} ticker + completed 1m candles",
+            "as_of":quote_as_of,"received_at":now_ms,"age_seconds":round(max(0.0,quote_age),3),
+            "stale":False,"freshness":freshness}
+    except HTTPException:
+        raise
+    except (MarketDataError,KeyError,TypeError,ValueError,OverflowError) as exc:
+        raise HTTPException(status_code=503,detail={"code":"live_data_unavailable","stale":True,
+            "symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
+            "candle_close_time":None,"source":f"{exchange.upper()} public market feed",
+            "reason":str(exc)[:180]}) from exc
+
+
+@app.get("/api/live-price", tags=["market data"])
+async def strict_live_price(symbol: str="BTCUSDT",market: str="spot",exchange: str="binance"):
+    return await _strict_live_price_snapshot(symbol,market,exchange.strip().lower())
+
+
+@app.post("/api/risk/calculate", tags=["risk"])
+async def calculate_live_trade_risk(request: Request):
+    try:
+        body=await request.json()
+        symbol=str(body.get("symbol","BTCUSDT")).strip().upper()
+        market=str(body.get("market","spot")).strip().lower()
+        exchange=str(body.get("exchange","binance")).strip().lower()
+        direction=str(body.get("direction","long")).strip().lower()
+        balance=float(body.get("account_balance"))
+        risk_percent=float(body.get("risk_percent"))
+        stop_price=float(body.get("stop_price"))
+    except (TypeError,ValueError,AttributeError) as exc:
+        raise HTTPException(status_code=422,detail="Provide valid account balance, risk percent and stop price.") from exc
+    if direction not in {"long","short"} or not all(math.isfinite(v) for v in (balance,risk_percent,stop_price)):
+        raise HTTPException(status_code=422,detail="Risk inputs must be finite and direction must be long or short.")
+    if balance<=0 or not 0<risk_percent<=10 or stop_price<=0:
+        raise HTTPException(status_code=422,detail="Balance and stop must be positive; risk percent must be above 0 and at most 10.")
+    snapshot=await _strict_live_price_snapshot(symbol,market,exchange)
+    entry=snapshot["price"]
+    if (direction=="long" and stop_price>=entry) or (direction=="short" and stop_price<=entry):
+        raise HTTPException(status_code=422,detail="Stop price must be below live entry for long trades and above it for short trades.")
+    risk_amount=balance*risk_percent/100.0
+    quantity=risk_amount/abs(entry-stop_price)
+    return {**snapshot,"direction":direction,"entry_price":entry,"stop_price":stop_price,
+        "account_balance":balance,"risk_percent":risk_percent,"risk_amount":risk_amount,
+        "quantity":quantity,"position_notional":quantity*entry}
+
+
+@app.get("/api/market-tools/universe", tags=["market intelligence"])
+async def live_market_tools_universe(
+    kind: str=Query("major",pattern="^(major|altcoin)$"),
+    market: str=Query("spot",pattern="^(spot|futures)$"),
+    exchange: str=Query("binance",pattern="^(binance|bybit|okx)$"),
+):
+    now_ms=int(time.time()*1000)
+    try:
+        raw_items=await market_instruments(market,exchange,force_refresh=True)
+    except MarketDataError as exc:
+        return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+            "as_of":None,"source":f"{exchange.upper()} public 24h ticker","stale":True,"items":[],"reason":str(exc)[:180]})
+    fresh=[]; stale_count=0
+    for item in raw_items:
+        try:
+            ts=int(item.get("tickerAsOf") or 0); age=(now_ms-ts)/1000.0
+            price=float(item.get("price")); volume=float(item.get("volume")); change=float(item.get("change24h"))
+            if ts<=0 or age < -60 or age>90 or not all(math.isfinite(v) for v in (price,volume,change)) or price<=0 or volume<0:
+                raise ValueError("unverified ticker")
+        except (TypeError,ValueError,OverflowError):
+            stale_count+=1
+            continue
+        if kind=="altcoin" and item.get("symbol") in {"BTCUSDT","ETHUSDT"}:
+            continue
+        fresh.append({**item,"as_of":ts,"source":f"{exchange.upper()} public {market} 24h ticker",
+            "timeframe":"24h-ticker","candle_close_time":None,"stale":False,"age_seconds":round(max(0.0,age),3)})
+    fresh.sort(key=lambda row:row["volume"],reverse=True)
+    if kind=="major": fresh=fresh[:20]
+    if not fresh:
+        return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+            "as_of":None,"source":f"{exchange.upper()} public {market} 24h ticker","stale":True,
+            "items":[],"unavailable_count":stale_count,"reason":"No venue tickers passed provider timestamp and freshness checks."})
+    return {"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+        "as_of":min(row["as_of"] for row in fresh),"source":f"{exchange.upper()} public {market} 24h ticker",
+        "received_at":now_ms,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
+        "kind":kind,"exchange":exchange,"market":market,"items":fresh}
 
 
 @app.get("/api/markets", tags=["market data"])

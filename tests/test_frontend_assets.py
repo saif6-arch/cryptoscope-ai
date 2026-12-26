@@ -992,3 +992,22 @@ def test_watchlist_prices_remain_visible_in_light_theme():
     assert ':root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }' in css
     assert ':root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }' in css
     assert '.six-asset-price{color:#FFFFFF!important}' in css
+
+
+
+def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavailable_feeds():
+    middleware=(ROOT/"app/main.py").read_text(encoding="utf-8")
+    nav=(ROOT/"static/js/shared/sidebar-parity.js").read_text(encoding="utf-8")
+    module=(ROOT/"static/js/pages/market-tools.js").read_text(encoding="utf-8")
+    page=(ROOT/"static/pages/market-tools.html").read_text(encoding="utf-8")
+    assert 'sidebar-parity.js?v=20261226-sidebar1' in middleware
+    for label in ("ابدأ من هنا","الفئات","اليوم","أبحاث الذكاء الاصطناعي","دردشة الذكاء الاصطناعي",
+                  "إجماع الذكاء الاصطناعي","فرص التجارة","تدفق الطلب","حاسبة المخاطر","التداول الورقي",
+                  "العملات الرئيسية","ذكاء العملات البديلة","ماسح ميمكوين","ذكاء الحيتان",
+                  "الأخبار والروايات","قوائم المراقبة","الإعدادات"):
+        assert label in nav
+    assert 'aria-current' in nav and 'Escape' in nav
+    assert "غير متاح حاليًا" in module and 'dataset.stale' in module
+    assert "/api/live-price" in module and "/api/risk/calculate" in module
+    assert "/api/account/data/paper-trading" in module
+    assert 'data-page="market-tools"' in page and "20261226-sidebar1" in page
