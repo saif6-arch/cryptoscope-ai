@@ -333,6 +333,16 @@ function renderStrategyAnalysis(analysis) {
   byId("strategy-disclaimer").textContent =
     ar ? t.disclaimer : (analysis?.disclaimer || t.disclaimer);
   root.replaceChildren();
+  if (analysis?.freshness?.stale) {
+    const stale = document.createElement("p");
+    stale.className = "muted is-error";
+    stale.setAttribute("role", "alert");
+    stale.textContent = ar
+      ? "تقرير غير محدث · تم إيقاف درجات الاستراتيجيات حتى وصول شموع مكتملة وحديثة من المصدر."
+      : "STALE REPORT · strategy scores are blocked until fresh completed candles arrive from the provider.";
+    root.append(stale);
+    return;
+  }
   if(analysis?.data_source){const meta=document.createElement("p");meta.className="strategy-source-meta";let source=analysis.data_source;if(ar){source=String(source).replace(" public spot completed candles"," · شموع مكتملة من السوق الفوري").replace(" public futures completed candles"," · شموع مكتملة من سوق العقود الآجلة");}meta.textContent=(ar?"مصدر البيانات: ":"Data source: ")+source+" · "+(ar?"الإطار الزمني: ":"Timeframe: ")+(analysis.interval||byId("interval")?.value||"—")+" · "+(analysis.candle_count||0)+" "+(ar?"شمعة مكتملة":"completed candles");root.before(meta);}
 
   let entries = [];
@@ -1673,7 +1683,7 @@ async function analyzeMarket() {
     const levelsMismatch = !keyLevels || keyLevels.stale === true || keyLevels.symbol !== symbol || keyLevels.timeframe !== interval || !Number.isFinite(expectedClose) || !Number.isFinite(reportedClose) || reportedClose !== expectedClose || !Number.isFinite(chartLatestOpen) || !Number.isFinite(reportedOpen) || chartLatestOpen !== reportedOpen;
     if (freshness) {
       freshness.textContent = levelsMismatch
-        ? (currentLanguage === "ar" ? "تقرير غير محدث · تعذر مطابقة آخر شمعة" : "STALE REPORT · latest candle mismatch")
+        ? (currentLanguage === "ar" ? "تقرير غير محدث · تم إيقاف مستويات السوق حتى وصول شمعة حديثة" : "STALE REPORT · key levels blocked until a fresh candle arrives")
         : (currentLanguage === "ar"
           ? `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("ar-EG")}`
           : `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("en-US")}`);

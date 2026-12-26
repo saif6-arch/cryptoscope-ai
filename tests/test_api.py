@@ -908,7 +908,14 @@ def test_key_levels_are_bound_to_symbol_timeframe_and_latest_completed_candle(mo
         rows = []
         for index in range(260):
             close = base + index * (0.2 if symbol == "BTCUSDT" else 0.5)
-            opened = index * step
+            # Generate a realistic recent completed-candle window; epoch-zero
+            # fixtures are intentionally stale under the production freshness gate.
+            latest_open = (int(main.time.time() * 1000) // step - 1) * step
+            # Keep the 4h fixture one completed candle older than the 1h
+            # fixture so the test verifies timeframe-specific cache identity.
+            if interval == "4h":
+                latest_open -= step
+            opened = latest_open - (259 - index) * step
             rows.append([
                 opened, str(close - 0.4), str(close + 1.0), str(close - 1.0),
                 str(close), "1000", opened + step - 1, "100000", 10, "500", "50000", "0",
@@ -1002,3 +1009,47 @@ def test_trade_plan_freshness_error_blocks_bybit_and_never_exposes_it_as_source(
     assert 'source.dataset.exchange = tradePlanSourceExchange;' in analysis_js
     assert 'updated.dataset.exchange = tradePlanSourceExchange;' in analysis_js
     assert 'tradePlanSourceLabel = supportedExchange' in analysis_js
+
+
+def test_market_data_freshness_rejects_old_completed_candles():
+    now_ms = 1_800_000_000_000
+    frame = pd.DataFrame({"close_time": [now_ms - 7_200_000]})
+    result = main.market_data_freshness(frame, "1h", now_ms=now_ms)
+    assert result["stale"] is True
+    assert result["status"] == "stale"
+    assert result["age_seconds"] == 7200
+
+
+def test_market_data_freshness_accepts_recent_completed_candles():
+    now_ms = 1_800_000_000_000
+    frame = pd.DataFrame({"close_time": [now_ms - 60_000]})
+    result = main.market_data_freshness(frame, "1h", now_ms=now_ms)
+    assert result["stale"] is False
+    assert result["status"] == "fresh"
+
+
+def test_analyze_hides_key_levels_when_latest_candle_is_stale(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/analyze", params={"symbol": "BTCUSDT", "interval": "1h"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["market_data_freshness"]["stale"] is True
+    assert data["key_levels"]["stale"] is True
+    assert data["key_levels"]["support"] is None
+    assert data["key_levels"]["resistance"] is None
+
+
+def test_strategy_analysis_blocks_scores_when_latest_candle_is_stale(monkeypatch):
+    async def fake_klines(*args, **kwargs):
+        return raw_klines()
+
+    monkeypatch.setattr(main, "klines", fake_klines)
+    response = client.get("/api/strategy-analysis", params={"symbol": "BTCUSDT", "interval": "1h"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["freshness"]["stale"] is True
+    assert all(item["status"] == "stale_data" and item["score"] is None
+               for item in data["strategies"].values())
