@@ -121,7 +121,8 @@ jobs:
           put static/js/pages/analysis.js static/js/pages/analysis.js
           put static/js/pages/strategy-backtest.js static/js/pages/strategy-backtest.js
           rm static/market-tools.html
-          put static/market-tools.html static/market-tools.html
+          put static/market-tools.html static/market-tools.html.upload
+          rename static/market-tools.html.upload static/market-tools.html
           rm static/js/pages/market-tools.js
           put static/js/pages/market-tools.js static/js/pages/market-tools.js
           rm static/js/shared/sidebar-parity.js
@@ -195,6 +196,7 @@ jobs:
             fi
             echo "::error::Remote source file mismatch: $label"
             sha256sum "$built" ${source:+"$source"} "$remote"
+            diff -u "$built" "$remote" | head -100 || true
             return 1
           }
           verify_remote_file "static/pages/analysis.html" static/pages/analysis.html /tmp/enzonic-source/static/pages/analysis.html /tmp/enzonic-verify/analysis.html
