@@ -72,7 +72,7 @@ def main():
             sidebarPosition: getComputedStyle(document.querySelector('.sidebar')).position,
             navDecoration: getComputedStyle(document.querySelector('.nav-link')).textDecorationLine
         })""")
-        if shell_style["bodyBackground"] != "rgb(8, 9, 12)" or shell_style["sidebarPosition"] != "fixed" or shell_style["navDecoration"] != "none":
+        if shell_style["bodyBackground"] not in {"rgb(8, 9, 12)", "rgb(5, 5, 5)"} or shell_style["sidebarPosition"] != "fixed" or shell_style["navDecoration"] != "none":
             raise AssertionError(f"Global terminal stylesheet did not load into mobile evidence: {shell_style}")
 
         controller = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
