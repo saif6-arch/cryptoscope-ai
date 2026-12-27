@@ -1249,3 +1249,12 @@ def test_public_performance_probe_verifies_hashed_manifest_instead_of_query_vers
     assert r"\.[a-f0-9]{16}\.js$" in probe
     assert "CRYPTOSCOPE_EXPECTED_ASSET_VERSION" not in workflow
     assert "20261226-keylevels2" not in workflow
+
+
+def test_analysis_refresh_events_only_apply_to_the_selected_market_context():
+    bootstrap = (ROOT / "static" / "js" / "shared" / "bootstrap.js").read_text(encoding="utf-8")
+    assert "matchesCurrentContext" in bootstrap
+    assert 'params.get("symbol")?.trim().toUpperCase() === current.symbol' in bootstrap
+    assert 'params.get("market") === current.market' in bootstrap
+    assert 'params.get("exchange") === current.exchange' in bootstrap
+    assert '(path !== "/api/analyze" || params.get("interval") === current.interval)' in bootstrap
