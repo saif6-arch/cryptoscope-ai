@@ -9,7 +9,7 @@ const words=()=>ar()?{
  gain:"أعلى الرابحين",lose:"أعلى الخاسرين",breadth:"اتساع السوق",momentum:"متوسط الزخم",
  coin:"العملة",price:"السعر",change:"تغير 24 ساعة",volume:"حجم 24 ساعة",range:"موضع النطاق اليومي",news:"عناوين مرتبطة",
  first:"الأصل الأول",second:"الأصل الثاني",compare:"المقارنة",relative:"الزخم النسبي",
- capital:"رأس المال",entry:"سعر الدخول",stop:"وقف الخسارة",target:"الهدف (اختياري)",calc:"احسب الصفقة",
+ capital:"رأس المال",entry:"سعر الدخول",stop:"وقف الخسارة",target:"الهدف (اختياري)",riskInput:"المخاطرة المستهدفة %",calc:"احسب الصفقة",
  size:"حجم المركز",risk:"قيمة المخاطرة",riskPct:"المخاطرة من رأس المال",rr:"العائد إلى المخاطرة",
  rating:"تقييم المخاطر",low:"منخفضة",moderate:"متوسطة",elevated:"مرتفعة",high:"مرتفعة جدًا",
  disclaimer:"لأغراض معلوماتية فقط وليس توصية استثمارية",loading:"جارٍ تحديث بيانات السوق…",
@@ -23,7 +23,7 @@ const words=()=>ar()?{
  gain:"Top Gainers",lose:"Top Losers",breadth:"Market Breadth",momentum:"Average Momentum",
  coin:"Asset",price:"Price",change:"24h Change",volume:"24h Volume",range:"Day Range Position",news:"Related Headlines",
  first:"First asset",second:"Second asset",compare:"Comparison",relative:"Relative Momentum",
- capital:"Capital",entry:"Entry price",stop:"Stop-loss",target:"Target (optional)",calc:"Evaluate trade",
+ capital:"Capital",entry:"Entry price",stop:"Stop-loss",target:"Target (optional)",riskInput:"Risk budget %",calc:"Evaluate trade",
  size:"Position size",risk:"Risk amount",riskPct:"Capital at risk",rr:"Reward / Risk",
  rating:"Risk rating",low:"Low",moderate:"Moderate",elevated:"Elevated",high:"High",
  disclaimer:"For informational purposes only; not investment advice.",loading:"Refreshing market data…",
@@ -98,22 +98,22 @@ const renderCompare=panel=>{
  const t=words(),controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
  controls.append(a,b);const result=node("div",null,"analyst-compare");
  const update=()=>{result.replaceChildren();const x=find($("analyst-a").querySelector("select").value),y=find($("analyst-b").querySelector("select").value);if(!x||!y)return;
- const grid=node("div",null,"analyst-grid");[x,y].forEach(p=>{const col=card(p.symbol);col.append(metric(t.price,bdi(fmt(p.price))),metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h)),metric(t.volume,bdi(fmt(p.volume,0))),metric(t.relative,bdi(pct(p.change24h)),changeTone(p.change24h)));grid.append(col);});result.append(grid);
+ const marketAverage=pairs.reduce((sum,p)=>sum+p.change24h,0)/pairs.length;const grid=node("div",null,"analyst-grid");[x,y].forEach(p=>{const relative=p.change24h-marketAverage;const col=card(p.symbol);col.append(metric(t.price,bdi(fmt(p.price))),metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h)),metric(t.volume,bdi(fmt(p.volume,0))),metric(t.relative,bdi(pct(relative)),changeTone(relative)));grid.append(col);});result.append(grid);
  const diff=x.change24h-y.change24h;result.append(metric(t.relative,bdi((diff>0?"+":"")+fmt(diff,2)+" pp"),changeTone(diff)));
  };
  a.querySelector("select").addEventListener("change",update);b.querySelector("select").addEventListener("change",update);panel.append(controls,result);update();
 };
 const renderTrade=panel=>{
  const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
- [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
- const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");form.addEventListener("submit",e=>{e.preventDefault();output.replaceChildren();const capital=Number($("trade-capital").value),entry=Number($("trade-entry").value),stop=Number($("trade-stop").value),target=Number($("trade-target").value);
- if(!(capital>0&&entry>0&&stop>0&&stop<entry)){output.append(node("p",t.invalid,"analyst-error"));return;}
- const riskAmount=capital*.01,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
+ [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
+ const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const capital=Number($("trade-capital").value),entry=Number($("trade-entry").value),stop=Number($("trade-stop").value),target=Number($("trade-target").value),riskPctInput=Number($("trade-riskPct").value);
+ if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){output.append(node("p",t.invalid,"analyst-error"));return;}
+ const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
  const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi(fmt(riskAmount,2))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi(fmt(notional,2))));
  if(target>entry)grid.append(metric(t.rr,bdi(fmt((target-entry)/perUnit,2)+"R"),"positive"));else if(target>0)grid.append(metric(t.rr,t.noTarget,"negative"));else grid.append(metric(t.rr,"—"));
- const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"الحساب يفترض مخاطرة مستهدفة تساوي 1% من رأس المال قبل الرسوم والانزلاق.":"Sizing assumes a 1% capital risk budget before fees and slippage."));
- });panel.append(form,output);
+ const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"حجم المركز محسوب وفق نسبة المخاطرة المحددة، قبل الرسوم والانزلاق.":"Position size uses the selected risk budget, before fees and slippage."));
+ };form.addEventListener("submit",e=>{e.preventDefault();calculate();});fields.forEach(input=>input.addEventListener("input",calculate));panel.append(form,output);
 };
 const render=()=>{
  setHeader();const t=words();host.replaceChildren();const shell=node("section",null,"analyst-workspace");shell.dir=ar()?"rtl":"ltr";
