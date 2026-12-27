@@ -87,7 +87,7 @@ const assetDetails=(p)=>{
  const news=node("div",null,"analyst-news");if(!related.length)news.append(node("p",t.noNews));related.forEach(n=>{if(!/^https:\/\//i.test(n.url||n.link||""))return;const a=node("a",n.title);a.href=n.url||n.link;a.target="_blank";a.rel="noopener noreferrer";news.append(a);});
  wrap.append(card(t.news,news));return wrap;
 };
-const makeSelect=(id,label,selected)=>{const wrap=node("label",label,"analyst-field"),sel=node("select");sel.id=id;pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});if(selected&&find(selected))sel.value=selected;wrap.append(sel);return wrap;};
+const makeSelect=(id,label,selected)=>{const wrap=node("label",label,"analyst-field"),sel=node("select");sel.id=id;pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});if(selected&&find(selected))sel.value=selected;wrap.append(sel);return {wrap,select:sel};};
 const renderCoin=panel=>{
  const t=words(),tools=node("div",null,"analyst-controls"),search=node("input");search.type="search";search.placeholder=t.search;search.setAttribute("aria-label",t.search);
  const label=node("label",t.coin,"analyst-field"),sel=node("select");sel.id="analyst-coin";pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});label.append(sel);tools.append(search,label);
@@ -96,8 +96,9 @@ const renderCoin=panel=>{
 };
 const renderCompare=panel=>{
  const t=words(),controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
- const selectA=a.querySelector("select"),selectB=b.querySelector("select");
- controls.append(a,b);const result=node("div",null,"analyst-compare");
+ const selectA=a.select,selectB=b.select;
+ if(!selectA||!selectB)throw new Error("Compare Assets controls could not be initialized");
+ controls.append(a.wrap,b.wrap);const result=node("div",null,"analyst-compare");
  const update=()=>{result.replaceChildren();const x=find(selectA.value),y=find(selectB.value);if(!x||!y)return;
  const marketAverage=pairs.reduce((sum,p)=>sum+p.change24h,0)/pairs.length;const grid=node("div",null,"analyst-grid");[x,y].forEach(p=>{const relative=p.change24h-marketAverage;const col=card(p.symbol);col.append(metric(t.price,bdi(fmt(p.price))),metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h)),metric(t.volume,bdi(fmt(p.volume,0))),metric(t.relative,bdi(pct(relative)),changeTone(relative)));grid.append(col);});result.append(grid);
  const diff=x.change24h-y.change24h;result.append(metric(t.relative,bdi((diff>0?"+":"")+fmt(diff,2)+" pp"),changeTone(diff)));
@@ -107,7 +108,7 @@ const renderCompare=panel=>{
 const renderTrade=panel=>{
  const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
  [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
- const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const capital=Number(fields[0].value),entry=Number(fields[1].value),stop=Number(fields[2].value),target=Number(fields[3].value),riskPctInput=Number(fields[4].value);
+ const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const valueAt=index=>fields[index]?.value??"";const capital=Number(valueAt(0)),entry=Number(valueAt(1)),stop=Number(valueAt(2)),target=Number(valueAt(3)),riskPctInput=Number(valueAt(4));
  if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){output.append(node("p",t.invalid,"analyst-error"));return;}
  const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
@@ -124,7 +125,7 @@ const render=()=>{
  const refresh=node("button",t.refresh,"analyst-refresh");refresh.type="button";refresh.addEventListener("click",()=>load());
  shell.append(tabs,refresh);
  if(!pairs.length){shell.append(node("p",t.unavailable));host.append(shell);return;}
- renderPulse(panes[0]);renderCoin(panes[1]);renderCompare(panes[2]);renderTrade(panes[3]);
+ const renderPane=(name,fn,pane)=>{try{fn(pane);}catch(error){throw new Error(name+" render failed: "+(error?.message||String(error)));}};renderPane("Market Pulse",renderPulse,panes[0]);renderPane("Coin Analyzer",renderCoin,panes[1]);renderPane("Compare Assets",renderCompare,panes[2]);renderPane("Trade Evaluator",renderTrade,panes[3]);
  panes.forEach((p,i)=>{p.hidden=i!==active;p.setAttribute("role","tabpanel");shell.append(p);});
  shell.append(node("small",t.disclaimer,"analyst-disclaimer"));host.append(shell);
 };
