@@ -200,7 +200,7 @@ def main() -> None:
                         freshness: status?.dataset.freshness || "",
                         staleClass: !!classes?.contains("is-stale"),
                         liveDisabled: !classes?.contains("is-live") && !classes?.contains("live") && !classes?.contains("is-success"),
-                        staleLabel: /STALE/i.test(status?.textContent || ""),
+                        staleLabel: /(OUTDATED|بيانات غير محدثة)/i.test(status?.textContent || ""),
                         cachedPairRetained: (rows?.textContent || "").includes("BTCUSDT")
                     };
                 }""")
@@ -208,7 +208,7 @@ def main() -> None:
                     "freshness": "stale", "staleClass": True, "liveDisabled": True,
                     "staleLabel": True, "cachedPairRetained": True
                 } or radar_requests["http_500"] != 1:
-                    raise AssertionError(f"HTTP 500 was not served or did not disable LIVE and mark cached radar rows STALE: state={opportunity_radar_http_500_check}, requests={radar_requests}")
+                    raise AssertionError(f"HTTP 500 was not served or did not disable LIVE and mark cached radar rows as outdated: state={opportunity_radar_http_500_check}, requests={radar_requests}")
             if slug == "analysis":
                 page.wait_for_function(
                     "document.querySelector('#trade-plan-source')?.dataset.freshness === 'error'",
