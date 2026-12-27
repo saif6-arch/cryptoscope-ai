@@ -22,16 +22,19 @@ def main():
         browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         html = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
-        css = (ROOT / "static/style.css").read_text(encoding="utf-8")
-        html, stylesheet_count = re.subn(
-            r"""<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["']/static/style\.css(?:\?[^"']*)?["'])[^>]*>""",
-            lambda _match: "<style>" + css + "</style>",
-            html,
-            count=1,
-            flags=re.I,
+        stylesheet = re.compile(
+            r"""<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["'](?P<href>/static/[^"']+\.css(?:\?[^"']*)?)["'])[^>]*>""",
+            re.I,
         )
-        if stylesheet_count != 1:
-            raise AssertionError(f"Expected one stylesheet link to inline for offline Chromium evidence, found {stylesheet_count}")
+        match = stylesheet.search(html)
+        if match is None:
+            raise AssertionError("Expected one stylesheet link to inline for offline Chromium evidence")
+        stylesheet_href = match.group("href").split("?", 1)[0]
+        stylesheet_path = ROOT / "static" / stylesheet_href.removeprefix("/static/")
+        if not stylesheet_path.is_file():
+            raise AssertionError(f"Referenced stylesheet does not exist after asset hashing: {stylesheet_href}")
+        css = stylesheet_path.read_text(encoding="utf-8")
+        html = html[:match.start()] + "<style>" + css + "</style>" + html[match.end():]
         html = re.sub(r"""<script[^>]+src=["'][^"']+["'][^>]*></script>""", "", html)
         page.route("https://analyst.test/ai-research", lambda r: r.fulfill(
             status=200, content_type="text/html; charset=utf-8", body=html
