@@ -67,21 +67,29 @@
   const load = (file) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
     const asset = assetManifest?.assets?.[`js/${file}`];
-    if (!asset?.url) {
-      reject(new Error(`Missing content-hashed frontend asset in manifest: ${file}`));
-      return;
-    }
+    // A manifest is an optimization, not a runtime dependency. Older deployments
+    // and partially rolled-out static trees must still load canonical modules.
     script.async = false;
-    script.src = asset.url;
+    script.src = asset?.url || `/static/js/${file}`;
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Could not load frontend module: ${file}`));
     document.head.append(script);
   });
   (async () => {
     try {
-      const manifestResponse = await fetch("/static/asset-manifest.json", { cache: "no-store" });
-      if (!manifestResponse.ok) throw new Error(`Asset manifest HTTP ${manifestResponse.status}`);
-      assetManifest = await manifestResponse.json();
+      try {
+        const manifestResponse = await fetch("/static/asset-manifest.json", { cache: "no-store" });
+        if (!manifestResponse.ok) throw new Error(`Asset manifest HTTP ${manifestResponse.status}`);
+        const candidate = await manifestResponse.json();
+        if (!candidate || typeof candidate.assets !== "object" || !candidate.assets) {
+          throw new Error("Asset manifest has an invalid schema");
+        }
+        assetManifest = candidate;
+      } catch (manifestError) {
+        // Keep the page operational on deployments that predate hashed assets.
+        assetManifest = null;
+        console.warn("Hashed asset manifest unavailable; loading canonical modules:", manifestError);
+      }
       await Promise.all(files.map(load));
       syncSidebarActiveLink();
       document.documentElement.dataset.modulesReady = "true";
