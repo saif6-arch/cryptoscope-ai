@@ -67,6 +67,11 @@ def main():
         page.route("**/api/news**", news)
         page.goto("https://analyst.test/ai-research", wait_until="domcontentloaded")
         page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
+        page.wait_for_function("""() => {
+            const sidebar = document.querySelector("#primary-sidebar");
+            return sidebar && sidebar.getBoundingClientRect().left >= innerWidth - 1 &&
+                !document.body.classList.contains("sidebar-open");
+        }""", timeout=3000)
         shell_style = page.evaluate("""() => ({
             bodyBackground: getComputedStyle(document.body).backgroundColor,
             sidebarPosition: getComputedStyle(document.querySelector('.sidebar')).position,
