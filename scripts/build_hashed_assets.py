@@ -10,8 +10,7 @@ import shutil
 from pathlib import Path
 
 REFERENCE = re.compile(
-    r'(?P<quote>["\\'])(?P<url>/static/(?!assets/)[A-Za-z0-9_./-]+\\.(?:js|css))'
-    r'(?:\\?[^"\\']*)?(?P=quote)'
+    r"""(?P<quote>["'])(?P<url>/static/(?!assets/)[A-Za-z0-9_./-]+\.(?:js|css))(?:\?[^"']*)?(?P=quote)"""
 )
 
 
