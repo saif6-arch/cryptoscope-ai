@@ -86,7 +86,7 @@ def main():
 
     required_refs = {
         "style.css": ("/ai-research", "/analysis"),
-        "js/pages/market-tools.js": ("/ai-research",)
+        "js/pages/market-tools.js": ("/ai-research",),
         "js/copilot/controller.js": ("/ai-research",),
         "js/pages/analysis.js": ("/analysis",),
     }
