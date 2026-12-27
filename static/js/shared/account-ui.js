@@ -6,9 +6,9 @@
   const url = (path) => apiBase + path;
   const ar = () => document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
   const copy = () => ar() ? {
-    account:"الحساب", signIn:"تسجيل الدخول", create:"إنشاء حساب مجاني", email:"البريد الإلكتروني",
+    account:"الحساب", signIn:"تسجيل الدخول", create:"إنشاء حساب", email:"البريد الإلكتروني",
     password:"كلمة المرور", submitIn:"دخول", submitUp:"إنشاء الحساب", google:"المتابعة باستخدام Google",
-    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة المجانية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", watchlistPlanLimit:"رموز قائمة المتابعة", watchlistTitle:"قائمة المتابعة", watchlistAdd:"إضافة", watchlistPlaceholder:"مثال: BTCUSDT", watchlistEmpty:"لا توجد أصول في قائمة المتابعة بعد.", watchlistLimit:"الحد الأقصى", logout:"تسجيل الخروج",
+    googleOff:"تسجيل Google غير مُعدّ حاليًا", free:"الخطة الأساسية", planLimits:"حدود خطتك", alertsLimit:"التنبيهات", holdingsLimit:"أصول المحفظة", candlesLimit:"شموع الاختبار", watchlistPlanLimit:"رموز قائمة المتابعة", watchlistTitle:"قائمة المتابعة", watchlistAdd:"إضافة", watchlistPlaceholder:"مثال: BTCUSDT", watchlistEmpty:"لا توجد أصول في قائمة المتابعة بعد.", watchlistLimit:"الحد الأقصى", logout:"تسجيل الخروج",
     close:"إغلاق", switchIn:"لديك حساب؟ سجّل الدخول", switchUp:"ليس لديك حساب؟ أنشئ حسابًا",
     minPass:"كلمة المرور يجب ألا تقل عن 12 حرفًا.", loading:"جارٍ التنفيذ…",
     publicNote:"التحليل الأساسي متاح للعامة. بعض أدوات التحليل المتقدم وحدود الاستخدام تعتمد على الخطة.",
