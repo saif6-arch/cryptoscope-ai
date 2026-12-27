@@ -18,26 +18,18 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-        document_html = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>
-        body{margin:0;background:#08090c;color:#eee;font:16px sans-serif}
-        .topbar{display:flex;flex-wrap:wrap;gap:8px;padding:12px}.topbar-right{display:flex;flex-wrap:wrap;gap:8px}
-        .local-copilot{display:grid;gap:12px;padding:14px}.local-copilot-actions{display:flex;flex-wrap:wrap;gap:8px}
-        .local-copilot-actions button,.local-copilot-form button,.local-copilot-quick-risk button{min-height:40px;padding:9px}
-        .local-copilot-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-        .local-copilot-context-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-        .local-copilot-context-card{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #444}
-        .local-copilot-risk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-        .local-copilot-risk-grid label{display:grid;min-width:0;gap:4px}
-        .local-copilot-risk-grid input{width:100%;min-width:0;box-sizing:border-box}
-        .local-copilot-output{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}
-        @media(max-width:640px){.local-copilot-context-cards,.local-copilot-risk-grid{grid-template-columns:1fr}}
-        </style></head><body>
-        <header class="topbar"><h1>بحث الأدلة</h1><div class="topbar-right"><button>العربية</button><span>المصدر <bdi dir="ltr">visible page context</bdi></span><a>PRO WORKSPACE</a></div></header>
-        <main><div data-page="ai-research" id="market-tools"><div id="tool-content"></div></div></main>
-        </body></html>"""
-        page.route("https://copilot.test/", lambda route: route.fulfill(status=200, content_type="text/html", body=document_html))
+        import re
+        market_tools_html = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
+        stylesheet = (ROOT / "static/style.css").read_text(encoding="utf-8")
+        document_html = market_tools_html.replace(
+            '<link rel="stylesheet" href="/static/style.css">',
+            "<style>" + stylesheet + "</style>",
+        )
+        document_html = re.sub(r'<script[^>]+src=["\'][^"\']+["\'][^>]*></script>', "", document_html)
+        document_html = document_html.replace('data-page="market-tools"', 'data-page="ai-research"')
+        page.route("https://copilot.test/", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=document_html))
         page.goto("https://copilot.test/", wait_until="domcontentloaded")
+        page.add_script_tag(path=str(ROOT / "static/js/pages/market-tools.js"))
         page.add_script_tag(path=str(ENGINE))
         page.add_script_tag(path=str(CONTROLLER))
         page.wait_for_selector("#local-copilot")
