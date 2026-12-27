@@ -1112,7 +1112,7 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert '"/api/risk/calculate"' in tools
     assert '"/api/live-price?"' in tools
     assert '"/api/account/data/paper-trading"' in tools
-    assert '<span class="market-status" dir="ltr"><bdi dir="ltr">Verified feeds only</bdi></span>' in html
+    assert '<span class="market-status" dir="ltr"><span class="status-dot" aria-hidden="true"></span><bdi dir="ltr">Market data</bdi></span>' in html
     assert "unicode-bidi:isolate" in html
     assert 'const bdiText=(value,dir="ltr",cls="")' in tools
     assert 'n.dir=dir' in tools
