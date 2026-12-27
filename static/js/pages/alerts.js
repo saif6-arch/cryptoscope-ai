@@ -246,8 +246,8 @@ function renderAlertEvents() {
       meta.append(document.createTextNode(label), alertValueNode(value));
     };
     appendField(ar ? "السعر وقت الرصد: " : "Price at detection: ", Number.isFinite(price) ? format(price) : "—");
-    appendField(ar ? "المصدر: " : "Source: ", item.source || "—");
-    appendField(ar ? "وقت بيانات المصدر: " : "Source time: ", formatAlertTimestamp(sourceTime));
+    const timeframe = item.interval || item.timeframe;
+    if (timeframe) appendField(ar ? "الإطار الزمني: " : "Timeframe: ", String(timeframe));
     appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time));
     const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
     if (item.mode === "liquid_radar" && Number.isFinite(Number(item.radarMinVolume))) {
@@ -261,12 +261,7 @@ function renderAlertEvents() {
     marketState.textContent = currentLanguage === "ar"
       ? `${item.market === "futures" ? "العقود الآجلة" : "السوق الفوري"} · نشط`
       : `${item.market === "futures" ? "Futures" : "Spot"} · Active`;
-    const sourceState = document.createElement("span"); sourceState.className = "muted";
-    sourceState.append(document.createTextNode(currentLanguage === "ar" ? "مصدر البيانات: " : "Data source: "),
-      alertValueNode(item.source || "—"), document.createTextNode(" · "),
-      alertValueNode(String(item.sourceStatus || "direct").toUpperCase()), document.createTextNode(" · "),
-      alertValueNode(String(item.exchange || "").toUpperCase()));
-    details.append(title, meta, scopeBadge, marketState, sourceState);
+    details.append(title, meta, scopeBadge, marketState);
     const action = document.createElement("div"); action.className = "alert-actions";
     const open = document.createElement("a"); open.className = "secondary-button";
     open.href = item.analysisUrl; open.textContent = currentLanguage === "ar" ? "فتح التحليل" : "Open analysis";
