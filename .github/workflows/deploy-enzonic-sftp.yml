@@ -183,8 +183,10 @@ jobs:
               url = entry.get("url", "")
               if not url.startswith("/static/assets/"):
                   raise SystemExit("Non-hashed asset URL in manifest: " + logical + " -> " + url)
-              local = root / url.removeprefix("/static/")
-              if not local.is_file():
+              relative = Path(url.removeprefix("/static/"))
+              candidates = (root / relative, root / "assets" / relative.relative_to("assets"))
+              local = next((candidate for candidate in candidates if candidate.is_file()), None)
+              if local is None:
                   raise SystemExit("Remote hashed asset missing: " + logical)
               digest = hashlib.sha256(local.read_bytes()).hexdigest()
               if digest != entry.get("sha256"):
