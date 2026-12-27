@@ -1908,3 +1908,18 @@ bdi { unicode-bidi:isolate; }
 :root[data-theme="light"] .local-copilot h3{color:#172033}
 :root[data-theme="light"] .local-copilot-output,:root[data-theme="light"] .local-copilot-form input{background:#fff;color:#172033;border-color:#C7D1DF}
 @media(max-width:600px){.local-copilot-form{flex-direction:column}.local-copilot-actions button{flex:1 1 100%}}
+
+
+/* Header status and mobile toolbar safeguards. */
+.market-status{font-weight:400}
+.market-status .status-dot{background:#20B987;box-shadow:0 0 0 0 #20B98766;animation:marketStatusPulse 1.8s ease-out infinite}
+@keyframes marketStatusPulse{0%{box-shadow:0 0 0 0 #20B98766}70%{box-shadow:0 0 0 7px #20B98700}100%{box-shadow:0 0 0 0 #20B98700}}
+.topbar{min-width:0;flex-wrap:wrap}
+.topbar-heading{min-width:0;flex:1 1 180px}
+.topbar-right{min-width:0;max-width:100%;flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}
+.topbar-right>*{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.market-toolbar{min-width:0;flex-wrap:wrap;align-items:stretch}
+.market-toolbar>*{min-width:0;max-width:100%}
+.market-toolbar .field{min-width:0;flex:1 1 170px}
+.market-toolbar button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:390px){.topbar-right{max-width:100%;width:100%;flex-basis:100%;gap:6px}.market-status{font-size:9px}.market-toolbar .field{flex-basis:100%}.market-toolbar button{width:100%}}
