@@ -36,7 +36,9 @@ def test_coin_compare_and_trade_controls_are_real_interactions():
     assert 'const valueAt=index=>fields[index]?.value??""' in CONTROLLER
     assert "Number(valueAt(0))" in CONTROLLER
     assert 'Number($("trade-capital").value)' not in CONTROLLER
-    assert "panel.append(form,output);" in CONTROLLER and "panel.append(form,output);calculate(false);" not in CONTROLLER
+    assert "panel.append(form,output);calculate(false);" in CONTROLLER
+    assert "تحقق من إدخال سعر الدخول ووقف الخسارة" in CONTROLLER
+    assert "Enter positive entry and stop prices to calculate position size." in CONTROLLER
 
 
 def test_no_open_ended_chat_or_generic_prompt_dead_ends():
