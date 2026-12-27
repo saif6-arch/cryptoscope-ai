@@ -19,15 +19,16 @@ def main():
         css = (ROOT / "static/style.css").read_text(encoding="utf-8")
         html = html.replace('<link rel="stylesheet" href="/static/style.css">', "<style>" + css + "</style>")
         html = re.sub(r"""<script[^>]+src=["'][^"']+["'][^>]*></script>""", "", html)
-        html = html.replace('data-page="market-tools"', 'data-page="ai-research"')
         page.route("https://analyst.test/ai-research", lambda r: r.fulfill(
             status=200, content_type="text/html; charset=utf-8", body=html
         ))
-        page.goto("https://analyst.test/ai-research", wait_until="domcontentloaded")
-        page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
+        page_errors = []
+        route_hits = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
 
         def market(route):
             url = route.request.url
+            route_hits.append(url)
             if "kind=major" in url:
                 data = {"source": "Binance spot", "as_of": 1798390800000, "items": [
                     {"symbol": "BTCUSDT", "price": 90000, "change24h": 1.25, "volume": 1000, "high24h": 92000, "low24h": 88000},
@@ -39,6 +40,7 @@ def main():
                 ]}
             route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
         def news(route):
+            route_hits.append(route.request.url)
             data = {"source": "Publisher RSS", "as_of": 1798390800000, "items": [
                 {"title": "Bitcoin market update", "summary": "BTC liquidity and market structure",
                  "url": "https://news.example/btc"}
@@ -46,10 +48,16 @@ def main():
             route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
         page.route("**/api/market-tools/universe**", market)
         page.route("**/api/news**", news)
+        page.goto("https://analyst.test/ai-research", wait_until="domcontentloaded")
+        page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
 
         page.add_script_tag(path=str(ROOT / "static/js/copilot/controller.js"))
-        page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
-        page.wait_for_selector(".analyst-mover", timeout=10000)
+        try:
+            page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
+            page.wait_for_selector(".analyst-mover", timeout=10000)
+        except Exception as exc:
+            debug = page.evaluate("""() => ({page: document.getElementById('market-tools')?.dataset.page, host: document.getElementById('tool-content')?.innerHTML, status: document.getElementById('tool-status')?.textContent})""")
+            raise AssertionError(f"Analyst bootstrap failed: {exc}; page_errors={page_errors}; route_hits={route_hits}; debug={debug}") from exc
 
         tabs = page.locator(".analyst-tabs [role=tab]")
         if tabs.count() != 4:
