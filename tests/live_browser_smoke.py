@@ -631,6 +631,9 @@ def main():
                     if toolbar_grid["button"]["width"] < toolbar_grid["toolbarWidth"] - 4:
                         raise AssertionError(f"Analyze button does not span both columns at {width}px: {toolbar_grid}")
             page.set_viewport_size({"width": 360, "height": 900})
+            if page.evaluate("document.documentElement.dir") != "ltr":
+                page.locator("#language-toggle").click()
+                page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=3000)
             page.locator("#language-toggle").click()
             page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=3000)
             if page.locator("html").get_attribute("dir") != "rtl":

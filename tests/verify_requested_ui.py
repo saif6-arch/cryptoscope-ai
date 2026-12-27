@@ -75,6 +75,9 @@ def color_rtl_ltr_check(page):
     }""")
     if not all(item["match"] for item in palette):
         raise AssertionError(f"Semantic sign colors are wrong: {palette}")
+    if page.evaluate("document.documentElement.dir") != "ltr":
+        page.locator("#language-toggle").click()
+        page.wait_for_function("document.documentElement.dir === 'ltr'", timeout=5000)
     page.locator("#language-toggle").click()
     page.wait_for_function("document.documentElement.dir === 'rtl'", timeout=5000)
     rtl = page.evaluate("""() => {

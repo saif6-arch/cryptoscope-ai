@@ -49,17 +49,18 @@ def main():
         response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
         if response is None or response.status >= 400:
             raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
-        loader_sources = page.locator('script[src*="/static/app.js"]').evaluate_all(
-            "(nodes) => nodes.map(node => node.getAttribute('src') || '')"
-        )
-        loader_src = loader_sources[0] if loader_sources else ""
-        if not loader_src or not loader_src.split("?", 1)[0].endswith("/static/app.js"):
-            raise RuntimeError(f"Manifest loader is missing from production HTML: {loader_sources}")
         manifest_response = page.request.get(BASE + "/static/asset-manifest.json")
         if not manifest_response.ok:
             raise RuntimeError(f"Asset manifest unavailable: HTTP {manifest_response.status}")
         manifest = manifest_response.json()
         manifest_assets = manifest.get("assets", {})
+        app_entry = manifest_assets.get("app.js") or {}
+        loader_src = str(app_entry.get("url") or "")
+        loader_sources = page.locator("script[src]").evaluate_all(
+            "(nodes) => nodes.map(node => new URL(node.getAttribute('src'), location.href).pathname)"
+        )
+        if not loader_src or loader_src not in loader_sources:
+            raise RuntimeError(f"Manifest-hashed app.js loader is not injected into production HTML: expected {loader_src}, found {loader_sources}")
         js_entries = [(name, entry) for name, entry in manifest_assets.items() if name.endswith(".js")]
         if len(js_entries) < 22:
             raise RuntimeError(f"Expected 22 content-hashed JavaScript assets; found {len(js_entries)}")
