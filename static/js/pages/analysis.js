@@ -787,6 +787,14 @@ document.addEventListener("visibilitychange", () => {
 });
 
 
+function setPriceDisplay(value) {
+  const node = byId("price");
+  if (!node) return;
+  const numeric = node.querySelector("bdi[data-poll-field=\"price\"]");
+  if (numeric) numeric.textContent = String(value);
+  else node.textContent = String(value);
+}
+
 const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT", "DOGEUSDT", "LINKUSDT"];
 let sixAssetRefreshTimer = null;
 let sixAssetRefreshInFlight = false;
@@ -1411,7 +1419,7 @@ async function refreshTradePlanLivePrice() {
     const price = Number(data?.price);
     if (!Number.isFinite(price) || price <= 0) throw new Error("Ticker response did not contain a valid live price.");
     const priceNode = byId("price");
-    if (priceNode) priceNode.textContent = format(price);
+    if (priceNode) setPriceDisplay(format(price));
     const liveStatus = byId("price-live-status");
     if (liveStatus) {
       const source = String(data.exchange || exchange).toUpperCase();
@@ -1506,7 +1514,7 @@ async function refreshTradePlan() {
       tradePlanSourceLabel, snapshotAsOf, tradePlanTimestampBasis,
       tradePlanRefreshFailed ? "invalid plan geometry; levels blocked" : "");
     updateTradePlanCountdown();
-    const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) priceNode.textContent = format(Number(data.price));
+    const priceNode = byId("price"); if (priceNode && Number(data.price) > 0) setPriceDisplay(format(Number(data.price)));
     return incomingValid || confirmedExpired;
   } catch (error) {
     if (requestTimedOut || error?.name !== "AbortError") {
@@ -1712,7 +1720,7 @@ async function analyzeMarket() {
     const tickerPromise = fetchJsonCached(apiUrl(`/api/ticker?${tickerQuery}`), 2500, { signal: requestSignal }).then(tickerData => {
       if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return tickerData;
       const livePrice = Number(tickerData.price);
-      if (Number.isFinite(livePrice) && livePrice > 0) byId("price").textContent = format(livePrice);
+      if (Number.isFinite(livePrice) && livePrice > 0) setPriceDisplay(format(livePrice));
       const liveStatus = byId("price-live-status");
       if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
       return tickerData;
@@ -1726,7 +1734,7 @@ async function analyzeMarket() {
     const analysisSignature = [contextKey, selectedStrategy, latestCandle?.time, latestCandle?.close].join("|");
     if (analysisSignature === lastMarketAnalysisSignature) {
       if (tickerData && Number(tickerData.price) > 0) {
-        byId("price").textContent = format(Number(tickerData.price));
+        setPriceDisplay(format(Number(tickerData.price)));
         const liveStatus = byId("price-live-status");
         if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
       } else {
@@ -1765,7 +1773,7 @@ async function analyzeMarket() {
     const completedCandle=Array.isArray(data.candles)&&data.candles.length?data.candles[data.candles.length-1]:null;
     const canonicalPrice=Number(completedCandle?.close ?? data.indicators.price);
     if(Number.isFinite(canonicalPrice)&&canonicalPrice>0)data.indicators.price=canonicalPrice;
-    byId("price").textContent = tickerData && Number(tickerData.price) > 0 ? format(Number(tickerData.price)) : format(data.indicators.price);
+    setPriceDisplay(tickerData && Number(tickerData.price) > 0 ? format(Number(tickerData.price)) : format(data.indicators.price));
     const priceStatus=byId("price-live-status");if(priceStatus)priceStatus.textContent=tickerData?(currentLanguage==="ar"?`لحظي · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`:`LIVE · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`):(currentLanguage==="ar"?"السعر اللحظي غير متاح؛ المعروض إغلاق آخر شمعة مكتملة":"Live ticker unavailable; showing last completed candle close");
     const closeStatus=byId("price-candle-close");if(closeStatus)closeStatus.textContent=currentLanguage==="ar"?`إغلاق آخر شمعة مكتملة · ${data.interval||interval}: ${format(data.indicators.price)}`:`Last completed candle close · ${data.interval||interval}: ${format(data.indicators.price)}`;
     byId("score").textContent = `${data.score}/100`;
