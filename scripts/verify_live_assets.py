@@ -72,7 +72,6 @@ def main():
         entries[logical_name] = entry
 
     page_specs = (
-        ("/risk-calculator", "Risk Calculator"),
         ("/ai-research", "Smart Analyst"),
         ("/analysis", "Asset Intelligence"),
     )
@@ -86,8 +85,8 @@ def main():
         pages[route] = page
 
     required_refs = {
-        "style.css": ("/risk-calculator", "/ai-research", "/analysis"),
-        "js/pages/market-tools.js": ("/risk-calculator", "/ai-research"),
+        "style.css": ("/ai-research", "/analysis"),
+        "js/pages/market-tools.js": ("/ai-research",)
         "js/copilot/controller.js": ("/ai-research",),
         "js/pages/analysis.js": ("/analysis",),
     }
@@ -134,7 +133,6 @@ def main():
         "loaded_hashed_js": loaded_hashed_js,
         "loaded_hashed_css": loaded_hashed_css,
         "manifest_http_status": 200,
-        "risk_calculator_html_http_status": 200,
         "smart_analyst_html_http_status": 200,
         "asset_intelligence_html_http_status": 200,
     }, sort_keys=True))
