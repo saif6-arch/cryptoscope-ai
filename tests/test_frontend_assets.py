@@ -715,7 +715,8 @@ def test_workspace_has_exactly_nine_canonical_trade_plan_keys_and_no_dropped_res
     assert "values[1] <= values[2]" in analysis
     assert "values[1] >= values[2]" in analysis
     assert "plan.activation_missing" in analysis
-    assert "INVALID_PLAN / NO_VALID_LEVELS" in analysis
+    assert "Invalid plan: no valid ordered levels are available; execution levels are withheld." in analysis
+    assert "INVALID_PLAN / NO_VALID_LEVELS" not in analysis
 
 
 def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_point_scale():
