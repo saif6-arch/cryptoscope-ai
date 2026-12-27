@@ -326,16 +326,16 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
       const retained = incomingItems.length === 0 && previousItems.length > 0;
       if (retained) {
         setRadarStatus("stale", currentLanguage === "ar"
-          ? `STALE · تعذّر تحديث المصدر؛ الصفوف المعروضة هي آخر ${items.length} بيانات محفوظة.`
-          : `STALE · Provider refresh failed; showing the last ${items.length} cached rows.`);
+          ? `بيانات غير محدثة · تعذّر تحديث المصدر؛ الصفوف المعروضة هي آخر ${items.length} بيانات محفوظة.`
+          : `OUTDATED · Provider refresh failed; showing the last ${items.length} saved rows.`);
       } else {
         setRadarStatus("live", c.done(payload.successful ?? items.length, payload.requested ?? items.length + failures.length, payload.failed ?? failures.length));
       }
     } catch (_) {
       if (lastPayload?.items?.length) {
         setRadarStatus("stale", currentLanguage === "ar"
-          ? `STALE · فشل تحديث المصدر؛ نعرض آخر ${lastPayload.items.length} صفوف محفوظة وليست بيانات حية.`
-          : `STALE · Refresh failed; showing the last ${lastPayload.items.length} cached rows, not live data.`);
+          ? `بيانات غير محدثة · فشل تحديث المصدر؛ نعرض آخر ${lastPayload.items.length} صفوف محفوظة وليست بيانات حية.`
+          : `OUTDATED · Refresh failed; showing the last ${lastPayload.items.length} saved rows, not live data.`);
       } else {
         setRadarStatus("error", c.error);
       }
@@ -353,8 +353,8 @@ if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
     render(items, failures);
     if (freshness === "stale") {
       setRadarStatus("stale", currentLanguage === "ar"
-        ? `STALE · آخر ${items.length} صفوف محفوظة؛ لم ينجح آخر تحديث.`
-        : `STALE · Last ${items.length} cached rows; the latest refresh failed.`);
+        ? `بيانات غير محدثة · آخر ${items.length} صفوف محفوظة؛ لم ينجح آخر تحديث.`
+        : `OUTDATED · Last ${items.length} saved rows; the latest refresh failed.`);
     } else if (freshness === "error") {
       setRadarStatus("error", copy().error);
     } else if (freshness === "live") {
