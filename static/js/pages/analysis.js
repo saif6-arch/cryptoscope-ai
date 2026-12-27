@@ -1,7 +1,8 @@
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
-  return !text || /^(?:null|undefined|none|nan)$/i.test(text) ? fallback : text;
+  const emptyArabic = String.fromCharCode(1604, 1575, 32, 1588, 1610, 1569);
+  return !text || /^(?:null|undefined|none|nan)$/i.test(text) || text === emptyArabic ? fallback : text;
 };
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
