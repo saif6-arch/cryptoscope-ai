@@ -52,6 +52,8 @@
       state.timer = window.setTimeout(() => tick(root), POLL_MS);
       return;
     }
+    if (state.timer) window.clearTimeout(state.timer);
+    state.timer = null;
     const sequence = ++state.sequence;
     if (state.controller) state.controller.abort("superseded");
     const controller = new AbortController();
