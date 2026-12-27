@@ -929,6 +929,12 @@ def main():
                     const safeNoSetup = state === "live" && levelsBlocked && (arabic
                         ? /لا توجد فرصة واضحة|بيانات غير كافية/.test(statusText)
                         : /No clear setup|Insufficient data/.test(statusText));
+                    // Invalid geometry is a safe, explicit live outcome when all execution
+                    // levels are withheld; it must not fail the hard-reload gate as if
+                    // the page had rendered actionable or stale levels.
+                    const safeInvalidPlan = state === "live" && levelsBlocked && (arabic
+                        ? /خطة غير صالحة/.test(statusText)
+                        : /Invalid plan/.test(statusText));
                     const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
                     const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
                     const uniqueLevelLabels = [expectedLabels.stop,expectedLabels.target1,expectedLabels.target2,expectedLabels.riskReward].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
@@ -937,11 +943,11 @@ def main():
                             document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && !document.getElementById("plan-atr")?.closest(".trade-plan-grid") && labelsCorrect && uniqueLevelLabels &&
                             ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
                             !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
-                            (state === "live" ? (livePlanValid || safeNoSetup) && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
+                            (state === "live" ? (livePlanValid || safeNoSetup || safeInvalidPlan) && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
                             ? "pass" : "fail",
                         freshness:state,source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",
                         oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,atrOutsideGrid:!document.getElementById("plan-atr")?.closest(".trade-plan-grid"),
-                        cardLabels,expectedLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,safeNoSetup,statusText,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
+                        cardLabels,expectedLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,safeNoSetup,safeInvalidPlan,statusText,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
                 report["analysis_trade_plan_hard_reload_check"] = hard_reload_check
