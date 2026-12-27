@@ -81,5 +81,5 @@ const runRule=(selected,ctx,q="")=>{const result=analyze(q||selected,ctx,{});ret
 const legacyIntents=["market_summary","risk_check","freshness_check","risk-calculator"];
 const arabicBitcoinAliasPattern="البيتكوين|بيتكوين|بتكوين";
 const resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
-window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat,persistChat,resetChat,runRule};
+window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat:chat,persistChat,resetChat,runRule};
 })();
