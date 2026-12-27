@@ -430,7 +430,9 @@ function renderGlobalMarketRows(items) {
   if (!body) return;
   const ar = currentLanguage === "ar";
   if (!items.length) {
-    body.innerHTML = '<tr><td colspan="4" class="muted">' + (ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found.") + '</td></tr>';
+    if (!body.querySelector("tr[data-symbol]")) {
+      body.innerHTML = '<tr><td colspan="4" class="muted">' + (ar ? "لا توجد عملات مطابقة." : "No matching trading pairs found.") + '</td></tr>';
+    }
     return;
   }
   const visible = globalMarketExpanded ? items : items.slice(0, 25);
@@ -444,9 +446,13 @@ function renderGlobalMarketRows(items) {
     const safeQuote = escapeMarketText(quote);
     const safeName = escapeMarketText(coinDisplayName(base));
     const change = Number(item.change24h);
-    const changeText = Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—";
+    const changeText = Number.isFinite(change)
+      ? '<bdi dir="ltr" data-poll-symbol="' + safeSymbol + '" data-poll-field="change24h" data-decimals="2" data-prefix="' + (change > 0 ? "+" : "") + '" data-suffix="%">' + change.toFixed(2) + '</bdi>'
+      : "—";
     const changeClass = change > 0 ? "positive" : change < 0 ? "negative" : "";
-    const priceText = escapeMarketText(format(item.price));
+    const priceText = Number.isFinite(Number(item.price))
+      ? '<bdi dir="ltr" data-poll-symbol="' + safeSymbol + '" data-poll-field="price">' + escapeMarketText(format(item.price)) + '</bdi>'
+      : "—";
     const volumeText = Number.isFinite(Number(item.volume)) ? escapeMarketText(globalVolumeFormat.format(Number(item.volume))) : "—";
     const logo = escapeMarketText(coinLogoUrl(base));
     return '<tr class="global-market-row" data-symbol="' + safeSymbol + '" tabindex="0" role="button">' +
@@ -486,7 +492,10 @@ async function loadGlobalMarket() {
   });
   const requestUrl = apiUrl(`/api/market-universe?${params}`);
   const cachedBefore = getApiCacheInfo(requestUrl);
-  if (!cachedBefore.cached) {
+  body.dataset.numericKey = "symbol";
+  body.dataset.numericPollUrl = requestUrl;
+  window.CryptoScopeNumericPolling?.register(body);
+  if (!cachedBefore.cached && !body.querySelector("tr[data-symbol]")) {
     status.textContent = ar ? "جارٍ تحميل بيانات السوق…" : "Loading global market data…";
     body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "جارٍ التحميل…" : "Loading…"}</td></tr>`;
   } else {
@@ -520,7 +529,9 @@ async function loadGlobalMarket() {
     status.textContent = ar
       ? "تعذر تحميل السوق. حاول مرة أخرى."
       : "Unable to load global market. Please try again.";
-    body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "بيانات السوق غير متاحة حاليًا." : "Market data is currently unavailable."}</td></tr>`;
+    if (!body.querySelector("tr[data-symbol]")) {
+      body.innerHTML = `<tr><td colspan="4" class="muted">${ar ? "بيانات السوق غير متاحة حاليًا." : "Market data is currently unavailable."}</td></tr>`;
+    }
   }
 }
 
