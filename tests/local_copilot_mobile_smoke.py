@@ -83,8 +83,8 @@ def main():
         page.get_by_text("90,000", exact=True).first.wait_for()
 
         tabs.nth(2).click()
-        page.locator("#analyst-a select").select_option("BTCUSDT")
-        page.locator("#analyst-b select").select_option("ETHUSDT")
+        page.locator("#analyst-a").select_option("BTCUSDT")
+        page.locator("#analyst-b").select_option("ETHUSDT")
         page.get_by_text("BTCUSDT", exact=True).first.wait_for()
         page.get_by_text("ETHUSDT", exact=True).first.wait_for()
 
