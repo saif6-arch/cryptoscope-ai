@@ -8,7 +8,12 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = Path("test-reports/smart-analyst-mobile.json")
-SCREENSHOT = Path("test-reports/smart-analyst-mobile.png")
+SCREENSHOTS = {
+    "pulse": Path("test-reports/smart-analyst-mobile-pulse.png"),
+    "coin": Path("test-reports/smart-analyst-mobile-coin.png"),
+    "compare": Path("test-reports/smart-analyst-mobile-compare.png"),
+    "trade": Path("test-reports/smart-analyst-mobile-trade.png"),
+}
 
 
 def main():
@@ -78,9 +83,30 @@ def main():
         if tabs.count() != 4:
             raise AssertionError(f"Expected four analyst modules, found {tabs.count()}")
 
+        forbidden = [
+            "null", "undefined", "لا شيء", "الجمهورية الصناعية", "فاحص الكوخ",
+            "التجويف", "موسع بريد", "درع الموسكو فقط", "ات سيد المبنى", "وصفة استثمارية"
+        ]
+        def assert_clean(label):
+            visible = page.locator("body").inner_text()
+            leaks = [term for term in forbidden if term.casefold() in visible.casefold()]
+            if leaks:
+                raise AssertionError(f"{label} contains forbidden visible copy: {leaks}; text={visible}")
+        pulse_rows = page.locator(".analyst-mover")
+        if pulse_rows.count() < 10:
+            raise AssertionError(f"Expected real ticker rows for both gainers and losers, got {pulse_rows.count()}")
+        for index in range(pulse_rows.count()):
+            row_text = pulse_rows.nth(index).inner_text()
+            if not re.search(r"[A-Z0-9]{3,}USDT", row_text) or not re.search(r"[+-]?\d[\d,.]*%", row_text):
+                raise AssertionError(f"Ticker row is missing a symbol or numeric 24h metric: {row_text}")
+        assert_clean("Market Pulse")
+        page.screenshot(path=str(SCREENSHOTS["pulse"]), full_page=True)
+
         tabs.nth(1).click()
         page.locator("#analyst-coin").select_option("BTCUSDT")
         page.get_by_text("90,000", exact=True).first.wait_for()
+        assert_clean("Coin Analyzer")
+        page.screenshot(path=str(SCREENSHOTS["coin"]), full_page=True)
 
         tabs.nth(2).click()
         page.locator("#analyst-a").select_option("BTCUSDT")
@@ -96,8 +122,13 @@ def main():
         })""")
         if comparison["first"] != "BTCUSDT" or comparison["second"] != "ETHUSDT" or comparison["html"].count("analyst-card") < 2 or comparison["panelHidden"]:
             raise AssertionError(f"Compare interaction failed: {comparison}")
+        assert_clean("Compare Assets")
+        page.screenshot(path=str(SCREENSHOTS["compare"]), full_page=True)
 
         tabs.nth(3).click()
+        initial_validation = page.locator(".analyst-results").inner_text()
+        if "تحقق" not in initial_validation and "Enter positive" not in initial_validation:
+            raise AssertionError(f"Trade Evaluator must show inline validation before entry and stop are supplied: {initial_validation}")
         for field, value in {
             "capital": "500", "entry": "90000", "stop": "88000",
             "target": "94000", "riskPct": "1"
@@ -105,8 +136,10 @@ def main():
             page.locator(f"#trade-{field}").fill(value)
         page.get_by_role("button", name=re.compile("احسب الصفقة")).click()
         result = page.locator(".analyst-results").inner_text()
-        if "5" not in result or "2R" not in result:
-            raise AssertionError(f"Trade sizing or reward/risk calculation failed: {result}")
+        if "5" not in result or "2R" not in result or "$5.00" not in result:
+            raise AssertionError(f"Trade sizing, dollar risk or reward/risk calculation failed: {result}")
+        assert_clean("Trade Evaluator")
+        page.screenshot(path=str(SCREENSHOTS["trade"]), full_page=True)
 
         layout = page.evaluate("""() => ({
             width: innerWidth,
@@ -118,8 +151,10 @@ def main():
         })""")
         if layout["overflow"] or layout["activePanel"] != 3 or layout["direction"] != "rtl":
             raise AssertionError(f"Mobile analyst layout failed: {layout}")
-        page.screenshot(path=str(SCREENSHOT), full_page=True)
-        report = {"status": "PASS", "viewport": 390, "trade_result": result, "layout": layout}
+        report = {"status": "PASS", "viewport": 390, "trade_result": result, "layout": layout,
+                  "screenshots": {name: str(path) for name, path in SCREENSHOTS.items()},
+                  "forbidden_copy_scan": "PASS", "mover_symbol_and_metric_scan": "PASS",
+                  "initial_trade_validation": initial_validation}
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         browser.close()
         print(json.dumps(report, ensure_ascii=False, indent=2))
