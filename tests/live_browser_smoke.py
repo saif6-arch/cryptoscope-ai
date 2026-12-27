@@ -802,6 +802,31 @@ def main():
                 if available_pair:
                     page.locator("#exchange").select_option(available_pair["exchange"])
                     page.locator("#market").select_option(available_pair["market"])
+                    # Venue changes invalidate in-flight market-context requests. Wait for
+                    # the analysis controller's finally block to release the primary action
+                    # before clicking; clicking a disabled Loading… button is not a valid
+                    # interaction and previously made this live gate fail before it could
+                    # inspect the Trade Plan or hard-reload behavior.
+                    try:
+                        page.wait_for_function(
+                            "() => { const button=document.querySelector('#go'); return !!button && !button.disabled; }",
+                            timeout=45000,
+                        )
+                    except Exception as exc:
+                        busy_state = page.evaluate("""() => ({
+                            buttonText: document.querySelector('#go')?.textContent || '',
+                            buttonDisabled: document.querySelector('#go')?.disabled ?? null,
+                            pageBusy: document.querySelector('.page-content')?.getAttribute('aria-busy') || '',
+                            status: document.querySelector('#error')?.textContent || '',
+                            statusIsError: document.querySelector('#error')?.classList.contains('is-error') || false,
+                            sourceFreshness: document.querySelector('#trade-plan-source')?.dataset.freshness || '',
+                            activeRequests: performance.getEntriesByType('resource')
+                                .filter(item => item.name.includes('/api/'))
+                                .slice(-12).map(item => ({url:item.name, duration:Math.round(item.duration)}))
+                        })""")
+                        raise AssertionError(
+                            f"Analysis action remained busy after market-context changes: {busy_state}"
+                        ) from exc
                     page.locator("#go").click()
                     page.wait_for_function("() => { const e=document.querySelector('#error'); return e && !e.classList.contains('is-error') && /updated|تم تحديث/i.test(e.textContent); }", timeout=30000)
                     try:
