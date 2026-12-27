@@ -35,7 +35,7 @@ const words=()=>ar()?{
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=String(txt);if(cls)e.className=cls;return e;};
 const bdi=v=>{const e=node("bdi",v);e.dir="ltr";e.style.unicodeBidi="isolate";e.style.fontVariantNumeric="tabular-nums";return e;};
 const fmt=(v,max=4)=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
-const pct=v=>(v>0?"+":"")+fmt(v,2)+"%";
+const pct=v=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?"—":(Number(v)>0?"+":"")+fmt(v,2)+"%";
 const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let pairs=[],headlines=[],meta={partial:false},active=0;
 const api=async url=>{const r=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
