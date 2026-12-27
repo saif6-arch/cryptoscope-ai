@@ -71,6 +71,7 @@ def test_analyst_is_structured_and_omits_nonessential_source_metadata():
     assert "m.hidden=true" in controller and "tool-metadata" in controller
     analysis = (STATIC / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'text === "لا شيء"' not in analysis
+    assert "String.fromCharCode(1604, 1575, 32, 1588, 1610, 1569)" in analysis
     assert "meta.asOf" not in controller and "stamp(meta.asOf)" not in controller
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
     assert 'i.id="trade-"+id' in controller and '["capital","number",1000' in controller and '["entry","number",""' in controller and '["stop","number",""' in controller
