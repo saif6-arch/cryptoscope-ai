@@ -30,7 +30,7 @@ def test_nlu_supports_tickers_comparisons_scans_news_and_trade_math():
         assert token in ENGINE
     for token in ("Position size", "Risk amount", "Reward / risk", "Capital risk"):
         assert token in ENGINE
-    assert "No price is guessed." in ENGINE
+    assert "no price is guessed." in ENGINE
     assert "لا توجد بيانات محفوظة لهذا الرمز" in ENGINE
 
 
