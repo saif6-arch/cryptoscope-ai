@@ -67,7 +67,8 @@ def test_analyst_is_structured_and_uses_real_market_timestamps():
     assert 'api("/api/market-tools/universe?kind=major' in controller
     assert 'api("/api/market-tools/universe?kind=altcoin' in controller
     assert 'api("/api/news?limit=30' in controller
-    assert "meta.asOf" in controller and "stamp(meta.asOf)" in controller
+    assert "m.hidden=true" in controller and "tool-metadata" in controller
+    assert "stamp(meta.asOf)" not in controller
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
     assert "trade-capital" in controller and "trade-stop" in controller
     assert "riskAmount=capital*riskPctInput/100" in controller
