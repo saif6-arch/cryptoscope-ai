@@ -1024,7 +1024,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   if (source) {
     source.replaceChildren();
     const value = document.createElement("bdi");
-    value.dir = "ltr"; value.textContent = tradePlanSourceLabel;
+    value.dir = "ltr"; value.style.unicodeBidi = "isolate"; value.textContent = tradePlanSourceLabel;
     source.append(value);
     source.dataset.freshness = state;
     source.dataset.exchange = tradePlanSourceExchange;
@@ -1035,6 +1035,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
     updated.replaceChildren();
     const stamp = document.createElement("bdi");
     stamp.dir = "ltr";
+    stamp.style.unicodeBidi = "isolate";
     stamp.textContent = Number.isFinite(Number(epochSeconds)) && Number(epochSeconds) > 0
       ? formatTradePlanTimestamp(epochSeconds) : "—";
     updated.append(stamp);
