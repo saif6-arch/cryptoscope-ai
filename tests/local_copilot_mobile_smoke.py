@@ -29,6 +29,8 @@ def main():
         if page.evaluate("typeof window.CryptoScopeLocalCopilot") != "object":
             raise AssertionError("Local Copilot reasoning engine did not initialize")
         page.add_script_tag(path=str(ROOT / "static/js/copilot/controller.js"))
+        # Ensure the controller's DOM-ready initializer runs in this synthetic harness.
+        page.evaluate("document.dispatchEvent(new Event('DOMContentLoaded'))")
         page.wait_for_selector("#local-copilot-thread", timeout=10000)
         def mock(route):
             url = route.request.url
