@@ -44,8 +44,11 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert 'const venueOptions=[["binance","Binance"],["bybit","Bybit"],["okx","OKX"]]' in module
     assert 'exchange:selectedMarketExchange' in module
     assert 'exchange:selectedWatchlistExchange' in module
-    assert 'ar()?"المصدر":"Source"' in module and 'ar()?"المنصة":"Quote source"' in module
-    assert 'المنصة' in module and 'Quote source' in module
+    assert 'if(tool==="ai-research"){line.hidden=true;}' in module
+    assert 'ar()?"المصدر":"Source"' not in module
+    assert 'ar()?"التحديث":"Updated"' not in module
+    assert 'const values=[[ar()?"الإطار":"Timeframe"' in module
+    assert 'ar()?"المنصة":"Quote source"' in module
     expected_routes = (
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
