@@ -25,7 +25,9 @@ def main():
         ))
         page_errors = []
         route_hits = []
+        api_responses = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.on("response", lambda response: api_responses.append({"url": response.url, "status": response.status}) if "/api/" in response.url else None)
 
         def market(route):
             url = route.request.url
@@ -53,13 +55,15 @@ def main():
         page.goto("https://analyst.test/ai-research", wait_until="domcontentloaded")
         page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
 
-        page.add_script_tag(path=str(ROOT / "static/js/copilot/controller.js"))
+        controller = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
+        controller = controller.replace('load().catch(()=>setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error"));', 'load().catch(error=>{window.__analystLoadError=String(error?.stack||error);setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error");});')
+        page.add_script_tag(content=controller)
         try:
             page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
             page.wait_for_selector(".analyst-mover", timeout=10000)
         except Exception as exc:
-            debug = page.evaluate("""() => ({page: document.getElementById('market-tools')?.dataset.page, host: document.getElementById('tool-content')?.innerHTML, status: document.getElementById('tool-status')?.textContent})""")
-            raise AssertionError(f"Analyst bootstrap failed: {exc}; page_errors={page_errors}; route_hits={route_hits}; debug={debug}") from exc
+            debug = page.evaluate("""() => ({page: document.getElementById('market-tools')?.dataset.page, host: document.getElementById('tool-content')?.innerHTML, status: document.getElementById('tool-status')?.textContent, loadError: window.__analystLoadError})""")
+            raise AssertionError(f"Analyst bootstrap failed: {exc}; page_errors={page_errors}; route_hits={route_hits}; api_responses={api_responses}; debug={debug}") from exc
 
         tabs = page.locator(".analyst-tabs [role=tab]")
         if tabs.count() != 4:
