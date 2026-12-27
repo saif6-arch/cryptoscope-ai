@@ -783,7 +783,7 @@ def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
     assert "function normalizeAlertSymbol(value)" in alerts
     assert "normalizeAlertSymbol(alert.symbol)" in alerts
     assert "function formatAlertTimestamp(value)" in alerts
-    assert 'formatAlertTimestamp(sourceTime)' in alerts
+    assert 'const time = item.detectedAt' in alerts
     assert 'appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time))' in alerts
 
 def test_live_test_target_browser_hard_reload_is_a_blocking_release_gate():
@@ -1133,7 +1133,7 @@ def test_sidebar_market_tools_wire_real_feeds_and_isolate_rtl_status_badges():
     assert '"/api/risk/calculate"' in tools
     assert '"/api/live-price?"' in tools
     assert '"/api/account/data/paper-trading"' in tools
-    assert '<span class="market-status" dir="ltr"><span class="status-dot" aria-hidden="true"></span><bdi dir="ltr">Market data</bdi></span>' in html
+    assert '<span class="market-status" dir="ltr" aria-label="Market feed status"><span class="status-dot" aria-hidden="true"></span></span>' in html
     assert "unicode-bidi:isolate" in html
     assert 'const bdiText=(value,dir="ltr",cls="")' in tools
     assert 'n.dir=dir' in tools
