@@ -1918,8 +1918,8 @@ bdi { unicode-bidi:isolate; }
 .topbar-heading{min-width:0;flex:1 1 180px}
 .topbar-right{min-width:0;max-width:100%;flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}
 .topbar-right>*{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-.market-toolbar{min-width:0;flex-wrap:wrap;align-items:stretch}
+.market-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));min-width:0;align-items:stretch}
 .market-toolbar>*{min-width:0;max-width:100%}
 .market-toolbar .field{min-width:0;flex:1 1 170px}
 .market-toolbar button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-@media(max-width:390px){.topbar-right{max-width:100%;width:100%;flex-basis:100%;gap:6px}.market-status{font-size:9px}.market-toolbar .field{flex-basis:100%}.market-toolbar button{width:100%}}
+@media(max-width:390px){.topbar-right{max-width:100%;width:100%;flex-basis:100%;gap:6px}.market-status{font-size:9px}.market-toolbar{grid-template-columns:minmax(0,1fr)}.market-toolbar .field{min-width:0}.market-toolbar button{width:100%}}
