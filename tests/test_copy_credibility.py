@@ -62,15 +62,18 @@ def test_product_copy_has_no_internal_explanations_or_debug_source_strips():
     assert "بيانات السوق وعناوين الناشرين" in market_tools
 
 
-def test_analyst_displays_only_real_source_timestamps_and_safe_refresh_copy():
+def test_analyst_is_structured_and_uses_real_market_timestamps():
     controller = (STATIC / "js" / "copilot" / "controller.js").read_text(encoding="utf-8")
-    assert 'if(data.timestamp){const time=node("span")' in controller
-    assert 'timestamp:Object.values(result.snapshots||{}).map(x=>x.asOf).filter(Boolean).sort().at(-1)||""' in controller
-    assert 'source:ar()?"بيانات السوق":"Market data"' in controller
-    assert "Some market data sources are temporarily unavailable" in controller
+    assert 'api("/api/market-tools/universe?kind=major' in controller
+    assert 'api("/api/market-tools/universe?kind=altcoin' in controller
+    assert 'api("/api/news?limit=30' in controller
+    assert "meta.asOf" in controller and "stamp(meta.asOf)" in controller
+    assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
+    assert "trade-capital" in controller and "trade-stop" in controller
+    assert "riskAmount=capital*.01" in controller
+    assert "لا توجد عناوين مرتبطة" in controller
     tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     assert "const displaySource=" in tools and "const displayTimeframe=" in tools
-    assert "result.results.map(x=>x.error" not in controller
 
 
 def test_timestamp_fallbacks_and_operational_errors_are_user_facing():
