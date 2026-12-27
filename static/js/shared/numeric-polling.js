@@ -7,7 +7,7 @@
   const TIMEOUT_MS = 4500;
   const active = new Map();
   const readPath = (value, path) => String(path || "").split(".").filter(Boolean).reduce((item, key) => item == null ? undefined : item[key], value);
-  const validNumber = value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
+  const validNumber = value => value !== null && value !== undefined && value !== "" && (typeof value === "number" || typeof value === "string") && Number.isFinite(Number(value));
   const rowsFrom = (payload, root) => {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== "object" || !Object.keys(payload).length) return [];
