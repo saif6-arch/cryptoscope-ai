@@ -5,6 +5,10 @@ on:
     branches: ["feat/**", "fix/**"]
   workflow_dispatch:
 
+concurrency:
+  group: cryptoscope-live-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
