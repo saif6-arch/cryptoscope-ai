@@ -1095,6 +1095,8 @@ async def market_universe(
     for provider in candidates:
         try:
             items = await market_instruments(market, provider)
+            if not isinstance(items, list) or not items:
+                raise MarketDataError(f"{provider.upper()} returned no tradable market instruments")
             exchange = provider
             if provider != requested_exchange:
                 source_fallback = f"{requested_exchange}_unavailable"
