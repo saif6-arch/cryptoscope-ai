@@ -26,8 +26,8 @@ def test_analyst_uses_verified_market_and_publisher_sources():
 
 
 def test_coin_compare_and_trade_controls_are_real_interactions():
-    for token in ("analyst-coin", "analyst-a", "analyst-b", "trade-capital",
-                  "trade-entry", "trade-stop", "trade-target", "riskAmount",
+    for token in ("analyst-coin", "analyst-a", "analyst-b", 'i.id="trade-"+id',
+                  '"capital","number",1000', '"entry","number",0', '"stop","number",0', '"target","number",""', "riskAmount",
                   "quantity", "riskPercent", "Reward / Risk"):
         assert token in CONTROLLER
     assert "addEventListener(\"change\"" in CONTROLLER
