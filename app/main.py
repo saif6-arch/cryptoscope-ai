@@ -207,6 +207,7 @@ async def prevent_stale_html_cache(request: Request, call_next):
         body = b"".join([chunk async for chunk in response.body_iterator])
         if response.headers.get("content-encoding", "").lower() == "gzip":
             body = gzip.decompress(body)
+        body = body.replace("CRYPTOSCOPE AI · BETA".encode("utf-8"), b"MARKET INTELLIGENCE")
         # The source repository may be deployed without a generated asset manifest
         # (Enzonic's FastAPI serverless bundle installs Python dependencies but does
         # not run a frontend build). Fall back to the committed canonical renderer.
@@ -217,7 +218,7 @@ async def prevent_stale_html_cache(request: Request, call_next):
         except (OSError, ValueError, AttributeError):
             pass
         if not sidebar_asset and (STATIC_DIR / "js" / "shared" / "sidebar-parity.js").is_file():
-            sidebar_asset = "/static/js/shared/sidebar-parity.js?v=20261227-sidebar-parity1"
+            sidebar_asset = "/static/js/shared/sidebar-parity.js"
         if sidebar_asset:
             script = f'<script defer src="{html.escape(sidebar_asset, quote=True)}"></script>'.encode("utf-8")
             if b"</head>" in body and script not in body:

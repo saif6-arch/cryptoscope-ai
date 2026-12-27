@@ -21,6 +21,9 @@ def test_shared_shell_replaces_development_footer_with_product_label():
     sidebar = (STATIC / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
     assert 'version.textContent=rtl?"تحليل السوق":"MARKET INTELLIGENCE"' in sidebar
     assert '.sidebar-version{visibility:hidden}' in sidebar
+    backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    assert 'body = body.replace("CRYPTOSCOPE AI · BETA".encode("utf-8"), b"MARKET INTELLIGENCE")' in backend
+    assert "sidebar-parity.js?v=" not in backend
     assert 'nav-link' in sidebar and 'aria-current' in sidebar
 
 
