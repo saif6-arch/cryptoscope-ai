@@ -502,6 +502,11 @@ window.prefetchMarketContexts=prefetchMarketContexts;
 window.getCryptoScopeApiCacheInfo=getApiCacheInfo;
 window.abortCryptoScopeApiContext=abortApiContextRequests;
 (function installMarketSyncState(){
+ document.querySelectorAll(".topbar-right .market-status").forEach(status=>{
+  const dot=status.querySelector(".status-dot");
+  if(dot) status.replaceChildren(dot);
+  status.setAttribute("aria-label",document.documentElement.lang==="ar"?"حالة اتصال بيانات السوق":"Market feed status");
+ });
  let lastGoodAt=0,lastError=false;
  const accept=stamp=>{const value=Number(stamp);if(Number.isFinite(value)&&value>0){lastGoodAt=value;lastError=false;}};
  window.addEventListener("cryptoscope:api-refreshed",event=>accept(event.detail?.storedAt));
