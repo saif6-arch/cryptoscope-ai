@@ -23,7 +23,15 @@ def main():
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         html = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
         css = (ROOT / "static/style.css").read_text(encoding="utf-8")
-        html = html.replace('<link rel="stylesheet" href="/static/style.css">', "<style>" + css + "</style>")
+        html, stylesheet_count = re.subn(
+            r'<link\\b(?=[^>]*\\brel=["\\']stylesheet["\\'])[^>]*>',
+            "<style>" + css + "</style>",
+            html,
+            count=1,
+            flags=re.I,
+        )
+        if stylesheet_count != 1:
+            raise AssertionError(f"Expected one stylesheet link to inline for offline Chromium evidence, found {stylesheet_count}")
         html = re.sub(r"""<script[^>]+src=["'][^"']+["'][^>]*></script>""", "", html)
         page.route("https://analyst.test/ai-research", lambda r: r.fulfill(
             status=200, content_type="text/html; charset=utf-8", body=html
@@ -59,6 +67,13 @@ def main():
         page.route("**/api/news**", news)
         page.goto("https://analyst.test/ai-research", wait_until="domcontentloaded")
         page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
+        shell_style = page.evaluate("""() => ({
+            bodyBackground: getComputedStyle(document.body).backgroundColor,
+            sidebarPosition: getComputedStyle(document.querySelector('.sidebar')).position,
+            navDecoration: getComputedStyle(document.querySelector('.nav-link')).textDecorationLine
+        })""")
+        if shell_style["bodyBackground"] != "rgb(8, 9, 12)" or shell_style["sidebarPosition"] != "fixed" or shell_style["navDecoration"] != "none":
+            raise AssertionError(f"Global terminal stylesheet did not load into mobile evidence: {shell_style}")
 
         controller = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
         instrumentation = """(() => {
@@ -164,7 +179,7 @@ def main():
         report = {"status": "PASS", "viewport": 390, "trade_result": result, "layout": layout,
                   "screenshots": {name: str(path) for name, path in SCREENSHOTS.items()},
                   "forbidden_copy_scan": "PASS", "mover_symbol_and_metric_scan": "PASS",
-                  "initial_trade_validation": initial_validation}
+                  "initial_trade_validation": initial_validation, "visual_shell": shell_style}
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         browser.close()
         print(json.dumps(report, ensure_ascii=False, indent=2))
