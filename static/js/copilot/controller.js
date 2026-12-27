@@ -55,12 +55,12 @@ const load=async()=>{
   api("/api/news?limit=30&lang="+(ar()?"ar":"en"))
  ]);
  const all=[];
- results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.source=d.source||meta.source;meta.asOf=meta.asOf?Math.min(meta.asOf,Number(d.as_of)||Infinity):(Number(d.as_of)||null);meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
+ results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.source=ar()?"بينانس":"Binance";meta.asOf=meta.asOf?Math.min(meta.asOf,Number(d.as_of)||Infinity):(Number(d.as_of)||null);meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
  pairs=[...new Map(all.filter(x=>x.symbol&&Number.isFinite(Number(x.price))&&Number(x.price)>0).map(x=>[x.symbol,{...x,symbol:String(x.symbol).toUpperCase(),price:Number(x.price),change24h:Number(x.change24h),volume:Number(x.volume)}])).values()].sort((a,b)=>b.volume-a.volume);
  if(results[2].status==="fulfilled")headlines=results[2].value.items||[];
  if(!pairs.length){setStatus(ar()?"تعذر الحصول على أسعار موثقة من المصدر. حاول التحديث لاحقًا.":"No verified market prices are available right now. Try refreshing later.","error");render();return;}
  setStatus(meta.partial?(ar()?"بيانات السوق متاحة بتغطية جزئية.":"Market data is available with partial coverage."):words().ready,meta.partial?"partial":"fresh");
- const updated=stamp(meta.asOf);const m=$("tool-metadata");if(m){m.replaceChildren();m.append(node("span",words().source+": "+(meta.source||"Binance")),node("span"," · "),bdi(words().updated+": "+updated));}
+ const updated=stamp(meta.asOf);const m=$("tool-metadata");if(m){m.replaceChildren();m.append(node("span",words().source+": "+(meta.source|| (ar()?"بينانس":"Binance")) ),node("span"," · "),bdi(words().updated+": "+updated));}
  render();
 };
 const movers=(arr)=>{const list=node("div",null,"analyst-movers");arr.slice(0,5).forEach(p=>{const row=node("div",null,"analyst-mover");row.append(bdi(pairName(p)),bdi(pct(p.change24h)));row.lastChild.dataset.tone=changeTone(p.change24h);list.append(row);});return list;};
