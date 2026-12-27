@@ -585,7 +585,7 @@ def main():
                 if slug in {"major-coins", "altcoin-intelligence", "news-narratives", "ai-research", "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief"}:
                     hashed_pattern = r"/static/assets/js/pages/market-tools\.[a-f0-9]{16}\.js$"
                 else:
-                    hashed_pattern = r"/static/assets/app\.[a-f0-9]{16}\.js$"
+                    hashed_pattern = r"/static/assets/js/(?:shared/core|pages/[^/]+)\.[a-f0-9]{16}\.js$"
                 # Dynamic loaders may remove script elements after execution.
                 # Resource Timing records the asset actually fetched by Chromium.
                 loaded_assets = page.evaluate("""pattern => performance.getEntriesByType("resource")
