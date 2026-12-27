@@ -68,6 +68,7 @@ const load=async()=>{
 const movers=(arr)=>{const list=node("div",null,"analyst-movers");arr.slice(0,5).forEach(p=>{const row=node("div",null,"analyst-mover");row.append(bdi(pairName(p)),bdi(pct(p.change24h)));row.lastChild.dataset.tone=changeTone(p.change24h);list.append(row);});return list;};
 const renderPulse=panel=>{
  const t=words(),valid=pairs.filter(p=>Number.isFinite(p.change24h)),up=valid.filter(p=>p.change24h>0).length,down=valid.filter(p=>p.change24h<0).length,avg=valid.length?valid.reduce((s,p)=>s+p.change24h,0)/valid.length:null;
+ if(!valid.length){panel.append(card(t.title,node("p",ar()?"لا توجد أسعار سوق موثوقة متاحة حاليًا. ستظل أدوات تقييم الصفقة متاحة، ويمكنك إعادة تحميل البيانات لاحقًا.":"No verified market prices are available right now. Trade evaluation remains available; refresh market data when sources recover.","analyst-empty-state")));return;}
  const grid=node("div",null,"analyst-grid");
  grid.append(metric(t.gain,movers(valid.slice().sort((a,b)=>b.change24h-a.change24h))));
  grid.append(metric(t.lose,movers(valid.slice().sort((a,b)=>a.change24h-b.change24h))));
@@ -91,13 +92,13 @@ const assetDetails=(p)=>{
 };
 const makeSelect=(id,label,selected)=>{const wrap=node("label",label,"analyst-field"),sel=node("select");sel.id=id;pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});if(selected&&find(selected))sel.value=selected;wrap.append(sel);return {wrap,select:sel};};
 const renderCoin=panel=>{
- const t=words(),tools=node("div",null,"analyst-controls"),search=node("input");search.type="search";search.placeholder=t.search;search.setAttribute("aria-label",t.search);
+ const t=words();if(!pairs.length){panel.append(card(t.coin,node("p",t.unavailable,"analyst-empty-state")));return;}const tools=node("div",null,"analyst-controls"),search=node("input");search.type="search";search.placeholder=t.search;search.setAttribute("aria-label",t.search);
  const label=node("label",t.coin,"analyst-field"),sel=node("select");sel.id="analyst-coin";pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});label.append(sel);tools.append(search,label);
  const details=node("div",null,"analyst-coin-details");const update=()=>{const q=search.value.trim().toUpperCase();[...sel.options].forEach(o=>{o.hidden=!!q&&!o.value.includes(q)&&!o.text.toUpperCase().includes(q);});const p=find(sel.value);details.replaceChildren();if(p)details.append(assetDetails(p));};
  sel.addEventListener("change",update);search.addEventListener("input",update);panel.append(tools,details);update();
 };
 const renderCompare=panel=>{
- const t=words(),controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
+ const t=words();if(!pairs.length){panel.append(card(t.compare,node("p",t.unavailable,"analyst-empty-state")));return;}const controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
  const selectA=a.select,selectB=b.select;
  if(!selectA||!selectB)throw new Error("Compare Assets controls could not be initialized");
  controls.append(a.wrap,b.wrap);const result=node("div",null,"analyst-compare");
@@ -126,11 +127,10 @@ const render=()=>{
  names.forEach((name,i)=>{const b=node("button",name);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(i===active));b.addEventListener("click",()=>{active=i;render();});tabs.append(b);});
  const refresh=node("button",t.refresh,"analyst-refresh");refresh.type="button";refresh.addEventListener("click",()=>load());
  shell.append(tabs,refresh);
- if(!pairs.length){shell.append(node("p",t.unavailable));host.append(shell);return;}
  const renderPane=(name,fn,pane)=>{try{fn(pane);}catch(error){throw new Error(name+" render failed: "+(error?.message||String(error)));}};renderPane("Market Pulse",renderPulse,panes[0]);renderPane("Coin Analyzer",renderCoin,panes[1]);renderPane("Compare Assets",renderCompare,panes[2]);renderPane("Trade Evaluator",renderTrade,panes[3]);
  panes.forEach((p,i)=>{p.hidden=i!==active;p.setAttribute("role","tabpanel");shell.append(p);});
  shell.append(node("small",t.disclaimer,"analyst-disclaimer"));host.append(shell);
 };
 document.addEventListener("cryptoscope:language-changed",()=>render());
-setHeader();load().catch(()=>setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error"));
+setHeader();load().catch(()=>{setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا. يمكنك استخدام مقيّم الصفقة وإعادة المحاولة لاحقًا.":"Market data could not be loaded. Trade evaluation remains available; retry when the feed recovers.","error");render();});
 })();
