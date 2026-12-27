@@ -1159,30 +1159,23 @@ def test_html_manifest_and_hashed_assets_have_explicit_cache_policies():
     assert 'headers.update(HTML_NO_CACHE_HEADERS)' in main
 
 
-def test_local_copilot_engine_is_rule_based_and_reads_visible_market_context():
-    engine = (ROOT / "static" / "js" / "copilot" / "engine.js").read_text(encoding="utf-8")
+def test_smart_analyst_is_a_structured_first_party_market_workspace():
     controller = (ROOT / "static" / "js" / "copilot" / "controller.js").read_text(encoding="utf-8")
-    market_tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
-    for contract in ("readPageContext", "runRule", "market_summary", "risk_check", "freshness_check",
-                     "major-coins", "altcoin-intelligence", "news-narratives", "risk-calculator",
-                     "sessionStorage", "cryptoscope-local-copilot-context-v1"):
-        assert contract in engine
-    assert "fetch(" in engine and "XMLHttpRequest" not in engine
-    assert "/api/market-tools/universe?kind=major" in engine
-    assert "/api/market-tools/universe?kind=altcoin" in engine
-    assert "/api/news?limit=12&lang=" in engine
-    assert "ticker_price" in engine and "hydrateSnapshots" in engine
-    assert "api.openai.com" not in engine + controller
-    for label in ("ملخص السوق", "فحص صفقتي", "فحص حداثة البيانات"):
+    html = (ROOT / "static" / "market-tools.html").read_text(encoding="utf-8")
+    for label in ("Market Pulse", "Coin Analyzer", "Compare Assets", "Trade Evaluator",
+                  "نظرة السوق", "فاحص العملة", "مقارنة الأصول", "مقيّم الصفقة"):
         assert label in controller
-    assert 'setAttribute("dir", "ltr")' in controller
-    assert 'sourceValue.setAttribute("dir","ltr")' in controller
-    assert 'timeValue.setAttribute("dir","ltr")' in controller
-    assert "local-copilot-context-meta" in controller
-    assert "البيتكوين|بيتكوين|بتكوين" in engine
-    assert "Number(snapshot?.capturedAt || 0)" in engine
-    assert 'if(tool==="ai-research"){setTitle()' in market_tools
-    assert "runRule(intent, engine.readPageContext(), query)" in controller
+    assert "/api/market-tools/universe?kind=major" in controller
+    assert "/api/market-tools/universe?kind=altcoin" in controller
+    assert "/api/news?limit=30" in controller
+    assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
+    assert "trade-capital" in controller and "trade-riskPct" in controller
+    assert "riskAmount=capital*riskPctInput/100" in controller
+    assert "stamp(meta.asOf)" in controller
+    assert "Intl.RelativeTimeFormat" not in controller
+    assert "api.openai.com" not in controller
+    assert 'src="/static/js/copilot/controller.js"' in html
+    assert 'src="/static/js/copilot/engine.js"' not in html
 
 
 def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
