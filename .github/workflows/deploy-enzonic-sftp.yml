@@ -150,7 +150,7 @@ jobs:
           get static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
           get -r static/assets /tmp/enzonic-verify/assets
           get static/pages/analysis.html /tmp/enzonic-verify/analysis.html
-          get static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js
+          # The active analysis module is the immutable hashed asset; its exact bytes are verified via asset-manifest.json.
           get static/market-tools.html /tmp/enzonic-verify/market-tools.html
           get static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           get static/js/shared/theme.js /tmp/enzonic-verify/theme.js
@@ -199,7 +199,6 @@ jobs:
             return 1
           }
           verify_remote_file "static/pages/analysis.html" static/pages/analysis.html /tmp/enzonic-source/static/pages/analysis.html /tmp/enzonic-verify/analysis.html
-          verify_remote_file "static/js/pages/analysis.js" static/js/pages/analysis.js /tmp/enzonic-source/static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js
           verify_remote_file "static/market-tools.html" static/market-tools.html /tmp/enzonic-source/static/market-tools.html /tmp/enzonic-verify/market-tools.html
           verify_remote_file "static/js/pages/market-tools.js" static/js/pages/market-tools.js /tmp/enzonic-source/static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           verify_remote_file "app/analysis_engine.py" app/analysis_engine.py "" /tmp/enzonic-verify/analysis_engine.py
