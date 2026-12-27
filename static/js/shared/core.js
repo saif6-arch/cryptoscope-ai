@@ -190,7 +190,11 @@ async function fetchJson(url, options = {}) {
     const abortFromCaller = () => controller.abort();
     externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
     const timeoutMs = url.includes("/api/market-universe") ? 30000 : 12000;
-    const requestTimeout = window.setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const requestTimeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     try {
       response = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
     } catch (error) {
@@ -202,28 +206,50 @@ async function fetchJson(url, options = {}) {
         if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
         continue;
       }
-      throw new Error(message("Market data service is temporarily unavailable. Please try again."));
+      const code = timedOut ? "request_timeout" : "network_or_cors_error";
+      console.warn("CryptoScope API request failed", { url, code, message: String(error?.message || error) });
+      throw new Error(message(timedOut
+        ? "The market data request timed out. Please retry."
+        : "Unable to connect to the market data service. Check your connection and retry."));
     }
     externalSignal?.removeEventListener("abort", abortFromCaller);
     let payload = null;
     const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
+    if (contentType.toLowerCase().includes("application/json")) {
       try { payload = await response.json(); } catch { payload = null; }
     }
     window.clearTimeout(requestTimeout);
     if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
     if (response.ok && payload !== null) return payload;
+    const requestId = response.headers.get("x-request-id") || payload?.request_id || null;
+    const detail = typeof payload?.detail === "string" ? payload.detail : payload?.detail?.message;
     if (attempt === 0 && retryableStatuses.has(response.status)) {
       await new Promise(resolve => window.setTimeout(resolve, 900));
       if (externalSignal?.aborted) throw new DOMException("Request superseded", "AbortError");
       continue;
     }
-    if (retryableStatuses.has(response.status) || !payload) {
-      throw new Error(message("Market data service is temporarily unavailable. Please try again."));
+    const diagnostic = {
+      url, status: response.status, contentType, requestId,
+      code: payload?.code || payload?.detail?.code || null,
+      detail: detail || null,
+      responseType: payload === null ? "non_json_or_invalid_json" : "json"
+    };
+    console.warn("CryptoScope API response failed", diagnostic);
+    if (!contentType.toLowerCase().includes("application/json") || payload === null) {
+      throw new Error(message("The server returned an invalid response. Please retry shortly."));
+    }
+    if (response.status === 400) {
+      throw new Error(message("The request is invalid. Check the selected market settings."));
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(message("This request requires access or permission. Please sign in or check your plan."));
+    }
+    if (response.status === 502 || response.status === 503 || response.status >= 500) {
+      throw new Error(message("Market data is temporarily unavailable from the provider. Retrying shortly."));
     }
     throw new Error(message("The server could not complete this request. Please try again."));
   }
-  throw new Error(message("Market data service is temporarily unavailable. Please try again."));
+  throw new Error(message("Market data is temporarily unavailable from the provider. Retrying shortly."));
 }
 
 // Shared memory + browser-storage SWR cache. URL (including venue/market/symbol) is the cache identity.
