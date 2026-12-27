@@ -398,7 +398,9 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     strategy = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'id="strategy-cards" class="strategy-grid"' in dashboard
     assert 'id="chart-indicator-settings"' in dashboard
-    assert "root.before(meta);" in strategy
+    assert "root.before(meta);" not in strategy
+    assert "strategy-source-meta" not in strategy
+    assert "trade-plan-source" in strategy and "trade-plan-updated" in strategy
     assert '.page-content[data-page="dashboard"] .chart-indicator-settings' in css
     assert '.page-content[data-page="dashboard"] .indicator-setting-row' in css
     assert "@media (max-width: 900px)" in css
