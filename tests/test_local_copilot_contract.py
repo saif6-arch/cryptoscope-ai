@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONTROLLER = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
 HTML = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
+ANALYSIS_HTML = (ROOT / "static/pages/analysis.html").read_text(encoding="utf-8")
 
 
 def test_analyst_has_four_structured_interactive_modules():
@@ -52,3 +53,12 @@ def test_hashed_assets_pipeline_remains_the_only_versioning_mechanism():
     assert 'src="/static/js/copilot/controller.js"' in HTML
     assert 'src="/static/js/copilot/engine.js"' not in HTML
     assert "?v=" not in HTML
+
+
+def test_arabic_translation_and_null_leaks_are_blocked_on_both_target_pages():
+    sources = CONTROLLER + HTML + ANALYSIS_HTML + (ROOT / "static/js/pages/analysis.js").read_text(encoding="utf-8") + (ROOT / "static/js/shared/language-state.js").read_text(encoding="utf-8") + (ROOT / "static/js/shared/language-ui.js").read_text(encoding="utf-8")
+    for phrase in ("الجمهورية الصناعية", "فاحص الكوخ", "التجويف", "موسع بريد", "درع الموسكو فقط", "ات سيد المبنى", "وصفة استثمارية"):
+        assert phrase not in sources
+    assert 'translate="no"' in HTML and 'translate="no"' in ANALYSIS_HTML
+    assert "txt!==undefined&&txt!==null" in CONTROLLER
+    assert "m.hidden=true" in CONTROLLER
