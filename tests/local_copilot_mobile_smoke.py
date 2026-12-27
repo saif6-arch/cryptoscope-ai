@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import re
+import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -29,19 +30,20 @@ def main():
         def market(route):
             url = route.request.url
             route_hits.append(url)
+            ticker_as_of = int(time.time() * 1000)
             if "kind=major" in url:
-                data = {"source": "Binance spot", "as_of": 1798390800000, "items": [
-                    {"symbol": "BTCUSDT", "price": 90000, "change24h": 1.25, "volume": 1000, "high24h": 92000, "low24h": 88000},
-                    {"symbol": "ETHUSDT", "price": 3000, "change24h": -0.4, "volume": 800, "high24h": 3100, "low24h": 2900}
+                data = {"source": "Binance spot", "as_of": ticker_as_of, "items": [
+                    {"symbol": "BTCUSDT", "price": 90000, "change24h": 1.25, "volume": 1000, "high24h": 92000, "low24h": 88000, "tickerAsOf": ticker_as_of},
+                    {"symbol": "ETHUSDT", "price": 3000, "change24h": -0.4, "volume": 800, "high24h": 3100, "low24h": 2900, "tickerAsOf": ticker_as_of}
                 ]}
             else:
-                data = {"source": "Binance spot", "as_of": 1798390800000, "items": [
-                    {"symbol": "SOLUSDT", "price": 130, "change24h": 2.1, "volume": 400}
+                data = {"source": "Binance spot", "as_of": ticker_as_of, "items": [
+                    {"symbol": "SOLUSDT", "price": 130, "change24h": 2.1, "volume": 400, "tickerAsOf": ticker_as_of}
                 ]}
             route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
         def news(route):
             route_hits.append(route.request.url)
-            data = {"source": "Publisher RSS", "as_of": 1798390800000, "items": [
+            data = {"source": "Publisher RSS", "as_of": int(time.time() * 1000), "items": [
                 {"title": "Bitcoin market update", "summary": "BTC liquidity and market structure",
                  "url": "https://news.example/btc"}
             ]}
