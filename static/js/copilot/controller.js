@@ -107,7 +107,7 @@ const renderCompare=panel=>{
 const renderTrade=panel=>{
  const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
  [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
- const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const capital=Number($("trade-capital").value),entry=Number($("trade-entry").value),stop=Number($("trade-stop").value),target=Number($("trade-target").value),riskPctInput=Number($("trade-riskPct").value);
+ const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const capital=Number(fields[0].value),entry=Number(fields[1].value),stop=Number(fields[2].value),target=Number(fields[3].value),riskPctInput=Number(fields[4].value);
  if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){output.append(node("p",t.invalid,"analyst-error"));return;}
  const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
