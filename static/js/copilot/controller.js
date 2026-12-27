@@ -1,55 +1,132 @@
-/* Conversational Local Copilot UI. All reasoning stays local and uses first-party cached data. */
+/* Interactive Smart Market Analyst workspace — first-party market and publisher data only. */
 (()=>{"use strict";
-const engine=window.CryptoScopeLocalCopilot;if(!engine)return;
-const page=document.querySelector("[data-page]")?.dataset.page||"",capturePages=new Set(["major-coins","altcoin-intelligence","news-narratives","risk-calculator"]);
-const $=id=>document.getElementById(id),ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl",arabic=ar;
-const legacyActionLabels=["ملخص السوق","فحص صفقتي","فحص حداثة البيانات"];
-/* Legacy API compatibility: runRule(intent, engine.readPageContext(), query). */
-const labels=()=>ar()?{title:"المحلل الذكي",sub:"محادثة تحليلية تستند إلى بيانات السوق المتاحة ومصادرها الموثوقة.",placeholder:"اسأل عن عملة أو قارن أو اكتب بيانات صفقتك…",send:"إرسال",reset:"محادثة جديدة",fetch:"تحديث بيانات السوق",ready:"المحلل جاهز — اكتب سؤالك.",typing:"يفحص البيانات ويجهّز التحليل…",you:"أنت",analyst:"محلل السوق",source:"المصدر",time:"التحديث",empty:"اسأل عن BTC أو ETH، أو اطلب مقارنة بين الأصول أو تقييم مخاطر صفقة.",disclaimer:"المحتوى لأغراض معلوماتية ولا يضمن النتائج؛ قيّم المخاطر قبل اتخاذ أي قرار."}:{title:"Intelligent Analyst",sub:"A conversational market analyst powered by verified platform data and market context.",placeholder:"Ask about a coin, compare assets, or describe a trade…",send:"Send",reset:"New chat",fetch:"Refresh market snapshot",ready:"Analyst ready — ask a question.",typing:"Checking available data and preparing analysis…",you:"You",analyst:"Market analyst",source:"Source",time:"Updated",empty:"Ask about BTC or ETH, compare assets, or review a trade’s risk.",disclaimer:"For informational purposes only. Outcomes are not guaranteed; assess risk before acting."};
-const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);if(cls)n.className=cls;return n;};
-const bdi=(value)=>{const n=node("bdi",value);n.setAttribute("dir", "ltr");n.style.unicodeBidi="isolate";return n;};
-const dateLabel=value=>{if(!value)return ar()?"غير متاح":"Unavailable";let ms=typeof value==="number"?value:Date.parse(value);if(!Number.isFinite(ms))return ar()?"غير متاح":"Unavailable";if(ms<1e12)ms*=1000;const now=Date.now();if(ms<946684800000||ms>now+60_000)return ar()?"وقت غير صالح":"Invalid timestamp";const rel=new Intl.RelativeTimeFormat(ar()?"ar":"en",{numeric:"auto"});const age=Math.max(0,now-ms),units=[["day",86400000],["hour",3600000],["minute",60000],["second",1000]],u=units.find(x=>age>=x[1])||units[3];return rel.format(-Math.floor(age/u[1]),u[0])+" · "+new Date(ms).toLocaleString(arabic()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});};
-const sourceLabel=value=>{const raw=String(value||"");const known={"Saved platform snapshot":ar()?"بيانات السوق":"Market data","User-input calculation":ar()?"مدخلات الصفقة":"Trade inputs","Local rules":ar()?"بيانات السوق":"Market data","Local engine":ar()?"بيانات السوق":"Market data","Local analyst":ar()?"بيانات السوق":"Market data"};return known[raw]||(raw.startsWith("/api/")||/^(?:major-coins|altcoin-intelligence|news-narratives)(?:,|$)/.test(raw)?(ar()?"بيانات السوق":"Market data"):raw);};
-const formatInline=(host,value)=>{const s=String(value??""),re=/\b(?:[A-Z0-9]{2,18}USDT|[+-]?\d[\d,]*(?:\.\d+)?%?)\b/g;let at=0,m;while((m=re.exec(s))){if(m.index>at)host.append(document.createTextNode(s.slice(at,m.index)));host.append(bdi(m[0]));at=m.index+m[0].length;}if(at<s.length)host.append(document.createTextNode(s.slice(at)));};
-let messages=engine.readChat(),memory={ticker:null};
-messages.forEach(m=>{if(m?.context?.ticker)memory.ticker=m.context.ticker;});
-const renderHistory=()=>{const thread=$("local-copilot-thread");if(!thread)return;thread.replaceChildren();messages.forEach(m=>renderMessage(m));thread.scrollTop=thread.scrollHeight;};
-const renderMessage=m=>{const thread=$("local-copilot-thread");if(!thread)return;
- const bubble=node("article",undefined,"local-copilot-message "+(m.role==="user"?"user":"assistant"));if(m.role==="user"){bubble.append(node("small",labels().you,"local-copilot-role"));const body=node("p",m.text);bubble.append(body);}
- else{bubble.append(node("small",labels().analyst,"local-copilot-role"));const data=m.data||{};const head=node("h4",data.title||labels().analyst);bubble.append(head);const summary=node("p",data.summary||"");summary.dir="auto";bubble.append(summary);
- if(data.metrics?.length){const grid=node("div",undefined,"local-copilot-metrics");data.metrics.forEach(x=>{const cell=node("div",undefined,"local-copilot-metric");cell.dataset.tone=x.tone||"neutral";cell.append(node("small",x.label));const v=node("strong");formatInline(v,x.value);cell.append(v);grid.append(cell);});bubble.append(grid);}
- if(data.links?.length){const links=node("div",undefined,"local-copilot-news-links");data.links.forEach(x=>{if(!x.url)return;try{const url=new URL(x.url,location.href);if(!["http:","https:"].includes(url.protocol))return;const a=node("a",x.title);a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";links.append(a);}catch{}});if(links.childElementCount)bubble.append(links);}
- const meta=node("div",undefined,"local-copilot-meta local-copilot-context-meta");const source=node("span");const sourceValue=bdi(sourceLabel(data.source||(ar()?"بيانات السوق":"Market data")) );sourceValue.setAttribute("dir","ltr");source.append(node("small",labels().source+": "),sourceValue);meta.append(source);if(data.timestamp){const time=node("span");const timeValue=bdi(dateLabel(data.timestamp));timeValue.setAttribute("dir","ltr");timeValue.style.unicodeBidi="isolate";time.append(node("small",labels().time+": "),timeValue);meta.append(time);}bubble.append(meta);
- if(data.disclaimer)bubble.append(node("small",data.disclaimer,"local-copilot-disclaimer"));
- if(data.followups?.length){const chips=node("div",undefined,"local-copilot-chips");data.followups.forEach(q=>{const b=node("button",q);b.type="button";b.addEventListener("click",()=>submitQuery(q));chips.append(b);});bubble.append(chips);}
- }
- if(m.id==="latest")bubble.id="local-copilot-output";thread.append(bubble);return bubble;};
-const persist=()=>engine.persistChat(messages);
-const addUser=q=>{const m={role:"user",text:q,at:Date.now()};messages.push(m);persist();renderMessage(m);};
-const addAssistant=data=>{const m={role:"assistant",data,context:data.context||{},at:Date.now(),id:"latest"};messages.push(m);if(data.context?.ticker)memory.ticker=data.context.ticker;persist();const old=$("local-copilot-output");if(old)old.removeAttribute("id");renderMessage(m);const t=$("local-copilot-thread");if(t)t.scrollTop=t.scrollHeight;};
-let busy=false;
-const submitQuery=async query=>{const q=String(query||"").trim();if(!q||busy)return;busy=true;const input=$("local-copilot-input"),send=$("local-copilot-send"),thread=$("local-copilot-thread");addUser(q);if(input)input.value="";if(send)send.disabled=true;
- const typing=node("div",labels().typing,"local-copilot-typing");typing.setAttribute("role","status");typing.setAttribute("aria-live","polite");thread?.append(typing);if(thread)thread.scrollTop=thread.scrollHeight;
- await new Promise(resolve=>window.setTimeout(resolve,180));
- try{const ctx=engine.readPageContext(),result=engine.analyze(q,ctx,memory);typing.remove();addAssistant(result);}catch(error){typing.remove();addAssistant({title:ar()?"تعذر إكمال التحليل":"Analysis unavailable",summary:(ar()?"تعذر إكمال الطلب. حاول مرة أخرى.":"We couldn’t complete the request. Please try again."),source:ar()?"بيانات المنصة":"Platform data",followups:[ar()?"ملخص السوق":"Market summary"]});}
- finally{busy=false;if(send)send.disabled=false;input?.focus();}
+const $=id=>document.getElementById(id),host=$("tool-content"),page=document.querySelector("[data-page]")?.dataset.page;
+if(!host||page!=="ai-research")return;
+const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
+const words=()=>ar()?{
+ title:"المحلل الذكي",desc:"مساحة تفاعلية لفحص السوق والعملات ومقارنة الأصول وتقييم مخاطر الصفقة.",
+ tabs:["نظرة السوق","فاحص العملة","مقارنة الأصول","مقيّم الصفقة"],refresh:"تحديث السوق",
+ gain:"أعلى الرابحين",lose:"أعلى الخاسرين",breadth:"اتساع السوق",momentum:"متوسط الزخم",
+ coin:"العملة",price:"السعر",change:"تغير 24 ساعة",volume:"حجم 24 ساعة",range:"موضع النطاق اليومي",news:"عناوين مرتبطة",
+ first:"الأصل الأول",second:"الأصل الثاني",compare:"المقارنة",relative:"الزخم النسبي",
+ capital:"رأس المال",entry:"سعر الدخول",stop:"وقف الخسارة",target:"الهدف (اختياري)",calc:"احسب الصفقة",
+ size:"حجم المركز",risk:"قيمة المخاطرة",riskPct:"المخاطرة من رأس المال",rr:"العائد إلى المخاطرة",
+ rating:"تقييم المخاطر",low:"منخفضة",moderate:"متوسطة",elevated:"مرتفعة",high:"مرتفعة جدًا",
+ disclaimer:"لأغراض معلوماتية فقط وليس توصية استثمارية",loading:"جارٍ تحديث بيانات السوق…",
+ ready:"بيانات السوق المعروضة وفق آخر تحديث متاح.",unavailable:"بيانات هذا الأصل غير متاحة حاليًا.",
+ noNews:"لا توجد عناوين مرتبطة بهذا الأصل ضمن الأخبار المتاحة.",select:"اختر عملة",search:"ابحث عن رمز العملة",
+ noRange:"نطاق اليوم غير متاح من المصدر.",invalid:"تحقق من أن رأس المال والدخول والوقف قيم موجبة، وأن الوقف أسفل الدخول.",
+ noTarget:"أدخل هدفًا أعلى من سعر الدخول لحساب نسبة العائد إلى المخاطرة.",source:"المصدر",updated:"آخر تحديث"
+}:{
+ title:"Intelligent Analyst",desc:"An interactive workspace to inspect markets, analyze coins, compare assets and evaluate trade risk.",
+ tabs:["Market Pulse","Coin Analyzer","Compare Assets","Trade Evaluator"],refresh:"Refresh market",
+ gain:"Top Gainers",lose:"Top Losers",breadth:"Market Breadth",momentum:"Average Momentum",
+ coin:"Asset",price:"Price",change:"24h Change",volume:"24h Volume",range:"Day Range Position",news:"Related Headlines",
+ first:"First asset",second:"Second asset",compare:"Comparison",relative:"Relative Momentum",
+ capital:"Capital",entry:"Entry price",stop:"Stop-loss",target:"Target (optional)",calc:"Evaluate trade",
+ size:"Position size",risk:"Risk amount",riskPct:"Capital at risk",rr:"Reward / Risk",
+ rating:"Risk rating",low:"Low",moderate:"Moderate",elevated:"Elevated",high:"High",
+ disclaimer:"For informational purposes only; not investment advice.",loading:"Refreshing market data…",
+ ready:"Market data is shown with its latest available update.",unavailable:"Data for this asset is currently unavailable.",
+ noNews:"No related headlines are available for this asset.",select:"Select an asset",search:"Search ticker",
+ noRange:"The source has not supplied a verified day range.",invalid:"Enter positive capital, entry and stop values, with the stop below entry.",
+ noTarget:"Enter a target above entry to calculate reward-to-risk.",source:"Source",updated:"Updated"
 };
-const renderPanel=()=>{const host=$("tool-content");if(!host||page!=="ai-research")return;
- const title=ar()?"المحلل الذكي":"Intelligent Analyst",titleNode=$("tool-title"),heading=$("tool-heading"),crumb=document.querySelector(".topbar .eyebrow");if(titleNode)titleNode.textContent=title;if(heading)heading.textContent=title;if(crumb)crumb.textContent=ar()?"استخبارات السوق / المحلل الذكي":"MARKET INTELLIGENCE / INTELLIGENT ANALYST";
- host.replaceChildren();const l=labels(),panel=node("section",undefined,"local-copilot");panel.id="local-copilot";panel.dir=ar()?"rtl":"ltr";
- const header=node("div",undefined,"local-copilot-header");header.append(node("h3",l.title),node("p",l.sub,"local-copilot-subtitle"));
- const tools=node("div",undefined,"local-copilot-toolbar"),fetch=node("button",l.fetch,"local-copilot-fetch"),reset=node("button",l.reset,"local-copilot-reset");fetch.type=reset.type="button";fetch.dataset.testid="copilot-fetch-snapshot";
- fetch.addEventListener("click",async()=>{fetch.disabled=true;const old=fetch.textContent;fetch.textContent=l.typing;try{const result=await engine.hydrateSnapshots();const count=result.results.reduce((n,x)=>n+(x.count||0),0);addAssistant({title:ar()?"تم تحديث بيانات السوق":"Market data updated",summary:count?(ar()?"البيانات المتاحة الآن: ":"Available market records: ")+count:(ar()?"بعض مصادر السوق غير متاحة مؤقتًا؛ يمكنك متابعة التحليل بالبيانات المتوفرة.":"Some market data sources are temporarily unavailable; you can continue with the available data."),source:ar()?"بيانات السوق":"Market data",timestamp:Object.values(result.snapshots||{}).map(x=>x.asOf).filter(Boolean).sort().at(-1)||"",followups:[ar()?"أفضل العملات":"Top performers",ar()?"ملخص الأخبار":"News brief"]});}catch(e){addAssistant({title:ar()?"تعذر تحديث بيانات السوق":"Market data unavailable",summary:ar()?"تعذر تحديث بعض البيانات الآن. حاول مرة أخرى لاحقًا.":"Some market data could not be refreshed. Please try again later.",source:ar()?"بيانات السوق":"Market data"});}finally{fetch.disabled=false;fetch.textContent=old;}});
- reset.addEventListener("click",()=>{messages=[];memory={ticker:null};engine.resetChat();renderHistory();const hello={role:"assistant",data:{title:ar()?"محادثة جديدة":"New conversation",summary:l.empty,source:ar()?"بيانات المنصة":"Platform data",timestamp:Date.now(),followups:[ar()?"حلل BTC":"Analyze BTC",ar()?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar()?"أفضل العملات":"Top performers"]},context:{}};messages.push(hello);persist();renderMessage(hello);});
- tools.append(fetch,reset);
- const thread=node("div",undefined,"local-copilot-thread");thread.id="local-copilot-thread";thread.setAttribute("role","log");thread.setAttribute("aria-live","polite");thread.setAttribute("aria-relevant","additions");
- const form=node("form",undefined,"local-copilot-form"),input=node("input"),send=node("button",l.send);input.id="local-copilot-input";input.type="text";input.autocomplete="off";input.placeholder=l.placeholder;input.setAttribute("aria-label",l.placeholder);send.id="local-copilot-send";send.type="submit";form.append(input,send);form.addEventListener("submit",e=>{e.preventDefault();submitQuery(input.value);});
- panel.append(header,tools,thread,form,node("small",l.disclaimer,"local-copilot-footer"));host.append(panel);
- if(messages.length)renderHistory();else{const m={role:"assistant",data:{title:l.ready,summary:l.empty,source:ar()?"بيانات السوق":"Market data",followups:[ar()?"حلل BTC":"Analyze BTC",ar()?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar()?"أفضل العملات":"Top performers"]},context:{}};messages=[m];persist();renderMessage(m);}
- const meta=$("tool-metadata");if(meta){meta.style.display="flex";meta.style.flexWrap="wrap";meta.style.gap="6px 10px";}
+const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=String(txt);if(cls)e.className=cls;return e;};
+const bdi=v=>{const e=node("bdi",v);e.dir="ltr";e.style.unicodeBidi="isolate";e.style.fontVariantNumeric="tabular-nums";return e;};
+const fmt=(v,max=4)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
+const pct=v=>(v>0?"+":"")+fmt(v,2)+"%";
+const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let pairs=[],headlines=[],meta={source:"",asOf:null,partial:false},active=0;
+const api=async url=>{const r=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
+const setStatus=(message,state="fresh")=>{const s=$("tool-status");if(!s)return;s.textContent=message;s.dataset.freshness=state;s.dataset.stale=String(state==="partial"||state==="error");};
+const stamp=v=>{if(!v)return"—";let n=typeof v==="number"?v:Date.parse(v);if(!Number.isFinite(n))return"—";if(n<1e12)n*=1000;if(n<946684800000||n>Date.now()+60000)return"—";return new Date(n).toLocaleString(ar()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});};
+const metric=(label,value,tone="neutral")=>{const box=node("article",null,"analyst-metric");box.append(node("small",label));const strong=node("strong");if(value instanceof Node)strong.append(value);else strong.textContent=String(value??"—");strong.dataset.tone=tone;box.append(strong);return box;};
+const card=(title,body)=>{const e=node("section",null,"analyst-card");e.append(node("h3",title));if(body)e.append(body);return e;};
+const pairName=p=>p.symbol||"—";
+const find=s=>pairs.find(p=>p.symbol===s);
+const changeTone=n=>n>0?"positive":n<0?"negative":"neutral";
+const setHeader=()=>{const t=words();$("tool-title").textContent=t.title;$("tool-heading").textContent=t.title;$("tool-description").textContent=t.desc;const crumb=document.querySelector(".topbar .eyebrow");if(crumb)crumb.textContent=ar()?"استخبارات السوق / المحلل الذكي":"MARKET INTELLIGENCE / INTELLIGENT ANALYST";};
+const load=async()=>{
+ setStatus(words().loading,"loading");
+ const results=await Promise.allSettled([
+  api("/api/market-tools/universe?kind=major&exchange=binance&market=spot"),
+  api("/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"),
+  api("/api/news?limit=30&lang="+(ar()?"ar":"en"))
+ ]);
+ const all=[];
+ results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.source=d.source||meta.source;meta.asOf=meta.asOf?Math.min(meta.asOf,Number(d.as_of)||Infinity):(Number(d.as_of)||null);meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
+ pairs=[...new Map(all.filter(x=>x.symbol&&Number.isFinite(Number(x.price))&&Number(x.price)>0).map(x=>[x.symbol,{...x,symbol:String(x.symbol).toUpperCase(),price:Number(x.price),change24h:Number(x.change24h),volume:Number(x.volume)}])).values()].sort((a,b)=>b.volume-a.volume);
+ if(results[2].status==="fulfilled")headlines=results[2].value.items||[];
+ if(!pairs.length){setStatus(ar()?"تعذر الحصول على أسعار موثقة من المصدر. حاول التحديث لاحقًا.":"No verified market prices are available right now. Try refreshing later.","error");render();return;}
+ setStatus(meta.partial?(ar()?"بيانات السوق متاحة بتغطية جزئية.":"Market data is available with partial coverage."):words().ready,meta.partial?"partial":"fresh");
+ const updated=stamp(meta.asOf);const m=$("tool-metadata");if(m){m.replaceChildren();m.append(node("span",words().source+": "+(meta.source||"Binance")),node("span"," · "),bdi(words().updated+": "+updated));}
+ render();
 };
-const capture=()=>{if(capturePages.has(page))engine.captureVisibleContext();};
-const init=()=>{if(capturePages.has(page)){const target=$("tool-content");if(target){let pending=false;const schedule=()=>{if(pending)return;pending=true;window.setTimeout(()=>{pending=false;capture();},100);};new MutationObserver(schedule).observe(target,{childList:true,subtree:true,characterData:true});target.addEventListener("input",schedule);target.addEventListener("change",schedule);schedule();}}
- if(page==="ai-research")renderPanel();document.addEventListener("cryptoscope:language-changed",()=>{if(page==="ai-research")renderPanel();else capture();});};
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+const movers=(arr)=>{const list=node("div",null,"analyst-movers");arr.slice(0,5).forEach(p=>{const row=node("div",null,"analyst-mover");row.append(bdi(pairName(p)),bdi(pct(p.change24h)));row.lastChild.dataset.tone=changeTone(p.change24h);list.append(row);});return list;};
+const renderPulse=panel=>{
+ const t=words(),valid=pairs.filter(p=>Number.isFinite(p.change24h)),up=valid.filter(p=>p.change24h>0).length,down=valid.filter(p=>p.change24h<0).length,avg=valid.length?valid.reduce((s,p)=>s+p.change24h,0)/valid.length:null;
+ const grid=node("div",null,"analyst-grid");
+ grid.append(metric(t.gain,movers(valid.slice().sort((a,b)=>b.change24h-a.change24h))));
+ grid.append(metric(t.lose,movers(valid.slice().sort((a,b)=>a.change24h-b.change24h))));
+ grid.append(metric(t.breadth,bdi(up+" / "+down+"  ↑ / ↓")));
+ grid.append(metric(t.momentum,avg===null?"—":bdi(pct(avg)),changeTone(avg||0)));
+ panel.append(grid);
+};
+const assetDetails=(p)=>{
+ const t=words(),wrap=node("div",null,"analyst-detail");
+ const change=metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h));
+ const volume=metric(t.volume,bdi(fmt(p.volume,0)));
+ const high=Number(p.highPrice??p.high24h??p.high??p.dayHigh),low=Number(p.lowPrice??p.low24h??p.low??p.dayLow);
+ const range=Number.isFinite(high)&&Number.isFinite(low)&&high>low?Math.max(0,Math.min(100,(p.price-low)/(high-low)*100)):null;
+ const price=metric(t.price,bdi(fmt(p.price)));
+ const rangeBox=metric(t.range,range===null?t.noRange:bdi(fmt(range,1)+"%"));
+ wrap.append(price,change,volume,rangeBox);
+ if(range!==null){const bar=node("div",null,"analyst-range");const fill=node("span");fill.style.width=range+"%";bar.append(fill);wrap.append(bar);}
+ const related=headlines.filter(n=>{const blob=(String(n.title||"")+" "+String(n.summary||"")).toUpperCase();return blob.includes(p.symbol)||blob.includes(p.symbol.replace(/USDT$|USDC$/,""));}).slice(0,5);
+ const news=node("div",null,"analyst-news");if(!related.length)news.append(node("p",t.noNews));related.forEach(n=>{if(!/^https:\/\//i.test(n.url||n.link||""))return;const a=node("a",n.title);a.href=n.url||n.link;a.target="_blank";a.rel="noopener noreferrer";news.append(a);});
+ wrap.append(card(t.news,news));return wrap;
+};
+const makeSelect=(id,label,selected)=>{const wrap=node("label",label,"analyst-field"),sel=node("select");sel.id=id;pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});if(selected&&find(selected))sel.value=selected;wrap.append(sel);return wrap;};
+const renderCoin=panel=>{
+ const t=words(),tools=node("div",null,"analyst-controls"),search=node("input");search.type="search";search.placeholder=t.search;search.setAttribute("aria-label",t.search);
+ const label=node("label",t.coin,"analyst-field"),sel=node("select");sel.id="analyst-coin";pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});label.append(sel);tools.append(search,label);
+ const details=node("div",null,"analyst-coin-details");const update=()=>{const q=search.value.trim().toUpperCase();[...sel.options].forEach(o=>{o.hidden=!!q&&!o.value.includes(q)&&!o.text.toUpperCase().includes(q);});const p=find(sel.value);details.replaceChildren();if(p)details.append(assetDetails(p));};
+ sel.addEventListener("change",update);search.addEventListener("input",update);panel.append(tools,details);update();
+};
+const renderCompare=panel=>{
+ const t=words(),controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
+ controls.append(a,b);const result=node("div",null,"analyst-compare");
+ const update=()=>{result.replaceChildren();const x=find($("analyst-a").querySelector("select").value),y=find($("analyst-b").querySelector("select").value);if(!x||!y)return;
+ const grid=node("div",null,"analyst-grid");[x,y].forEach(p=>{const col=card(p.symbol);col.append(metric(t.price,bdi(fmt(p.price))),metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h)),metric(t.volume,bdi(fmt(p.volume,0))),metric(t.relative,bdi(pct(p.change24h)),changeTone(p.change24h)));grid.append(col);});result.append(grid);
+ const diff=x.change24h-y.change24h;result.append(metric(t.relative,bdi((diff>0?"+":"")+fmt(diff,2)+" pp"),changeTone(diff)));
+ };
+ a.querySelector("select").addEventListener("change",update);b.querySelector("select").addEventListener("change",update);panel.append(controls,result);update();
+};
+const renderTrade=panel=>{
+ const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
+ [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
+ const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");form.addEventListener("submit",e=>{e.preventDefault();output.replaceChildren();const capital=Number($("trade-capital").value),entry=Number($("trade-entry").value),stop=Number($("trade-stop").value),target=Number($("trade-target").value);
+ if(!(capital>0&&entry>0&&stop>0&&stop<entry)){output.append(node("p",t.invalid,"analyst-error"));return;}
+ const riskAmount=capital*.01,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
+ const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
+ const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi(fmt(riskAmount,2))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi(fmt(notional,2))));
+ if(target>entry)grid.append(metric(t.rr,bdi(fmt((target-entry)/perUnit,2)+"R"),"positive"));else if(target>0)grid.append(metric(t.rr,t.noTarget,"negative"));else grid.append(metric(t.rr,"—"));
+ const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"الحساب يفترض مخاطرة مستهدفة تساوي 1% من رأس المال قبل الرسوم والانزلاق.":"Sizing assumes a 1% capital risk budget before fees and slippage."));
+ });panel.append(form,output);
+};
+const render=()=>{
+ setHeader();const t=words();host.replaceChildren();const shell=node("section",null,"analyst-workspace");shell.dir=ar()?"rtl":"ltr";
+ const tabs=node("div",null,"analyst-tabs");tabs.setAttribute("role","tablist");const names=t.tabs;
+ const panes=[node("section",null,"analyst-pane"),node("section",null,"analyst-pane"),node("section",null,"analyst-pane"),node("section",null,"analyst-pane")];
+ names.forEach((name,i)=>{const b=node("button",name);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(i===active));b.addEventListener("click",()=>{active=i;render();});tabs.append(b);});
+ const refresh=node("button",t.refresh,"analyst-refresh");refresh.type="button";refresh.addEventListener("click",()=>load());
+ shell.append(tabs,refresh);
+ if(!pairs.length){shell.append(node("p",t.unavailable));host.append(shell);return;}
+ renderPulse(panes[0]);renderCoin(panes[1]);renderCompare(panes[2]);renderTrade(panes[3]);
+ panes.forEach((p,i)=>{p.hidden=i!==active;p.setAttribute("role","tabpanel");shell.append(p);});
+ shell.append(node("small",t.disclaimer,"analyst-disclaimer"));host.append(shell);
+};
+document.addEventListener("cryptoscope:language-changed",()=>render());
+setHeader();load().catch(()=>setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error"));
 })();
