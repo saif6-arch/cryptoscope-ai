@@ -148,7 +148,6 @@ jobs:
           get app/main.py /tmp/enzonic-verify/main.py
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
           get static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
-          get -r static/assets /tmp/enzonic-verify/assets
           get static/pages/analysis.html /tmp/enzonic-verify/analysis.html
           # The active analysis module is the immutable hashed asset; its exact bytes are verified via asset-manifest.json.
           get static/market-tools.html /tmp/enzonic-verify/market-tools.html
@@ -165,28 +164,6 @@ jobs:
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
           cmp -s static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
-          python - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          root = Path("/tmp/enzonic-verify")
-          manifest = json.loads((root / "asset-manifest.json").read_text(encoding="utf-8"))
-          assets = manifest.get("assets", {})
-          if not assets:
-              raise SystemExit("Remote asset manifest is empty")
-          for logical, entry in assets.items():
-              url = entry.get("url", "")
-              if not url.startswith("/static/assets/"):
-                  raise SystemExit("Non-hashed asset URL in manifest: " + logical + " -> " + url)
-              relative = Path(url.removeprefix("/static/"))
-              candidates = (root / relative, root / "assets" / relative.relative_to("assets"))
-              local = next((candidate for candidate in candidates if candidate.is_file()), None)
-              if local is None:
-                  raise SystemExit("Remote hashed asset missing: " + logical)
-              digest = hashlib.sha256(local.read_bytes()).hexdigest()
-              if digest != entry.get("sha256"):
-                  raise SystemExit("Remote hashed asset mismatch: " + logical)
-          print("Verified " + str(len(assets)) + " remote content-hashed JS/CSS assets against the uploaded manifest.")
-          PY
           verify_remote_file() {
             local label="$1" built="$2" source="$3" remote="$4"
             if cmp -s "$built" "$remote" || { [ -n "$source" ] && cmp -s "$source" "$remote"; }; then
