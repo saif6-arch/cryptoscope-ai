@@ -1,4 +1,4 @@
-"""Regression contracts for the production Local Copilot experience."""
+"""Regression contracts for the zero-cost conversational Local Copilot."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -7,38 +7,52 @@ CONTROLLER = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-
 HTML = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
 
 
-def test_context_is_persisted_across_tabs_and_sessions():
-    assert "read(window.localStorage)" in ENGINE
-    assert "read(window.sessionStorage)" in ENGINE
-    assert "window.localStorage.setItem(STORAGE_KEY" in ENGINE
-    assert "window.sessionStorage.setItem(STORAGE_KEY" in ENGINE
-
-
-def test_direct_api_fallback_uses_only_first_party_market_endpoints():
+def test_first_party_snapshot_only_and_no_paid_llm():
     assert "/api/market-tools/universe?kind=major" in ENGINE
     assert "/api/market-tools/universe?kind=altcoin" in ENGINE
-    assert '"/api/news?limit=12&lang="' in ENGINE
-    assert "hydrateSnapshots" in CONTROLLER
-    assert "local-copilot-fetch" in CONTROLLER
-    assert "engine.hydrateSnapshots()" in CONTROLLER
+    assert "/api/news?limit=30" in ENGINE
     assert "api.openai.com" not in ENGINE + CONTROLLER
+    assert "fetch(" in ENGINE
 
 
-def test_ticker_routing_never_invents_missing_prices():
-    assert '"ticker_price"' in ENGINE
-    assert "tickerPrice(context || readPageContext(), query, arabic)" in ENGINE
-    assert "No estimated price is shown." in ENGINE
-    assert "لا يوجد سعر تقديري." in ENGINE
+def test_conversation_memory_and_reset_are_session_scoped():
+    assert "cryptoscope-local-copilot-chat-v1" in ENGINE
+    assert "sessionStorage.setItem(CHAT" in ENGINE
+    assert "readChat" in ENGINE and "persistChat" in ENGINE
+    assert "resetChat" in ENGINE and "engine.resetChat()" in CONTROLLER
+    assert "memory.ticker" in ENGINE + CONTROLLER
 
 
-def test_quick_risk_inputs_and_mobile_context_cards_exist():
-    for token in ('input.name=name', "local-copilot-context-cards", "local-copilot-risk-grid"):
-        assert token in CONTROLLER
-    assert ".local-copilot-context-cards{display:grid" in HTML
+def test_nlu_supports_tickers_comparisons_scans_news_and_trade_math():
+    for token in ('"compare"', '"scan"', '"news"', '"trade"', '"ticker"', '"freshness"'):
+        assert token in ENGINE
+    for token in ("bitcoin", "ethereum", "solana", "بيتكوين", "إيثريوم", "سولانا"):
+        assert token in ENGINE
+    for token in ("Position size", "Risk amount", "Reward / risk", "Capital risk"):
+        assert token in ENGINE
+    assert "No price is guessed." in ENGINE
+    assert "لا توجد بيانات محفوظة لهذا الرمز" in ENGINE
+
+
+def test_chat_thread_cards_followups_and_accessible_ltr_values():
+    for token in ("local-copilot-thread", "local-copilot-message", "local-copilot-metrics",
+                  "local-copilot-chips", "local-copilot-typing", "local-copilot-reset"):
+        assert token in CONTROLLER + HTML
+    assert 'n.dir="ltr"' in CONTROLLER
+    assert 'unicodeBidi="isolate"' in CONTROLLER
+    assert 'role","log"' in CONTROLLER
+    assert ".local-copilot-thread{display:flex" in HTML
     assert "@media(max-width:640px)" in HTML
-    assert ".topbar-right{display:flex" in HTML
 
 
-def test_source_metadata_uses_directionally_isolated_values():
-    source = (ROOT / "static/js/pages/market-tools.js").read_text(encoding="utf-8")
-    assert 'bdiText(value,"ltr","meta-value")' in source
+def test_snapshot_timestamps_are_guarded_and_source_badges_present():
+    assert "dateLabel" in CONTROLLER
+    assert "Invalid timestamp" in CONTROLLER
+    assert "local-copilot-meta" in CONTROLLER + HTML
+    assert "local-copilot-news-links" in CONTROLLER + HTML
+
+
+def test_hashed_assets_pipeline_remains_the_only_versioning_mechanism():
+    assert 'src="/static/js/copilot/engine.js"' in HTML
+    assert 'src="/static/js/copilot/controller.js"' in HTML
+    assert "?v=" not in HTML
