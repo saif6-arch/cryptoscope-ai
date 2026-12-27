@@ -147,8 +147,8 @@ jobs:
             -b - "$SFTP_USERNAME@$SFTP_HOST" <<'SFTP_COMMANDS'
           get app/main.py /tmp/enzonic-verify/main.py
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
-          get static/style.css /tmp/enzonic-verify/style.css
-          get static/app.js /tmp/enzonic-verify/app.js
+          get static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
+          get -r static/assets /tmp/enzonic-verify/assets
           get static/pages/alerts.html /tmp/enzonic-verify/alerts.html
           get static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
           get static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
@@ -170,12 +170,27 @@ jobs:
           echo "Remote entry point:"
           sha256sum /tmp/enzonic-verify/main.py
           cmp -s app/main.py /tmp/enzonic-verify/main.py
-          echo "Local / remote CSS:"
-          sha256sum static/style.css /tmp/enzonic-verify/style.css
-          echo "Local / remote app loader:"
-          sha256sum static/app.js /tmp/enzonic-verify/app.js
-          cmp -s static/style.css /tmp/enzonic-verify/style.css || cmp -s /tmp/enzonic-source/static/style.css /tmp/enzonic-verify/style.css
-          cmp -s static/app.js /tmp/enzonic-verify/app.js || cmp -s /tmp/enzonic-source/static/app.js /tmp/enzonic-verify/app.js
+          cmp -s static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("/tmp/enzonic-verify")
+          manifest = json.loads((root / "asset-manifest.json").read_text(encoding="utf-8"))
+          assets = manifest.get("assets", {})
+          if not assets:
+              raise SystemExit("Remote asset manifest is empty")
+          for logical, entry in assets.items():
+              url = entry.get("url", "")
+              if not url.startswith("/static/assets/"):
+                  raise SystemExit("Non-hashed asset URL in manifest: " + logical + " -> " + url)
+              local = root / url.removeprefix("/static/")
+              if not local.is_file():
+                  raise SystemExit("Remote hashed asset missing: " + logical)
+              digest = hashlib.sha256(local.read_bytes()).hexdigest()
+              if digest != entry.get("sha256"):
+                  raise SystemExit("Remote hashed asset mismatch: " + logical)
+          print("Verified " + str(len(assets)) + " remote content-hashed JS/CSS assets against the uploaded manifest.")
+          PY
           cmp -s static/pages/alerts.html /tmp/enzonic-verify/alerts.html || cmp -s /tmp/enzonic-source/static/pages/alerts.html /tmp/enzonic-verify/alerts.html
           cmp -s static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js || cmp -s /tmp/enzonic-source/static/js/shared/language-state.js /tmp/enzonic-verify/language-state.js
           cmp -s static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js || cmp -s /tmp/enzonic-source/static/js/pages/alerts.js /tmp/enzonic-verify/alerts.js
