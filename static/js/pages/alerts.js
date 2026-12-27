@@ -239,7 +239,6 @@ function renderAlertEvents() {
     title.append(alertSymbolNode(item.symbol), document.createTextNode(" · "), alertReasonNode(translateAlertReason(item.reason)));
     const meta = document.createElement("span");
     const time = item.detectedAt, price = Number(item.price);
-    const sourceTime = item.sourceAsOf || item.detectedAt;
     const ar = currentLanguage === "ar";
     const appendField = (label, value) => {
       if (meta.childNodes.length) meta.append(document.createTextNode(" · "));
