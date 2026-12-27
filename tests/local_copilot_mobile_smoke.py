@@ -52,7 +52,11 @@ def main():
             if "kind=major" in url:
                 data = {"source": "Binance spot", "as_of": ticker_as_of, "items": [
                     {"symbol": "BTCUSDT", "price": 90000, "change24h": 1.25, "volume": 1000, "high24h": 92000, "low24h": 88000, "tickerAsOf": ticker_as_of},
-                    {"symbol": "ETHUSDT", "price": 3000, "change24h": -0.4, "volume": 800, "high24h": 3100, "low24h": 2900, "tickerAsOf": ticker_as_of}
+                    {"symbol": "ETHUSDT", "price": 3000, "change24h": -0.4, "volume": 800, "high24h": 3100, "low24h": 2900, "tickerAsOf": ticker_as_of},
+                    {"symbol": "BNBUSDT", "price": 600, "change24h": 0.8, "volume": 700, "high24h": 620, "low24h": 580, "tickerAsOf": ticker_as_of},
+                    {"symbol": "XRPUSDT", "price": 2.1, "change24h": -1.1, "volume": 600, "high24h": 2.2, "low24h": 2.0, "tickerAsOf": ticker_as_of},
+                    {"symbol": "ADAUSDT", "price": 0.8, "change24h": 0.35, "volume": 500, "high24h": 0.82, "low24h": 0.78, "tickerAsOf": ticker_as_of},
+                    {"symbol": "DOGEUSDT", "price": 0.15, "change24h": -0.65, "volume": 450, "high24h": 0.16, "low24h": 0.14, "tickerAsOf": ticker_as_of}
                 ]}
             else:
                 data = {"source": "Binance spot", "as_of": ticker_as_of, "items": [
@@ -115,7 +119,7 @@ def main():
             leaks = [term for term in forbidden if term.casefold() in visible.casefold()]
             if leaks:
                 raise AssertionError(f"{label} contains forbidden visible copy: {leaks}; text={visible}")
-        pulse_rows = page.locator(".analyst-mover")
+        pulse_rows = page.locator(".analyst-mover-row")
         if pulse_rows.count() < 6:
             raise AssertionError(f"Expected real ticker rows for both gainers and losers, got {pulse_rows.count()}")
         for index in range(pulse_rows.count()):
