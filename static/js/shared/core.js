@@ -518,6 +518,31 @@ window.abortCryptoScopeApiContext=abortApiContextRequests;
   ageMs:lastGoodAt?Math.max(0,Date.now()-lastGoodAt):null
  });
 })();
+document.addEventListener("cryptoscope:modules-ready", () => {
+ const priceNode = byId("price");
+ if (!priceNode) return;
+ let numeric = priceNode.querySelector("bdi[data-poll-field='price']");
+ if (!numeric) {
+  const initial = priceNode.textContent.trim() || "—";
+  numeric = document.createElement("bdi");
+  numeric.textContent = initial;
+  priceNode.replaceChildren(numeric);
+ }
+ numeric.dir = "ltr";
+ numeric.dataset.pollField = "price";
+ const refreshPricePoll = () => {
+  const symbol = (byId("symbol")?.value || "BTCUSDT").trim().toUpperCase();
+  const market = byId("market")?.value || "spot";
+  const exchange = byId("exchange")?.value || "okx";
+  numeric.dataset.pollSymbol = symbol;
+  priceNode.dataset.numericKey = "symbol";
+  priceNode.dataset.numericPollUrl = apiUrl("/api/ticker?" + new URLSearchParams({symbol,market,exchange}));
+  window.CryptoScopeNumericPolling?.stop(priceNode);
+  window.CryptoScopeNumericPolling?.register(priceNode);
+ };
+ refreshPricePoll();
+ ["symbol","market","exchange"].forEach(id => byId(id)?.addEventListener("change", refreshPricePoll));
+}, { once: true });
 window.__CRYPTOSCOPE_PERF__={startedAt:null,lastSwitchMs:null,samples:[],
  markSelectionStart(){this.startedAt=performance.now();},
  markDataPaint(){if(!Number.isFinite(this.startedAt))return null;const ms=performance.now()-this.startedAt;this.lastSwitchMs=ms;this.samples.push(ms);this.startedAt=null;return ms;}
