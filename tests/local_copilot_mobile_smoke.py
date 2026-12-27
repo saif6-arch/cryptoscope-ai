@@ -97,7 +97,7 @@ def main():
         page.add_script_tag(content=instrumentation + controller)
         try:
             page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
-            page.wait_for_selector(".analyst-mover", timeout=10000)
+            page.wait_for_selector(".analyst-mover-row", timeout=10000)
         except Exception as exc:
             debug = page.evaluate("""() => ({page: document.getElementById('market-tools')?.dataset.page, host: document.getElementById('tool-content')?.innerHTML, status: document.getElementById('tool-status')?.textContent, loadError: window.__analystLoadError})""")
             raise AssertionError(f"Analyst bootstrap failed: {exc}; page_errors={page_errors}; route_hits={route_hits}; api_responses={api_responses}; debug={debug}") from exc
