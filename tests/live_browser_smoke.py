@@ -279,13 +279,24 @@ def main():
                 shot = shot_dir / "trade-evaluator-360.png"
                 page.screenshot(path=str(shot), full_page=True, animations="disabled")
                 shots.append(str(shot))
+                for field_id, value in (("trade-capital","10000"),("trade-entry","50000"),("trade-stop","49000"),("trade-target","53000"),("trade-riskPct","1")):
+                    page.locator("#" + field_id).fill(value)
+                calculated = page.locator(".analyst-results").inner_text()
+                required_outputs = ("0.1", "$100.00", "1%", "3R")
+                missing_outputs = [value for value in required_outputs if value not in calculated]
+                if missing_outputs or any(term in calculated.casefold() for term in ("null", "undefined", "لا شيء")):
+                    raise AssertionError("Trade Evaluator calculation is incomplete or leaks placeholders: " + calculated + "; missing=" + str(missing_outputs))
+                verify_copy("Trade Evaluator calculated output")
+                calculated_shot = shot_dir / "trade-evaluator-calculated-360.png"
+                page.screenshot(path=str(calculated_shot), full_page=True, animations="disabled")
+                shots.append(str(calculated_shot))
                 external_llm_calls = [url for url in api_requests if re.search(r"/api/(?:chat|llm|copilot)", url, re.I)]
                 if external_llm_calls:
                     raise AssertionError(f"Structured Smart Analyst must not call an LLM/chat endpoint: {external_llm_calls}")
                 report["local_copilot_ui_check"] = {
                     "status": "pass", "product": "structured Smart Analyst",
                     "tab_count": tabs.count(), "live_mover_rows": movers.count(),
-                    "forbidden_copy_scan": "pass", "initial_trade_validation": validation,
+                    "forbidden_copy_scan": "pass", "initial_trade_validation": validation, "calculated_trade_output": calculated,
                     "mobile_screenshots": shots, "api_requests": api_requests,
                     "external_llm_calls": external_llm_calls
                 }
