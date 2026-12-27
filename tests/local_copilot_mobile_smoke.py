@@ -25,7 +25,7 @@ def main():
         css = (ROOT / "static/style.css").read_text(encoding="utf-8")
         html, stylesheet_count = re.subn(
             r"""<link\b(?=[^>]*\brel=["']stylesheet["'])[^>]*>""",
-            "<style>" + css + "</style>",
+            lambda _match: "<style>" + css + "</style>",
             html,
             count=1,
             flags=re.I,
