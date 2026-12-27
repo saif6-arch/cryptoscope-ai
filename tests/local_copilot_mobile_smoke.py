@@ -56,7 +56,10 @@ def main():
         page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
 
         controller = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
-        controller = controller.replace('load().catch(()=>setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error"));', 'load().catch(error=>{window.__analystLoadError=String(error?.stack||error);console.error("Analyst load failed",error);setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error");});')
+        match = re.search(r'load\\(\\)\\.catch\\(\\(\\)=>setStatus\\([\\s\\S]*?\\)\\);', controller)
+        if not match:
+            raise AssertionError("Could not instrument the Smart Analyst load() rejection handler")
+        controller = controller[:match.start()] + 'load().catch(error=>{window.__analystLoadError=String(error?.stack||error);console.error("Analyst load failed",error);setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error");});' + controller[match.end():]
         page.add_script_tag(content=controller)
         try:
             page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
