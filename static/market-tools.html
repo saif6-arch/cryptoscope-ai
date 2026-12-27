@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><script>(function(){try{var l=localStorage.getItem("cryptoscope-language")==="ar"?"ar":"en";document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";}catch(_){document.documentElement.lang="en";document.documentElement.dir="ltr";}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#08090C"><meta name="description" content="CryptoScope AI verified market tools.">
 <title>CryptoScope AI — Market Tools</title><link rel="stylesheet" href="/static/style.css">
-<script defer src="/static/js/shared/theme.js"></script><script defer src="/static/js/pages/market-tools.js"></script><script defer src="/static/js/copilot/engine.js"></script><script defer src="/static/js/copilot/controller.js"></script><style>
+<script defer src="/static/js/shared/theme.js"></script><script defer src="/static/js/pages/market-tools.js"></script><script defer src="/static/js/copilot/controller.js"></script><style>
 .market-tools-shell{display:grid;gap:16px;max-width:1100px}.market-status{direction:ltr;unicode-bidi:isolate}.market-tools-muted bdi,.market-tools-status bdi{direction:ltr;unicode-bidi:isolate;display:inline-block}.market-tools-muted .meta-separator{direction:ltr;unicode-bidi:isolate;padding-inline:4px}
 .market-tools-panel{padding:clamp(16px,2.4vw,26px);border:1px solid #30343E;border-radius:14px;background:#17191F}
 .market-tools-muted{color:#9AA1AD}
@@ -150,6 +150,37 @@
 :root[data-theme="light"] .local-copilot-message.user{background:#FFF8E8;border-color:#D6A84B}
 :root[data-theme="light"] .local-copilot-metric{background:#F7F8FA;border-color:#D8DEE8}
 :root[data-theme="light"] .local-copilot-metric strong{color:#172033}
+
+
+/* Structured analyst workspace */
+.analyst-workspace{display:grid;grid-template-columns:1fr auto;gap:14px;min-width:0}
+.analyst-tabs{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.analyst-tabs button,.analyst-refresh{min-height:42px;padding:9px 13px;border:1px solid #514326;border-radius:9px;background:#20232B;color:#D6A84B;font-weight:800}
+.analyst-tabs button[aria-selected=true],.analyst-refresh{background:#D6A84B;color:#111;border-color:#D6A84B}
+.analyst-pane{grid-column:1/-1;display:grid;gap:13px;min-width:0}
+.analyst-pane[hidden]{display:none}
+.analyst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.analyst-metric,.analyst-card{display:grid;align-content:start;gap:8px;min-width:0;padding:13px;border:1px solid #30343E;border-radius:10px;background:#20232B}
+.analyst-metric small{color:#9AA1AD;font-size:11px}
+.analyst-metric strong{font-size:15px;overflow-wrap:anywhere}
+.analyst-metric strong[data-tone=positive],.analyst-mover [data-tone=positive]{color:#20B987}
+.analyst-metric strong[data-tone=negative],.analyst-mover [data-tone=negative]{color:#E34D59}
+.analyst-card h3{margin:0;color:#D6A84B;font-size:13px}
+.analyst-movers{display:grid;gap:7px}.analyst-mover{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.analyst-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.analyst-field{display:grid;gap:6px;min-width:0;color:#9AA1AD;font-size:12px}
+.analyst-field input,.analyst-field select{width:100%;min-width:0;min-height:43px;padding:9px 11px;border:1px solid #30343E;border-radius:8px;background:#111318;color:#E6E8ED}
+.analyst-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.analyst-news{display:grid;gap:8px}.analyst-news a{color:#D6A84B;overflow-wrap:anywhere}
+.analyst-range{grid-column:1/-1;height:7px;border-radius:99px;background:#343945;overflow:hidden}.analyst-range span{display:block;height:100%;background:#20B987}
+.analyst-compare{grid-column:1/-1}.analyst-compare .analyst-grid{align-items:stretch}.analyst-compare .analyst-card{grid-template-columns:1fr 1fr}
+.analyst-trade-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.analyst-trade-form button{grid-column:1/-1;min-height:44px;border:1px solid #D6A84B;border-radius:8px;background:#D6A84B;color:#111;font-weight:850}
+.analyst-results{display:grid;gap:10px}.analyst-risk-badge{display:inline-flex;padding:5px 10px;border-radius:999px;border:1px solid currentColor;font-weight:850}.analyst-risk-badge[data-rating=low]{color:#20B987}.analyst-risk-badge[data-rating=moderate]{color:#D6A84B}.analyst-risk-badge[data-rating=elevated],.analyst-risk-badge[data-rating=high]{color:#E34D59}
+.analyst-error{color:#E34D59}.analyst-disclaimer{grid-column:1/-1;color:#9AA1AD;font-size:11px;line-height:1.6}
+@media(max-width:640px){.analyst-workspace{grid-template-columns:1fr}.analyst-refresh{width:100%}.analyst-tabs button{flex:1 1 calc(50% - 7px);min-width:0}.analyst-grid,.analyst-detail,.analyst-controls,.analyst-trade-form{grid-template-columns:1fr}.analyst-compare .analyst-card{grid-template-columns:1fr 1fr}.analyst-pane{gap:10px}}
+:root[data-theme="light"] .analyst-metric,:root[data-theme="light"] .analyst-card{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .analyst-field input,:root[data-theme="light"] .analyst-field select{background:#fff;color:#172033;border-color:#C7D1DF}
 
 </style></head><body><div class="app-shell">
 <aside class="sidebar" id="primary-sidebar"><a class="brand" href="/dashboard" aria-label="CryptoScope AI home"><span class="brand-mark">◈</span><span>CryptoScope <strong>AI</strong></span></a>
