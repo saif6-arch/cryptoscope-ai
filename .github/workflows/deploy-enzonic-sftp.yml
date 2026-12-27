@@ -126,8 +126,7 @@ jobs:
           put static/js/pages/analysis.js static/js/pages/analysis.js
           put static/js/pages/strategy-backtest.js static/js/pages/strategy-backtest.js
           rm static/market-tools.html
-          put static/market-tools.html static/market-tools.html.upload
-          rename static/market-tools.html.upload static/market-tools.html
+          put static/market-tools.html static/market-tools.html
           rm static/js/pages/market-tools.js
           put static/js/pages/market-tools.js static/js/pages/market-tools.js
           rm static/js/shared/sidebar-parity.js
