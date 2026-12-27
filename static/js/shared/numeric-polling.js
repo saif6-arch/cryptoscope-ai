@@ -43,6 +43,13 @@
       const scaled = Number(value) * (Number.isFinite(multiplier) ? multiplier : 1);
       if (!Number.isFinite(scaled)) return;
       node.textContent = (node.dataset.prefix || "") + formatValue(scaled, node) + (node.dataset.suffix || "");
+      const signTarget = node.closest(".six-asset-change,.radar-change,.market-tools-sign,#funding-rate,#breadth-average");
+      if (signTarget) {
+        const sign = scaled > 0 ? "positive" : scaled < 0 ? "negative" : "flat";
+        ["positive","negative","flat","neutral"].forEach(name => signTarget.classList.remove(name));
+        signTarget.classList.add(sign);
+        if (signTarget.classList.contains("market-tools-sign")) signTarget.dataset.sign = sign;
+      }
       updated++;
     });
     return updated;
