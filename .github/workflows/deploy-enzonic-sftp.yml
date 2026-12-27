@@ -71,6 +71,11 @@ jobs:
               exit 1
             fi
           done
+          if [ "$SFTP_HOST" != "cryptoscope-ai-test.enzonic.dev" ]; then
+            echo "::error::SFTP_HOST must be cryptoscope-ai-test.enzonic.dev; refusing deployment to any other host."
+            exit 1
+          fi
+          echo "Verified SFTP destination host: $SFTP_HOST"
 
       - name: Stamp exact source commit for runtime diagnostics
         run: |
@@ -216,7 +221,7 @@ jobs:
 
       - name: Verify live HTTP manifest, market-tools asset bytes, and runtime fingerprint
         env:
-          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
         run: |
           set -euo pipefail
           python scripts/verify_live_assets.py --base-url "$CRYPTOSCOPE_BASE_URL" --expected-commit "$GITHUB_SHA"

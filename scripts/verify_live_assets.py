@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify live build identity, hashed JS/CSS manifest references, and served bytes."""
+"""Verify live build identity, manifest hashes, and HTML/runtime asset injection."""
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,6 @@ import html.parser
 import json
 import urllib.parse
 import urllib.request
-import time
 
 
 class AssetParser(html.parser.HTMLParser):
@@ -33,21 +32,40 @@ class AssetParser(html.parser.HTMLParser):
 def get(base_url: str, path: str):
     request = urllib.request.Request(
         base_url.rstrip("/") + path,
-        headers={"Cache-Control": "no-cache", "Pragma": "no-cache", "User-Agent": "CryptoScope-deploy-verifier/1.0"},
+        headers={"Cache-Control": "no-cache", "Pragma": "no-cache",
+                 "User-Agent": "CryptoScope-test-deploy-verifier/2.0"},
     )
-    with urllib.request.urlopen(request, timeout=25) as response:
+    with urllib.request.urlopen(request, timeout=30) as response:
         return response.status, response.read(), response.headers
+
+
+def require_asset(manifest, logical):
+    entry = manifest.get("assets", {}).get(logical)
+    if not isinstance(entry, dict) or not entry.get("url") or not entry.get("sha256"):
+        raise SystemExit(f"Manifest has no content-hashed asset entry for {logical}")
+    if not entry["url"].startswith("/static/assets/"):
+        raise SystemExit(f"Asset is not content-hashed: {logical} -> {entry['url']}")
+    return entry
+
+
+def verify_asset(base_url, logical, entry, nonce):
+    status, body, _ = get(base_url, entry["url"] + "?verify=" + nonce)
+    if status != 200:
+        raise SystemExit(f"Hashed asset returned HTTP {status}: {entry['url']}")
+    digest = hashlib.sha256(body).hexdigest()
+    if digest != entry["sha256"]:
+        raise SystemExit(f"Hashed asset content mismatch for {logical}: manifest {entry['sha256']}, live {digest}")
+    return {"logical_name": logical, "url": entry["url"], "sha256": digest, "http_status": status}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", required=True)
-    parser.add_argument("--origin-url", default="")
     parser.add_argument("--expected-commit", required=True)
     args = parser.parse_args()
     nonce = urllib.parse.quote(args.expected_commit, safe="")
-    fingerprint_base = args.origin_url or args.base_url
-    status, api_body, _ = get(fingerprint_base, f"/api/build/version?verify={nonce}")
+
+    status, api_body, _ = get(args.base_url, f"/api/build/version?verify={nonce}")
     if status != 200:
         raise SystemExit(f"Build fingerprint endpoint returned HTTP {status}")
     commit = str(json.loads(api_body).get("commit") or "").lower()
@@ -59,82 +77,65 @@ def main():
         raise SystemExit(f"Asset manifest returned HTTP {status}")
     manifest = json.loads(manifest_body)
     logical_assets = (
-        "style.css",
-        "js/pages/market-tools.js",
+        "app.js", "style.css", "js/pages/analysis.js",
+        "js/shared/theme.js", "js/pages/market-tools.js",
         "js/copilot/controller.js",
-        "js/pages/analysis.js",
     )
-    entries = {}
-    for logical_name in logical_assets:
-        entry = manifest.get("assets", {}).get(logical_name)
-        if not isinstance(entry, dict) or not entry.get("url") or not entry.get("sha256"):
-            raise SystemExit(f"Manifest has no hashed asset entry for {logical_name}")
-        entries[logical_name] = entry
+    entries = {name: require_asset(manifest, name) for name in logical_assets}
 
-    page_specs = (
-        ("/ai-research", "Smart Analyst"),
-        ("/analysis", "Asset Intelligence"),
-    )
     pages = {}
-    for route, label in page_specs:
+    for route in ("/analysis", "/ai-research"):
         status, body, _ = get(args.base_url, f"{route}?verify={nonce}")
         if status != 200:
-            raise SystemExit(f"{label} HTML returned HTTP {status}")
-        page = AssetParser()
-        page.feed(body.decode("utf-8"))
-        pages[route] = page
+            raise SystemExit(f"{route} HTML returned HTTP {status}")
+        parsed = AssetParser()
+        parsed.feed(body.decode("utf-8"))
+        pages[route] = parsed
 
-    required_refs = {
-        "style.css": ("/ai-research", "/analysis"),
+    required_html_refs = {
+        "app.js": ("/analysis",),
+        "style.css": ("/analysis", "/ai-research"),
+        "js/shared/theme.js": ("/ai-research",),
         "js/pages/market-tools.js": ("/ai-research",),
         "js/copilot/controller.js": ("/ai-research",),
-        "js/pages/analysis.js": ("/analysis",),
     }
-    loaded_hashed_js = []
-    loaded_hashed_css = []
-    for logical_name, routes in required_refs.items():
-        entry = entries[logical_name]
+    for logical, routes in required_html_refs.items():
+        entry = entries[logical]
         for route in routes:
-            page = pages[route]
-            refs = page.stylesheets if logical_name.endswith(".css") else page.sources
+            parsed = pages[route]
+            refs = parsed.stylesheets if logical.endswith(".css") else parsed.sources
             if entry["url"] not in refs:
-                raise SystemExit(f"{route} HTML does not reference manifest asset {entry['url']}")
-        asset_path = entry["url"] + "?verify=" + nonce
-        print(f"Verifying hashed asset {logical_name}: {entry['url']} ({entry.get('size', 'unknown')} bytes)", flush=True)
-        last_error = None
-        for attempt in range(1, 4):
-            try:
-                status, asset_body, _ = get(args.base_url, asset_path)
-                last_error = None
-                break
-            except Exception as exc:
-                last_error = exc
-                if attempt < 3:
-                    print(f"Asset fetch attempt {attempt}/3 failed for {logical_name}: {type(exc).__name__}: {exc}; retrying.", flush=True)
-                    time.sleep(2)
-        if last_error is not None:
-            raise SystemExit(f"Unable to fetch hashed asset {logical_name} ({entry['url']}) after 3 attempts: {type(last_error).__name__}: {last_error}")
-        if status != 200:
-            raise SystemExit(f"Hashed asset returned HTTP {status}: {entry['url']}")
-        digest = hashlib.sha256(asset_body).hexdigest()
-        if digest != entry["sha256"]:
-            raise SystemExit(f"Hashed asset content mismatch for {logical_name}: manifest {entry['sha256']}, live {digest}")
-        record = {
-            "logical_name": logical_name,
-            "url": entry["url"],
-            "sha256": digest,
-            "http_status": status,
-        }
-        (loaded_hashed_css if logical_name.endswith(".css") else loaded_hashed_js).append(record)
+                raise SystemExit(f"{route} HTML does not reference manifest asset {entry['url']} for {logical}")
+
+    # The analysis page's app.js is the module loader. It injects analysis.js
+    # dynamically by resolving the logical module against this same manifest.
+    status, loader_body, _ = get(args.base_url, entries["app.js"]["url"] + "?verify=" + nonce)
+    if status != 200:
+        raise SystemExit(f"Hashed app module loader returned HTTP {status}")
+    loader_text = loader_body.decode("utf-8")
+    if '"pages/analysis.js"' not in loader_text and "'pages/analysis.js'" not in loader_text:
+        raise SystemExit("Hashed app.js does not declare the analysis page module for dynamic injection")
+
+    verified = []
+    for logical, entry in entries.items():
+        verified.append(verify_asset(args.base_url, logical, entry, nonce))
 
     print(json.dumps({
         "status": "PASS",
         "commit": commit,
-        "loaded_hashed_js": loaded_hashed_js,
-        "loaded_hashed_css": loaded_hashed_css,
         "manifest_http_status": 200,
-        "smart_analyst_html_http_status": 200,
-        "asset_intelligence_html_http_status": 200,
+        "analysis_html_http_status": 200,
+        "ai_research_html_http_status": 200,
+        "hashed_html_injections": {
+            "/analysis": [entries["app.js"]["url"], entries["style.css"]["url"]],
+            "/ai-research": [entries["js/shared/theme.js"]["url"],
+                             entries["js/pages/market-tools.js"]["url"],
+                             entries["js/copilot/controller.js"]["url"],
+                             entries["style.css"]["url"]],
+        },
+        "analysis_dynamic_module": entries["js/pages/analysis.js"]["url"],
+        "verified_assets": verified,
+        "note": "HTML references are checked directly; dynamic analysis.js injection is confirmed by the Chromium smoke test after modulesReady.",
     }, sort_keys=True))
 
 

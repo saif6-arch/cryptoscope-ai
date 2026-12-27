@@ -89,11 +89,11 @@ jobs:
           echo "::error::Timed out waiting for the matching SFTP deployment."
           exit 1
 
-      - name: Verify the Enzonic origin directly after SFTP deployment
+      - name: Verify the live test target directly after SFTP deployment
         if: github.ref == 'refs/heads/feat/multipage-architecture'
         run: |
           set -euo pipefail
-          origin=http://lon-two.enzonic.com:25649
+          origin=https://cryptoscope-ai-test.enzonic.dev
           identity_result=1
           # The preceding workflow step has already confirmed SFTP completion.
           # Now verify the running origin and all deployed API/page behavior.
@@ -117,11 +117,11 @@ jobs:
           echo "$result" > test-reports/lon-two-test-exit-code.txt
           exit "$result"
 
-      - name: Probe the public Enzonic domain separately (non-blocking)
+      - name: Probe the live test domain separately (non-blocking)
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         continue-on-error: true
         run: |
-          python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/public-domain-build-identity.json 2>&1 || true
+          python scripts/check_deployed_commit.py --base-url https://cryptoscope-ai-test.enzonic.dev --expected-commit "$GITHUB_SHA" > test-reports/public-domain-build-identity.json 2>&1 || true
           cat test-reports/public-domain-build-identity.json
 
       - name: Install Chromium for real browser diagnostics
@@ -130,10 +130,10 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
 
-      - name: Measure public production TTFB and context-switch baseline/after
+      - name: Measure live test target TTFB and context-switch baseline/after
         continue-on-error: ${{ github.ref != 'refs/heads/feat/multipage-architecture' }}
         env:
-          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
         run: |
           set -euo pipefail
           mkdir -p test-reports
@@ -168,35 +168,34 @@ jobs:
           echo "Confirmed provider restrictions: ${CRYPTOSCOPE_BLOCKED_PROVIDERS:-none}"
           python tests/live_browser_smoke.py
 
-      - name: Run Chromium against the current CryptoScope Enzonic test URL
+      - name: Run Chromium against the live test target
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         continue-on-error: true
         env:
-          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-live-browser-report.json
         run: |
           python tests/live_browser_smoke.py
 
-      - name: Require public production browser and Trading Plan hard-reload verification
+      - name: Require live test target browser and Trading Plan hard-reload verification
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         env:
-          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
           CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/public-domain-live-browser-report.json
         run: |
           python tests/live_browser_smoke.py
 
-      - name: Verify the five requested UI items on the Enzonic origin
+      - name: Verify the five requested UI items on the live test target
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
-        continue-on-error: true
         env:
-          CRYPTOSCOPE_BASE_URL: http://lon-two.enzonic.com:25649
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
           CRYPTOSCOPE_UI_REPORT: test-reports/targeted-ui-origin.json
         run: python tests/verify_requested_ui.py
 
-      - name: Require the five requested UI items on the public production domain
+      - name: Require the five requested UI items on the live test target
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         env:
-          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
           CRYPTOSCOPE_UI_REPORT: test-reports/targeted-ui-public.json
         run: python tests/verify_requested_ui.py
 

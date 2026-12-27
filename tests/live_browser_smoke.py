@@ -174,6 +174,22 @@ def main():
         context = browser.new_context(viewport={"width": 360, "height": 900})
         for slug in PAGES:
             page = context.new_page()
+            page.add_init_script("""(() => {
+                const marker = "__cryptoscope_polling_persistence_probe__";
+                localStorage.setItem(marker, "local-storage-preserved");
+                sessionStorage.setItem(marker, "session-storage-preserved");
+                window.__cryptoscopeStorageResetEvents = [];
+                const originalClear = Storage.prototype.clear;
+                Storage.prototype.clear = function() {
+                    window.__cryptoscopeStorageResetEvents.push({operation:"clear", storage:this === localStorage ? "localStorage" : "sessionStorage"});
+                    return originalClear.apply(this, arguments);
+                };
+                const originalRemove = Storage.prototype.removeItem;
+                Storage.prototype.removeItem = function(key) {
+                    if (key === marker) window.__cryptoscopeStorageResetEvents.push({operation:"removeItem", key});
+                    return originalRemove.apply(this, arguments);
+                };
+            })();""")
             if slug in ("analysis", "ai-research"):
                 page.add_init_script("localStorage.setItem('cryptoscope-language', 'ar');")
             api_requests = []
@@ -208,6 +224,30 @@ def main():
             try:
                 page.wait_for_selector("[data-page]", timeout=12000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=12000)
+                page.wait_for_timeout(2500)
+                persistence = page.evaluate("""() => {
+                    const marker = "__cryptoscope_polling_persistence_probe__";
+                    const resources = performance.getEntriesByType("resource").map(entry => entry.name);
+                    return {
+                        localStorage: localStorage.getItem(marker),
+                        sessionStorage: sessionStorage.getItem(marker),
+                        resetEvents: window.__cryptoscopeStorageResetEvents || [],
+                        hashedJs: resources.filter(url => /\\/static\\/assets\\/.*\\.js(?:\\?|$)/.test(url))
+                    };
+                }""")
+                if persistence["localStorage"] != "local-storage-preserved" or persistence["sessionStorage"] != "session-storage-preserved" or persistence["resetEvents"]:
+                    raise AssertionError(f"Destructive polling/storage reset detected on /{slug}: {persistence}")
+                if not persistence["hashedJs"]:
+                    raise AssertionError(f"No content-hashed JS was injected on /{slug}: {persistence}")
+                if slug == "analysis" and not any("/js/pages/analysis." in url for url in persistence["hashedJs"]):
+                    raise AssertionError(f"/analysis did not dynamically inject its hashed analysis.js module: {persistence['hashedJs']}")
+                if slug == "ai-research" and not (any("/js/pages/market-tools." in url for url in persistence["hashedJs"]) and any("/js/copilot/controller." in url for url in persistence["hashedJs"])):
+                    raise AssertionError(f"/ai-research did not inject its hashed Market Tools/Copilot modules: {persistence['hashedJs']}")
+                report.setdefault("polling_persistence_checks", []).append({
+                    "path": f"/{slug}", "status": "PASS",
+                    "hashed_js_count": len(persistence["hashedJs"]),
+                    "storage_clear_events": len(persistence["resetEvents"])
+                })
             except Exception as exc:
                 reason = str(exc)[:300]
                 report["module_readiness_failures"].append({"path": f"/{slug}", "reason": reason})
