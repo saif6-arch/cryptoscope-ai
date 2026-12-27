@@ -234,7 +234,7 @@ function applyPlatformLanguage(lang) {
     "#professional-workspace .workspace-live-indicator": "مصادر البيانات متصلة",
     ".pair-search-field input": "ابحث باسم العملة أو الرمز (اختياري)",
     "#asset-back": "العودة إلى سوق العملات",
-    "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة."
+    "footer.disclaimer": "لأغراض معلوماتية فقط وليست توصية استثمارية."
   } : {
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(4)": "Strategy Lab",
     ".main-nav[aria-label='Intelligence navigation'] .nav-link:nth-child(5)": "Professional Workspace",
@@ -265,7 +265,7 @@ function applyPlatformLanguage(lang) {
     "#professional-workspace .professional-workspace-heading p:not(.eyebrow)": "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.",
     "#professional-workspace .workspace-back-button span": "Back to dashboard",
     "#professional-workspace .workspace-live-indicator": "DATA CONNECTED",
-    "footer.disclaimer": "Educational analysis only — not investment advice. Market conditions can change; assess risk before acting."
+    "footer.disclaimer": "For informational purposes only; not investment advice."
   };
   Object.entries(labels).forEach(([selector, value]) => {
     if (selector === ".pair-search-field input") {
