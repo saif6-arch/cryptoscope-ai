@@ -501,25 +501,17 @@ window.fetchJson=fetchJson; window.fetchJsonCached=fetchJsonCached;
 window.prefetchMarketContexts=prefetchMarketContexts;
 window.getCryptoScopeApiCacheInfo=getApiCacheInfo;
 window.abortCryptoScopeApiContext=abortApiContextRequests;
-(function installMarketSyncBadge(){
- const root=document.querySelector(".page-content"); if(!root||root.querySelector("[data-cryptoscope-sync-status]")) return;
- const badge=document.createElement("span"); badge.dataset.cryptoscopeSyncStatus="true";
- badge.className="api-status-badge api-status-badge--pending"; badge.setAttribute("role","status"); badge.setAttribute("aria-live","polite"); badge.textContent="SYNCING";
- const header=root.querySelector(".page-header,header,h1")||root.firstElementChild; if(header) header.append(badge);
+(function installMarketSyncState(){
  let lastGoodAt=0,lastError=false;
- const render=()=>{
-  const age=lastGoodAt?Math.max(0,Date.now()-lastGoodAt):Infinity;
-  const state=age>90000?(lastGoodAt?"STALE":"ERROR"):lastError?"ERROR":"LIVE";
-  badge.dataset.state=state.toLowerCase(); badge.className="api-status-badge api-status-badge--"+state.toLowerCase();
-  badge.textContent=state==="LIVE"?"LIVE · "+Math.floor(age/1000)+"s":state;
-  badge.title=lastGoodAt?"Last successful market response: "+new Date(lastGoodAt).toISOString():"No successful market response in this page session";
- };
- const accept=stamp=>{const n=Number(stamp);if(Number.isFinite(n)&&n>0){lastGoodAt=n;lastError=false;}render();};
- window.addEventListener("cryptoscope:api-refreshed",e=>accept(e.detail?.storedAt));
- window.addEventListener("cryptoscope:api-cache-served",e=>accept(e.detail?.storedAt));
- window.addEventListener("cryptoscope:api-refresh-failed",()=>{lastError=true;render();});
- window.setInterval(render,1000);
- window.__CRYPTOSCOPE_SYNC_STATE__=()=>({state:badge.dataset.state||"pending",lastGoodAt,ageMs:lastGoodAt?Date.now()-lastGoodAt:null});
+ const accept=stamp=>{const value=Number(stamp);if(Number.isFinite(value)&&value>0){lastGoodAt=value;lastError=false;}};
+ window.addEventListener("cryptoscope:api-refreshed",event=>accept(event.detail?.storedAt));
+ window.addEventListener("cryptoscope:api-cache-served",event=>accept(event.detail?.storedAt));
+ window.addEventListener("cryptoscope:api-refresh-failed",()=>{lastError=true;});
+ window.__CRYPTOSCOPE_SYNC_STATE__=()=>({
+  state:lastError?"error":lastGoodAt?"live":"pending",
+  lastGoodAt,
+  ageMs:lastGoodAt?Math.max(0,Date.now()-lastGoodAt):null
+ });
 })();
 window.__CRYPTOSCOPE_PERF__={startedAt:null,lastSwitchMs:null,samples:[],
  markSelectionStart(){this.startedAt=performance.now();},
