@@ -154,7 +154,9 @@ def main():
                 const rect=node.getBoundingClientRect();
                 return {tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:'',
                     left:Math.round(rect.left*10)/10,right:Math.round(rect.right*10)/10,
-                    scrollWidth:node.scrollWidth,clientWidth:node.clientWidth};
+                    scrollWidth:node.scrollWidth,clientWidth:node.clientWidth,
+                    boxSizing:getComputedStyle(node).boxSizing,padding:getComputedStyle(node).padding,
+                    position:getComputedStyle(node).position,transform:getComputedStyle(node).transform};
             }).filter(node => node.right>innerWidth+0.5 || node.left < -0.5 || node.scrollWidth>node.clientWidth+1).slice(0,20)
         })""")
         if layout["overflow"] or layout["activePanel"] != 3 or layout["direction"] != "rtl":
