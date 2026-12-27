@@ -880,7 +880,9 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert '"1h","4h"' in core
     assert "prefetchMarketContexts()" in app
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in app
-    assert "age>90000" in core
+    assert "API_CACHE_MAX_AGE = 8 * 60 * 1000" in core
+    assert "ageMs > apiCacheTtl" in core
+    assert "ageMs <= API_CACHE_MAX_AGE" in core
     assert "cryptoscope:api-refresh-failed" in core
     assert "markDataPaint()" in core
 
