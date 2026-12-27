@@ -47,7 +47,11 @@
 
   async function tick(root) {
     const state = active.get(root);
-    if (!state || !root.isConnected || document.visibilityState === "hidden") return;
+    if (!state || !root.isConnected) return;
+    if (document.visibilityState === "hidden") {
+      state.timer = window.setTimeout(() => tick(root), POLL_MS);
+      return;
+    }
     const sequence = ++state.sequence;
     if (state.controller) state.controller.abort("superseded");
     const controller = new AbortController();
@@ -103,8 +107,8 @@
   });
   if (document.documentElement) observer.observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") scan();
-    else active.forEach(state => { state.sequence++; state.controller?.abort("page hidden"); if (state.timer) window.clearTimeout(state.timer); });
+    if (document.visibilityState === "visible") active.forEach((state, root) => { if (state.timer) window.clearTimeout(state.timer); state.timer = null; tick(root); });
+    else active.forEach(state => { state.sequence++; state.controller?.abort("page hidden"); if (state.timer) window.clearTimeout(state.timer); state.timer = null; });
   });
   document.addEventListener("pagehide", () => active.forEach((_, root) => stop(root)));
   window.CryptoScopeNumericPolling = Object.freeze({ register, scan, stop, tick, patchRoot, intervalMs: POLL_MS });
