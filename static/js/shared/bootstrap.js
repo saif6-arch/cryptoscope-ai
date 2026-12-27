@@ -21,7 +21,23 @@ window.addEventListener("cryptoscope:api-refreshed", event => {
   } else if ((path === "/api/opportunities/live" || path === "/api/opportunities/history") && byId("opportunity-live-list")) {
     refreshLiveOpportunities();
   } else if ((path === "/api/analyze" || path === "/api/ticker") && byId("chart")) {
-    analyzeMarket();
+    // Prefetch warms several venues/timeframes. Only a refresh for the exact
+    // controls currently mounted may trigger a visible analysis; unrelated
+    // background cache revalidations must never abort/restart the active chart.
+    let refreshed;
+    try { refreshed = new URL(event.detail?.url || "", location.href); } catch { return; }
+    const params = refreshed.searchParams;
+    const current = {
+      symbol: byId("symbol")?.value?.trim().toUpperCase() || "",
+      market: byId("market")?.value || "",
+      exchange: byId("exchange")?.value || "",
+      interval: byId("interval")?.value || ""
+    };
+    const matchesCurrentContext = params.get("symbol")?.trim().toUpperCase() === current.symbol
+      && params.get("market") === current.market
+      && params.get("exchange") === current.exchange
+      && (path !== "/api/analyze" || params.get("interval") === current.interval);
+    if (matchesCurrentContext) analyzeMarket();
   } else if ((path === "/api/analyze" || path === "/api/ticker") && byId("overview")) {
     loadDashboardSnapshot();
   } else if (path === "/api/analyze" && byId("unified-intelligence")) {
