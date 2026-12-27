@@ -98,7 +98,7 @@ function renderConfluence(data) {
 }
 
 function translateAnalysisReason(value) {
-  const text = String(value ?? "");
+  const text = cleanAnalysisText(value, "");
   if (currentLanguage !== "ar") return text;
   const exact = {
     "Short-term trend is aligned bullish.": "الاتجاه قصير الأجل متوافق مع الصعود.",
@@ -132,8 +132,9 @@ function translateAnalysisReason(value) {
   return text;
 }
 function translateConfluenceTerm(value) {
-  if (currentLanguage !== "ar" || value == null) return value;
-  const key = String(value).trim().toLowerCase();
+  const safeValue = cleanAnalysisText(value);
+  if (safeValue === "—" || currentLanguage !== "ar") return safeValue;
+  const key = safeValue.trim().toLowerCase();
   const translations = {
     lower: "منخفض",
     moderate: "متوسط",
@@ -173,7 +174,7 @@ function translateConfluenceTerm(value) {
     "open interest is shown as a snapshot; direction requires a time series and price context.": "تُعرض الفائدة المفتوحة كلقطة؛ ويتطلب تحديد اتجاهها سلسلة زمنية وسياق السعر.",
     "order-book depth was excluded because quote-currency normalization was not verified.": "استُبعد عمق دفتر الأوامر لعدم التحقق من توحيده بعملة التسعير."
   };
-  return translations[key] || value;
+  return translations[key] || safeValue;
 }
 
 function renderMarketConfluence(data) {
@@ -186,10 +187,11 @@ function renderMarketConfluence(data) {
   window.__cryptoscopeCompatibilityScore = validScore ? Math.max(0, Math.min(100, score)) : null;
   byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : (ar ? "جارٍ الحساب…" : "Calculating…");
   byId("confluence-direction").textContent = validScore
-    ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : model.direction)
+    ? (ar ? ({Bullish:"ميل صاعد", Bearish:"ميل هابط", Neutral:"محايد"}[model.direction] || "محايد") : cleanAnalysisText(model.direction))
     : (ar ? "جارٍ الحساب…" : "Calculating…");
-  byId("confluence-technical").textContent = model.technicalScore == null ? (ar ? "جارٍ الحساب…" : "Calculating…") : `${model.technicalScore}/100`;
-  byId("confluence-orderbook").textContent = model.orderBookScore == null ? (ar ? "جارٍ جلب العمق المباشر…" : "Loading live depth…") : `${model.orderBookScore}/100`;
+  const technicalScore = Number(model.technicalScore), orderBookScore = Number(model.orderBookScore);
+  byId("confluence-technical").textContent = model.technicalScore == null || !Number.isFinite(technicalScore) ? (ar ? "جارٍ الحساب…" : "Calculating…") : `${technicalScore}/100`;
+  byId("confluence-orderbook").textContent = model.orderBookScore == null || !Number.isFinite(orderBookScore) ? (ar ? "جارٍ جلب العمق المباشر…" : "Loading live depth…") : `${orderBookScore}/100`;
   const funding = model.fundingRate;
   const fundingNode = byId("confluence-funding");
   if (fundingNode) {
@@ -477,7 +479,7 @@ function renderStrategyAnalysis(analysis) {
     }
 
     const translateStrategyReason = (value) => {
-      if (!ar) return String(value);
+      if (!ar) return cleanAnalysisText(value);
       const exact = {
         "Timeframe is outside this strategy's preferred intervals.": "الإطار الزمني الحالي خارج الفترات المناسبة لهذه الاستراتيجية. اختر إطارًا متوافقًا معها.",
         "Volume confirmation is missing or below the profile threshold.": "تأكيد حجم التداول غير متاح أو أضعف من الحد المطلوب. نحتاج إلى نشاط تداول أوضح قبل اعتبار الاستراتيجية جاهزة.",
@@ -544,7 +546,7 @@ function renderStrategyAnalysis(analysis) {
     addList(t.warnings, item.warnings);
     addList(t.missing, item.missing_inputs);
 
-    if (item.risk?.atr_percent != null) {
+    if (item.risk?.atr_percent != null && Number.isFinite(Number(item.risk.atr_percent))) {
       const p = document.createElement("p");
       p.append(document.createTextNode(t.atr + ": "));
       const atrValue = document.createElement("bdi");
