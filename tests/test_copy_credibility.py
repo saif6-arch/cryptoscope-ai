@@ -24,7 +24,8 @@ def test_shared_shell_replaces_development_footer_with_product_label():
     backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     assert 'body = body.replace("CRYPTOSCOPE AI · BETA".encode("utf-8"), b"MARKET INTELLIGENCE")' in backend
     assert "sidebar-parity.js?v=" not in backend
-    assert "Market conditions can change; assess risk before acting." in backend
+    assert "For informational purposes only; not investment advice." in backend
+    assert "لأغراض معلوماتية فقط وليست توصية استثمارية." in (STATIC / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
     assert "rule-based technical confluence" not in (STATIC / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
     assert "rule-based technical confluence" not in (STATIC / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
     assert 'nav-link' in sidebar and 'aria-current' in sidebar
