@@ -1178,7 +1178,7 @@ def test_smart_analyst_is_a_structured_first_party_market_workspace():
     assert 'src="/static/js/copilot/engine.js"' not in html
 
 
-def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
+def test_smart_analyst_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
     static_copy = tmp_path / "static"
     shutil.copytree(ROOT / "static", static_copy)
     subprocess.run(
@@ -1188,10 +1188,8 @@ def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
         text=True,
     )
     manifest = json.loads((static_copy / "asset-manifest.json").read_text(encoding="utf-8"))
-    assert "js/copilot/engine.js" in manifest["assets"]
     assert "js/copilot/controller.js" in manifest["assets"]
     html = (static_copy / "market-tools.html").read_text(encoding="utf-8")
-    assert manifest["assets"]["js/copilot/engine.js"]["url"] in html
     assert manifest["assets"]["js/copilot/controller.js"]["url"] in html
     assert "/static/js/copilot/engine.js" not in html
     assert "/static/js/copilot/controller.js" not in html
@@ -1199,9 +1197,8 @@ def test_local_copilot_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
     assert "?v=" not in html
 
 
-def test_live_asset_verifier_checks_local_copilot_hashed_assets():
+def test_live_asset_verifier_checks_smart_analyst_hashed_assets():
     verifier = (ROOT / "scripts" / "verify_live_assets.py").read_text(encoding="utf-8")
-    assert '"js/copilot/engine.js"' in verifier
     assert '"js/copilot/controller.js"' in verifier
     assert '"/ai-research?verify=' in verifier
     assert '"loaded_hashed_js"' in verifier
