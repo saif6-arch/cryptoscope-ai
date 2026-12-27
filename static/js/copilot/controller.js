@@ -16,7 +16,7 @@ const words=()=>ar()?{
  ready:"بيانات السوق المعروضة وفق آخر تحديث متاح.",unavailable:"بيانات هذا الأصل غير متاحة حاليًا.",
  noNews:"لا توجد عناوين مرتبطة بهذا الأصل ضمن الأخبار المتاحة.",select:"اختر عملة",search:"ابحث عن رمز العملة",
  noRange:"نطاق اليوم غير متاح من المصدر.",invalid:"تحقق من أن رأس المال والدخول والوقف قيم موجبة، وأن الوقف أسفل الدخول.",
- noTarget:"أدخل هدفًا أعلى من سعر الدخول لحساب نسبة العائد إلى المخاطرة.",source:"المصدر",updated:"آخر تحديث"
+ noTarget:"أدخل هدفًا أعلى من سعر الدخول لحساب نسبة العائد إلى المخاطرة.",
 }:{
  title:"Intelligent Analyst",desc:"An interactive workspace to inspect markets, analyze coins, compare assets and evaluate trade risk.",
  tabs:["Market Pulse","Coin Analyzer","Compare Assets","Trade Evaluator"],refresh:"Refresh market",
@@ -30,17 +30,17 @@ const words=()=>ar()?{
  ready:"Market data is shown with its latest available update.",unavailable:"Data for this asset is currently unavailable.",
  noNews:"No related headlines are available for this asset.",select:"Select an asset",search:"Search ticker",
  noRange:"The source has not supplied a verified day range.",invalid:"Enter positive capital, entry and stop values, with the stop below entry.",
- noTarget:"Enter a target above entry to calculate reward-to-risk.",source:"Source",updated:"Updated"
+ noTarget:"Enter a target above entry to calculate reward-to-risk.",
 };
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=String(txt);if(cls)e.className=cls;return e;};
 const bdi=v=>{const e=node("bdi",v);e.dir="ltr";e.style.unicodeBidi="isolate";e.style.fontVariantNumeric="tabular-nums";return e;};
 const fmt=(v,max=4)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
 const pct=v=>(v>0?"+":"")+fmt(v,2)+"%";
 const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let pairs=[],headlines=[],meta={source:"",asOf:null,partial:false},active=0;
+let pairs=[],headlines=[],meta={partial:false},active=0;
 const api=async url=>{const r=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});if(!r.ok)throw Error("HTTP "+r.status);return r.json();};
 const setStatus=(message,state="fresh")=>{const s=$("tool-status");if(!s)return;s.textContent=message;s.dataset.freshness=state;s.dataset.stale=String(state==="partial"||state==="error");};
-const stamp=v=>{if(!v)return"—";let n=typeof v==="number"?v:Date.parse(v);if(!Number.isFinite(n))return"—";if(n<1e12)n*=1000;if(n<946684800000||n>Date.now()+60000)return"—";return new Date(n).toLocaleString(ar()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});};
+
 const metric=(label,value,tone="neutral")=>{const box=node("article",null,"analyst-metric");box.append(node("small",label));const strong=node("strong");if(value instanceof Node)strong.append(value);else strong.textContent=String(value??"—");strong.dataset.tone=tone;box.append(strong);return box;};
 const card=(title,body)=>{const e=node("section",null,"analyst-card");e.append(node("h3",title));if(body)e.append(body);return e;};
 const pairName=p=>p.symbol||"—";
@@ -55,7 +55,7 @@ const load=async()=>{
   api("/api/news?limit=30&lang="+(ar()?"ar":"en"))
  ]);
  const all=[];
- results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.source=ar()?"بينانس":"Binance";meta.asOf=meta.asOf?Math.min(meta.asOf,Number(d.as_of)||Infinity):(Number(d.as_of)||null);meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
+ results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
  pairs=[...new Map(all.filter(x=>x.symbol&&Number.isFinite(Number(x.price))&&Number(x.price)>0).map(x=>[x.symbol,{...x,symbol:String(x.symbol).toUpperCase(),price:Number(x.price),change24h:Number(x.change24h),volume:Number(x.volume)}])).values()].sort((a,b)=>b.volume-a.volume);
  if(results[2].status==="fulfilled")headlines=results[2].value.items||[];
  if(!pairs.length){setStatus(ar()?"تعذر الحصول على أسعار موثقة من المصدر. حاول التحديث لاحقًا.":"No verified market prices are available right now. Try refreshing later.","error");render();return;}
