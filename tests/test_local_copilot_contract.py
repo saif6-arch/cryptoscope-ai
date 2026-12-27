@@ -33,7 +33,7 @@ def test_coin_compare_and_trade_controls_are_real_interactions():
     assert "addEventListener(\"change\"" in CONTROLLER
     assert "addEventListener(\"submit\"" in CONTROLLER
     assert "position size" in CONTROLLER.lower()
-    assert "const valueAt=index=>fields[index]?.value??""" in CONTROLLER
+    assert 'const valueAt=index=>fields[index]?.value??""' in CONTROLLER
     assert "Number(valueAt(0))" in CONTROLLER
     assert 'Number($("trade-capital").value)' not in CONTROLLER
     assert "panel.append(form,output);calculate();" in CONTROLLER
