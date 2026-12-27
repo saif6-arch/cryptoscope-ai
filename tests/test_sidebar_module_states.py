@@ -32,8 +32,8 @@ def test_market_tools_and_sidebar_asset_versions_match_changed_assets():
     main = Path("app/main.py").read_text()
     assert 'src="/static/js/pages/market-tools.js"' in html
     assert "?v=" not in html
-    assert 'src="/static/js/copilot/engine.js"' in html
     assert 'src="/static/js/copilot/controller.js"' in html
+    assert 'src="/static/js/copilot/engine.js"' not in html
     assert 'js/shared/sidebar-parity.js' in main
     builder = Path("scripts/build_hashed_assets.py").read_text()
     assert 'manifest["assets"][relative]' in builder
