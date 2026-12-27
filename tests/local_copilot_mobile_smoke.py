@@ -149,7 +149,13 @@ def main():
             overflow: document.documentElement.scrollWidth > innerWidth + 1,
             tabCount: document.querySelectorAll('.analyst-tabs [role=tab]').length,
             activePanel: [...document.querySelectorAll('.analyst-pane')].findIndex(x => !x.hidden),
-            direction: document.querySelector('.analyst-workspace').dir
+            direction: document.querySelector('.analyst-workspace').dir,
+            overflowNodes: [...document.querySelectorAll('body *')].map(node => {
+                const rect=node.getBoundingClientRect();
+                return {tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:'',
+                    left:Math.round(rect.left*10)/10,right:Math.round(rect.right*10)/10,
+                    scrollWidth:node.scrollWidth,clientWidth:node.clientWidth};
+            }).filter(node => node.right>innerWidth+0.5 || node.left < -0.5 || node.scrollWidth>node.clientWidth+1).slice(0,20)
         })""")
         if layout["overflow"] or layout["activePanel"] != 3 or layout["direction"] != "rtl":
             raise AssertionError(f"Mobile analyst layout failed: {layout}")
