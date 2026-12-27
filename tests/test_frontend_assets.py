@@ -665,7 +665,9 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
     assert 'tradePlanTimestampBasis = data.timestamp_basis || "exchange"' in analysis
-    assert 'setTradePlanHeader(incomingValid || confirmedExpired ? "live" : "error"' in analysis
+    assert 'setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? "live" : "error"' in analysis
+    assert 'const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase())' in analysis
+    assert 'Math.abs(values[0] - values[2]) > 4 * atr' in analysis
     assert 'formatTradePlanTimestamp(epochSeconds)' in analysis
     assert 'Awaiting confirmation · conditions incomplete' in analysis
     assert 'بانتظار التأكيد · غير مكتمل الشروط' in analysis
@@ -676,6 +678,20 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     for item in ("plan-stop", "plan-target-1", "plan-target-2"):
         assert page.count(f'id="{item}"') == 1
 
+
+
+def test_market_universe_never_claims_fresh_without_provider_timestamp():
+    market_tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    assert "const hasTimestamp=epochMillis(rawAsOf)!==null" in market_tools
+    assert "const verified=hasTimestamp&&hasItems" in market_tools
+    assert 'reason:"universe_snapshot_unavailable"' in market_tools
+
+
+def test_performance_probe_checks_manifest_mapped_modules_not_route_count():
+    probe = (ROOT / "tests" / "performance_probe.py").read_text(encoding="utf-8")
+    assert "required_modules = [" in probe
+    assert "missing_loaded = expected_analysis_assets.difference(loaded_hashed_assets)" in probe
+    assert "Expected 22 content-hashed JavaScript assets" not in probe
 
 def test_trade_plan_context_change_keeps_explicit_error_source_and_clears_old_levels():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
@@ -919,7 +935,9 @@ def test_shared_market_context_cancels_stale_requests_and_uses_swr_prefetch():
 def test_live_browser_trade_plan_check_accepts_atr_outside_execution_grid():
     live = (ROOT / "tests" / "live_browser_smoke.py").read_text(encoding="utf-8")
     assert 'document.querySelector(".trade-plan-volatility span")' in live
-    assert 'cardLabels.atr === "ATR · Volatility context"' in live
+    assert 'expectedLabels = arabic' in live
+    assert 'atr:"ATR · سياق التذبذب"' in live
+    assert 'safeNoSetup = state === "live" && levelsBlocked' in live
     assert '!document.getElementById("plan-atr")?.closest(".trade-plan-grid")' in live
 
 def test_trade_plan_rtl_labels_have_real_dom_bindings_and_live_language_sync():

@@ -180,6 +180,16 @@ def main():
                 localStorage.setItem(marker, "local-storage-preserved");
                 sessionStorage.setItem(marker, "session-storage-preserved");
                 window.__cryptoscopeStorageResetEvents = [];
+                window.__cryptoscopeAcceleratedPollingIntervals = [];
+                const originalSetInterval = window.setInterval.bind(window);
+                window.setInterval = function(callback, delay, ...args) {
+                    const requestedDelay = Number(delay);
+                    if (Number.isFinite(requestedDelay) && requestedDelay >= 10000) {
+                        window.__cryptoscopeAcceleratedPollingIntervals.push(requestedDelay);
+                        return originalSetInterval(callback, 1200, ...args);
+                    }
+                    return originalSetInterval(callback, delay, ...args);
+                };
                 const originalClear = Storage.prototype.clear;
                 Storage.prototype.clear = function() {
                     window.__cryptoscopeStorageResetEvents.push({operation:"clear", storage:this === localStorage ? "localStorage" : "sessionStorage"});
@@ -233,6 +243,7 @@ def main():
                         localStorage: localStorage.getItem(marker),
                         sessionStorage: sessionStorage.getItem(marker),
                         resetEvents: window.__cryptoscopeStorageResetEvents || [],
+                        acceleratedPollingIntervals: window.__cryptoscopeAcceleratedPollingIntervals || [],
                         hashedJs: resources.filter(url => url.includes("/static/assets/") && url.includes(".js"))
                     };
                 }""")
@@ -247,6 +258,7 @@ def main():
                 report.setdefault("polling_persistence_checks", []).append({
                     "path": f"/{slug}", "status": "PASS",
                     "hashed_js_count": len(persistence["hashedJs"]),
+                    "polling_intervals_exercised": len(persistence["acceleratedPollingIntervals"]),
                     "storage_clear_events": len(persistence["resetEvents"])
                 })
             except Exception as exc:
