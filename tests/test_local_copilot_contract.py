@@ -10,7 +10,7 @@ HTML = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
 def test_first_party_snapshot_only_and_no_paid_llm():
     assert "/api/market-tools/universe?kind=major" in ENGINE
     assert "/api/market-tools/universe?kind=altcoin" in ENGINE
-    assert "/api/news?limit=30" in ENGINE
+    assert "/api/news?limit=12" in ENGINE
     assert "api.openai.com" not in ENGINE + CONTROLLER
     assert "fetch(" in ENGINE
 
