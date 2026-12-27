@@ -73,6 +73,9 @@ const analyze=(q,ctx,memory={})=>{const ar=document.documentElement.lang==="ar"|
  else if(kind==="ticker_price"||b)out=b?ticker(b,ctx,ar):card(ar?"حدد الرمز":"Choose a ticker",ar?"اذكر رمز العملة أو اسمها.":"Mention a ticker or coin name.");
  else out=card(ar?"المحلل المحلي جاهز":"Local analyst ready",ar?"اسأل عن أي رمز متاح، قارن عملتين، اطلب أفضل العملات أو الخاسرين أو السيولة، حلل الأخبار، أو أرسل بيانات صفقة.":"Ask about any available ticker, compare two coins, scan leaders/losers/liquidity, correlate news, or send trade inputs.",[],[ar?"حلل BTC":"Analyze BTC",ar?"أفضل العملات":"Top performers",ar?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar?"ملخص الأخبار":"News brief"]);
  return{...out,context:{ticker:b||memory.ticker||null,intent:kind},disclaimer:out.disclaimer||(ar?"تحليل محلي قائم على قواعد وبيانات محفوظة؛ ليس توصية أو ضمانًا.":"Local rule-based analysis of cached platform data; not advice or a guarantee.")};};
-const runRule=(selected,ctx,q="")=>{const result=analyze(q||selected,ctx,{});return{intent:result.context?.intent||selected,text:[result.title,result.summary,...(result.metrics||[]).map(x=>x.label+": "+x.value)].join("\\n"),tone:result.tone||"neutral"};};\nconst legacyIntents=["market_summary","risk_check","freshness_check","risk-calculator"];\nconst arabicBitcoinAliasPattern="البيتكوين|بيتكوين|بتكوين";\nconst resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
+const runRule=(selected,ctx,q="")=>{const result=analyze(q||selected,ctx,{});return{intent:result.context?.intent||selected,text:[result.title,result.summary,...(result.metrics||[]).map(x=>x.label+": "+x.value)].join("\\n"),tone:result.tone||"neutral"};};
+const legacyIntents=["market_summary","risk_check","freshness_check","risk-calculator"];
+const arabicBitcoinAliasPattern="البيتكوين|بيتكوين|بتكوين";
+const resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
 window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat,persistChat,resetChat,runRule};
 })();
