@@ -219,6 +219,13 @@ def main():
                 continue
             if slug == "ai-research":
                 page.wait_for_selector(".analyst-workspace", timeout=15000)
+                language_button = page.locator("#language-toggle")
+                if page.evaluate("document.documentElement.lang !== 'ar'"):
+                    if not language_button.count():
+                        raise AssertionError("Smart Analyst Arabic screenshots require the language control")
+                    language_button.click()
+                    page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'", timeout=5000)
+                    page.wait_for_timeout(250)
                 tabs = page.locator(".analyst-tabs [role=tab]")
                 if tabs.count() != 4:
                     raise AssertionError(f"Smart Analyst must expose four distinct modules; found {tabs.count()}")
@@ -234,6 +241,10 @@ def main():
                     leaks = [term for term in forbidden if term.casefold() in visible.casefold()]
                     if leaks:
                         raise AssertionError(f"{tab_name} contains forbidden visible copy: {leaks}")
+                    if "لأغراض معلوماتية فقط وليست توصية استثمارية." not in visible:
+                        raise AssertionError(f"{tab_name} is missing the approved Arabic disclaimer")
+                    if page.locator("#tool-metadata").is_visible():
+                        raise AssertionError(f"{tab_name} must not show the nonessential source/update metadata strip")
                 movers = page.locator(".analyst-mover")
                 if movers.count() < 2:
                     raise AssertionError("Live Market Pulse did not render verified gainers and losers")
@@ -242,9 +253,9 @@ def main():
                     const dot = pill?.querySelector(".status-dot");
                     const style = dot ? getComputedStyle(dot) : null;
                     return {dotColor:style?.backgroundColor||"",dotAnimation:style?.animationName||"",
-                        fontWeight:pill?getComputedStyle(pill).fontWeight:""};
+                        fontWeight:pill?getComputedStyle(pill).fontWeight:"",statusText:pill?.innerText||""};
                 }""")
-                if status_state != {"dotColor":"rgb(32, 185, 135)","dotAnimation":"marketStatusPulse","fontWeight":"400"}:
+                if status_state["dotColor"] != "rgb(32, 185, 135)" or status_state["dotAnimation"] != "marketStatusPulse" or status_state["fontWeight"] != "400" or re.search(r"\\blive\\b|لايف", status_state["statusText"], re.I):
                     raise AssertionError(f"Smart Analyst status indicator is not the quiet green pulse: {status_state}")
                 for index in range(movers.count()):
                     row = movers.nth(index).inner_text()
@@ -334,6 +345,10 @@ def main():
                 if language_button.count() and "العربية" in language_button.inner_text():
                     language_button.click()
                     page.wait_for_timeout(350)
+                asset_text = page.locator("body").inner_text()
+                asset_leaks = [term for term in forbidden_asset_copy if term.casefold() in asset_text.casefold()]
+                if asset_leaks:
+                    raise AssertionError(f"Asset Intelligence Arabic view contains forbidden visible copy: {asset_leaks}")
                 asset_shot = asset_shot_dir / "asset-intelligence-mobile-360.png"
                 page.screenshot(path=str(asset_shot), full_page=True, animations="disabled")
                 report["asset_intelligence_mobile_screenshot"] = str(asset_shot)
