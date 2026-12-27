@@ -1968,3 +1968,23 @@ bdi { unicode-bidi:isolate; }
 @media(max-width:900px){.analyst-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analyst-pulse-intro{align-items:flex-start}}
 @media(max-width:600px){.analyst-workspace{gap:14px;padding:12px;border-radius:14px}.analyst-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.analyst-tabs button{min-height:44px;padding:7px;font-size:11px}.analyst-refresh{width:100%;justify-self:stretch}.analyst-pulse{gap:12px}.analyst-pulse-intro{display:grid;gap:14px;padding:17px}.analyst-pulse-intro h2{font-size:21px}.analyst-coverage{grid-template-columns:auto 1fr;align-items:center;justify-items:start;min-width:0;padding:10px 13px;text-align:start}.analyst-coverage span{grid-column:1/-1}.analyst-coverage strong{font-size:23px}.analyst-coverage small{align-self:center}.analyst-kpi-grid{gap:8px}.analyst-kpi{min-height:100px;padding:13px;gap:7px}.analyst-kpi strong{font-size:23px}.analyst-kpi span{font-size:9px}.analyst-movers-grid{grid-template-columns:1fr;gap:10px}.analyst-mover-card,.analyst-breadth-card,.analyst-data-note{padding:14px}.analyst-mover-row{min-height:44px}.analyst-breadth-legend{gap:12px}}
 @media(min-width:1200px){.analyst-workspace{gap:22px}.analyst-pulse{gap:20px}.analyst-kpi{min-height:132px;padding:21px}}
+
+/* Release UI corrections: minimal top status and compact mobile controls. */
+.api-status-badge[data-cryptoscope-sync-status="true"]{display:none!important}
+.topbar-right .market-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:0!important;min-width:0!important;min-height:0!important;padding:4px!important;border:0!important;background:transparent!important;color:transparent!important;font-size:0!important;line-height:0!important}
+.topbar-right .market-status .status-dot{display:inline-block!important;width:7px!important;height:7px!important;min-width:7px!important;margin:0!important;background:#20B987!important;box-shadow:0 0 0 0 #20B98766!important;animation:marketStatusPulse 1.8s ease-out infinite}
+@media(max-width:680px){
+ .market-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;padding:0!important}
+ .market-toolbar>.field{gap:4px!important}
+ .market-toolbar>.field>span,.market-toolbar>.field>label{font-size:8px!important;letter-spacing:0!important}
+ .market-toolbar .field>input,.market-toolbar .field>select,.market-toolbar .coin-picker-trigger{min-height:34px!important;padding-inline:7px!important;font-size:10px!important}
+ .market-toolbar>#go{grid-column:1/-1!important;grid-row:auto!important;min-height:36px!important;width:100%!important}
+ .dashboard-section-tabs,.chart-timeframes,.section-tabs,.page-tabs{display:flex!important;flex-wrap:nowrap!important;gap:5px!important;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;scrollbar-width:thin;overscroll-behavior-inline:contain}
+ .dashboard-section-tabs>* ,.chart-timeframes>* ,.section-tabs>* ,.page-tabs>*{flex:0 0 auto!important;min-height:32px!important;padding:5px 9px!important;font-size:9px!important}
+}
+@media(max-width:390px){
+ .topbar-right .market-status{padding:4px!important;font-size:0!important}
+ .market-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .market-toolbar .field{min-width:0!important}
+ .market-toolbar button{width:100%!important}
+}
