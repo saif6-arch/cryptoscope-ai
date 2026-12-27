@@ -76,12 +76,9 @@ def test_canonical_sidebar_loads_before_the_app_module_loader():
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
     index = INDEX.read_text(encoding="utf-8")
     strategy = STRATEGY.read_text(encoding="utf-8")
-    index_version = re.search(r"/static/style\.css\?v=[^\"']+", index)
-    strategy_version = re.search(r"/static/style\.css\?v=[^\"']+", strategy)
-    assert index_version and strategy_version
-    assert index_version.group(0) == strategy_version.group(0)
+    assert "/static/style.css" in index and "/static/style.css?v=" not in index
+    assert "/static/style.css" in strategy and "/static/style.css?v=" not in strategy
     assert "<style" not in strategy.lower()
-
 
 def test_responsive_rtl_design_primitives_are_present_and_css_is_balanced():
     css = CSS.read_text(encoding="utf-8")
@@ -359,8 +356,8 @@ def test_theme_controller_and_chart_palettes_are_wired():
 
 def test_standalone_strategy_lab_loads_the_shared_theme_controller():
     standalone = (ROOT / "static" / "strategy-lab.html").read_text(encoding="utf-8")
-    assert "/static/js/shared/theme.js?v=20261222-market-hardening1" in standalone
-
+    assert "/static/js/shared/theme.js" in standalone
+    assert "/static/js/shared/theme.js?v=" not in standalone
 
 def test_trade_plan_renders_active_and_watchlist_confidence_states():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")

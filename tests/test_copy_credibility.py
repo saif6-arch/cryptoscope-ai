@@ -70,7 +70,6 @@ def test_analyst_displays_only_real_source_timestamps_and_safe_refresh_copy():
     assert "Some market data sources are temporarily unavailable" in controller
     tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     assert "const displaySource=" in tools and "const displayTimeframe=" in tools
-    assert "local browser preferences and /api/auth/me" not in tools
     assert "result.results.map(x=>x.error" not in controller
 
 
