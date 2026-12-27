@@ -235,6 +235,15 @@ def main():
                 movers = page.locator(".analyst-mover")
                 if movers.count() < 2:
                     raise AssertionError("Live Market Pulse did not render verified gainers and losers")
+                status_state = page.evaluate("""() => {
+                    const pill = document.querySelector(".market-status");
+                    const dot = pill?.querySelector(".status-dot");
+                    const style = dot ? getComputedStyle(dot) : null;
+                    return {dotColor:style?.backgroundColor||"",dotAnimation:style?.animationName||"",
+                        fontWeight:pill?getComputedStyle(pill).fontWeight:""};
+                }""")
+                if status_state != {"dotColor":"rgb(32, 185, 135)","dotAnimation":"marketStatusPulse","fontWeight":"400"}:
+                    raise AssertionError(f"Smart Analyst status indicator is not the quiet green pulse: {status_state}")
                 for index in range(movers.count()):
                     row = movers.nth(index).inner_text()
                     if not re.search(r"[A-Z0-9]{3,}USDT", row) or not re.search(r"[+-]?\d[\d,.]*%", row):
@@ -282,6 +291,25 @@ def main():
                 report["analysis_http_status"] = page_response.status
                 asset_shot_dir = Path("test-reports/asset-intelligence")
                 asset_shot_dir.mkdir(parents=True, exist_ok=True)
+                asset_text = page.locator("body").inner_text()
+                forbidden_asset_copy = [
+                    "null", "undefined", "لا شيء", "الجمهورية الصناعية", "فاحص الكوخ",
+                    "التجويف", "موسع بريد", "درع الموسكو فقط", "ات سيد المبنى", "وصفة استثمارية"
+                ]
+                asset_leaks = [term for term in forbidden_asset_copy if term.casefold() in asset_text.casefold()]
+                if asset_leaks:
+                    raise AssertionError(f"Asset Intelligence contains forbidden visible copy: {asset_leaks}")
+                header_state = page.evaluate("""() => {
+                    const pill = document.querySelector(".market-status");
+                    const dot = pill?.querySelector(".status-dot");
+                    const style = dot ? getComputedStyle(dot) : null;
+                    const toolbar = document.querySelector("#asset-analysis-toolbar");
+                    return {statusText:pill?.innerText||"",dotColor:style?.backgroundColor||"",
+                        dotAnimation:style?.animationName||"",statusWeight:pill?getComputedStyle(pill).fontWeight:"",
+                        toolbarOverflow:!!toolbar && toolbar.scrollWidth > toolbar.clientWidth + 1};
+                }""")
+                if header_state["dotColor"] != "rgb(32, 185, 135)" or header_state["dotAnimation"] != "marketStatusPulse" or header_state["statusWeight"] != "400" or header_state["toolbarOverflow"]:
+                    raise AssertionError(f"Asset Intelligence header/toolbar polish failed: {header_state}")
                 language_button = page.locator("#language-toggle")
                 if language_button.count() and "العربية" in language_button.inner_text():
                     language_button.click()
