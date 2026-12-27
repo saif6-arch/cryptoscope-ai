@@ -1171,7 +1171,8 @@ def test_smart_analyst_is_a_structured_first_party_market_workspace():
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
     assert "trade-capital" in controller and "trade-riskPct" in controller
     assert "riskAmount=capital*riskPctInput/100" in controller
-    assert "stamp(meta.asOf)" in controller
+    assert "m.hidden=true" in controller
+    assert "tool-metadata" in controller
     assert "Intl.RelativeTimeFormat" not in controller
     assert "api.openai.com" not in controller
     assert 'src="/static/js/copilot/controller.js"' in html
