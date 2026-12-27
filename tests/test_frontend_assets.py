@@ -1218,6 +1218,6 @@ def test_public_performance_probe_verifies_hashed_manifest_instead_of_query_vers
     workflow = (ROOT / ".github" / "workflows" / "live-diagnostics.yml").read_text(encoding="utf-8")
     assert 'page.request.get(BASE + "/static/asset-manifest.json")' in probe
     assert "manifest_js_asset_count" in probe and "loaded_hashed_assets" in probe
-    assert r"\\.[a-f0-9]{16}\\.js$" in probe
+    assert r"\.[a-f0-9]{16}\.js$" in probe
     assert "CRYPTOSCOPE_EXPECTED_ASSET_VERSION" not in workflow
     assert "20261226-keylevels2" not in workflow

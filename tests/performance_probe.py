@@ -65,13 +65,13 @@ def main():
             raise RuntimeError(f"Expected 22 content-hashed JavaScript assets; found {len(js_entries)}")
         for logical_name, entry in js_entries:
             asset_name = str(entry.get("url", "")).rsplit("/", 1)[-1]
-            if not re.search(r"\\.[a-f0-9]{16}\\.js$", asset_name):
+            if not re.search(r"\.[a-f0-9]{16}\.js$", asset_name):
                 raise RuntimeError(f"JavaScript asset is not content-hashed: {logical_name} -> {asset_name}")
         page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
         page.wait_for_timeout(1200)
         loaded_hashed_assets = page.evaluate("""() => performance.getEntriesByType('resource')
           .map(entry => new URL(entry.name).pathname)
-          .filter(path => path.startsWith('/static/assets/') && /\\.[a-f0-9]{16}\\.js$/.test(path))""")
+          .filter(path => path.startsWith('/static/assets/') && /\.[a-f0-9]{16}\.js$/.test(path))""")
         if not loaded_hashed_assets:
             raise RuntimeError("No content-hashed JavaScript assets were loaded by the page.")
         cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
