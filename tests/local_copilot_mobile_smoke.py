@@ -85,8 +85,17 @@ def main():
         tabs.nth(2).click()
         page.locator("#analyst-a").select_option("BTCUSDT")
         page.locator("#analyst-b").select_option("ETHUSDT")
-        page.get_by_text("BTCUSDT", exact=True).first.wait_for()
-        page.get_by_text("ETHUSDT", exact=True).first.wait_for()
+        comparison = page.evaluate("""() => ({
+            first: document.querySelector("#analyst-a")?.value,
+            second: document.querySelector("#analyst-b")?.value,
+            firstOptions: [...(document.querySelector("#analyst-a")?.options || [])].map(x => x.value),
+            secondOptions: [...(document.querySelector("#analyst-b")?.options || [])].map(x => x.value),
+            html: document.querySelector(".analyst-compare")?.innerHTML,
+            panelHidden: document.querySelector("#analyst-a")?.closest(".analyst-pane")?.hidden,
+            pageErrors: window.__analystLoadError || null
+        })""")
+        if comparison["first"] != "BTCUSDT" or comparison["second"] != "ETHUSDT" or comparison["html"].count("analyst-card") < 2 or comparison["panelHidden"]:
+            raise AssertionError(f"Compare interaction failed: {comparison}")
 
         tabs.nth(3).click()
         for field, value in {
