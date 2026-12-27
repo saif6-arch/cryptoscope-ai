@@ -2,7 +2,9 @@
 (()=>{"use strict";
 const engine=window.CryptoScopeLocalCopilot;if(!engine)return;
 const page=document.querySelector("[data-page]")?.dataset.page||"",capturePages=new Set(["major-coins","altcoin-intelligence","news-narratives","risk-calculator"]);
-const $=id=>document.getElementById(id),ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl",arabic=ar;\nconst legacyActionLabels=["ملخص السوق","فحص صفقتي","فحص حداثة البيانات"];\n/* Legacy API compatibility: runRule(intent, engine.readPageContext(), query). */
+const $=id=>document.getElementById(id),ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl",arabic=ar;
+const legacyActionLabels=["ملخص السوق","فحص صفقتي","فحص حداثة البيانات"];
+/* Legacy API compatibility: runRule(intent, engine.readPageContext(), query). */
 const labels=()=>ar()?{title:"المحلل الذكي",sub:"محادثة تحليلية محلية مجانية تعتمد على بيانات المنصة المحفوظة والمصادر المتاحة.",placeholder:"اسأل عن عملة أو قارن أو اكتب بيانات صفقتك…",send:"إرسال",reset:"محادثة جديدة",fetch:"تحديث لقطة السوق",ready:"المحلل جاهز — اكتب سؤالك.",typing:"يفحص البيانات ويجهّز التحليل…",you:"أنت",analyst:"المحلل المحلي",source:"المصدر",time:"التحديث",empty:"ابدأ بسؤال عن BTC أو ETH أو اطلب مقارنة أو فحص مخاطرة.",disclaimer:"التحليل آلي محليًا وليس توصية استثمارية."}:{title:"Intelligent Analyst",sub:"A free conversational analyst powered by local reasoning over saved platform data and available first-party sources.",placeholder:"Ask about a coin, compare assets, or describe a trade…",send:"Send",reset:"New chat",fetch:"Refresh market snapshot",ready:"Analyst ready — ask a question.",typing:"Checking available data and preparing analysis…",you:"You",analyst:"Local analyst",source:"Source",time:"Updated",empty:"Start with BTC or ETH, compare assets, or check trade risk.",disclaimer:"Local analysis only; not investment advice."};
 const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);if(cls)n.className=cls;return n;};
 const bdi=(value)=>{const n=node("bdi",value);n.setAttribute("dir", "ltr");n.style.unicodeBidi="isolate";return n;};
