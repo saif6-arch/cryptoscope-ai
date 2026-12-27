@@ -25,7 +25,7 @@ PAGES = (
 )
 # Keep this set aligned with the shared modules loaded by static/app.js.
 SHARED = (
-    "shared/sidebar-parity.js", "shared/core.js", "shared/language-state.js", "shared/language-ui.js",
+    "shared/sidebar-parity.js", "shared/core.js", "shared/numeric-polling.js", "shared/language-state.js", "shared/language-ui.js",
     "shared/theme.js", "shared/account-ui.js",
 )
 PAGE_MODULES = {
