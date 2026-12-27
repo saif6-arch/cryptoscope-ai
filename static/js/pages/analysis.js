@@ -1,7 +1,7 @@
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
-  return !text || /^(?:null|undefined|none|nan|n\\/a)$/i.test(text) || text === "لا شيء" ? fallback : text;
+  return !text || /^(?:null|undefined|none|nan)$/i.test(text) || text === "لا شيء" ? fallback : text;
 };
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
@@ -66,7 +66,7 @@ function renderConfluence(data) {
   const context = data.market_context || {};
   const percentOrDash = value => {
     const number = Number(value);
-    return Number.isFinite(number) ? `${number}%` : "—";
+    return value === null || value === undefined || value === "" || !Number.isFinite(number) ? "—" : `${number}%`;
   };
   const metrics = [
     [ar ? "ATR / السعر" : "ATR / Price", percentOrDash(context.atr_percent)],
@@ -356,7 +356,22 @@ function renderStrategyAnalysis(analysis) {
     root.append(stale);
     return;
   }
-  if(analysis?.data_source){const meta=document.createElement("p");meta.className="strategy-source-meta";let source=analysis.data_source;if(ar){source=String(source).replace(" public spot completed candles"," · شموع مكتملة من السوق الفوري").replace(" public futures completed candles"," · شموع مكتملة من سوق العقود الآجلة");}meta.textContent=(ar?"مصدر البيانات: ":"Data source: ")+source+" · "+(ar?"الإطار الزمني: ":"Timeframe: ")+(analysis.interval||byId("interval")?.value||"—")+" · "+(analysis.candle_count||0)+" "+(ar?"شمعة مكتملة":"completed candles");root.before(meta);}
+  const sourceLabel = cleanAnalysisText(analysis?.data_source, "");
+  if (sourceLabel) {
+    const meta = document.createElement("p");
+    meta.className = "strategy-source-meta";
+    const source = ar
+      ? sourceLabel.replace(" public spot completed candles", " · شموع مكتملة من السوق الفوري")
+          .replace(" public futures completed candles", " · شموع مكتملة من سوق العقود الآجلة")
+      : sourceLabel;
+    const intervalLabel = cleanAnalysisText(analysis?.interval || byId("interval")?.value);
+    const count = analysis?.candle_count == null || !Number.isFinite(Number(analysis.candle_count))
+      ? "—" : Number(analysis.candle_count);
+    meta.textContent = (ar ? "مصدر البيانات: " : "Data source: ") + source + " · " +
+      (ar ? "الإطار الزمني: " : "Timeframe: ") + intervalLabel + " · " + count + " " +
+      (ar ? "شمعة مكتملة" : "completed candles");
+    root.before(meta);
+  }
 
   let entries = [];
   if (analysis?.strategies) {
@@ -1065,7 +1080,7 @@ function renderTradePlan(plan) {
   const ar = currentLanguage === "ar";
   const labels = ar
     ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",invalid_data:"خطة غير صالحة · لا توجد مستويات صالحة",stale_data:"بيانات قديمة · تم إيقاف المستويات",error:"تعذر جلب البيانات · تم إيقاف المستويات",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",invalid_data:"INVALID_PLAN / NO_VALID_LEVELS",stale_data:"STALE · levels blocked",error:"ERROR · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",invalid_data:"Invalid plan · no valid levels",stale_data:"Outdated data · levels blocked",error:"Data unavailable · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const formatPlanPrice = (value) => {
      if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
      const n = Number(value);
@@ -1578,13 +1593,17 @@ function applyMarketCompatibility(evidenceData) {
   });
   const updated = byId("unified-updated-at");
   if (updated) {
-    const stamp = new Date(evidenceData.as_of).toLocaleString("en-US");
+    const rawTimestamp = Number(evidenceData.as_of);
+    const timestampMillis = Number.isFinite(rawTimestamp) ? (rawTimestamp < 1e12 ? rawTimestamp * 1000 : rawTimestamp) : NaN;
+    const stamp = Number.isFinite(timestampMillis) && timestampMillis > 0
+      ? new Date(timestampMillis).toLocaleString("en-US") : "—";
+    const sourceLabel = cleanAnalysisText(evidenceData.source, currentLanguage === "ar" ? "غير متاح" : "Unavailable");
     const ar = currentLanguage === "ar";
     updated.dir = ar ? "rtl" : "ltr";
     updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Updated: "));
     const value = document.createElement("bdi");
     value.dir = "ltr"; value.className = "whitespace-nowrap"; value.textContent = stamp;
-    updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + evidenceData.source));
+    updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + sourceLabel));
   }
   const v = evidenceData.indicators || {};
   const method = byId("unified-method");
