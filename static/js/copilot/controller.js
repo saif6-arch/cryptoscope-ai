@@ -1,117 +1,52 @@
-/* Local Copilot UI: persistent, zero-cost context with direct first-party API fallback. */
-(() => {
-  "use strict";
-  const engine = window.CryptoScopeLocalCopilot;
-  if (!engine) return;
-  const page = document.querySelector("[data-page]")?.dataset.page || "";
-  const capturePages = new Set(["major-coins", "altcoin-intelligence", "news-narratives", "risk-calculator"]);
-  const id = value => document.getElementById(value);
-  const arabic = () => document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
-  const labels = () => arabic() ? {
-    title:"المساعد المحلي", subtitle:"مساعد مجاني يستخدم لقطات السوق المحفوظة ومصادر المنصة الداخلية فقط.",
-    summary:"ملخص السوق", risk:"فحص صفقتي", freshness:"فحص حداثة البيانات", fetch:"جلب لقطة السوق الآن",
-    placeholder:"اسأل عن سعر BTC أو السوق أو اكتب بيانات الصفقة…", send:"إرسال",
-    empty:"جاهز. يمكنك تحليل اللقطة المحفوظة أو جلب بيانات السوق الآن."
-  } : {
-    title:"Local Copilot", subtitle:"Free assistant using saved market snapshots and first-party platform endpoints only.",
-    summary:"Market summary", risk:"Check my trade", freshness:"Check data freshness", fetch:"Fetch market snapshot now",
-    placeholder:"Ask BTC price, market context, or enter trade details…", send:"Run",
-    empty:"Ready. Review saved context or fetch a fresh market snapshot."
-  };
-  const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
-  const renderFormatted=(host,value)=>{
-    host.replaceChildren();
-    const pattern=/(\b\d{4}-\d{2}-\d{2}(?:[T ][0-9:.+-]+Z?)?|\b[A-Z0-9]{2,18}USDT\b|[+-]?\d[\d,]*(?:\.\d+)?%?)/g;
-    const text=String(value||"");let cursor=0,match;
-    while((match=pattern.exec(text))){if(match.index>cursor)host.append(document.createTextNode(text.slice(cursor,match.index)));const bdi=make("bdi",match[0]);bdi.setAttribute("dir", "ltr");host.append(bdi);cursor=match.index+match[0].length;}
-    if(cursor<text.length)host.append(document.createTextNode(text.slice(cursor)));
-  };
-  const parseSnapshotTime=value=>{
-    if(value===null||value===undefined||value==="")return null;
-    let ms;
-    if(typeof value==="number"||(typeof value==="string"&&/^-?\d+(?:\.\d+)?$/.test(value.trim()))){
-      const numeric=Number(value);if(!Number.isFinite(numeric))return null;ms=Math.abs(numeric)<1e12?numeric*1000:numeric;
-    }else{ms=Date.parse(String(value));}
-    const now=Date.now();
-    if(!Number.isFinite(ms)||ms<946684800000||ms>now+60_000)return null;
-    return Math.min(ms,now);
-  };
-  const formatSnapshotTime=ms=>{
-    if(ms===null)return arabic()?"وقت غير متاح":"Time unavailable";
-    const age=Math.max(0,Date.now()-ms);
-    const units=[["year",31_536_000_000],["month",2_592_000_000],["day",86_400_000],["hour",3_600_000],["minute",60_000],["second",1_000]];
-    const [unit,size]=units.find(([,size])=>age>=size)||units[units.length-1];
-    const amount=Math.floor(age/size);
-    const relative=new Intl.RelativeTimeFormat(arabic()?"ar":"en",{numeric:"auto"}).format(-amount,unit);
-    const local=new Date(ms).toLocaleString(arabic()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});
-    return relative+" · "+local;
-  };
-  const snapshotCards=(panel,context)=>{
-    const cards=make("div",undefined,"local-copilot-context-cards");
-    const allRows=context.marketRows||[],news=context.news||[];
-    const summary=make("article",undefined,"local-copilot-context-card");
-    summary.append(make("strong",arabic()?"لقطة السوق المحفوظة":"Saved market snapshot"));
-    summary.append(make("span",arabic()?allRows.length+" زوجًا · "+news.length+" عنوانًا":allRows.length+" pairs · "+news.length+" headlines"));
-    const latest=Object.values(context.snapshots||{}).sort((a,b)=>(b.capturedAt||0)-(a.capturedAt||0))[0];
-    const meta=make("small",undefined,"local-copilot-context-meta");
-    if(latest){
-      const sourceLabel=make("span",arabic()?"المصدر: ":"Source: ");
-      const sourceValue=make("bdi",(latest.source||"unavailable").trim());
-      sourceValue.setAttribute("dir","ltr");
-      meta.append(sourceLabel,sourceValue);
-      const parsedSourceTime=parseSnapshotTime(latest.asOf);
-      const parsedCaptureTime=parseSnapshotTime(latest.capturedAt);
-      const sourceTime=parsedSourceTime!==null?parsedSourceTime:parsedCaptureTime;
-      const timeLabel=make("span",parsedSourceTime!==null?(arabic()?" · تحديث المصدر: ":" · Source updated: "):(arabic()?" · وقت الحفظ: ":" · Saved: "));
-      const timeValue=make("bdi",formatSnapshotTime(sourceTime));
-      timeValue.setAttribute("dir","ltr");
-      timeValue.style.unicodeBidi="isolate";
-      meta.append(timeLabel,timeValue);
-    }else meta.textContent=arabic()?"المصدر: لا توجد لقطة بعد":"Source: no snapshot yet";
-    summary.append(meta);cards.append(summary);
-    const risk=make("article",undefined,"local-copilot-context-card local-copilot-quick-risk");
-    risk.append(make("strong",arabic()?"حاسبة مخاطرة سريعة":"Quick risk inputs"));
-    const grid=make("div",undefined,"local-copilot-risk-grid");
-    [["capital","رأس المال","Capital"],["entry","سعر الدخول","Entry"],["stop","وقف الخسارة","Stop"]].forEach(([name,ar,en])=>{
-      const label=make("label",arabic()?ar:en);const input=make("input");input.type="number";input.step="any";input.min="0";input.name=name;input.placeholder=arabic()?ar:en;input.setAttribute("aria-label",label.textContent);label.append(input);grid.append(label);
-    });
-    const calculate=make("button",arabic()?"احسب المخاطرة":"Calculate risk");calculate.type="button";
-    const result=make("p",arabic()?"أدخل رأس المال والدخول والوقف لحساب المخاطرة النظرية.":"Enter capital, entry and stop to calculate theoretical risk.");
-    calculate.addEventListener("click",()=>{
-      const values=Object.fromEntries([...grid.querySelectorAll("input")].map(input=>[input.name,Number(input.value)]));
-      if(!(values.capital>0&&values.entry>0&&values.stop>0&&values.entry!==values.stop)){result.textContent=arabic()?"أدخل قيمًا صحيحة، ويجب أن يختلف الدخول عن الوقف.":"Enter valid values; entry and stop must differ.";return;}
-      const risk=Math.abs(values.entry-values.stop),pct=risk/values.entry*100,amount=values.capital*pct/100;
-      result.textContent=arabic()?"المخاطرة السعرية: "+pct.toFixed(2)+"% · قيمة المخاطرة التقريبية على كامل رأس المال: "+amount.toFixed(2):"Price risk: "+pct.toFixed(2)+"% · Approx. capital risk: "+amount.toFixed(2);
-    });
-    risk.append(grid,calculate,result);cards.append(risk);panel.append(cards);
-  };
-  const renderPanel=()=>{
-    const host=id("tool-content");if(!host||page!=="ai-research")return;
-    const pageTitle=arabic()?"المحلل الذكي":"Intelligent Analyst";
-    const titleNode=id("tool-title"),headingNode=id("tool-heading"),breadcrumb=document.querySelector(".topbar .eyebrow");
-    if(titleNode)titleNode.textContent=pageTitle;
-    if(headingNode)headingNode.textContent=pageTitle;
-    if(breadcrumb)breadcrumb.textContent=arabic()?"استخبارات السوق / المحلل الذكي":"MARKET INTELLIGENCE / INTELLIGENT ANALYST";
-    host.replaceChildren();const copy=labels(),panel=make("section",undefined,"local-copilot");panel.id="local-copilot";panel.dir=arabic()?"rtl":"ltr";
-    panel.append(make("h3",copy.title),make("p",copy.subtitle,"local-copilot-subtitle"));
-    const actions=make("div",undefined,"local-copilot-actions");
-    const output=make("div",copy.empty,"local-copilot-output");output.id="local-copilot-output";output.setAttribute("role","status");output.setAttribute("aria-live","polite");output.dir="auto";
-    const run=(intent,query="")=>{const result=engine.runRule(intent, engine.readPageContext(), query);renderFormatted(output,result.text);output.dataset.intent=result.intent;output.dataset.tone=result.tone;};
-    [["market_summary",copy.summary],["risk_check",copy.risk],["freshness_check",copy.freshness]].forEach(([intent,label])=>{const button=make("button",label);button.type="button";button.dataset.intent=intent;button.addEventListener("click",()=>run(intent));actions.append(button);});
-    const fetchButton=make("button",copy.fetch,"local-copilot-fetch");fetchButton.type="button";fetchButton.addEventListener("click",async()=>{
-      fetchButton.disabled=true;fetchButton.textContent=arabic()?"جارٍ جلب اللقطة…":"Fetching snapshot…";
-      try{const result=await engine.hydrateSnapshots();const count=result.results.reduce((sum,item)=>sum+(item.count||0),0);renderPanel();const target=id("local-copilot-output");renderFormatted(target,count? (arabic()?"تم حفظ "+count+" عنصرًا من مصادر المنصة.":"Saved "+count+" items from platform sources."):(arabic()?"تعذر جلب بيانات موثقة حاليًا. التفاصيل: ":"No verified market data could be fetched. Details: ")+result.results.filter(x=>x.error).map(x=>x.page+": "+x.error).join(" · "));target.dataset.intent="snapshot_fetch";}catch(error){renderFormatted(output,(arabic()?"فشل جلب اللقطة: ":"Snapshot fetch failed: ")+error.message);}finally{fetchButton.disabled=false;}
-    });actions.append(fetchButton);
-    const form=make("form",undefined,"local-copilot-form"),input=make("input");input.type="text";input.name="query";input.autocomplete="off";input.placeholder=copy.placeholder;input.setAttribute("aria-label",copy.placeholder);
-    const submit=make("button",copy.send);submit.type="submit";form.append(input,submit);form.addEventListener("submit",event=>{event.preventDefault();const query=input.value.trim();if(query)run(engine.inferIntent(query),query);});
-    panel.append(actions,form,output);snapshotCards(panel,engine.readPageContext());host.append(panel);
-    panel.querySelector(".local-copilot-fetch")?.setAttribute("data-testid","copilot-fetch-snapshot");
-  };
-  const capture=()=>{if(capturePages.has(page))engine.captureVisibleContext();};
-  const init=()=>{
-    if(capturePages.has(page)){const target=id("tool-content");if(target){let pending=false;const schedule=()=>{if(pending)return;pending=true;window.setTimeout(()=>{pending=false;capture();},80);};new MutationObserver(schedule).observe(target,{childList:true,subtree:true,characterData:true});target.addEventListener("input",schedule);target.addEventListener("change",schedule);schedule();}}
-    if(page==="ai-research"){renderPanel();const context=engine.readPageContext();const output=id("local-copilot-output");if(output){const rows=context.marketRows.length;const news=context.news.length;output.textContent=rows||news?(arabic()?"تم تحميل السياق المحفوظ: "+rows+" زوجًا و"+news+" عنوانًا.":"Loaded saved context: "+rows+" pairs and "+news+" headlines."):(arabic()?"لا توجد لقطة محفوظة بعد. استخدم «جلب لقطة السوق الآن» للحصول على بيانات موثقة دون مغادرة الصفحة.":"No saved snapshot yet. Use “Fetch market snapshot now” to load verified data without leaving this page.");}}
-    document.addEventListener("cryptoscope:language-changed",()=>{if(page==="ai-research")renderPanel();else capture();});
-  };
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+/* Conversational Local Copilot UI. All reasoning stays local and uses first-party cached data. */
+(()=>{"use strict";
+const engine=window.CryptoScopeLocalCopilot;if(!engine)return;
+const page=document.querySelector("[data-page]")?.dataset.page||"",capturePages=new Set(["major-coins","altcoin-intelligence","news-narratives","risk-calculator"]);
+const $=id=>document.getElementById(id),ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
+const labels=()=>ar()?{title:"المحلل الذكي",sub:"محادثة تحليلية محلية مجانية تعتمد على بيانات المنصة المحفوظة والمصادر المتاحة.",placeholder:"اسأل عن عملة أو قارن أو اكتب بيانات صفقتك…",send:"إرسال",reset:"محادثة جديدة",fetch:"تحديث لقطة السوق",ready:"المحلل جاهز — اكتب سؤالك.",typing:"يفحص البيانات ويجهّز التحليل…",you:"أنت",analyst:"المحلل المحلي",source:"المصدر",time:"التحديث",empty:"ابدأ بسؤال عن BTC أو ETH أو اطلب مقارنة أو فحص مخاطرة.",disclaimer:"التحليل آلي محليًا وليس توصية استثمارية."}:{title:"Intelligent Analyst",sub:"A free conversational analyst powered by local reasoning over saved platform data and available first-party sources.",placeholder:"Ask about a coin, compare assets, or describe a trade…",send:"Send",reset:"New chat",fetch:"Refresh market snapshot",ready:"Analyst ready — ask a question.",typing:"Checking available data and preparing analysis…",you:"You",analyst:"Local analyst",source:"Source",time:"Updated",empty:"Start with BTC or ETH, compare assets, or check trade risk.",disclaimer:"Local analysis only; not investment advice."};
+const node=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);if(cls)n.className=cls;return n;};
+const bdi=(value)=>{const n=node("bdi",value);n.dir="ltr";n.style.unicodeBidi="isolate";return n;};
+const dateLabel=value=>{if(!value)return ar()?"غير متاح":"Unavailable";let ms=typeof value==="number"?value:Date.parse(value);if(!Number.isFinite(ms))return ar()?"غير متاح":"Unavailable";if(ms<1e12)ms*=1000;const now=Date.now();if(ms<946684800000||ms>now+60000)return ar()?"وقت غير صالح":"Invalid timestamp";const rel=new Intl.RelativeTimeFormat(ar()?"ar":"en",{numeric:"auto"});const age=Math.max(0,now-ms),units=[["day",86400000],["hour",3600000],["minute",60000],["second",1000]],u=units.find(x=>age>=x[1])||units[3];return rel.format(-Math.floor(age/u[1]),u[0])+" · "+new Date(ms).toLocaleString(ar()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});};
+const formatInline=(host,value)=>{const s=String(value??""),re=/\b(?:[A-Z0-9]{2,18}USDT|[+-]?\d[\d,]*(?:\.\d+)?%?)\b/g;let at=0,m;while((m=re.exec(s))){if(m.index>at)host.append(document.createTextNode(s.slice(at,m.index)));host.append(bdi(m[0]));at=m.index+m[0].length;}if(at<s.length)host.append(document.createTextNode(s.slice(at)));};
+let messages=engine.readChat(),memory={ticker:null};
+messages.forEach(m=>{if(m?.context?.ticker)memory.ticker=m.context.ticker;});
+const renderHistory=()=>{const thread=$("local-copilot-thread");if(!thread)return;thread.replaceChildren();messages.forEach(m=>renderMessage(m));thread.scrollTop=thread.scrollHeight;};
+const renderMessage=m=>{const thread=$("local-copilot-thread");if(!thread)return;
+ const bubble=node("article",undefined,"local-copilot-message "+(m.role==="user"?"user":"assistant"));if(m.role==="user"){bubble.append(node("small",labels().you,"local-copilot-role"));const body=node("p",m.text);bubble.append(body);}
+ else{bubble.append(node("small",labels().analyst,"local-copilot-role"));const data=m.data||{};const head=node("h4",data.title||labels().analyst);bubble.append(head);const summary=node("p",data.summary||"");summary.dir="auto";bubble.append(summary);
+ if(data.metrics?.length){const grid=node("div",undefined,"local-copilot-metrics");data.metrics.forEach(x=>{const cell=node("div",undefined,"local-copilot-metric");cell.dataset.tone=x.tone||"neutral";cell.append(node("small",x.label));const v=node("strong");formatInline(v,x.value);cell.append(v);grid.append(cell);});bubble.append(grid);}
+ if(data.links?.length){const links=node("div",undefined,"local-copilot-news-links");data.links.forEach(x=>{if(!x.url)return;try{const url=new URL(x.url,location.href);if(!["http:","https:"].includes(url.protocol))return;const a=node("a",x.title);a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";links.append(a);}catch{}});if(links.childElementCount)bubble.append(links);}
+ const meta=node("div",undefined,"local-copilot-meta");const source=node("span");source.append(node("small",labels().source+": "),bdi(data.source||"Local rules"));meta.append(source);const time=node("span");time.append(node("small",labels().time+": "),bdi(dateLabel(data.timestamp)));meta.append(time);bubble.append(meta);
+ if(data.disclaimer)bubble.append(node("small",data.disclaimer,"local-copilot-disclaimer"));
+ if(data.followups?.length){const chips=node("div",undefined,"local-copilot-chips");data.followups.forEach(q=>{const b=node("button",q);b.type="button";b.addEventListener("click",()=>submitQuery(q));chips.append(b);});bubble.append(chips);}
+ }
+ if(m.id==="latest")bubble.id="local-copilot-output";thread.append(bubble);return bubble;};
+const persist=()=>engine.persistChat(messages);
+const addUser=q=>{const m={role:"user",text:q,at:Date.now()};messages.push(m);persist();renderMessage(m);};
+const addAssistant=data=>{const m={role:"assistant",data,context:data.context||{},at:Date.now(),id:"latest"};messages.push(m);if(data.context?.ticker)memory.ticker=data.context.ticker;persist();const old=$("local-copilot-output");if(old)old.removeAttribute("id");renderMessage(m);const t=$("local-copilot-thread");if(t)t.scrollTop=t.scrollHeight;};
+let busy=false;
+const submitQuery=async query=>{const q=String(query||"").trim();if(!q||busy)return;busy=true;const input=$("local-copilot-input"),send=$("local-copilot-send"),thread=$("local-copilot-thread");addUser(q);if(input)input.value="";if(send)send.disabled=true;
+ const typing=node("div",labels().typing,"local-copilot-typing");typing.setAttribute("role","status");typing.setAttribute("aria-live","polite");thread?.append(typing);if(thread)thread.scrollTop=thread.scrollHeight;
+ await new Promise(resolve=>window.setTimeout(resolve,180));
+ try{const ctx=engine.readPageContext(),result=engine.analyze(q,ctx,memory);typing.remove();addAssistant(result);}catch(error){typing.remove();addAssistant({title:ar()?"تعذر إكمال التحليل":"Analysis unavailable",summary:(ar()?"حدث خطأ محلي: ":"Local processing error: ")+String(error?.message||error),source:"Local engine",followups:[ar()?"ملخص السوق":"Market summary"]});}
+ finally{busy=false;if(send)send.disabled=false;input?.focus();}
+};
+const renderPanel=()=>{const host=$("tool-content");if(!host||page!=="ai-research")return;
+ const title=ar()?"المحلل الذكي":"Intelligent Analyst",titleNode=$("tool-title"),heading=$("tool-heading"),crumb=document.querySelector(".topbar .eyebrow");if(titleNode)titleNode.textContent=title;if(heading)heading.textContent=title;if(crumb)crumb.textContent=ar()?"استخبارات السوق / المحلل الذكي":"MARKET INTELLIGENCE / INTELLIGENT ANALYST";
+ host.replaceChildren();const l=labels(),panel=node("section",undefined,"local-copilot");panel.id="local-copilot";panel.dir=ar()?"rtl":"ltr";
+ const header=node("div",undefined,"local-copilot-header");header.append(node("h3",l.title),node("p",l.sub,"local-copilot-subtitle"));
+ const tools=node("div",undefined,"local-copilot-toolbar"),fetch=node("button",l.fetch,"local-copilot-fetch"),reset=node("button",l.reset,"local-copilot-reset");fetch.type=reset.type="button";fetch.dataset.testid="copilot-fetch-snapshot";
+ fetch.addEventListener("click",async()=>{fetch.disabled=true;const old=fetch.textContent;fetch.textContent=l.typing;try{const result=await engine.hydrateSnapshots();const count=result.results.reduce((n,x)=>n+(x.count||0),0);addAssistant({title:ar()?"تحديث لقطة السوق":"Snapshot refresh",summary:count?(ar()?"تم حفظ ":"Saved ")+count+(ar()?" عنصرًا من المصادر المتاحة.":" verified items from available sources."):(ar()?"لم تصل بيانات قابلة للتحقق. ":"No verifiable data returned. ")+result.results.map(x=>x.error||"").filter(Boolean).join(" · "),source:result.results.map(x=>x.page).join(", "),timestamp:Date.now(),followups:[ar()?"أفضل العملات":"Top performers",ar()?"ملخص الأخبار":"News brief"]});}catch(e){addAssistant({title:"Snapshot error",summary:String(e),source:"First-party endpoints"});}finally{fetch.disabled=false;fetch.textContent=old;}});
+ reset.addEventListener("click",()=>{messages=[];memory={ticker:null};engine.resetChat();renderHistory();const hello={role:"assistant",data:{title:ar()?"محادثة جديدة":"New conversation",summary:l.empty,source:"Local analyst",timestamp:Date.now(),followups:[ar()?"حلل BTC":"Analyze BTC",ar()?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar()?"أفضل العملات":"Top performers"]},context:{}};messages.push(hello);persist();renderMessage(hello);});
+ tools.append(fetch,reset);
+ const thread=node("div",undefined,"local-copilot-thread");thread.id="local-copilot-thread";thread.setAttribute("role","log");thread.setAttribute("aria-live","polite");thread.setAttribute("aria-relevant","additions");
+ const form=node("form",undefined,"local-copilot-form"),input=node("input"),send=node("button",l.send);input.id="local-copilot-input";input.type="text";input.autocomplete="off";input.placeholder=l.placeholder;input.setAttribute("aria-label",l.placeholder);send.id="local-copilot-send";send.type="submit";form.append(input,send);form.addEventListener("submit",e=>{e.preventDefault();submitQuery(input.value);});
+ panel.append(header,tools,thread,form,node("small",l.disclaimer,"local-copilot-footer"));host.append(panel);
+ if(messages.length)renderHistory();else{const m={role:"assistant",data:{title:l.ready,summary:l.empty,source:"Local analyst",timestamp:Date.now(),followups:[ar()?"حلل BTC":"Analyze BTC",ar()?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar()?"أفضل العملات":"Top performers"]},context:{}};messages=[m];persist();renderMessage(m);}
+ const meta=$("tool-metadata");if(meta){meta.style.display="flex";meta.style.flexWrap="wrap";meta.style.gap="6px 10px";}
+};
+const capture=()=>{if(capturePages.has(page))engine.captureVisibleContext();};
+const init=()=>{if(capturePages.has(page)){const target=$("tool-content");if(target){let pending=false;const schedule=()=>{if(pending)return;pending=true;window.setTimeout(()=>{pending=false;capture();},100);};new MutationObserver(schedule).observe(target,{childList:true,subtree:true,characterData:true});target.addEventListener("input",schedule);target.addEventListener("change",schedule);schedule();}}
+ if(page==="ai-research")renderPanel();document.addEventListener("cryptoscope:language-changed",()=>{if(page==="ai-research")renderPanel();else capture();});};
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
