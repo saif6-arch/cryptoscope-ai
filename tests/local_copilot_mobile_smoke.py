@@ -27,12 +27,22 @@ def main():
         )
         document_html = re.sub(r'<script[^>]+src=["\'][^"\']+["\'][^>]*></script>', "", document_html)
         document_html = document_html.replace('data-page="market-tools"', 'data-page="ai-research"')
-        page.route("https://copilot.test/", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=document_html))
-        page.goto("https://copilot.test/", wait_until="domcontentloaded")
+        page.route("https://copilot.test/ai-research", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=document_html))
+        page.goto("https://copilot.test/ai-research", wait_until="domcontentloaded")
         page.add_script_tag(path=str(ROOT / "static/js/pages/market-tools.js"))
         page.add_script_tag(path=str(ENGINE))
         page.add_script_tag(path=str(CONTROLLER))
         page.wait_for_selector("#local-copilot")
+        page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+        toolbar = page.evaluate("""() => {
+            const nodes = [...document.querySelectorAll('.topbar-right > *')].filter(node => getComputedStyle(node).display !== 'none');
+            const rects = nodes.map(node => { const r=node.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; });
+            const overlap = rects.some((a,i)=>rects.slice(i+1).some(b=>a.left < b.right-1 && a.right > b.left+1 && a.top < b.bottom-1 && a.bottom > b.top+1));
+            const metadata = document.querySelector('#tool-metadata bdi.meta-value');
+            return {overflow:document.documentElement.scrollWidth>innerWidth+1,overlap,metadataIsolated:!!metadata && getComputedStyle(metadata).unicodeBidi==='isolate',metadataGap:getComputedStyle(document.querySelector('#tool-metadata')).columnGap};
+        }""")
+        if toolbar["overflow"] or toolbar["overlap"] or not toolbar["metadataIsolated"]:
+            raise AssertionError(f"Mobile toolbar or source metadata layout failed: {toolbar}")
         initial = page.locator("#local-copilot-output").inner_text()
         if "جلب لقطة السوق الآن" not in page.locator(".local-copilot-fetch").inner_text():
             raise AssertionError("Empty state does not expose the one-click snapshot action")
