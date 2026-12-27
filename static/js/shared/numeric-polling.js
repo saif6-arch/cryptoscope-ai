@@ -64,7 +64,8 @@
       if (!response.ok) throw new Error("Market poll HTTP " + response.status);
       const payload = await response.json();
       if (sequence !== state.sequence || controller.signal.aborted || !payload || typeof payload !== "object") return;
-      patchRoot(root, payload);
+      const updated = patchRoot(root, payload);
+      if (!updated) { root.dataset.numericPollState = "stale"; return; }
       state.lastSuccessAt = Date.now();
       root.dataset.numericPollState = "live";
     } catch (error) {
@@ -73,7 +74,7 @@
     } finally {
       window.clearTimeout(timeout);
       if (state.controller === controller) state.controller = null;
-      if (active.get(root) === state && root.isConnected) {
+      if (active.get(root) === state && root.isConnected && sequence === state.sequence) {
         state.timer = window.setTimeout(() => tick(root), POLL_MS);
       }
     }
