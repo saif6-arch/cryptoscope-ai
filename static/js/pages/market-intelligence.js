@@ -51,7 +51,14 @@ async function loadMarketBreadth() {
     const breadthCache = getApiCacheInfo(requestUrl);
     setDataStatusBadge(status, breadthCache.stale ? "cached" : "live", breadthCache.stale ? (currentLanguage === "ar" ? "لقطة محفوظة" : "CACHED") : "LIVE");
     if (data.source_fallback) setSourceFallbackBadge(status, data.requested_exchange || query.get("exchange"), data.exchange, currentLanguage === "ar");
-    else if (data.partial) setDataStatusBadge(status, "partial", currentLanguage === "ar" ? `بيانات جزئية · ${data.missingTickerCount || 0} غير متاحة` : `PARTIAL · ${data.missingTickerCount || 0} tickers missing`);
+    else {
+      const coreDataLoaded = Number(data.universeSize) > 0 &&
+        [data.advancing, data.declining, data.averageChange24h, data.totalQuoteVolume24h]
+          .every(value => value !== null && value !== undefined && Number.isFinite(Number(value)));
+      if (data.partial && !coreDataLoaded) {
+        setDataStatusBadge(status, "partial", currentLanguage === "ar" ? `بيانات جزئية · ${data.missingTickerCount || 0} غير متاحة` : `PARTIAL · ${data.missingTickerCount || 0} tickers missing`);
+      }
+    }
     byId("breadth-method").textContent = currentLanguage === "ar"
       ? "المتوسط متساوي الأوزان للأزواج النشطة المقومة بـ USDT على المنصة المختارة؛ لا يمثل السوق العالمي بالكامل."
       : data.method;

@@ -123,6 +123,101 @@ def freshness_check(page):
     return {"status":"PASS","pages":results}
 
 
+
+def breadth_partial_check(page):
+    def market_response(route):
+        route.fulfill(status=200, content_type="application/json", json={
+            "exchange":"binance","requested_exchange":"binance","market":"spot",
+            "asOf":1700000000,"universeSize":10,"discoveredUniverseSize":12,
+            "missingTickerCount":2,"partial":True,"advancing":6,"declining":3,
+            "unchanged":1,"advanceDeclineRatio":2.0,"averageChange24h":0.8,
+            "totalQuoteVolume24h":1250000,"leaders":[],"laggards":[],
+            "source":"binance","source_fallback":None,
+            "method":"Equal-weight average of listed active USDT pairs."
+        })
+    page.route("**/api/market-intelligence?*", market_response)
+    navigate(page, "market-breadth")
+    page.wait_for_function("document.getElementById('breadth-status')?.dataset.freshness === 'live' || document.getElementById('breadth-status')?.innerText.includes('LIVE')", timeout=15000)
+    status = page.locator("#breadth-status").inner_text()
+    if re.search(r"PARTIAL|بيانات جزئية", status, re.I):
+        raise AssertionError(f"Partial-coverage banner remained after core data loaded: {status}")
+    return {"status":"PASS","core_data_loaded":True,"partial_banner_hidden":True}
+
+
+def analyst_trade_and_news_check(page):
+    page.add_init_script("localStorage.setItem('cryptoscope-language','ar')")
+    def api_response(route):
+        url = route.request.url
+        if "/api/market-tools/universe" in url:
+            route.fulfill(status=200, content_type="application/json", json={"items":[{
+                "symbol":"BTCUSDT","name":"Bitcoin","price":50000,"change24h":1.5,
+                "volume":1000000,"highPrice":51000,"lowPrice":49000
+            }],"partial":False})
+        else:
+            route.fulfill(status=200, content_type="application/json", json={"items":[{
+                "title":"Bitcoin market rises","titleAr":"ارتفاع سوق بيتكوين",
+                "summary":"BTCUSDT market update","summaryAr":"ملخص سوق بيتكوين",
+                "translationStatus":"translated","url":"https://publisher.example/news/bitcoin",
+                "source":"Publisher","publishedAt":"2026-12-27T12:00:00Z"
+            }],"partial":False,"stale":False})
+    page.route("**/api/market-tools/universe?*", api_response)
+    page.route("**/api/news?*", api_response)
+    navigate(page, "ai-research")
+    page.wait_for_selector(".analyst-workspace [role='tab']", timeout=20000)
+    page.get_by_role("tab", name=re.compile("مقيّم الصفقة|Trade Evaluator")).click()
+    page.wait_for_selector("#trade-entry")
+    if page.locator(".analyst-error").count():
+        raise AssertionError("Trade Evaluator shows a premature validation error on clean defaults")
+    defaults = page.evaluate("""() => ({
+        capital:document.getElementById('trade-capital')?.value,
+        entry:document.getElementById('trade-entry')?.value,
+        stop:document.getElementById('trade-stop')?.value,
+        risk:document.getElementById('trade-riskPct')?.value,
+        errors:document.querySelectorAll('.analyst-error').length
+    })""")
+    if defaults != {"capital":"1000","entry":"","stop":"","risk":"1","errors":0}:
+        raise AssertionError(f"Trade Evaluator defaults are not clean: {defaults}")
+    page.locator("#trade-entry").fill("50000")
+    page.locator("#trade-stop").fill("49000")
+    if page.locator(".analyst-error").count():
+        raise AssertionError("Trade Evaluator reports an error for valid entered levels")
+    page.get_by_role("tab", name=re.compile("فاحص العملة|Coin Analyzer")).click()
+    page.wait_for_selector(".analyst-news a", timeout=10000)
+    headline = page.locator(".analyst-news a").first.inner_text()
+    if headline != "ارتفاع سوق بيتكوين":
+        raise AssertionError(f"Arabic analyst news did not use the translated publisher headline: {headline}")
+    return {"status":"PASS","trade_defaults":defaults,"arabic_headline":headline}
+
+
+def account_login_first_check(page):
+    response = page.goto(f"{BASE}/workspace#account", wait_until="domcontentloaded", timeout=45000)
+    if response is None or response.status != 200:
+        raise AssertionError(f"/workspace#account returned HTTP {response.status if response else 'no response'}")
+    page.wait_for_selector("#cs-account-modal:not([hidden])", timeout=15000)
+    page.wait_for_selector("#cs-account-body input[type='email']", timeout=10000)
+    if not page.locator("#cs-account-body input[type='password']").is_visible():
+        raise AssertionError("Account deep link did not land on the sign-in form first")
+    return {"status":"PASS","deep_link":"/workspace#account","sign_in_form_visible":True}
+
+
+def source_cleanup_check():
+    root = Path(__file__).resolve().parents[1]
+    main = (root / "app" / "main.py").read_text(encoding="utf-8")
+    analysis = (root / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    market_tools = (root / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    language = (root / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    if "?v=" in main:
+        raise AssertionError("app/main.py still contains query-string cache-busting logic")
+    forbidden_analysis = [term for term in ("المصدر", "مصدر غير متاح", "التحديث", "آخر تحديث", "لا شيء") if term in analysis]
+    if forbidden_analysis:
+        raise AssertionError(f"analysis.js retains forbidden labels: {forbidden_analysis}")
+    if 'ar()?"المصدر":"Source"' in market_tools or 'ar()?"التحديث":"Updated"' in market_tools:
+        raise AssertionError("market-tools.js still renders source/update metadata labels")
+    if "المصدر" in language or "مصادر" in language:
+        raise AssertionError("language-state.js still contains Arabic source wording")
+    return {"status":"PASS","cache_busting_absent":True,"arabic_labels_clean":True}
+
+
 def main():
     report = {"base_url": BASE, "checks": {}}
     with sync_playwright() as playwright:
@@ -130,9 +225,13 @@ def main():
         context = browser.new_context(viewport={"width":1366,"height":900}, device_scale_factor=1)
         page = context.new_page()
         checks = [
+            ("source_label_cleanup", source_cleanup_check),
             ("sidebar_start_here_second", lambda: sidebar_check(page)),
             ("settings_no_telegram_or_plan", lambda: settings_check(page)),
+            ("account_deep_link_login_first", lambda: account_login_first_check(page)),
             ("risk_calculator_how_to_use", lambda: risk_guide_check(page)),
+            ("smart_analyst_trade_defaults_and_arabic_news", lambda: analyst_trade_and_news_check(page)),
+            ("market_breadth_partial_banner", lambda: breadth_partial_check(page)),
             ("color_coding_and_rtl_ltr", lambda: color_rtl_ltr_check(page)),
             ("news_altcoins_main_coins_freshness", lambda: freshness_check(page)),
         ]

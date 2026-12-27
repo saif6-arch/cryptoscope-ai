@@ -1,7 +1,7 @@
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
-  return !text || /^(?:null|undefined|none|nan)$/i.test(text) || text === "لا شيء" ? fallback : text;
+  return !text || /^(?:null|undefined|none|nan)$/i.test(text) ? fallback : text;
 };
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
@@ -716,7 +716,7 @@ function copyTradePlanSummary() {
     "TP1: "+planToolNumber(plan.take_profit_1,8),
     "TP2: "+planToolNumber(plan.take_profit_2,8),
     "Confluence: "+(byId("confluence-score")?.textContent||"—"),
-    "Source: "+(byId("trade-plan-source")?.textContent||"—")
+    "Venue: "+(byId("trade-plan-source")?.textContent||"—")
   ];
   const status=byId("plan-copy-status");
   navigator.clipboard.writeText(lines.join("\n")).then(()=>{if(status)status.textContent=currentLanguage==="ar"?"تم نسخ ملخص الخطة":"Plan summary copied";}).catch(()=>{if(status)status.textContent=currentLanguage==="ar"?"تعذر النسخ من المتصفح":"Clipboard unavailable";});
@@ -974,7 +974,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)\b/i)?.[1] || "").toLowerCase();
   const source = byId("trade-plan-source");
   if (source) {
-    source.replaceChildren(document.createTextNode(ar ? "المنصة: " : "Source: "));
+    source.replaceChildren();
     const value = document.createElement("bdi");
     value.dir = "ltr"; value.textContent = tradePlanSourceLabel;
     source.append(value);
@@ -984,7 +984,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   }
   const updated = byId("trade-plan-updated");
   if (updated) {
-    updated.replaceChildren(document.createTextNode(ar ? "وقت اللقطة: " : "Last updated: "));
+    updated.replaceChildren();
     const stamp = document.createElement("bdi");
     stamp.dir = "ltr";
     stamp.textContent = Number.isFinite(Number(epochSeconds)) && Number(epochSeconds) > 0
@@ -1041,7 +1041,7 @@ function syncTradePlanLivebarLanguage() {
   const ar = currentLanguage === "ar";
   syncTradePlanLabelsLanguage();
   const button = byId("trade-plan-refresh");
-  if (button) button.textContent = ar ? "تحديث الآن" : "Refresh now";
+  if (button) button.textContent = ar ? "إعادة التحميل الآن" : "Reload now";
   setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,
     tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt / 1000 : null, tradePlanTimestampBasis);
   updateTradePlanCountdown();
@@ -1480,7 +1480,7 @@ async function refreshTradePlan() {
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
       tradePlanSourceLabel = supportedExchange
         ? supportedExchange + " · " + selectedMarket
-        : (currentLanguage === "ar" ? "مصدر غير متاح" : "Source unavailable");
+        : (currentLanguage === "ar" ? "المنصة غير متاحة" : "Venue unavailable");
       renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
       tradePlanNextRefreshAt = Date.now() + 30000;
       setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,

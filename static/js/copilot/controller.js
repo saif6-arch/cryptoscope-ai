@@ -84,7 +84,7 @@ const assetDetails=(p)=>{
  wrap.append(price,change,volume,rangeBox);
  if(range!==null){const bar=node("div",null,"analyst-range");const fill=node("span");fill.style.width=range+"%";bar.append(fill);wrap.append(bar);}
  const related=headlines.filter(n=>{const blob=(String(n.title||"")+" "+String(n.summary||"")).toUpperCase();return blob.includes(p.symbol)||blob.includes(p.symbol.replace(/USDT$|USDC$/,""));}).slice(0,5);
- const news=node("div",null,"analyst-news");if(!related.length)news.append(node("p",t.noNews));related.forEach(n=>{if(!/^https:\/\//i.test(n.url||n.link||""))return;const a=node("a",n.title);a.href=n.url||n.link;a.target="_blank";a.rel="noopener noreferrer";news.append(a);});
+ const news=node("div",null,"analyst-news");if(!related.length)news.append(node("p",t.noNews));related.forEach(n=>{if(!/^https:\/\//i.test(n.url||n.link||""))return;const translated=ar()&&n.translationStatus==="translated"&&n.titleAr;const a=node("a",translated?n.titleAr:n.title);a.dir=translated?"rtl":"ltr";a.href=n.url||n.link;a.target="_blank";a.rel="noopener noreferrer";news.append(a);});
  wrap.append(card(t.news,news));return wrap;
 };
 const makeSelect=(id,label,selected)=>{const wrap=node("label",label,"analyst-field"),sel=node("select");sel.id=id;pairs.forEach(p=>{const o=node("option",p.symbol+" · "+(p.name||p.baseAsset||""));o.value=p.symbol;sel.append(o);});if(selected&&find(selected))sel.value=selected;wrap.append(sel);return {wrap,select:sel};};
@@ -107,15 +107,15 @@ const renderCompare=panel=>{
 };
 const renderTrade=panel=>{
  const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
- [["capital","number",1000,t.capital],["entry","number",0,t.entry],["stop","number",0,t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
- const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=()=>{output.replaceChildren();const valueAt=index=>fields[index]?.value??"";const capital=Number(valueAt(0)),entry=Number(valueAt(1)),stop=Number(valueAt(2)),target=Number(valueAt(3)),riskPctInput=Number(valueAt(4));
- if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){output.append(node("p",t.invalid,"analyst-error"));return;}
+ [["capital","number",1000,t.capital],["entry","number","",t.entry],["stop","number","",t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
+ const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=(showError=false)=>{output.replaceChildren();const valueAt=index=>fields[index]?.value??"";const capital=Number(valueAt(0)),entry=Number(valueAt(1)),stop=Number(valueAt(2)),target=Number(valueAt(3)),riskPctInput=Number(valueAt(4));
+ if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){if(showError)output.append(node("p",t.invalid,"analyst-error"));return;}
  const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
  const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi("$"+riskAmount.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi("$"+notional.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))));
  if(target>entry)grid.append(metric(t.rr,bdi(fmt((target-entry)/perUnit,2)+"R"),"positive"));else if(target>0)grid.append(metric(t.rr,t.noTarget,"negative"));else grid.append(metric(t.rr,"—"));
  const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"حجم المركز محسوب وفق نسبة المخاطرة المحددة، قبل الرسوم والانزلاق.":"Position size uses the selected risk budget, before fees and slippage."));
- };form.addEventListener("submit",e=>{e.preventDefault();calculate();});fields.forEach(input=>input.addEventListener("input",calculate));panel.append(form,output);calculate();
+ };form.addEventListener("submit",e=>{e.preventDefault();calculate(true);});fields.forEach(input=>input.addEventListener("input",()=>calculate(false)));panel.append(form,output);
 };
 const render=()=>{
  setHeader();const t=words();host.replaceChildren();const shell=node("section",null,"analyst-workspace");shell.dir=ar()?"rtl":"ltr";
