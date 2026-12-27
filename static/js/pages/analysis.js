@@ -795,7 +795,24 @@ function renderSixAssetCards(items = []) {
   const grid = byId("six-assets-grid");
   if (!grid) return;
   const available = new Map((Array.isArray(items) ? items : []).map(item => [item.symbol, item]));
-  grid.replaceChildren();
+  if (grid.dataset.cardsInitialized === "true") {
+    SIX_ASSET_SYMBOLS.forEach(assetSymbol => {
+      const button = [...grid.querySelectorAll("button[data-symbol]")].find(node => node.dataset.symbol === assetSymbol);
+      const item = available.get(assetSymbol);
+      if (!button || !item) return;
+      const price = button.querySelector(".six-asset-price bdi");
+      const change = button.querySelector(".six-asset-change bdi");
+      if (price && item.price !== null && item.price !== undefined && Number.isFinite(Number(item.price))) price.textContent = format(item.price);
+      if (change && item.change24h !== null && item.change24h !== undefined && Number.isFinite(Number(item.change24h))) {
+        const value = Number(item.change24h);
+        change.textContent = (value > 0 ? "+" : "") + value.toFixed(2);
+        change.parentElement.className = "six-asset-change " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
+      }
+      button.setAttribute("aria-label", assetSymbol + ": " + (price?.textContent || "—"));
+    });
+    return;
+  }
+  grid.dataset.cardsInitialized = "true";
 
   SIX_ASSET_SYMBOLS.forEach((assetSymbol) => {
     const item = available.get(assetSymbol);
@@ -843,7 +860,12 @@ function renderSixAssetCards(items = []) {
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
-    price.textContent = item ? format(item.price) : "—";
+    const priceValue = document.createElement("bdi");
+    priceValue.dir = "ltr";
+    priceValue.dataset.pollSymbol = assetSymbol;
+    priceValue.dataset.pollField = "price";
+    priceValue.textContent = item ? format(item.price) : "—";
+    price.append(priceValue);
 
     const footer = document.createElement("span");
     footer.className = "six-asset-footer";
@@ -857,6 +879,15 @@ function renderSixAssetCards(items = []) {
       change.className = "six-asset-change unavailable";
       change.textContent = currentLanguage === "ar" ? "غير متاح" : "Unavailable";
     }
+    const changeText = change.textContent;
+    const changeValue = document.createElement("bdi");
+    changeValue.dir = "ltr";
+    changeValue.dataset.pollSymbol = assetSymbol;
+    changeValue.dataset.pollField = "change24h";
+    changeValue.dataset.suffix = "%";
+    changeValue.textContent = changeText.replace(/%$/, "");
+    change.textContent = "";
+    change.append(changeValue);
     const period = document.createElement("span");
     period.className = "six-asset-period";
     period.textContent = currentLanguage === "ar" ? "تغير 24 ساعة" : "24H CHANGE";
@@ -880,6 +911,11 @@ async function refreshSixAssetWatchlist() {
       market: byId("market").value,
       exchange: byId("exchange").value
     });
+    if (grid) {
+      grid.dataset.numericKey = "symbol";
+      grid.dataset.numericPollUrl = apiUrl(`/api/markets?${query}`);
+      window.CryptoScopeNumericPolling?.register(grid);
+    }
     const data = await fetchJson(apiUrl(`/api/markets?${query}`));
     if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
     const items = Array.isArray(data.items) ? data.items : [];
