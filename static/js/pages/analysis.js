@@ -41,7 +41,8 @@ function renderConfluence(data) {
   grid.dataset.direction = directionalBias;
   grid.replaceChildren();
   Object.entries(labels).forEach(([key, label]) => {
-    const value = Math.max(0, Math.min(100, Number(components[key] ?? 50)));
+    const rawValue = components[key] == null ? NaN : Number(components[key]);
+    const value = Number.isFinite(rawValue) ? Math.max(0, Math.min(100, rawValue)) : 50;
     const item = document.createElement("div");
     item.className = "confluence-item";
     const heading = document.createElement("div");
@@ -182,7 +183,7 @@ function renderMarketConfluence(data) {
   const model = data.confluence || {};
   window.__cryptoscopeFundingRate = model.fundingRate == null ? null : Number(model.fundingRate);
   window.__cryptoscopeConfluenceDirection = model.direction || null;
-  const score = Number(model.score);
+  const score = model.score == null ? NaN : Number(model.score);
   const validScore = Number.isFinite(score);
   window.__cryptoscopeCompatibilityScore = validScore ? Math.max(0, Math.min(100, score)) : null;
   byId("confluence-score").textContent = validScore ? `${Math.round(score)}` : (ar ? "جارٍ الحساب…" : "Calculating…");
@@ -219,13 +220,13 @@ function renderMarketConfluence(data) {
   const conflictsRoot = byId("unified-conflicts");
   const setUnifiedText = (id, value) => {
     const node = byId(id); if (!node) return;
-    const text = value == null || value === "" ? (ar ? "جارٍ التحقق…" : "Checking…") : String(value);
+    const text = cleanAnalysisText(value, ar ? "جارٍ التحقق…" : "Checking…");
     node.replaceChildren();
     const match = text.match(/^([+−-]?\d[\d,.]*(?:\/\d+)?%?)(.*)$/);
     if (match) { const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = match[1]; node.append(numeric, document.createTextNode(match[2])); }
     else node.textContent = text;
   };
-  const directionLabel = (v) => (ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط","Mixed / Neutral":"مختلط / محايد"}[v]||v||"جارٍ التحقق…") : (v||"Checking…"));
+  const directionLabel = (v) => { const safe = cleanAnalysisText(v, ar ? "جارٍ التحقق…" : "Checking…"); return ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد",Mixed:"مختلط","Mixed / Neutral":"مختلط / محايد"}[safe]||safe) : safe; };
   const statusLabel = (v) => ar ? ({available:"متاح",context_only:"سياقي فقط",normalized:"وحدات موثّقة",unavailable_or_unverified_units:"جارٍ توثيق وحدة القياس",unavailable:"جارٍ إعادة المحاولة",lower:"منخفض",limited:"محدود"}[String(v||"").toLowerCase()]||translateConfluenceTerm(v)||(ar?"جارٍ التحقق…":"Checking…")) : ({available:"Available",context_only:"Context only",normalized:"Units verified",unavailable_or_unverified_units:"Unit verification pending",unavailable:"Retrying"}[v]||v||"Checking…");
   setUnifiedText("unified-assessment",directionLabel(unified.overall_assessment));
   setUnifiedText("unified-alignment",unified.directional_alignment_percent!=null&&Number.isFinite(Number(unified.directional_alignment_percent))?`${Math.round(Number(unified.directional_alignment_percent))}%`:(unified.available_modules!=null?(ar?"إشارات غير كافية":"Insufficient signals"):(ar?"جارٍ الحساب…":"Calculating…")));
@@ -271,8 +272,8 @@ function renderMarketConfluence(data) {
       const imbalanceText = `${(Number(bookEvidence.imbalance) * 100).toFixed(1)}%`;
       entries.push({kind:"conflict", text: ar ? `التحليل الفني ${directionLabel(technicalEvidence.direction)}، بينما دفتر الأوامر ${directionLabel(bookEvidence.direction)} باختلال ${imbalanceText}. الأدلة متعارضة؛ ومعدل التمويل سياق ازدحام لا يصوّت للاتجاه.` : `Technical evidence is ${technicalEvidence.direction}, while normalized order-book depth is ${bookEvidence.direction} (${imbalanceText}). Treat the evidence as conflicting; funding is positioning context, not a directional vote.`});
     }
-    (Array.isArray(unified.conflicts)?unified.conflicts:[]).forEach(v=>entries.push({kind:"conflict",text:typeof v==="string"?v:JSON.stringify(v)}));
-    (Array.isArray(risk.flags)?risk.flags:[]).forEach(v=>entries.push({kind:"risk",text:typeof v==="string"?v:JSON.stringify(v)}));
+    (Array.isArray(unified.conflicts)?unified.conflicts:[]).filter(v=>v!=null).forEach(v=>entries.push({kind:"conflict",text:cleanAnalysisText(typeof v==="string"?v:JSON.stringify(v))}));
+    (Array.isArray(risk.flags)?risk.flags:[]).filter(v=>v!=null).forEach(v=>entries.push({kind:"risk",text:cleanAnalysisText(typeof v==="string"?v:JSON.stringify(v))}));
     if(!entries.length){const p=document.createElement("p");p.className="muted";p.textContent=ar?"لا توجد تعارضات أو تحذيرات مسجلة.":"No conflicts or risk flags reported.";conflictsRoot.append(p);}
     entries.forEach(e=>{const p=document.createElement("p");p.className=`unified-flag ${e.kind}`;p.dir=ar?"rtl":"ltr";p.style.unicodeBidi="plaintext";const conflictText=ar?translateConfluenceTerm(e.text):e.text;p.textContent=`${e.kind==="risk"?(ar?"مخاطر":"RISK"):(ar?"تعارض":"CONFLICT")}: ${conflictText}`;conflictsRoot.append(p);});
   }
