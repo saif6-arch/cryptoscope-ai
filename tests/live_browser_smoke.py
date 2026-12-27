@@ -281,6 +281,18 @@ def main():
                 report["pages"].append({"path": f"/{slug}", "status": page_response.status, "viewports": [], "modules_ready": False})
                 page.close()
                 continue
+            if slug == "alerts":
+                # The previous /analysis page intentionally seeds Arabic mode in this
+                # shared browser context. Reset alerts to English before its LTR pass.
+                language_button = page.locator("#language-toggle")
+                if page.evaluate("document.documentElement.lang !== 'en' || document.documentElement.dir !== 'ltr'"):
+                    if not language_button.count():
+                        raise AssertionError("Alerts LTR layout check requires the language control")
+                    language_button.click()
+                    page.wait_for_function(
+                        "document.documentElement.lang === 'en' && document.documentElement.dir === 'ltr'",
+                        timeout=5000,
+                    )
             if slug == "ai-research":
                 page.wait_for_selector(".analyst-workspace", timeout=15000)
                 language_button = page.locator("#language-toggle")
@@ -993,7 +1005,11 @@ def main():
                             ? "pass" : "fail",
                         freshness:state,source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",
                         oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,atrOutsideGrid:!document.getElementById("plan-atr")?.closest(".trade-plan-grid"),
-                        cardLabels,expectedLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,safeNoSetup,safeInvalidPlan,statusText,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
+                        cardLabels,expectedLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,safeNoSetup,safeInvalidPlan,statusText,
+                        sameSource,stampPresent:!!stamp,stampUnicodeBidi:stamp?getComputedStyle(stamp).unicodeBidi:"",
+                        gridCount:document.querySelectorAll("#trade-plan .trade-plan-grid").length,
+                        updatedFreshness:updated?.dataset.freshness||"",
+                        timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
                 report["analysis_trade_plan_hard_reload_check"] = hard_reload_check
