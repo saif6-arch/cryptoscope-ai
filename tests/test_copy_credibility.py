@@ -70,7 +70,7 @@ def test_analyst_is_structured_and_uses_real_market_timestamps():
     assert "meta.asOf" in controller and "stamp(meta.asOf)" in controller
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
     assert "trade-capital" in controller and "trade-stop" in controller
-    assert "riskAmount=capital*.01" in controller
+    assert "riskAmount=capital*riskPctInput/100" in controller
     assert "لا توجد عناوين مرتبطة" in controller
     tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     assert "const displaySource=" in tools and "const displayTimeframe=" in tools
