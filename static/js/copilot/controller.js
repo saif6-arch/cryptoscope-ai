@@ -12,7 +12,7 @@ const words=()=>ar()?{
  capital:"رأس المال",entry:"سعر الدخول",stop:"وقف الخسارة",target:"الهدف (اختياري)",riskInput:"المخاطرة المستهدفة %",calc:"احسب الصفقة",
  size:"حجم المركز",risk:"قيمة المخاطرة",riskPct:"المخاطرة من رأس المال",rr:"العائد إلى المخاطرة",
  rating:"تقييم المخاطر",low:"منخفضة",moderate:"متوسطة",elevated:"مرتفعة",high:"مرتفعة جدًا",
- disclaimer:"لأغراض معلوماتية فقط وليس توصية استثمارية",loading:"جارٍ تحديث بيانات السوق…",
+ disclaimer:"لأغراض معلوماتية فقط وليست توصية استثمارية.",loading:"جارٍ تحديث بيانات السوق…",
  ready:"بيانات السوق المعروضة وفق آخر تحديث متاح.",unavailable:"بيانات هذا الأصل غير متاحة حاليًا.",
  noNews:"لا توجد عناوين مرتبطة بهذا الأصل ضمن الأخبار المتاحة.",select:"اختر عملة",search:"ابحث عن رمز العملة",
  noRange:"نطاق اليوم غير متاح من المصدر.",invalid:"تحقق من أن رأس المال والدخول والوقف قيم موجبة، وأن الوقف أسفل الدخول.",
@@ -32,7 +32,7 @@ const words=()=>ar()?{
  noRange:"The source has not supplied a verified day range.",invalid:"Enter positive capital, entry and stop values, with the stop below entry.",
  noTarget:"Enter a target above entry to calculate reward-to-risk.",source:"Source",updated:"Updated"
 };
-const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=String(txt);if(cls)e.className=cls;return e;};
+const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=String(txt);if(cls)e.className=cls;return e;};
 const bdi=v=>{const e=node("bdi",v);e.dir="ltr";e.style.unicodeBidi="isolate";e.style.fontVariantNumeric="tabular-nums";return e;};
 const fmt=(v,max=4)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
 const pct=v=>(v>0?"+":"")+fmt(v,2)+"%";
@@ -60,7 +60,7 @@ const load=async()=>{
  if(results[2].status==="fulfilled")headlines=results[2].value.items||[];
  if(!pairs.length){setStatus(ar()?"تعذر الحصول على أسعار موثقة من المصدر. حاول التحديث لاحقًا.":"No verified market prices are available right now. Try refreshing later.","error");render();return;}
  setStatus(meta.partial?(ar()?"بيانات السوق متاحة بتغطية جزئية.":"Market data is available with partial coverage."):words().ready,meta.partial?"partial":"fresh");
- const updated=stamp(meta.asOf);const m=$("tool-metadata");if(m){m.replaceChildren();m.append(node("span",words().source+": "+(meta.source|| (ar()?"بينانس":"Binance")) ),node("span"," · "),bdi(words().updated+": "+updated));}
+ const m=$("tool-metadata");if(m){m.replaceChildren();m.hidden=true;}
  render();
 };
 const movers=(arr)=>{const list=node("div",null,"analyst-movers");arr.slice(0,5).forEach(p=>{const row=node("div",null,"analyst-mover");row.append(bdi(pairName(p)),bdi(pct(p.change24h)));row.lastChild.dataset.tone=changeTone(p.change24h);list.append(row);});return list;};
@@ -111,10 +111,10 @@ const renderTrade=panel=>{
  if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){output.append(node("p",t.invalid,"analyst-error"));return;}
  const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
- const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi(fmt(riskAmount,2))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi(fmt(notional,2))));
+ const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi("$"+fmt(riskAmount,2))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi("$"+fmt(notional,2))));
  if(target>entry)grid.append(metric(t.rr,bdi(fmt((target-entry)/perUnit,2)+"R"),"positive"));else if(target>0)grid.append(metric(t.rr,t.noTarget,"negative"));else grid.append(metric(t.rr,"—"));
  const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"حجم المركز محسوب وفق نسبة المخاطرة المحددة، قبل الرسوم والانزلاق.":"Position size uses the selected risk budget, before fees and slippage."));
- };form.addEventListener("submit",e=>{e.preventDefault();calculate();});fields.forEach(input=>input.addEventListener("input",calculate));panel.append(form,output);
+ };form.addEventListener("submit",e=>{e.preventDefault();calculate();});fields.forEach(input=>input.addEventListener("input",calculate));panel.append(form,output);calculate();
 };
 const render=()=>{
  setHeader();const t=words();host.replaceChildren();const shell=node("section",null,"analyst-workspace");shell.dir=ar()?"rtl":"ltr";
