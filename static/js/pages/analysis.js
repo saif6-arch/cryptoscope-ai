@@ -343,7 +343,7 @@ function renderStrategyAnalysis(analysis) {
     stale.setAttribute("role", "alert");
     stale.textContent = ar
       ? "تقرير غير محدث · تم إيقاف درجات الاستراتيجيات حتى وصول شموع مكتملة وحديثة من المصدر."
-      : "STALE REPORT · strategy scores are blocked until fresh completed candles arrive from the provider.";
+      : "OUTDATED REPORT · strategy scores are paused until recent completed candles arrive from the provider.";
     root.append(stale);
     return;
   }
@@ -1307,14 +1307,14 @@ function updateTradePlanCountdown() {
     clearTradePlanExecutionLevels();
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
       ar ? "تجاوز عمر المصدر 90 ثانية" : "source age exceeds 90s");
-    node.textContent = ar ? "STALE · تجاوز 90 ثانية؛ المستويات محجوبة" : "STALE · older than 90s; levels blocked";
+    node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";
     return;
   }
   if (!tradePlanNextRefreshAt) {
     node.textContent = tradePlanFreshnessState === "error"
       ? (ar ? "ERROR · في انتظار إعادة المحاولة" : "ERROR · retry pending")
       : tradePlanFreshnessState === "stale"
-        ? (ar ? "STALE · المصدر قديم" : "STALE · source is old")
+        ? (ar ? "بيانات المصدر غير محدثة" : "Source data is outdated")
         : (ar ? "التحديث التالي: —" : "Next refresh: —");
     return;
   }
@@ -1323,7 +1323,7 @@ function updateTradePlanCountdown() {
   const prefix = tradePlanFreshnessState === "error"
     ? (ar ? "ERROR · إعادة المحاولة خلال: " : "ERROR · retry in: ")
     : tradePlanFreshnessState === "stale"
-      ? (ar ? "STALE · إعادة المحاولة خلال: " : "STALE · retry in: ")
+      ? (ar ? "بيانات غير محدثة · إعادة المحاولة خلال: " : "OUTDATED · retry in: ")
       : (ar ? "التحديث التالي: " : "Next refresh: ");
   node.replaceChildren(document.createTextNode(prefix));
   const value = document.createElement("bdi");
@@ -1742,7 +1742,7 @@ async function analyzeMarket() {
     const levelsMismatch = !keyLevels || keyLevels.stale === true || keyLevels.symbol !== symbol || keyLevels.timeframe !== interval || !Number.isFinite(expectedClose) || !Number.isFinite(reportedClose) || reportedClose !== expectedClose || !Number.isFinite(chartLatestOpen) || !Number.isFinite(reportedOpen) || chartLatestOpen !== reportedOpen;
     if (freshness) {
       freshness.textContent = levelsMismatch
-        ? (currentLanguage === "ar" ? "تقرير غير محدث · تم إيقاف مستويات السوق حتى وصول شمعة حديثة" : "STALE REPORT · key levels blocked until a fresh candle arrives")
+        ? (currentLanguage === "ar" ? "تقرير غير محدث · تم إيقاف مستويات السوق حتى وصول شمعة حديثة" : "OUTDATED REPORT · key levels are paused until a recent candle arrives")
         : (currentLanguage === "ar"
           ? `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("ar-EG")}`
           : `${keyLevels.symbol} · ${keyLevels.timeframe} · ${new Date(Number(keyLevels.as_of)).toLocaleString("en-US")}`);
@@ -1820,7 +1820,7 @@ async function analyzeMarket() {
       : "Chart could not load. Check the data connection and retry.";
     const freshness = byId("levels-freshness");
     if (freshness) {
-      freshness.textContent = currentLanguage === "ar" ? "تقرير غير محدث · تعذر جلب شموع حديثة" : "STALE REPORT · fresh candles unavailable";
+      freshness.textContent = currentLanguage === "ar" ? "تقرير غير محدث · تعذر جلب شموع حديثة" : "OUTDATED REPORT · recent candles are unavailable";
       freshness.dataset.stale = "true";
       freshness.classList.add("is-error");
       freshness.setAttribute("role", "alert");
