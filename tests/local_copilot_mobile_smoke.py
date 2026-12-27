@@ -56,15 +56,17 @@ def main():
         page.evaluate("""() => { document.documentElement.lang='ar'; document.documentElement.dir='rtl'; }""")
 
         controller = (ROOT / "static/js/copilot/controller.js").read_text(encoding="utf-8")
-        handler_start = controller.find("load().catch(")
-        handler_end = controller.find("));", handler_start)
-        if handler_start < 0 or handler_end < 0:
-            excerpt = controller[max(0, handler_start - 80):handler_start + 500]
-            raise AssertionError(f"Could not locate Smart Analyst load() rejection handler: {excerpt!r}")
-        handler_end += 3
-        diagnostic_handler = 'load().catch(error=>{window.__analystLoadError=String(error?.stack||error);console.error("Analyst load failed",error);setStatus(ar()?"تعذر تحميل بيانات السوق حاليًا.":"Market data could not be loaded right now.","error");});'
-        controller = controller[:handler_start] + diagnostic_handler + controller[handler_end:]
-        page.add_script_tag(content=controller)
+        instrumentation = """(() => {
+          const originalCatch = Promise.prototype.catch;
+          Promise.prototype.catch = function(onRejected) {
+            return originalCatch.call(this, function(error) {
+              window.__analystLoadError = String(error?.stack || error);
+              if (typeof onRejected === "function") return onRejected.call(this, error);
+              throw error;
+            });
+          };
+        })();"""
+        page.add_script_tag(content=instrumentation + controller)
         try:
             page.wait_for_selector(".analyst-tabs [role=tab]", timeout=10000)
             page.wait_for_selector(".analyst-mover", timeout=10000)
