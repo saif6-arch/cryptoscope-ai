@@ -221,7 +221,7 @@ async function loadDerivativesAndBook() {
     setLtrMetricValue(byId("funding-rate"), Number.isFinite(fundingRate) ? fundingRate : null, "fundingRate", symbol, 100);
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     renderFundingNext(byId("funding-next"), data.nextFundingTime, ar);
-    setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? openInterest : null, "openInterest", symbol);
+    setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(openInterest) : null, "openInterest", symbol);
     const derivativesRoot = byId("derivatives");
     if (derivativesRoot) {
       derivativesRoot.dataset.numericKey = "symbol";
@@ -234,7 +234,7 @@ async function loadDerivativesAndBook() {
       ? (ar ? "القيمة الاسمية بالدولار" : "USD notional")
       : (rawOpenInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units"));
     byId("open-interest-unit").dir = "auto";
-    setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? null : Number(data.markPrice), "markPrice", symbol);
+    setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? null : format(data.markPrice), "markPrice", symbol);
     if (data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))) byId("index-price").textContent = ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue";
     else setOrderBookMetric("index-price", `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`, "indexPrice", symbol);
     const derivativesUpdatedAt = Date.now();
