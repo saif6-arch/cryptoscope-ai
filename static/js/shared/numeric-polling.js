@@ -39,7 +39,7 @@
       if (!validNumber(value)) return;
       node.dir = "ltr";
       node.style.unicodeBidi = "isolate";
-      node.textContent = formatValue(value, node);
+      node.textContent = formatValue(value, node) + (node.dataset.suffix || "");
       updated++;
     });
     return updated;
