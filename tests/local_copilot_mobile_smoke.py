@@ -27,6 +27,7 @@ def main():
         )
         document_html = re.sub(r'<script[^>]+src=["\'][^"\']+["\'][^>]*></script>', "", document_html)
         document_html = document_html.replace('data-page="market-tools"', 'data-page="ai-research"')
+        page.add_init_script("localStorage.setItem('cryptoscope-language', 'ar')")
         page.route("https://copilot.test/ai-research", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=document_html))
         page.goto("https://copilot.test/ai-research", wait_until="domcontentloaded")
         page.add_script_tag(path=str(ROOT / "static/js/pages/market-tools.js"))
