@@ -1135,6 +1135,7 @@ def test_content_hashed_javascript_manifest_rewrites_every_html_entrypoint(tmp_p
     assert "config.js" in manifest["assets"]
     assert "page-router.js" in manifest["assets"]
     assert "js/pages/market-tools.js" in manifest["assets"]
+    assert "style.css" in manifest["assets"]
     for logical_name, entry in manifest["assets"].items():
         asset_path = static_copy / entry["url"].removeprefix("/static/")
         content = asset_path.read_bytes()
@@ -1142,12 +1143,15 @@ def test_content_hashed_javascript_manifest_rewrites_every_html_entrypoint(tmp_p
         assert asset_path.name.split(".")[-2] == entry["sha256"][:16], logical_name
     market_tools_html = (static_copy / "market-tools.html").read_text(encoding="utf-8")
     market_tools_asset = manifest["assets"]["js/pages/market-tools.js"]["url"]
+    stylesheet_asset = manifest["assets"]["style.css"]["url"]
     assert f'src="{market_tools_asset}"' in market_tools_html
+    assert f'href="{stylesheet_asset}"' in market_tools_html
     assert "/static/js/pages/market-tools.js?v=" not in market_tools_html
     for page in static_copy.rglob("*.html"):
         source = page.read_text(encoding="utf-8")
         assert "/static/app.js" not in source, page
         assert "/static/js/" not in source, page
+        assert "/static/style.css" not in source, page
     loader_path = static_copy / manifest["assets"]["app.js"]["url"].removeprefix("/static/")
     loader = loader_path.read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
@@ -1209,8 +1213,10 @@ def test_smart_analyst_is_rewritten_to_content_hashed_manifest_assets(tmp_path):
 def test_live_asset_verifier_checks_smart_analyst_hashed_assets():
     verifier = (ROOT / "scripts" / "verify_live_assets.py").read_text(encoding="utf-8")
     assert '"js/copilot/controller.js"' in verifier
+    assert '"style.css"' in verifier
     assert '"/ai-research?verify=' in verifier
     assert '"loaded_hashed_js"' in verifier
+    assert '"loaded_hashed_css"' in verifier
 
 def test_public_performance_probe_verifies_hashed_manifest_instead_of_query_versions():
     probe = (ROOT / "tests" / "performance_probe.py").read_text(encoding="utf-8")
