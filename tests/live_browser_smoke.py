@@ -237,7 +237,7 @@ def main():
                     raise AssertionError("Live Market Pulse did not render verified gainers and losers")
                 for index in range(movers.count()):
                     row = movers.nth(index).inner_text()
-                    if not re.search(r"[A-Z0-9]{3,}USDT", row) or not re.search(r"[+-]?\\d[\\d,.]*%", row):
+                    if not re.search(r"[A-Z0-9]{3,}USDT", row) or not re.search(r"[+-]?\d[\d,.]*%", row):
                         raise AssertionError(f"Live mover is missing ticker symbol or numeric metric: {row}")
                 verify_copy("Market Pulse")
                 shot = shot_dir / "market-pulse-360.png"
