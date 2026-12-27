@@ -235,6 +235,7 @@ def main():
             try:
                 page.wait_for_selector("[data-page]", timeout=12000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=12000)
+                page.wait_for_function("!!window.CryptoScopeNumericPolling", timeout=15000)
                 page.wait_for_timeout(2500)
                 persistence = page.evaluate("""() => {
                     const marker = "__cryptoscope_polling_persistence_probe__";
