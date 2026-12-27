@@ -32,6 +32,8 @@ def test_nlu_supports_tickers_comparisons_scans_news_and_trade_math():
         assert token in ENGINE
     assert "no price is guessed." in ENGINE
     assert "لا توجد بيانات محفوظة لهذا الرمز" in ENGINE
+    assert "Advancers" in ENGINE and "Decliners" in ENGINE
+    assert "r.name" in ENGINE
 
 
 def test_chat_thread_cards_followups_and_accessible_ltr_values():
