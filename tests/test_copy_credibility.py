@@ -71,7 +71,7 @@ def test_analyst_is_structured_and_omits_nonessential_source_metadata():
     assert "m.hidden=true" in controller and "tool-metadata" in controller
     assert "meta.asOf" not in controller and "stamp(meta.asOf)" not in controller
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
-    assert "trade-capital" in controller and "trade-stop" in controller
+    assert 'i.id="trade-"+id' in controller and '["capital","number",1000' in controller and '["stop","number",0' in controller
     assert "riskAmount=capital*riskPctInput/100" in controller
     assert "لا توجد عناوين مرتبطة" in controller
     tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
