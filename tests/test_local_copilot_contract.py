@@ -27,7 +27,7 @@ def test_analyst_uses_verified_market_and_publisher_sources():
 
 def test_coin_compare_and_trade_controls_are_real_interactions():
     for token in ("analyst-coin", "analyst-a", "analyst-b", 'i.id="trade-"+id',
-                  '"capital","number",1000', '"entry","number",0', '"stop","number",0', '"target","number",""', "riskAmount",
+                  '"capital","number",1000', '"entry","number",""', '"stop","number",""', '"target","number",""', "riskAmount",
                   "quantity", "riskPercent", "Reward / Risk"):
         assert token in CONTROLLER
     assert "addEventListener(\"change\"" in CONTROLLER
@@ -36,7 +36,7 @@ def test_coin_compare_and_trade_controls_are_real_interactions():
     assert 'const valueAt=index=>fields[index]?.value??""' in CONTROLLER
     assert "Number(valueAt(0))" in CONTROLLER
     assert 'Number($("trade-capital").value)' not in CONTROLLER
-    assert "panel.append(form,output);calculate();" in CONTROLLER
+    assert "panel.append(form,output);" in CONTROLLER and "panel.append(form,output);calculate();" not in CONTROLLER
 
 
 def test_no_open_ended_chat_or_generic_prompt_dead_ends():

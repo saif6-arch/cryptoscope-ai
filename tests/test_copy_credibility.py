@@ -70,15 +70,15 @@ def test_analyst_is_structured_and_omits_nonessential_source_metadata():
     assert 'api("/api/news?limit=30' in controller
     assert "m.hidden=true" in controller and "tool-metadata" in controller
     analysis = (STATIC / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
-    assert 'text === "لا شيء"' in analysis
+    assert 'text === "لا شيء"' not in analysis
     assert "meta.asOf" not in controller and "stamp(meta.asOf)" not in controller
     assert "analyst-coin" in controller and "analyst-a" in controller and "analyst-b" in controller
-    assert 'i.id="trade-"+id' in controller and '["capital","number",1000' in controller and '["stop","number",0' in controller
+    assert 'i.id="trade-"+id' in controller and '["capital","number",1000' in controller and '["entry","number",""' in controller and '["stop","number",""' in controller
     assert "riskAmount=capital*riskPctInput/100" in controller
     assert "لا توجد عناوين مرتبطة" in controller
     tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
     assert "const displaySource=" in tools and "const displayTimeframe=" in tools
-    assert "formatTimestamp(rawAsOf)" in tools
+    assert "formatTimestamp(meta.candle_close_time)" in tools
     assert 'if(tool==="ai-research"){line.hidden=true;}' in tools
 
 

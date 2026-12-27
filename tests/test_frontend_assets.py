@@ -1182,7 +1182,7 @@ def test_smart_analyst_is_a_structured_first_party_market_workspace():
     assert "m.hidden=true" in controller
     assert "tool-metadata" in controller
     assert "txt!==undefined&&txt!==null" in controller
-    assert "panel.append(form,output);calculate();" in controller
+    assert "panel.append(form,output);" in controller and "panel.append(form,output);calculate();" not in controller
     assert "toLocaleString(\"en-US\",{minimumFractionDigits:2,maximumFractionDigits:2})" in controller
     assert "translate=\"no\"" in html
     market_tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
