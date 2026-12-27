@@ -24,7 +24,7 @@ def main():
         html = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
         css = (ROOT / "static/style.css").read_text(encoding="utf-8")
         html, stylesheet_count = re.subn(
-            r"""<link\b(?=[^>]*\brel=["'])stylesheet["'][^>]*>""",
+            r"""<link\b(?=[^>]*\brel=["']stylesheet["'])[^>]*>""",
             "<style>" + css + "</style>",
             html,
             count=1,
