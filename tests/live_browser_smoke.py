@@ -255,7 +255,7 @@ def main():
                     return {dotColor:style?.backgroundColor||"",dotAnimation:style?.animationName||"",
                         fontWeight:pill?getComputedStyle(pill).fontWeight:"",statusText:pill?.innerText||""};
                 }""")
-                if status_state["dotColor"] != "rgb(32, 185, 135)" or status_state["dotAnimation"] != "marketStatusPulse" or status_state["fontWeight"] != "400" or re.search(r"\\blive\\b|لايف", status_state["statusText"], re.I):
+                if status_state["dotColor"] != "rgb(32, 185, 135)" or status_state["dotAnimation"] != "marketStatusPulse" or status_state["fontWeight"] != "400" or re.search(r"\blive\b|لايف", status_state["statusText"], re.I):
                     raise AssertionError(f"Smart Analyst status indicator is not the quiet green pulse: {status_state}")
                 for index in range(movers.count()):
                     row = movers.nth(index).inner_text()
