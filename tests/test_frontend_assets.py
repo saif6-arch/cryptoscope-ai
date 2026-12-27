@@ -698,11 +698,12 @@ def test_deploy_verifies_analysis_engine_market_data_and_analysis_page_assets():
         assert path in workflow
 
 
-def test_analysis_page_uses_a_versioned_redirect_to_prevent_stale_proxy_html():
+def test_analysis_page_uses_direct_no_store_response_without_query_cache_busting():
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    assert 'query.get("_build") != build_key' in main
-    assert 'headers=HTML_NO_CACHE_HEADERS' in main
+    assert '@app.get("/analysis", include_in_schema=False)' in main
+    assert 'return FileResponse(page_path, headers=HTML_NO_CACHE_HEADERS)' in main
     assert '"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"' in main
+    assert 'query.get("_build")' not in main
 
 def test_workspace_has_exactly_nine_canonical_trade_plan_keys_and_no_dropped_resistance():
     workspace = (ROOT / "static" / "pages" / "workspace.html").read_text(encoding="utf-8")
