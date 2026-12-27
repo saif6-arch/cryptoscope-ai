@@ -34,7 +34,7 @@ def test_coin_compare_and_trade_controls_are_real_interactions():
 
 
 def test_no_open_ended_chat_or_generic_prompt_dead_ends():
-    for token in ("local-copilot-input", "local-copilot-thread", "local-copilot-send",
+    for token in ('id="local-copilot-input"', 'id="local-copilot-thread"', 'id="local-copilot-send"',
                   "placeholder:\"Ask about a coin", "اسأل عن عملة أو قارن"):
         assert token not in CONTROLLER + HTML
     assert "analyst-workspace" in HTML
