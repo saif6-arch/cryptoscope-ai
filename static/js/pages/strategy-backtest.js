@@ -62,7 +62,7 @@ function renderBacktestResult(data) {
   byId("backtest-save-compare").disabled=false;
   byId("backtest-status").textContent=ar ? `اكتمل الاختبار على ${data.candle_count} شمعة مكتملة · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market==="futures"?"عقود":"فوري"}.` : `Completed on ${data.candle_count} completed candles · ${data.exchange} · ${data.symbol} · ${data.interval} · ${data.market}.`;
   const sourceBadge=byId("backtest-source-badge"),requested=data.requested_exchange||data.exchange,actual=data.exchange||requested,fallback=actual!==requested;
-  sourceBadge.hidden=false;const reason=data.source_fallback||"okx_unavailable";const reasonText=reason==="okx_unavailable"?(ar?"تعذر مصدر OKX مؤقتًا":"OKX feed temporarily unavailable"):reason;sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — تحويل تلقائي إلى البديل: ${reasonText}`:`Data source: ${actual} — automatic fallback: ${reasonText}`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
+  sourceBadge.hidden=false;const reason=data.source_fallback||"okx_unavailable";const reasonText=reason==="okx_unavailable"?(ar?"تعذر مصدر OKX مؤقتًا":"OKX feed temporarily unavailable"):(ar?"تعذر التحقق من المصدر البديل":"The alternate source could not be verified");sourceBadge.textContent=fallback ? (ar?`مصدر البيانات: ${actual} — تحويل تلقائي إلى البديل: ${reasonText}`:`Data source: ${actual} — automatic fallback: ${reasonText}`) : (ar?`مصدر البيانات: ${actual} — اختيار المستخدم`:`Data source: ${actual} — user selected`);
   latestBacktestChartData=data;
   requestAnimationFrame(()=>renderBacktestCharts(data));
 }

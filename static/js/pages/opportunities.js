@@ -410,7 +410,7 @@ async function refreshOpportunityRadar() {
       td.textContent = ar ? "لا توجد أزواج قابلة للتحليل وفق شروط السيولة الحالية." : "No analyzable pairs met the current liquidity filter.";
       row.append(td); root.append(row);
     }
-    const updatedAt = new Date(Number(data.as_of) * 1000).toLocaleTimeString("en-US");
+    const rawUpdatedAt=Number(data.as_of);const updatedAt=Number.isFinite(rawUpdatedAt)&&rawUpdatedAt>0?new Date(rawUpdatedAt*1000).toLocaleString(ar?"ar-EG":"en-GB"):"—";
     status.dir = ar ? "rtl" : "ltr";
     status.replaceChildren(document.createTextNode(ar ? `بيانات ${data.successful ?? data.items?.length ?? 0} زوج · ${actualExchange} · ${market === "spot" ? "فوري" : "عقود دائمة"} · ${interval} · تحديث ` : `${data.successful ?? data.items?.length ?? 0} pairs · ${actualExchange} · ${market} · ${interval} · Updated `));
     const stamp = document.createElement("bdi"); stamp.dir = "ltr"; stamp.className = "whitespace-nowrap"; stamp.textContent = updatedAt;
@@ -423,7 +423,7 @@ async function refreshOpportunityRadar() {
     row.append(cell); root.append(row);
     status.classList.remove("is-live", "live", "is-success");
     status.classList.add("is-error"); status.dataset.freshness = "error";
-    status.textContent = ar ? "خطأ في المصدر · تم إيقاف حالة LIVE والبيانات السابقة." : "SOURCE ERROR · LIVE status disabled and previous rows cleared.";
+    status.textContent = ar ? "بيانات الفرص غير متاحة حاليًا؛ أعد المحاولة لاحقًا." : "Opportunity data is temporarily unavailable. Please try again later.";
     console.error("Live opportunity radar request failed:", error);
   }
 }

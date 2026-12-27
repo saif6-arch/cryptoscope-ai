@@ -49,6 +49,7 @@ def test_product_copy_has_no_internal_explanations_or_debug_source_strips():
     )
     for phrase in forbidden:
         assert phrase not in combined, phrase
+    assert '"ai-research":["Intelligent Analyst","المحلل الذكي"]' in market_tools
     assert "المحلل الذكي" in market_tools
     assert "Intelligent Analyst" in market_tools
     assert "Market data and publisher headlines" in market_tools
@@ -62,6 +63,17 @@ def test_analyst_displays_only_real_source_timestamps_and_safe_refresh_copy():
     assert 'source:ar()?"بيانات السوق":"Market data"' in controller
     assert "Some market data sources are temporarily unavailable" in controller
     assert "result.results.map(x=>x.error" not in controller
+
+
+def test_timestamp_fallbacks_and_operational_errors_are_user_facing():
+    dashboard = (STATIC / "js" / "pages" / "dashboard.js").read_text(encoding="utf-8")
+    opportunities = (STATIC / "js" / "pages" / "opportunities.js").read_text(encoding="utf-8")
+    strategy = (STATIC / "js" / "pages" / "strategy-backtest.js").read_text(encoding="utf-8")
+    assert "evidence.as_of||Date.now()" not in dashboard
+    assert "data.asOf || Date.now()" not in dashboard
+    assert "SOURCE ERROR" not in opportunities
+    assert "Opportunity data is temporarily unavailable" in opportunities
+    assert " : reason;" not in strategy
 
 
 def test_content_hashed_manifest_pipeline_remains_enabled():

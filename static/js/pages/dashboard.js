@@ -149,7 +149,7 @@ async function loadSignalsPage(){
   const analysis=results[0].value,evidence=results[1].status==="fulfilled"?results[1].value:{unified:{},confluence:{}};
   analysis.confluence={...(analysis.confluence||{}),...(evidence.confluence||{}),unified:evidence.unified||{}};
   renderMarketConfluence(analysis);
-  const updated=byId("unified-updated-at");if(updated){updated.textContent=(currentLanguage==="ar"?"آخر تحديث: ":"Updated: ")+new Date(evidence.as_of||Date.now()).toLocaleString("en-US")+" · المصدر: OKX Public API";updated.dir="ltr";}
+  const updated=byId("unified-updated-at");if(updated){const rawAsOf=Number(evidence.as_of);const stamp=Number.isFinite(rawAsOf)&&rawAsOf>0?new Date(rawAsOf*1000).toLocaleString(currentLanguage==="ar"?"ar-EG":"en-GB"):"—";const value=document.createElement("bdi");value.dir="ltr";value.textContent=stamp;updated.replaceChildren(document.createTextNode(currentLanguage==="ar"?"آخر تحديث: ":"Updated: "),value,document.createTextNode(currentLanguage==="ar"?" · المصدر: OKX":" · Source: OKX"));updated.dir=currentLanguage==="ar"?"rtl":"ltr";}
   startLiveEvidenceRefresh();runMultiTimeframeCheck();
  }catch(e){const n=byId("unified-quality");if(n)n.textContent=currentLanguage==="ar"?"جارٍ إعادة محاولة جلب بيانات السوق المباشرة":"Retrying live market data";console.warn("Signals page data refresh failed:",e);}
 }
@@ -207,8 +207,7 @@ async function loadDashboardMarketPulse() {
     byId("market-pulse-summary").textContent = ar
       ? (advancing > declining ? `الاتساع يميل للصعود: ${advancing} سوقًا صاعدًا مقابل ${declining} هابطًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة شراء.` : declining > advancing ? `الاتساع يميل للهبوط: ${declining} سوقًا هابطًا مقابل ${advancing} صاعدًا من أصل ${total}. هذا مقياس لاتساع السوق وليس إشارة بيع.` : `السوق متوازن تقريبًا: ${advancing} صاعد و${declining} هابط. هذا مقياس لاتساع السوق وليس إشارة تداول.`)
       : (advancing > declining ? `Market breadth leans positive: ${advancing} advancing versus ${declining} declining markets out of ${total}. Breadth is context, not a trade signal.` : declining > advancing ? `Market breadth leans negative: ${declining} declining versus ${advancing} advancing markets out of ${total}. Breadth is context, not a trade signal.` : `Market breadth is balanced: ${advancing} advancing and ${declining} declining. Breadth is context, not a trade signal.`);
-    const stamp = new Date(Number(data.asOf || Date.now() / 1000) * 1000);
-    byId("market-pulse-asof").textContent = `${ar ? "آخر تحديث" : "Updated"} · ${stamp.toLocaleTimeString("en-US", {hour:"2-digit",minute:"2-digit"})}`;
+    const rawAsOf=Number(data.asOf);const stamp=Number.isFinite(rawAsOf)&&rawAsOf>0?new Date(rawAsOf*1000):null;const pulseTime=document.createElement("bdi");pulseTime.dir="ltr";pulseTime.textContent=stamp?stamp.toLocaleTimeString(ar?"ar-EG":"en-GB",{hour:"2-digit",minute:"2-digit"}):"—";byId("market-pulse-asof").replaceChildren(document.createTextNode(ar?"آخر تحديث · ":"Updated · "),pulseTime);byId("market-pulse-asof").dir=ar?"rtl":"ltr";
   } catch (error) {
     byId("market-pulse-summary").textContent = ar ? "بيانات اتساع السوق غير متاحة حاليًا." : "Market breadth is temporarily unavailable.";
     console.warn("Market pulse unavailable:", error);
