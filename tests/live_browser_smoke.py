@@ -317,9 +317,15 @@ def main():
                     const dot = pill?.querySelector(".status-dot");
                     const style = dot ? getComputedStyle(dot) : null;
                     const toolbar = document.querySelector("#asset-analysis-toolbar");
+                    const bounds = toolbar?.getBoundingClientRect();
+                    const clipped = toolbar ? [...toolbar.querySelectorAll("button,input,select")].filter(node => {
+                        const rect=node.getBoundingClientRect();
+                        return rect.width>0 && (rect.left<bounds.left-1 || rect.right>bounds.right+1 || rect.left<0 || rect.right>innerWidth+1);
+                    }).map(node => node.id || node.textContent.trim()) : ["toolbar missing"];
                     return {statusText:pill?.innerText||"",dotColor:style?.backgroundColor||"",
                         dotAnimation:style?.animationName||"",statusWeight:pill?getComputedStyle(pill).fontWeight:"",
-                        toolbarOverflow:!!toolbar && toolbar.scrollWidth > toolbar.clientWidth + 1};
+                        toolbarOverflow:!toolbar || toolbar.scrollWidth > toolbar.clientWidth + 1 || clipped.length>0,
+                        clippedControls:clipped};
                 }""")
                 forbidden_header_labels = ("المصدر", "آخر تحديث", "لايف")
                 if header_state["dotColor"] != "rgb(32, 185, 135)" or header_state["dotAnimation"] != "marketStatusPulse" or header_state["statusWeight"] != "400" or header_state["toolbarOverflow"] or any(label in header_state["statusText"] for label in forbidden_header_labels):
