@@ -344,7 +344,7 @@ function renderStrategyAnalysis(analysis) {
   };
 
   byId("strategy-disclaimer").textContent =
-    ar ? t.disclaimer : (analysis?.disclaimer || t.disclaimer);
+    ar ? t.disclaimer : cleanAnalysisText(analysis?.disclaimer, t.disclaimer);
   root.replaceChildren();
   if (analysis?.freshness?.stale) {
     const stale = document.createElement("p");
@@ -1130,7 +1130,7 @@ function renderTradePlan(plan) {
       ? (hasLevels
         ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
         : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "INVALID_PLAN / NO_VALID_LEVELS: no valid ordered level set; all execution levels are blocked."))
-      : (ar ? (arReasons[plan.reason] || (plan.reason ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : (plan.reason || "—")));
+      : (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : cleanAnalysisText(plan.reason)));
   const labelsByLanguage = ar
     ? {direction:"الاتجاه",lastClose:"آخر إغلاق",swingLow:"قاع التأرجح",swingHigh:"قمة التأرجح",atr:"ATR · سياق التذبذب",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
     : {direction:"Trend",lastClose:"Last close",swingLow:"Swing low",swingHigh:"Swing high",atr:"ATR · Volatility context",entryZone:"Entry area",support:"Support",resistance:"Resistance",stop:"Stop loss",tp1:"Target 1",tp2:"Target 2",rr:"Risk / reward",confidence:"Setup confidence"};
