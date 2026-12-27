@@ -61,7 +61,7 @@ function renderAlertsStorageDiagnostic() {
   let node = byId("alerts-storage-diagnostic");
   if (!node) { node = document.createElement("p"); node.id = "alerts-storage-diagnostic"; node.className = "alerts-storage-diagnostic muted"; node.setAttribute("role", "status"); node.setAttribute("aria-live", "polite"); status.after(node); }
   const verified = alertsStorageMatches(); node.dataset.state = verified ? "verified" : "error";
-  node.textContent = verified ? (currentLanguage === "ar" ? `LOCAL STORAGE v${ALERTS_SCHEMA_VERSION} · تم التحقق من قراءة ${smartAlerts.length} تنبيه محليًا؛ ستُحمّل عند إعادة فتح الصفحة.` : `LOCAL STORAGE v${ALERTS_SCHEMA_VERSION} · verified ${smartAlerts.length} locally stored alert(s); loaded on page reopen.`) : (currentLanguage === "ar" ? "LOCAL STORAGE · تعذر التحقق من الحفظ المحلي." : "LOCAL STORAGE · persistence verification failed.");
+  node.textContent = verified ? (currentLanguage === "ar" ? `تم التحقق من حفظ ${smartAlerts.length} تنبيهًا على هذا الجهاز؛ وستظهر عند إعادة فتح الصفحة.` : `Verified ${smartAlerts.length} alerts saved on this device; they will appear when you reopen the page.`) : (currentLanguage === "ar" ? "تعذر التحقق من حفظ التنبيهات على هذا الجهاز." : "Could not verify that alerts were saved on this device.");
 }
 function saveAlerts() {
   smartAlerts = smartAlerts.map(normalizeStoredAlert).filter(Boolean).slice(0, 20);
@@ -318,7 +318,7 @@ function createSmartAlert() {
     return;
   }
   renderAlerts(); monitorSmartAlerts();
-  setStatus(currentLanguage === "ar" ? "تم حفظ التنبيه محليًا. يستمر الفحص أثناء فتح الصفحة وظهورها." : "Alert saved locally. Checks continue while this page is open and visible.");
+  setStatus(currentLanguage === "ar" ? "تم حفظ التنبيه على هذا الجهاز. يستمر الفحص أثناء فتح الصفحة وظهورها." : "Alert saved on this device. Checks continue while this page is open and visible.");
 }
 function handleAlertAction(event) {
   const button = event.target.closest("button[data-alert-action]"); if (!button) return;
