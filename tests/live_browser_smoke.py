@@ -583,13 +583,23 @@ def main():
                     page.screenshot(path=str(shot), full_page=True, animations="disabled")
                     report["workspace_screenshots"].append(str(shot))
                 if slug in {"major-coins", "altcoin-intelligence", "news-narratives", "ai-research", "risk-calculator", "paper-trading", "watchlists", "settings", "start", "daily-brief"}:
-                    loader_src = page.locator('script[src*="/static/assets/js/pages/market-tools."]').get_attribute("src") or ""
-                    hashed_pattern = r"/static/assets/js/pages/market-tools\.[a-f0-9]{16}\.js$"
+                    hashed_pattern = r"/static/assets/js/pages/market-tools\\.[a-f0-9]{16}\\.js$"
                 else:
-                    loader_src = page.locator('script[src*="/static/assets/app."]').get_attribute("src") or ""
-                    hashed_pattern = r"/static/assets/app\.[a-f0-9]{16}\.js$"
+                    hashed_pattern = r"/static/assets/app\\.[a-f0-9]{16}\\.js$"
+                # Dynamic loaders may remove script elements after execution.
+                # Resource Timing records the asset actually fetched by Chromium.
+                loaded_assets = page.evaluate("""pattern => performance.getEntriesByType("resource")
+                    .map(entry => new URL(entry.name, location.href).pathname)
+                    .filter(path => new RegExp(pattern).test(path))""", hashed_pattern)
+                loader_src = loaded_assets[-1] if loaded_assets else ""
                 if not re.search(hashed_pattern, loader_src):
-                    raise AssertionError(f"Page is not loading a content-hashed JavaScript asset: {slug}: {loader_src}")
+                    resources = page.evaluate("""() => performance.getEntriesByType("resource")
+                        .map(entry => new URL(entry.name, location.href).pathname)
+                        .filter(path => path.startsWith("/static/assets/"))""")
+                    raise AssertionError(
+                        f"Page did not fetch its expected content-hashed JavaScript asset: "
+                        f"{slug}: expected={hashed_pattern}, loaded={resources}"
+                    )
                 loader_response = page.request.get(urljoin(BASE, loader_src))
                 if loader_response.status != 200:
                     raise AssertionError(f"Hashed JavaScript asset returned HTTP {loader_response.status}: {loader_src}")
