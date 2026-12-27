@@ -136,8 +136,10 @@ def main():
             page.locator(f"#trade-{field}").fill(value)
         page.get_by_role("button", name=re.compile("احسب الصفقة")).click()
         result = page.locator(".analyst-results").inner_text()
-        if "5" not in result or "2R" not in result or "$5.00" not in result:
-            raise AssertionError(f"Trade sizing, dollar risk or reward/risk calculation failed: {result}")
+        expected_trade_values = ("0.0025 units", "$5.00", "1%", "2R")
+        missing_trade_values = [value for value in expected_trade_values if value not in result]
+        if missing_trade_values or any(token in result.casefold() for token in ("null", "undefined", "لا شيء")):
+            raise AssertionError(f"Trade sizing, dollar risk, risk percent or reward/risk output is incomplete: missing={missing_trade_values}; result={result}")
         assert_clean("Trade Evaluator")
         page.screenshot(path=str(SCREENSHOTS["trade"]), full_page=True)
 
