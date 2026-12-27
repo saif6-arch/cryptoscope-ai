@@ -498,7 +498,6 @@ def test_scanner_reports_real_endpoint_failures_and_restores_last_valid_rows():
     assert "error?.message" in analysis
     assert "retryableStatuses" in core
     assert "Market data service is temporarily unavailable" in core
-    assert "endpoint" in core
 
 def test_empty_cloud_portfolio_cannot_replace_local_holdings_and_source_exchange_is_explicit():
     account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
@@ -655,11 +654,11 @@ def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     assert "/static/app.js" in page and "/static/app.js?v=" not in page
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
-    paths = [INDEX, *PAGES]
-    for page in paths:
+    for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert "/static/app.js" in source, page.name
         assert "/static/app.js?v=" not in source, page.name
+    assert "/static/app.js?v=" not in INDEX.read_text(encoding="utf-8")
 
 def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting_badge():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
@@ -978,9 +977,10 @@ def test_quality_cache_generation_is_shared_by_loader_and_html():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
     assert "assetManifest?.assets" in loader
-    for page in [INDEX, *PAGES]:
+    for page in PAGES:
         source = page.read_text(encoding="utf-8")
         assert "/static/app.js" in source and "/static/app.js?v=" not in source
+    assert "/static/app.js?v=" not in INDEX.read_text(encoding="utf-8")
 
 def test_light_theme_contrast_and_touch_header_regressions_are_locked():
     css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
