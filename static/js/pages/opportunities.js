@@ -393,7 +393,7 @@ async function refreshOpportunityRadar() {
         if (poll.prefix) numeric.dataset.prefix = poll.prefix;
         if (poll.suffix) numeric.dataset.suffix = poll.suffix;
         if (poll.multiplier != null) numeric.dataset.multiplier = String(poll.multiplier);
-        numeric.textContent = (poll.prefix || "") + (poll.decimals != null && value != null ? Number(value).toFixed(poll.decimals) : text) + (poll.suffix || "");
+        numeric.textContent = value == null ? "—" : (poll.prefix || "") + (poll.decimals != null ? Number(value).toFixed(poll.decimals) : text) + (poll.suffix || "");
         td.append(numeric);
       } else if (/^[+\-−]?\d[\d,]*(?:\.\d+)?%$/.test(text)) {
         const numeric = document.createElement("span"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = text; td.append(numeric);
