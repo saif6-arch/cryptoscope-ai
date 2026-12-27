@@ -236,6 +236,16 @@ def main():
                 page.wait_for_selector("[data-page]", timeout=12000)
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=12000)
                 page.wait_for_function("!!window.CryptoScopeNumericPolling", timeout=15000)
+                status_probe = page.evaluate("""() => {
+                    const status=document.querySelector(".topbar-right .market-status");
+                    const dot=status?.querySelector(".status-dot");
+                    return {syncBadgeCount:document.querySelectorAll("[data-cryptoscope-sync-status]").length,
+                      statusText:status?.textContent?.trim()||"",
+                      dotWidth:dot?dot.getBoundingClientRect().width:0,
+                      statusFontSize:status?getComputedStyle(status).fontSize:""};
+                }""")
+                if status_probe["syncBadgeCount"] or re.search(r"\\bLIVE\\b", status_probe["statusText"], re.I) or (status_probe["dotWidth"] and status_probe["dotWidth"] > 9):
+                    raise AssertionError(f"Topbar status is not reduced to a tiny dot: {status_probe}")
                 page.wait_for_timeout(2500)
                 persistence = page.evaluate("""() => {
                     const marker = "__cryptoscope_polling_persistence_probe__";
