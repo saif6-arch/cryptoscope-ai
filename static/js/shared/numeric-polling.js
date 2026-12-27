@@ -64,6 +64,7 @@
     }
     if (state.timer) window.clearTimeout(state.timer);
     state.timer = null;
+    const startedAt = Date.now();
     const sequence = ++state.sequence;
     if (state.controller) state.controller.abort("superseded");
     const controller = new AbortController();
@@ -87,7 +88,8 @@
       window.clearTimeout(timeout);
       if (state.controller === controller) state.controller = null;
       if (active.get(root) === state && root.isConnected && sequence === state.sequence) {
-        state.timer = window.setTimeout(() => tick(root), POLL_MS);
+        const delay = Math.max(0, POLL_MS - (Date.now() - startedAt));
+        state.timer = window.setTimeout(() => tick(root), delay);
       }
     }
   }
