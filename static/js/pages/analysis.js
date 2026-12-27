@@ -951,7 +951,10 @@ function validateTradePlanGeometry(plan) {
   const lastClose = Number(plan.last_close), atr = Number(plan.atr);
   if (!Number.isFinite(lastClose) || lastClose <= 0 || !Number.isFinite(atr) || atr <= 0 ||
       values.some(value => Math.abs(value - lastClose) > 4 * atr) ||
-      Math.abs(values[0] - values[2]) > 3 * atr)
+      // The engine bounds support/resistance to +/-2 ATR and places the stop
+      // another 0.1 ATR beyond support. The maximum legitimate stop-to-entry
+      // span can therefore approach 3.9 ATR; keep the client guard consistent.
+      Math.abs(values[0] - values[2]) > 4 * atr)
     return { valid: false, reason: "outlier_level_distance" };
   if (![plan.risk_reward_1,plan.risk_reward_2].every(v=>Number.isFinite(Number(v))&&Number(v)>0))
     return { valid: false, reason: "invalid_risk_reward" };
@@ -1050,6 +1053,7 @@ function syncTradePlanLivebarLanguage() {
 function renderTradePlan(plan) {
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
   const geometry = validateTradePlanGeometry(plan);
+  const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
   const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
   const incomingPlanIsValid = geometry.valid;
   tradePlanUsingPreviousData = false;
@@ -1062,8 +1066,9 @@ function renderTradePlan(plan) {
     latestTradePlan = null;
     tradePlanContextKey = currentKey;
     if (plan && typeof plan === "object") plan = { ...plan,
-      status: ["stale_data","error"].includes(String(plan.status).toLowerCase()) ? String(plan.status).toLowerCase() : "invalid_data",
-      validation_reason: geometry.reason, support:null, resistance:null, swing_low:null, swing_high:null,
+      status: safeNoSetup ? String(plan.status).toLowerCase() : (["stale_data","error"].includes(String(plan.status).toLowerCase()) ? String(plan.status).toLowerCase() : "invalid_data"),
+      validation_reason: safeNoSetup ? null : geometry.reason,
+      ...(safeNoSetup ? {} : {support:null, resistance:null, swing_low:null, swing_high:null}),
       entry:null, entry_low:null, entry_high:null, stop_loss:null, take_profit_1:null, take_profit_2:null,
       risk_reward_1:null, risk_reward_2:null, confidence:null };
   }
@@ -1449,8 +1454,9 @@ async function refreshTradePlan() {
       : (uniqueSourceParts.length ? uniqueSourceParts.join(" / ") : requestedExchange || "—");
     tradePlanTimestampBasis = data.timestamp_basis || "exchange";
     tradePlanLastUpdatedAt = snapshotAsOf * 1000;
-    tradePlanRefreshFailed = !incomingValid && !confirmedExpired;
-    tradePlanFreshnessState = incomingValid || confirmedExpired ? "live" : "error";
+    const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase());
+    tradePlanRefreshFailed = !incomingValid && !confirmedExpired && !safeNoSetup;
+    tradePlanFreshnessState = incomingValid || confirmedExpired || safeNoSetup ? "live" : "error";
     tradePlanNextRefreshAt = tradePlanRefreshFailed
       ? Date.now() + 30000
       : tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000);
@@ -1460,7 +1466,7 @@ async function refreshTradePlan() {
     if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
       console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
-    setTradePlanHeader(incomingValid || confirmedExpired ? "live" : "error",
+    setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? "live" : "error",
       tradePlanSourceLabel, snapshotAsOf, tradePlanTimestampBasis,
       tradePlanRefreshFailed ? "invalid plan geometry; levels blocked" : "");
     updateTradePlanCountdown();

@@ -905,23 +905,31 @@ def main():
                     const sourceValue = source?.querySelector("bdi[dir='ltr']")?.textContent.trim() || "";
                     const cardLabel = id => id === "plan-atr" ? document.querySelector(".trade-plan-volatility span")?.textContent.trim() || "" : document.getElementById(id)?.closest(".trade-plan-grid > div")?.querySelector("span")?.textContent.trim() || "";
                     const cardLabels = {lastClose:cardLabel("plan-last-close"),atr:cardLabel("plan-atr"),support:cardLabel("plan-support"),resistance:cardLabel("plan-resistance"),stop:cardLabel("plan-stop"),target1:cardLabel("plan-target-1"),target2:cardLabel("plan-target-2"),riskReward:cardLabel("plan-risk-reward")};
-                    const labelsCorrect = cardLabels.lastClose === "Last close" && cardLabels.atr === "ATR · Volatility context" && cardLabels.support === "Support" && cardLabels.resistance === "Resistance" && cardLabels.stop === "Stop loss" && cardLabels.target1 === "Target 1" && cardLabels.target2 === "Target 2" && cardLabels.riskReward === "Risk / reward";
+                    const arabic = document.documentElement.dir === "rtl";
+                    const expectedLabels = arabic
+                        ? {lastClose:"آخر إغلاق",atr:"ATR · سياق التذبذب",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",target1:"الهدف الأول",target2:"الهدف الثاني",riskReward:"العائد إلى المخاطرة"}
+                        : {lastClose:"Last close",atr:"ATR · Volatility context",support:"Support",resistance:"Resistance",stop:"Stop loss",target1:"Target 1",target2:"Target 2",riskReward:"Risk / reward"};
+                    const labelsCorrect = Object.keys(expectedLabels).every(key => cardLabels[key] === expectedLabels[key]);
                     const lastClose = num("plan-last-close"), atr = num("plan-atr"), stopValue = num("plan-stop");
                     const outlier = stopValue !== null && lastClose !== null && atr !== null && Math.abs(stopValue-lastClose) > 4*atr;
                     const livePlanValid = state === "live" && stopValue !== null && lastClose !== null && atr !== null && atr > 0 && !outlier;
+                    const statusText = document.getElementById("trade-plan-status")?.textContent.trim() || "";
+                    const safeNoSetup = state === "live" && levelsBlocked && (arabic
+                        ? /لا توجد فرصة واضحة|بيانات غير كافية/.test(statusText)
+                        : /No clear setup|Insufficient data/.test(statusText));
                     const failedPlanSafe = ["error","stale"].includes(state) && levelsBlocked && /STALE|ERROR/.test(countdown?.textContent || "");
                     const sameSource = source?.dataset.exchange && source.dataset.exchange === updated?.dataset.exchange;
-                    const uniqueLevelLabels = ["Stop loss","Target 1","Target 2","Risk / reward"].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
+                    const uniqueLevelLabels = [expectedLabels.stop,expectedLabels.target1,expectedLabels.target2,expectedLabels.riskReward].every(label => [...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(node => node.textContent.trim() === label).length === 1);
                     return {
                         status: state && state === updated?.dataset.freshness && sameSource && sourceValue && sourceValue !== "—" &&
                             document.querySelectorAll("#trade-plan .trade-plan-grid").length === 1 && !document.getElementById("plan-atr")?.closest(".trade-plan-grid") && labelsCorrect && uniqueLevelLabels &&
                             ["plan-stop","plan-target-1","plan-target-2"].every(id => document.querySelectorAll('[id="' + id + '"]').length === 1) &&
                             !!stamp && getComputedStyle(stamp).unicodeBidi === "isolate" &&
-                            (state === "live" ? livePlanValid && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
+                            (state === "live" ? (livePlanValid || safeNoSetup) && /[0-9]+:[0-9]{2}/.test(countdown?.textContent || "") : failedPlanSafe)
                             ? "pass" : "fail",
                         freshness:state,source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",
                         oneGrid:document.querySelectorAll("#trade-plan .trade-plan-grid").length===1,atrOutsideGrid:!document.getElementById("plan-atr")?.closest(".trade-plan-grid"),
-                        cardLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
+                        cardLabels,expectedLabels,labelsCorrect,uniqueLevelLabels,levelsBlocked,outlier,safeNoSetup,statusText,timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
                 report["analysis_trade_plan_hard_reload_check"] = hard_reload_check

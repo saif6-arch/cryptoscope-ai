@@ -62,8 +62,17 @@ def main():
         if not loader_src or loader_src not in loader_sources:
             raise RuntimeError(f"Manifest-hashed app.js loader is not injected into production HTML: expected {loader_src}, found {loader_sources}")
         js_entries = [(name, entry) for name, entry in manifest_assets.items() if name.endswith(".js")]
-        if len(js_entries) < 22:
-            raise RuntimeError(f"Expected 22 content-hashed JavaScript assets; found {len(js_entries)}")
+        required_modules = [
+            "shared/sidebar-parity.js", "shared/core.js", "shared/language-state.js",
+            "shared/language-ui.js", "shared/theme.js", "shared/bootstrap.js",
+            "shared/mobile-nav.js", "shared/account-ui.js", "pages/analysis.js",
+            "pages/market.js", "pages/dashboard.js",
+        ]
+        missing_modules = ["js/" + name for name in required_modules if "js/" + name not in manifest_assets]
+        if missing_modules:
+            raise RuntimeError(f"Manifest is missing required /analysis loader modules: {missing_modules}")
+        if len(js_entries) < len(required_modules) + 1:
+            raise RuntimeError(f"Manifest contains too few JS assets for the required loader modules: {len(js_entries)}")
         for logical_name, entry in js_entries:
             asset_name = str(entry.get("url", "")).rsplit("/", 1)[-1]
             if not re.search(r"\.[a-f0-9]{16}\.js$", asset_name):
@@ -75,6 +84,10 @@ def main():
           .filter(path => path.startsWith('/static/assets/') && /\.[a-f0-9]{16}\.js$/.test(path))""")
         if not loaded_hashed_assets:
             raise RuntimeError("No content-hashed JavaScript assets were loaded by the page.")
+        expected_analysis_assets = {str(manifest_assets["js/" + name].get("url")) for name in required_modules}
+        missing_loaded = expected_analysis_assets.difference(loaded_hashed_assets)
+        if missing_loaded:
+            raise RuntimeError(f"/analysis did not load its exact manifest-mapped modules: {sorted(missing_loaded)}")
         cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
         # /api/analyze deliberately bypasses stale-while-revalidate caching so
         # symbol/timeframe-bound key levels cannot be replayed from an old report.
