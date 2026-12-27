@@ -248,7 +248,7 @@ function renderAlertEvents() {
     appendField(ar ? "السعر وقت الرصد: " : "Price at detection: ", Number.isFinite(price) ? format(price) : "—");
     const timeframe = item.interval || item.timeframe;
     if (timeframe) appendField(ar ? "الإطار الزمني: " : "Timeframe: ", String(timeframe));
-    appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(sourceTime));
+    appendField(ar ? "وقت الرصد: " : "Detected: ", formatAlertTimestamp(time));
     const scopeBadge = document.createElement("span"); scopeBadge.className = "alert-state";
     if (item.mode === "liquid_radar" && Number.isFinite(Number(item.radarMinVolume))) {
       scopeBadge.textContent = currentLanguage === "ar"
