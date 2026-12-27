@@ -58,6 +58,26 @@ def test_market_universe_falls_back_and_reports_actual_source(monkeypatch):
     assert payload["items"][0]["symbol"] == "ETHUSDT"
 
 
+def test_market_universe_treats_empty_provider_universe_as_failure(monkeypatch):
+    calls = []
+
+    async def fake_market_instruments(market, exchange):
+        calls.append(exchange)
+        if exchange == "bybit":
+            return []
+        return [pair("ETHUSDT")]
+
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    response = client.get("/api/market-universe", params={"exchange": "bybit", "market": "spot"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert calls == ["bybit", "okx"]
+    assert payload["exchange"] == "okx"
+    assert payload["requested_exchange"] == "bybit"
+    assert payload["source_fallback"] == "bybit_unavailable"
+    assert payload["items"][0]["symbol"] == "ETHUSDT"
+
 def test_market_universe_returns_502_with_request_id_when_all_sources_fail(monkeypatch):
     async def failing_market_instruments(market, exchange):
         raise market_data.MarketDataError(f"{exchange} unavailable")
