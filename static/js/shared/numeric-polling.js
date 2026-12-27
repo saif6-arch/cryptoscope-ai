@@ -8,13 +8,13 @@
   const active = new Map();
   const readPath = (value, path) => String(path || "").split(".").filter(Boolean).reduce((item, key) => item == null ? undefined : item[key], value);
   const validNumber = value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
-  const rowsFrom = payload => {
+  const rowsFrom = (payload, root) => {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== "object" || !Object.keys(payload).length) return [];
     for (const key of ["items", "markets", "results", "data"]) {
       if (Array.isArray(payload[key])) return payload[key];
     }
-    return payload.symbol || payload.id ? [payload] : [];
+    return payload.symbol || payload.id || root?.dataset.numericKey === "__singleton__" ? [payload] : [];
   };
   const formatValue = (value, node) => {
     const decimals = Number(node.dataset.decimals);
@@ -23,12 +23,12 @@
   };
 
   function patchRoot(root, payload) {
-    const rows = rowsFrom(payload);
+    const rows = rowsFrom(payload, root);
     if (!rows.length) return 0;
     const keyName = root.dataset.numericKey || "symbol";
     const byKey = new Map();
     for (const row of rows) {
-      const key = row?.[keyName] ?? row?.symbol ?? row?.id;
+      const key = row?.[keyName] ?? row?.symbol ?? row?.id ?? (keyName === "__singleton__" ? "__singleton__" : null);
       if (key !== null && key !== undefined && String(key).trim()) byKey.set(String(key).toUpperCase(), row);
     }
     let updated = 0;
