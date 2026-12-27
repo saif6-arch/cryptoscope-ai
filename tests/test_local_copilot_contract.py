@@ -33,6 +33,9 @@ def test_coin_compare_and_trade_controls_are_real_interactions():
     assert "addEventListener(\"change\"" in CONTROLLER
     assert "addEventListener(\"submit\"" in CONTROLLER
     assert "position size" in CONTROLLER.lower()
+    assert "Number(fields[0].value)" in CONTROLLER
+    assert 'Number($("trade-capital").value)' not in CONTROLLER
+    assert "panel.append(form,output);calculate();" in CONTROLLER
 
 
 def test_no_open_ended_chat_or_generic_prompt_dead_ends():
