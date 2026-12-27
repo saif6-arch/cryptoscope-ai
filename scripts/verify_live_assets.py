@@ -84,10 +84,11 @@ def main():
     entries = {name: require_asset(manifest, name) for name in logical_assets}
 
     pages = {}
-    for route in ("/analysis", "/ai-research"):
+    page_specs = (("/ai-research", "Smart Analyst"), ("/analysis", "Asset Intelligence"))
+    for route, label in page_specs:
         status, body, _ = get(args.base_url, f"{route}?verify={nonce}")
         if status != 200:
-            raise SystemExit(f"{route} HTML returned HTTP {status}")
+            raise SystemExit(f"{label} HTML returned HTTP {status}")
         parsed = AssetParser()
         parsed.feed(body.decode("utf-8"))
         pages[route] = parsed
@@ -135,6 +136,8 @@ def main():
         },
         "analysis_dynamic_module": entries["js/pages/analysis.js"]["url"],
         "verified_assets": verified,
+        "loaded_hashed_js": [item for item in verified if item["logical_name"].endswith(".js")],
+        "loaded_hashed_css": [item for item in verified if item["logical_name"].endswith(".css")],
         "note": "HTML references are checked directly; dynamic analysis.js injection is confirmed by the Chromium smoke test after modulesReady.",
     }, sort_keys=True))
 
