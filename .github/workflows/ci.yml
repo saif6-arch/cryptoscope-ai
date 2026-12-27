@@ -35,7 +35,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Install Chromium for browser tests
+      - name: Install Chromium for browser-backed unit tests
         run: python -m playwright install --with-deps chromium
 
       - name: Run Python and frontend integration tests
