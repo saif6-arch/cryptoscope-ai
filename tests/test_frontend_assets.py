@@ -1173,6 +1173,12 @@ def test_smart_analyst_is_a_structured_first_party_market_workspace():
     assert "riskAmount=capital*riskPctInput/100" in controller
     assert "m.hidden=true" in controller
     assert "tool-metadata" in controller
+    assert "txt!==undefined&&txt!==null" in controller
+    assert "panel.append(form,output);calculate();" in controller
+    assert "toLocaleString(\"en-US\",{minimumFractionDigits:2,maximumFractionDigits:2})" in controller
+    assert "translate=\"no\"" in html
+    market_tools = (ROOT / "static" / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    assert 'marketStatus.append(dot,document.createTextNode(rtl?"بيانات السوق":"Market data"))' in market_tools
     assert "Intl.RelativeTimeFormat" not in controller
     assert "api.openai.com" not in controller
     assert 'src="/static/js/copilot/controller.js"' in html
