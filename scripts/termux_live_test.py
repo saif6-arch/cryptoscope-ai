@@ -2,6 +2,7 @@
 """CryptoScope AI live diagnostics; stdlib only; never reads or emits credentials."""
 import argparse, datetime as dt, html, json, os, socket, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parents[1]
 BASE=os.getenv("CRYPTOSCOPE_BASE_URL","http://127.0.0.1:8000").rstrip("/")
 SYMBOL=os.getenv("CRYPTOSCOPE_TEST_SYMBOL","BTCUSDT")
@@ -93,8 +94,13 @@ def main():
  if h["status"]=="PASS" and not(isinstance(hd,dict) and hd.get("status")=="ok"):h.update(status="FAIL",error="HEALTH_NOT_READY")
  report["sections"]["health"]=h
  apirows=[];data={}
- for m,path,params in CASES:
-  r,d=api(base,m,path,params);apirows.append(r);data[path]=d
+ def run_case(case):
+  m,path,params=case
+  return api(base,m,path,params)
+ with ThreadPoolExecutor(max_workers=3) as pool:
+  api_results=list(pool.map(run_case,CASES))
+ for (m,path,params),(r,d) in zip(CASES,api_results):
+  apirows.append(r);data[path]=d
  if a.include_scan:
   r=request(base+"/api/opportunities/scan?interval=1h&exchange=okx","POST");d=decode(r.pop("body",b""));r.update(method="POST",path="/api/opportunities/scan",response_keys=list(d) if isinstance(d,dict) else None)
   if r["status"]=="PASS" and not isinstance(d,dict):r.update(status="FAIL",error="NON_JSON_RESPONSE")
@@ -102,27 +108,38 @@ def main():
  report["sections"]["api_endpoints"]=apirows
  sources=[]
  if not a.skip_exchanges:
-  for name,(env,default,path) in SOURCES.items():
+  def probe_source(item):
+   name,(env,default,path)=item
    origin=os.getenv(env,default).rstrip("/");r=request(origin+path);d=decode(r.pop("body",b""))
    if r.get("http_status") in (403, 451):
     r.update(status="BLOCKED",error="PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER")
    valid=isinstance(d,dict) and (("symbol" in d and "lastPrice" in d) if name.startswith("binance") else (d.get("retCode")==0 and bool((d.get("result") or {}).get("list")) if name=="bybit" else d.get("code")=="0" and bool(d.get("data"))))
    if r["status"]=="PASS" and not valid:r.update(status="FAIL",error="UNEXPECTED_PROVIDER_PAYLOAD")
-   r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid);sources.append(r)
+   r.update(provider=name,configured_env_name=env,probe_path=path,payload_valid=valid)
+   return r
+  with ThreadPoolExecutor(max_workers=4) as pool:
+   sources.extend(pool.map(probe_source,SOURCES.items()))
   provider_blocked={"binance":any(x.get("provider","").startswith("binance") and x.get("status")=="BLOCKED" for x in sources),"bybit":any(x.get("provider")=="bybit" and x.get("status")=="BLOCKED" for x in sources)}
+  adapter_tasks=[]
   for ex,market in [(e,m) for e in ("binance","bybit","okx") for m in ("spot","futures")]:
    matrix=[("/api/ticker",{"symbol":SYMBOL,"market":market,"exchange":ex}),("/api/market-universe",{"market":market,"exchange":ex,"page":1,"page_size":3,"sort":"volume","order":"desc"}),("/api/order-book",{"symbol":SYMBOL,"market":market,"exchange":ex,"limit":10})]
    if market=="futures": matrix.append(("/api/derivatives",{"symbol":SYMBOL,"exchange":ex}))
-   for path,params in matrix:
-    r,_=api(base,"GET",path,params)
-    if provider_blocked.get(ex) and r.get("http_status") in (502,503,504):r.update(status="BLOCKED",error="PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER")
-    r.update(provider=ex,market=market,test_type="app_adapter");sources.append(r)
+   adapter_tasks.extend((ex,market,path,params) for path,params in matrix)
+  def probe_adapter(task):
+   ex,market,path,params=task
+   r,_=api(base,"GET",path,params)
+   if provider_blocked.get(ex) and r.get("http_status") in (502,503,504):r.update(status="BLOCKED",error="PROVIDER_ACCESS_RESTRICTED_FROM_DIAGNOSTIC_RUNNER")
+   r.update(provider=ex,market=market,test_type="app_adapter")
+   return r
+  with ThreadPoolExecutor(max_workers=3) as pool:
+   sources.extend(pool.map(probe_adapter,adapter_tasks))
  report["sections"]["exchange_sources"]=sources
- pages=[]
- for path in PAGES:
+ def probe_page(path):
   r=request(base+path);b=r.pop("body",b"");r.update(path=path,bytes_received=len(b))
   if r["status"]=="PASS" and b"<html" not in b[:1200].lower():r.update(status="FAIL",error="PAGE_NOT_HTML")
-  pages.append(r)
+  return r
+ with ThreadPoolExecutor(max_workers=4) as pool:
+  pages=list(pool.map(probe_page,PAGES))
  report["sections"]["pages_22"]=pages
  chart=None
  if not a.skip_chart:
