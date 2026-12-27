@@ -1,3 +1,8 @@
+const cleanAnalysisText = (value, fallback = "—") => {
+  if (value === null || value === undefined) return fallback;
+  const text = String(value).trim();
+  return !text || /^(?:null|undefined|none|nan|n\\/a)$/i.test(text) || text === "لا شيء" ? fallback : text;
+};
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
 if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol)) {
@@ -59,12 +64,16 @@ function renderConfluence(data) {
     grid.append(item);
   });
   const context = data.market_context || {};
+  const percentOrDash = value => {
+    const number = Number(value);
+    return Number.isFinite(number) ? `${number}%` : "—";
+  };
   const metrics = [
-    [ar ? "ATR / السعر" : "ATR / Price", `${context.atr_percent ?? "—"}%`],
-    [ar ? "موضع النطاق" : "Range Position", `${context.range_position ?? "—"}%`],
+    [ar ? "ATR / السعر" : "ATR / Price", percentOrDash(context.atr_percent)],
+    [ar ? "موضع النطاق" : "Range Position", percentOrDash(context.range_position)],
     [ar ? "قوة الاتجاه" : "Trend Strength", ar
-      ? (context.trend_strength === "Strong" ? "قوي" : "نامٍ")
-      : (context.trend_strength || "—")]
+      ? (context.trend_strength === "Strong" ? "قوي" : cleanAnalysisText(context.trend_strength, "—"))
+      : cleanAnalysisText(context.trend_strength)]
   ];
   const strip = byId("market-context");
   strip.replaceChildren();
@@ -374,12 +383,12 @@ function renderStrategyAnalysis(analysis) {
 
     const name = document.createElement("h3");
     const strategyNames = ar ? {scalping:"المضاربة السريعة",intraday:"التداول اليومي",swing:"التداول متوسط المدى"} : {scalping:"Scalping",intraday:"Intraday",swing:"Swing"};
-    name.textContent = strategyNames[key] || item.name || key;
+    name.textContent = cleanAnalysisText(strategyNames[key] || item.name || key);
     heading.append(name);
 
     const status = document.createElement("span");
     status.className = "strategy-status " + (item.status || "");
-    status.textContent = t[item.status] || item.status || "—";
+    status.textContent = cleanAnalysisText(t[item.status] || item.status);
     heading.append(status);
     card.append(heading);
     const readiness=document.createElement("p");readiness.className="strategy-readiness-note";readiness.textContent=ar?(item.status==="ready"?"جاهزة وفق شروط النموذج":item.status==="watchlist_candidate"?"مرشح للمراقبة؛ يحتاج تأكيدًا":"غير جاهزة؛ راجع العوائق والتأكيدات"):(item.status==="ready"?"Ready under model conditions":item.status==="watchlist_candidate"?"Watchlist candidate; confirmation required":"Not ready; review blockers and confirmations");card.append(readiness);
@@ -405,7 +414,7 @@ function renderStrategyAnalysis(analysis) {
 
     if (item.direction) {
       const p = document.createElement("p");
-      p.textContent = `${t.direction}: ${t[item.direction] || item.direction}`;
+      p.textContent = `${t.direction}: ${cleanAnalysisText(t[item.direction] || item.direction)}`;
       card.append(p);
     }
 
@@ -533,11 +542,12 @@ function renderStrategyAnalysis(analysis) {
       ["atr", t.atrValue, ""],
       ["volume_ratio", t.volumeRatio, "x"]
     ]) {
-      if (item.risk?.[key] == null) continue;
+      const numericValue = Number(item.risk?.[key]);
+      if (item.risk?.[key] == null || !Number.isFinite(numericValue)) continue;
       const p = document.createElement("p");
       const value = document.createElement("b");
       value.dir = "ltr";
-      value.textContent = `${item.risk[key]}${suffix}`;
+      value.textContent = `${numericValue}${suffix}`;
       p.append(`${label}: `, value);
       card.append(p);
     }
@@ -1064,8 +1074,9 @@ function renderTradePlan(plan) {
    };
    const set = (id,value) => {
     const node=byId(id); if(!node) return;
-    const missing = value == null || value === "" || value === "—" || value === "-";
-    node.textContent = missing ? "" : String(value);
+    const rendered = cleanAnalysisText(value, "");
+    const missing = !rendered || rendered === "—" || rendered === "-";
+    node.textContent = missing ? "" : rendered;
     if (node.closest(".trade-plan-grid")) node.closest("div").hidden = missing;
     if (/^plan-(last-close|swing-low|swing-high|atr|support|resistance|entry|stop|target-1|target-2|risk-reward|confidence)$/.test(id)) {
       node.dir = "ltr";
@@ -1078,7 +1089,7 @@ function renderTradePlan(plan) {
     staleBadge.textContent = ar ? "بيانات سابقة مؤقتة" : "Previous data · temporary";
   }
   if (!plan) return;
-  const rawStatus = String(plan.status || "").toLowerCase();
+  const rawStatus = cleanAnalysisText(plan.status, "").toLowerCase();
   const hasLevels = hasTradePlanLevels(plan);
   const displayStatus = hasLevels && ["no_setup", "insufficient_data", "waiting_for_signal"].includes(rawStatus)
     ? "watchlist_candidate" : rawStatus;
