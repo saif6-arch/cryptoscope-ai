@@ -1697,7 +1697,7 @@ async function analyzeMarket() {
         const liveStatus = byId("price-live-status");
         if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
       }
-      setStatus(message(`Analysis updated for ${symbol}; latest completed candle unchanged.`));
+      setStatus(currentLanguage === "ar" ? "تم تحديث التحليل؛ لم تتغير الشمعة المكتملة الأخيرة." : message(`Analysis updated for ${symbol}; latest completed candle unchanged.`));
       return;
     }
     lastMarketAnalysisSignature = analysisSignature;
