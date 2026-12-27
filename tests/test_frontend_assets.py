@@ -114,16 +114,16 @@ def test_each_page_uses_the_module_loader_and_only_declared_feature_modules():
     portfolio_css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
     assert "@media(max-width:480px){.portfolio-holding" in portfolio_css
     loader = APP.read_text(encoding="utf-8")
-    assert "pageModules" in loader
-    assert "shared/core.js" in loader
+    assert "pageModules" in loader and "shared/core.js" in loader
     assert "pages/market-intelligence.js" in loader
+    assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert re.search(r"/static/app\.js\?v=[^\"']+", source)
+        assert "/static/app.js" in source
+        assert "/static/app.js?v=" not in source
         assert "/static/js/pages/" not in source
     for module in JS_MODULES:
         assert module.read_text(encoding="utf-8").strip(), module
-
 
 def test_language_dispatcher_keeps_live_opportunities_and_breadth_navigation_distinct():
     language = (ROOT / "static" / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
@@ -275,20 +275,12 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        if page.name in {"dashboard.html", "analysis.html"}:
-            expected_style_version = "20261226-light-mobile2"
-        elif page.name in {"portfolio.html", "workspace.html"}:
-            expected_style_version = "20261226-portfolio-mobile2"
-        else:
-            expected_style_version = "20261226-light-mobile1"
-        expected_app_version = "20261226-keylevels2"
-        assert f"/static/style.css?v={expected_style_version}" in source
-        assert f"/static/app.js?v={expected_app_version}" in source
+        assert "/static/style.css" in source and "/static/style.css?v=" not in source
+        assert "/static/app.js" in source and "/static/app.js?v=" not in source
     loader = APP.read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
-    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
+    assert "assetManifest?.assets" in loader
     assert "moduleVersion" not in loader
-
 
 def test_market_intelligence_uses_existing_request_sequence_without_redeclaring_it():
     market_intelligence = (ROOT / "static" / "js" / "pages" / "market-intelligence.js").read_text(encoding="utf-8")
@@ -415,9 +407,8 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css?v=20261226-light-mobile2" in dashboard
-    assert "/static/app.js?v=20261226-keylevels2" in dashboard
-
+    assert "/static/style.css" in dashboard and "/static/style.css?v=" not in dashboard
+    assert "/static/app.js" in dashboard and "/static/app.js?v=" not in dashboard
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
     dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
@@ -505,9 +496,9 @@ def test_scanner_reports_real_endpoint_failures_and_restores_last_valid_rows():
     assert "persistScannerSnapshot(snapshotIdentity, validItems)" in analysis
     assert "restoreScannerSnapshot(snapshotIdentity)" in analysis
     assert "error?.message" in analysis
-    assert "HTTP ${response.status}" in core
+    assert "retryableStatuses" in core
+    assert "Market data service is temporarily unavailable" in core
     assert "endpoint" in core
-
 
 def test_empty_cloud_portfolio_cannot_replace_local_holdings_and_source_exchange_is_explicit():
     account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
@@ -660,16 +651,15 @@ def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     page = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
-    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
-    assert "/static/app.js?v=20261226-keylevels2" in page
-
+    assert "assetManifest?.assets" in loader
+    assert "/static/app.js" in page and "/static/app.js?v=" not in page
 
 def test_every_html_entrypoint_uses_the_current_shared_module_loader():
     paths = [INDEX, *PAGES]
     for page in paths:
         source = page.read_text(encoding="utf-8")
-        assert "/static/app.js?v=" in source, page.name
-
+        assert "/static/app.js" in source, page.name
+        assert "/static/app.js?v=" not in source, page.name
 
 def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting_badge():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
@@ -766,11 +756,11 @@ def test_trade_plan_live_header_is_not_overwritten_by_static_language_translatio
 def test_all_deployed_frontend_assets_receive_a_new_cache_fingerprint():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    builder = (ROOT / "scripts" / "build_hashed_assets.py").read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
-    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
-    assert "/static/app.js?v=20261226-keylevels2" in analysis
-    assert "20261225-final-gates2" not in loader
-
+    assert "assetManifest?.assets" in loader
+    assert "/static/app.js" in analysis and "/static/app.js?v=" not in analysis
+    assert "sha256" in builder
 
 def test_alert_symbols_and_event_timestamps_are_isolated_and_normalized():
     alerts = (ROOT / "static" / "js" / "pages" / "alerts.js").read_text(encoding="utf-8")
@@ -975,8 +965,8 @@ def test_arabic_leakage_dictionary_and_radar_error_state_are_locked():
                   "Breadth is calculated from active USDT pairs", "no_directional_setup", "not_ready"):
         assert token in language
     assert 'status.dataset.freshness = "error"' in opportunities
-    assert "SOURCE ERROR" in opportunities
-
+    assert "SOURCE ERROR" not in opportunities
+    assert "Opportunity data is temporarily unavailable" in opportunities
 
 def test_bearish_spot_alignment_never_generates_long_levels():
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
@@ -987,10 +977,10 @@ def test_bearish_spot_alignment_never_generates_long_levels():
 def test_quality_cache_generation_is_shared_by_loader_and_html():
     loader = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
-    assert 'assetManifest?.assets?.[`js/${file}`]' in loader
+    assert "assetManifest?.assets" in loader
     for page in [INDEX, *PAGES]:
-        assert "/static/app.js?v=" in page.read_text(encoding="utf-8")
-
+        source = page.read_text(encoding="utf-8")
+        assert "/static/app.js" in source and "/static/app.js?v=" not in source
 
 def test_light_theme_contrast_and_touch_header_regressions_are_locked():
     css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
