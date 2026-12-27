@@ -21,7 +21,8 @@ def test_analyst_uses_verified_market_and_publisher_sources():
     assert "/api/market-tools/universe?kind=altcoin" in CONTROLLER
     assert "/api/news?limit=30" in CONTROLLER
     assert "market data" in CONTROLLER.lower()
-    assert "source" in CONTROLLER and "as_of" in CONTROLLER
+    assert "meta.partial" in CONTROLLER
+    assert "as_of" not in CONTROLLER
 
 
 def test_coin_compare_and_trade_controls_are_real_interactions():
