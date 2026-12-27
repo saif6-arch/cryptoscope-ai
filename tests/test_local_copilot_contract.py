@@ -24,7 +24,7 @@ def test_conversation_memory_and_reset_are_session_scoped():
 
 
 def test_nlu_supports_tickers_comparisons_scans_news_and_trade_math():
-    for token in ('"compare"', '"scan"', '"news"', '"trade"', '"ticker"', '"freshness"'):
+    for token in ('"compare"', '"scan"', '"news"', '"trade"', '"ticker_price"', '"freshness"'):
         assert token in ENGINE
     for token in ("bitcoin", "ethereum", "solana", "بيتكوين", "إيثريوم", "سولانا"):
         assert token in ENGINE
@@ -38,7 +38,7 @@ def test_chat_thread_cards_followups_and_accessible_ltr_values():
     for token in ("local-copilot-thread", "local-copilot-message", "local-copilot-metrics",
                   "local-copilot-chips", "local-copilot-typing", "local-copilot-reset"):
         assert token in CONTROLLER + HTML
-    assert 'n.dir="ltr"' in CONTROLLER
+    assert 'setAttribute("dir", "ltr")' in CONTROLLER
     assert 'unicodeBidi="isolate"' in CONTROLLER
     assert 'role","log"' in CONTROLLER
     assert ".local-copilot-thread{display:flex" in HTML
