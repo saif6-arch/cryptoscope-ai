@@ -174,6 +174,8 @@ def main():
         context = browser.new_context(viewport={"width": 360, "height": 900})
         for slug in PAGES:
             page = context.new_page()
+            if slug in ("analysis", "ai-research"):
+                page.add_init_script("localStorage.setItem('cryptoscope-language', 'ar');")
             api_requests = []
             page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
             page.on("response", lambda response: record_http_error(report, response))
@@ -308,8 +310,9 @@ def main():
                         dotAnimation:style?.animationName||"",statusWeight:pill?getComputedStyle(pill).fontWeight:"",
                         toolbarOverflow:!!toolbar && toolbar.scrollWidth > toolbar.clientWidth + 1};
                 }""")
-                if header_state["dotColor"] != "rgb(32, 185, 135)" or header_state["dotAnimation"] != "marketStatusPulse" or header_state["statusWeight"] != "400" or header_state["toolbarOverflow"]:
-                    raise AssertionError(f"Asset Intelligence header/toolbar polish failed: {header_state}")
+                forbidden_header_labels = ("المصدر", "آخر تحديث", "لايف")
+                if header_state["dotColor"] != "rgb(32, 185, 135)" or header_state["dotAnimation"] != "marketStatusPulse" or header_state["statusWeight"] != "400" or header_state["toolbarOverflow"] or any(label in header_state["statusText"] for label in forbidden_header_labels):
+                    raise AssertionError(f"Asset Intelligence header/toolbar is not mobile-safe or contains a forbidden strip: {header_state}")
                 language_button = page.locator("#language-toggle")
                 if language_button.count() and "العربية" in language_button.inner_text():
                     language_button.click()
