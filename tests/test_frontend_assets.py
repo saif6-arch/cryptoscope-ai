@@ -1212,3 +1212,12 @@ def test_live_asset_verifier_checks_local_copilot_hashed_assets():
     assert '"js/copilot/controller.js"' in verifier
     assert '"/ai-research?verify=' in verifier
     assert '"loaded_hashed_js"' in verifier
+
+def test_public_performance_probe_verifies_hashed_manifest_instead_of_query_versions():
+    probe = (ROOT / "tests" / "performance_probe.py").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github" / "workflows" / "live-diagnostics.yml").read_text(encoding="utf-8")
+    assert 'page.request.get(BASE + "/static/asset-manifest.json")' in probe
+    assert "manifest_js_asset_count" in probe and "loaded_hashed_assets" in probe
+    assert r"\\.[a-f0-9]{16}\\.js$" in probe
+    assert "CRYPTOSCOPE_EXPECTED_ASSET_VERSION" not in workflow
+    assert "20261226-keylevels2" not in workflow

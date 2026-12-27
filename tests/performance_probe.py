@@ -1,6 +1,7 @@
 """Measure real browser API TTFB and selection-to-data-paint latency."""
 import json
 import os
+import re
 import statistics
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -8,7 +9,6 @@ from playwright.sync_api import sync_playwright
 BASE = os.getenv("CRYPTOSCOPE_BASE_URL", "https://cryptoscope-ai.enzonic.dev").rstrip("/")
 REPORT = Path(os.getenv("CRYPTOSCOPE_PERF_REPORT", "test-reports/performance-probe.json"))
 WIDTH = 1366
-EXPECTED_ASSET_VERSION = os.getenv("CRYPTOSCOPE_EXPECTED_ASSET_VERSION", "").strip()
 REQUIRE_SWR_CACHE = os.getenv("CRYPTOSCOPE_REQUIRE_SWR_CACHE") == "1"
 
 PROBE = """() => {
@@ -46,26 +46,34 @@ def main():
         page.on("response", lambda response: api_responses.append({"url":response.url,"status":response.status}) if "/api/" in response.url else None)
         page.on("requestfailed", lambda request: errors.append({"url":request.url,"error":request.failure}) if "/api/" in request.url else None)
         response = None
-        loader_src = ""
-        loader_sources = []
-        attempts = 24 if EXPECTED_ASSET_VERSION else 1
-        for attempt in range(attempts):
-            response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
-            if response is None or response.status >= 400:
-                raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
-            loader_sources = page.locator('script[src*="/static/app.js"]').evaluate_all(
-                "(nodes) => nodes.map(node => node.getAttribute('src') || '')"
-            )
-            matching_loaders = [src for src in loader_sources if EXPECTED_ASSET_VERSION in src] if EXPECTED_ASSET_VERSION else loader_sources
-            loader_src = matching_loaders[0] if matching_loaders else (loader_sources[0] if loader_sources else "")
-            if not EXPECTED_ASSET_VERSION or matching_loaders:
-                break
-            if attempt + 1 < attempts:
-                page.wait_for_timeout(5000)
-        if EXPECTED_ASSET_VERSION and EXPECTED_ASSET_VERSION not in loader_src:
-            raise RuntimeError(f"Production HTML did not expose expected cache-busted loader {EXPECTED_ASSET_VERSION}: {loader_sources}")
+        response = page.goto(BASE + "/analysis", wait_until="domcontentloaded", timeout=45000)
+        if response is None or response.status >= 400:
+            raise RuntimeError(f"Analysis page unavailable: {response.status if response else 'no response'}")
+        loader_sources = page.locator('script[src*="/static/app.js"]').evaluate_all(
+            "(nodes) => nodes.map(node => node.getAttribute('src') || '')"
+        )
+        loader_src = loader_sources[0] if loader_sources else ""
+        if not loader_src or not loader_src.split("?", 1)[0].endswith("/static/app.js"):
+            raise RuntimeError(f"Manifest loader is missing from production HTML: {loader_sources}")
+        manifest_response = page.request.get(BASE + "/static/asset-manifest.json")
+        if not manifest_response.ok:
+            raise RuntimeError(f"Asset manifest unavailable: HTTP {manifest_response.status}")
+        manifest = manifest_response.json()
+        manifest_assets = manifest.get("assets", {})
+        js_entries = [(name, entry) for name, entry in manifest_assets.items() if name.endswith(".js")]
+        if len(js_entries) < 22:
+            raise RuntimeError(f"Expected 22 content-hashed JavaScript assets; found {len(js_entries)}")
+        for logical_name, entry in js_entries:
+            asset_name = str(entry.get("url", "")).rsplit("/", 1)[-1]
+            if not re.search(r"\\.[a-f0-9]{16}\\.js$", asset_name):
+                raise RuntimeError(f"JavaScript asset is not content-hashed: {logical_name} -> {asset_name}")
         page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
         page.wait_for_timeout(1200)
+        loaded_hashed_assets = page.evaluate("""() => performance.getEntriesByType('resource')
+          .map(entry => new URL(entry.name).pathname)
+          .filter(path => path.startsWith('/static/assets/') && /\\.[a-f0-9]{16}\\.js$/.test(path))""")
+        if not loaded_hashed_assets:
+            raise RuntimeError("No content-hashed JavaScript assets were loaded by the page.")
         cache_probe_available = page.evaluate("typeof window.getCryptoScopeApiCacheInfo === 'function'")
         # /api/analyze deliberately bypasses stale-while-revalidate caching so
         # symbol/timeframe-bound key levels cannot be replayed from an old report.
@@ -103,6 +111,7 @@ def main():
         report = {
             "base_url": BASE, "build": build, "http_page_status": response.status, "app_loader_src": loader_src,
             "app_loader_sources": loader_sources, "app_loader_count": len(loader_sources),
+            "manifest_js_asset_count": len(js_entries), "loaded_hashed_assets": loaded_hashed_assets,
             "api_ttfb_ms": {"count":len(ttfb),"p50":percentile(ttfb,.50),"p95":percentile(ttfb,.95),"samples": [round(x,2) for x in ttfb]},
             "context_switch_to_data_paint_ms": {"samples":switches,"p50":percentile([x for x in switches if x is not None],.50),"p95":percentile([x for x in switches if x is not None],.95),"under_100ms": all(x is not None and x < 100 for x in switches)},
             "cache_probe": cache_probe, "api_responses":api_responses, "api_request_failures":errors
