@@ -67,14 +67,25 @@ const load=async()=>{
 };
 const movers=(arr)=>{const list=node("div",null,"analyst-movers");arr.slice(0,5).forEach(p=>{const row=node("div",null,"analyst-mover");row.append(bdi(pairName(p)),bdi(pct(p.change24h)));row.lastChild.dataset.tone=changeTone(p.change24h);list.append(row);});return list;};
 const renderPulse=panel=>{
- const t=words(),valid=pairs.filter(p=>Number.isFinite(p.change24h)),up=valid.filter(p=>p.change24h>0).length,down=valid.filter(p=>p.change24h<0).length,avg=valid.length?valid.reduce((s,p)=>s+p.change24h,0)/valid.length:null;
- if(!valid.length){panel.append(card(t.title,node("p",ar()?"لا توجد أسعار سوق موثوقة متاحة حاليًا. ستظل أدوات تقييم الصفقة متاحة، ويمكنك إعادة تحميل البيانات لاحقًا.":"No verified market prices are available right now. Trade evaluation remains available; refresh market data when sources recover.","analyst-empty-state")));return;}
- const grid=node("div",null,"analyst-grid");
- grid.append(metric(t.gain,movers(valid.slice().sort((a,b)=>b.change24h-a.change24h))));
- grid.append(metric(t.lose,movers(valid.slice().sort((a,b)=>a.change24h-b.change24h))));
- grid.append(metric(t.breadth,bdi(up+" / "+down+"  ↑ / ↓")));
- grid.append(metric(t.momentum,avg===null?"—":bdi(pct(avg)),changeTone(avg||0)));
- panel.append(grid);
+ const t=words(),valid=pairs.filter(p=>Number.isFinite(p.change24h)),up=valid.filter(p=>p.change24h>0).length,down=valid.filter(p=>p.change24h<0).length,flat=valid.length-up-down,avg=valid.length?valid.reduce((s,p)=>s+p.change24h,0)/valid.length:null;
+ const section=node("section",null,"analyst-pulse");
+ const intro=node("div",null,"analyst-pulse-intro");
+ const copy=node("div");copy.append(node("p",ar()?"صورة السوق الحية":"LIVE MARKET INTELLIGENCE","analyst-kicker"),node("h2",ar()?"قراءة السوق في لحظة واحدة":"The market, in one clear view"),node("p",ar()?"ملخص مبني على أسعار وأحجام التداول التي أمكن التحقق منها من مصادر المنصة العامة.":"A concise read built only from verifiable prices and reported venue volumes."));intro.append(copy);
+ const coverage=node("div",null,"analyst-coverage");coverage.append(node("span",ar()?"الأصول المغطاة":"VERIFIED ASSETS"),node("strong",String(valid.length)),node("small",ar()?"زوج متاح للتحليل":"pairs available for analysis"));intro.append(coverage);section.append(intro);
+ if(!valid.length){section.append(card(t.title,node("p",ar()?"لا توجد أسعار سوق موثوقة متاحة حاليًا. ستظل أدوات تقييم الصفقة متاحة، ويمكنك إعادة تحميل البيانات لاحقًا.":"No verified market prices are available right now. Trade evaluation remains available; refresh market data when sources recover.","analyst-empty-state")));panel.append(section);return;}
+ const kpis=node("div",null,"analyst-kpi-grid");
+ const kpi=(label,value,sub,tone="neutral")=>{const e=node("article",null,"analyst-kpi");e.append(node("span",label));const strong=node("strong",null);strong.textContent=String(value);strong.dataset.tone=tone;e.append(strong,node("small",sub));return e;};
+ kpis.append(kpi(ar()?"أصول صاعدة":"ADVANCING",up,ar()?"ارتفاع خلال 24 ساعة":"positive 24h change","positive"),kpi(ar()?"أصول هابطة":"DECLINING",down,ar()?"انخفاض خلال 24 ساعة":"negative 24h change","negative"),kpi(ar()?"متوسط التغير":"AVERAGE MOVE",avg===null?"—":pct(avg),ar()?"متوسط تغير الأزواج المغطاة":"average across covered pairs",changeTone(avg||0)),kpi(ar()?"أصول مستقرة":"UNCHANGED",flat,ar()?"دون تغير صافٍ":"no net 24h move"));
+ section.append(kpis);
+ const breadth=node("article",null,"analyst-breadth-card");
+ const breadthHead=node("div",null,"analyst-section-head");breadthHead.append(node("div",ar()?"اتساع السوق":"MARKET BREADTH"),node("small",ar()?"اتجاه الحركة عبر الأزواج المغطاة":"Direction across covered pairs"));breadth.append(breadthHead);
+ const total=Math.max(1,valid.length),bar=node("div",null,"analyst-breadth-bar");[[up,"up"],[flat,"flat"],[down,"down"]].forEach(([n,kind])=>{const seg=node("span");seg.className="is-"+kind;seg.style.width=(n/total*100)+"%";bar.append(seg);});breadth.append(bar);
+ const legend=node("div",null,"analyst-breadth-legend");[[ar()?"صاعد":"Advancing",up,"up"],[ar()?"مستقر":"Unchanged",flat,"flat"],[ar()?"هابط":"Declining",down,"down"]].forEach(([label,n,kind])=>{const item=node("span",null,"is-"+kind);item.append(node("i"),document.createTextNode(label+" "),node("b",String(n)));legend.append(item);});breadth.append(legend);section.append(breadth);
+ const moversGrid=node("div",null,"analyst-movers-grid");
+ const moverCard=(title,arr,kind)=>{const box=node("article",null,"analyst-mover-card");const head=node("div",null,"analyst-section-head");head.append(node("h3",title),node("small",ar()?"تغير 24 ساعة":"24H CHANGE"));box.append(head);const list=node("div",null,"analyst-mover-list");arr.slice(0,6).forEach((p,i)=>{const row=node("div",null,"analyst-mover-row");const rank=node("span",String(i+1).padStart(2,"0"),"analyst-rank");const name=node("strong",pairName(p));const val=node("b",pct(p.change24h));val.dataset.tone=kind;row.append(rank,name,val);list.append(row);});if(!arr.length)list.append(node("p",ar()?"لا توجد بيانات كافية":"No verified rows available","analyst-empty-state"));box.append(list);return box;};
+ moversGrid.append(moverCard(t.gain,valid.slice().sort((a,b)=>b.change24h-a.change24h),"positive"),moverCard(t.lose,valid.slice().sort((a,b)=>a.change24h-b.change24h),"negative"));section.append(moversGrid);
+ const note=node("div",null,"analyst-data-note");note.append(node("span",ar()?"منهجية القراءة":"DATA QUALITY"),node("p",ar()?"المؤشرات وصفية وليست احتمالات ربح. التغطية تقتصر على الأزواج التي أعادت أسعارًا وتغيرًا صالحين؛ وقد تكون اللقطة جزئية عند تعطل بعض المصادر.":"These are descriptive market measures, not probabilities of profit. Coverage includes only pairs with valid prices and 24h changes; the snapshot may be partial when a feed is unavailable."));section.append(note);
+ panel.append(section);
 };
 const assetDetails=(p)=>{
  const t=words(),wrap=node("div",null,"analyst-detail");
