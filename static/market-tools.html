@@ -107,7 +107,51 @@
  #market-tools.page-content{padding-bottom:12px}
  #market-tools .market-tools-shell{gap:10px}
  #market-tools .market-tools-panel{padding:12px}
-}</style></head><body><div class="app-shell">
+}
+/* Conversational analyst: compact, scrollable, accessible chat layout. */
+.local-copilot{display:grid;gap:12px;min-width:0}
+.local-copilot-header h3{margin:0 0 5px;color:#D6A84B;font-size:17px}
+.local-copilot-header p{margin:0}
+.local-copilot-toolbar{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.local-copilot-toolbar button,.local-copilot-form button,.local-copilot-chips button{min-height:40px;padding:9px 13px;border:1px solid #6A5125;border-radius:9px;background:#242017;color:#F0D18C;font-weight:750;white-space:normal;overflow-wrap:anywhere}
+.local-copilot-toolbar .local-copilot-fetch{background:#D6A84B;color:#111}
+.local-copilot-toolbar button:disabled,.local-copilot-form button:disabled{opacity:.55;cursor:wait}
+.local-copilot-thread{display:flex;flex-direction:column;gap:12px;min-width:0;max-height: min(64vh,680px);min-height:260px;overflow:auto;overscroll-behavior:contain;padding:12px;border:1px solid #30343E;border-radius:12px;background:#101217;scrollbar-gutter:stable}
+.local-copilot-message{display:grid;gap:8px;min-width:0;max-width:min(94%,820px);padding:13px;border:1px solid #30343E;border-radius:12px;background:#20232B;color:#E6E8ED;line-height:1.65;overflow-wrap:anywhere}
+.local-copilot-message.user{align-self:flex-start;max-width:82%;background:#29251B;border-color:#6A5125}
+[dir=rtl] .local-copilot-message.user{align-self:flex-end}
+.local-copilot-message.assistant{align-self:stretch}
+.local-copilot-role{color:#D6A84B;font-size:10px;font-weight:850;letter-spacing:.02em}
+.local-copilot-message h4{margin:0;color:#F0D18C;font-size:14px}
+.local-copilot-message p{margin:0;white-space:pre-wrap}
+.local-copilot-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;min-width:0}
+.local-copilot-metric{display:grid;gap:5px;min-width:0;padding:9px;border:1px solid #343945;border-radius:8px;background:#17191F}
+.local-copilot-metric small{color:#9AA1AD;font-size:10px}
+.local-copilot-metric strong{font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.local-copilot-metric[data-tone=positive] strong{color:#20B987}
+.local-copilot-metric[data-tone=negative] strong{color:#E34D59}
+.local-copilot-metric[data-tone=neutral] strong{color:#D6A84B}
+.local-copilot-meta{display:flex;flex-wrap:wrap;gap:5px 12px;min-width:0;color:#9AA1AD;font-size:10px}
+.local-copilot-meta bdi{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.local-copilot-disclaimer,.local-copilot-footer{color:#9AA1AD;font-size:10px;line-height:1.6}
+.local-copilot-news-links,.local-copilot-chips{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.local-copilot-news-links a{color:#D6A84B;font-size:11px;overflow-wrap:anywhere}
+.local-copilot-chips button{min-height:34px;padding:6px 10px;font-size:11px}
+.local-copilot-typing{align-self:flex-start;padding:9px 12px;border:1px dashed #6A5125;border-radius:9px;color:#D6A84B;font-size:12px;animation:localCopilotPulse 1.1s ease-in-out infinite alternate}
+@keyframes localCopilotPulse{from{opacity:.55}to{opacity:1}}
+.local-copilot-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-width:0}
+.local-copilot-form input{width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid #30343E;border-radius:9px;background:#111318;color:#E6E8ED}
+.local-copilot-form button{background:#D6A84B;color:#111;min-width:82px}
+.local-copilot button:focus-visible,.local-copilot a:focus-visible,.local-copilot input:focus-visible{outline:2px solid #D6A84B;outline-offset:2px}
+.local-copilot bdi{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.local-copilot-thread{max-height:62vh;min-height:240px;padding:9px}.local-copilot-message{max-width:100%;padding:11px}.local-copilot-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.local-copilot-toolbar button{flex:1 1 145px;min-width:0}.local-copilot-form{grid-template-columns:minmax(0,1fr) auto;gap:6px}.local-copilot-form button{min-width:66px;padding-inline:9px}.local-copilot-meta{gap:5px 8px}}
+:root[data-theme="light"] .local-copilot-thread{background:#F5F7FA;border-color:#C7D1DF}
+:root[data-theme="light"] .local-copilot-message{background:#fff;color:#172033;border-color:#C7D1DF}
+:root[data-theme="light"] .local-copilot-message.user{background:#FFF8E8;border-color:#D6A84B}
+:root[data-theme="light"] .local-copilot-metric{background:#F7F8FA;border-color:#D8DEE8}
+:root[data-theme="light"] .local-copilot-metric strong{color:#172033}
+
+</style></head><body><div class="app-shell">
 <aside class="sidebar" id="primary-sidebar"><a class="brand" href="/dashboard" aria-label="CryptoScope AI home"><span class="brand-mark">◈</span><span>CryptoScope <strong>AI</strong></span></a>
 <div class="sidebar-label">WORKSPACE</div><nav class="main-nav" aria-label="Main navigation"><a class="nav-link" href="/dashboard"><span>◫</span> Market Overview</a><a class="nav-link" href="/analysis"><span>⌁</span> Asset Intelligence</a><a class="nav-link" href="/global-market"><span>◎</span> Global Crypto Market</a><a class="nav-link" href="/scanner"><span>⌕</span> Smart Scanner</a><a class="nav-link" href="/opportunities"><span>↗</span> Live Opportunities</a><a class="nav-link" href="/market-breadth"><span>◉</span> Market Breadth</a></nav>
 <div class="sidebar-label">INTELLIGENCE</div><nav class="main-nav" aria-label="Intelligence navigation"><a class="nav-link" href="/signals"><span>✧</span> Signals &amp; Confluence</a><a class="nav-link" href="/derivatives"><span>◈</span> Derivatives</a><a class="nav-link" href="/alerts"><span>♧</span> Smart Alerts</a><a class="nav-link" href="/portfolio"><span>▤</span> Wallet &amp; Portfolio</a><a class="nav-link" href="/strategy-lab"><span>⌁</span> Strategy Lab</a><a class="nav-link" href="/workspace"><span>✦</span> Professional Workspace</a></nav>
