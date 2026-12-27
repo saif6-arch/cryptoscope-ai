@@ -1119,7 +1119,7 @@ function renderTradePlan(plan) {
     : noClearSetup
       ? (hasLevels
         ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
-        : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "INVALID_PLAN / NO_VALID_LEVELS: no valid ordered level set; all execution levels are blocked."))
+        : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "Invalid plan: no valid ordered levels are available; execution levels are withheld."))
       : (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : cleanAnalysisText(plan.reason)));
   const labelsByLanguage = ar
     ? {direction:"الاتجاه",lastClose:"آخر إغلاق",swingLow:"قاع التأرجح",swingHigh:"قمة التأرجح",atr:"ATR · سياق التذبذب",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
