@@ -943,16 +943,13 @@ def test_live_evidence_keeps_funding_and_reports_precise_okx_direction_gap(monke
     assert "Instrument ID does not exist" in payload["direction"]["reason"]
 
 
-def test_analysis_page_redirects_to_versioned_nocache_html():
+def test_analysis_page_serves_direct_nocache_html_without_query_cache_busting():
     response = client.get("/analysis", follow_redirects=False)
-    assert response.status_code == 307
-    assert "_build=current" in response.headers["location"]
+    assert response.status_code == 200
     assert response.headers["cache-control"].startswith("no-store")
-    page = client.get(response.headers["location"])
-    assert page.status_code == 200
-    assert page.headers["cache-control"].startswith("no-store")
-    assert "/static/app.js" in page.text
-    assert "/static/app.js?v=" not in page.text
+    assert "max-age=0" in response.headers["cache-control"]
+    assert "/static/app.js" in response.text
+    assert "/static/app.js?v=" not in response.text
 
 def test_unhandled_service_exception_is_reported_as_retryable_503():
     from starlette.requests import Request
