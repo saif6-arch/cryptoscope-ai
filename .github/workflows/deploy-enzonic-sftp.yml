@@ -153,6 +153,7 @@ jobs:
           get static/js/pages/analysis.js /tmp/enzonic-verify/analysis.js
           get static/market-tools.html /tmp/enzonic-verify/market-tools.html
           get static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
+          get static/js/shared/theme.js /tmp/enzonic-verify/theme.js
           get app/analysis_engine.py /tmp/enzonic-verify/analysis_engine.py
           get app/market_data.py /tmp/enzonic-verify/market_data.py
           get app/backtest_engine.py /tmp/enzonic-verify/backtest_engine.py
