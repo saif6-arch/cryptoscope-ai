@@ -52,7 +52,6 @@ def main():
     manifest = json.loads(manifest_body)
     logical_assets = (
         "js/pages/market-tools.js",
-        "js/copilot/engine.js",
         "js/copilot/controller.js",
     )
     entries = {}
@@ -70,20 +69,19 @@ def main():
 
     status, copilot_page_body, _ = get(args.base_url, f"/ai-research?verify={nonce}")
     if status != 200:
-        raise SystemExit(f"Local Copilot HTML returned HTTP {status}")
+        raise SystemExit(f"Smart Analyst HTML returned HTTP {status}")
     copilot_page = ScriptParser()
     copilot_page.feed(copilot_page_body.decode("utf-8"))
 
     expected_pages = {
         "js/pages/market-tools.js": risk_page.sources,
-        "js/copilot/engine.js": copilot_page.sources,
         "js/copilot/controller.js": copilot_page.sources,
     }
     loaded_hashed_js = []
     for logical_name, sources in expected_pages.items():
         entry = entries[logical_name]
         if entry["url"] not in sources:
-            page_name = "Risk Calculator" if logical_name == "js/pages/market-tools.js" else "Local Copilot"
+            page_name = "Risk Calculator" if logical_name == "js/pages/market-tools.js" else "Smart Analyst"
             raise SystemExit(f"{page_name} HTML does not reference manifest asset {entry['url']}")
         status, asset_body, _ = get(args.base_url, entry["url"] + "?verify=" + nonce)
         if status != 200:
@@ -104,7 +102,7 @@ def main():
         "loaded_hashed_js": loaded_hashed_js,
         "manifest_http_status": 200,
         "risk_calculator_html_http_status": 200,
-        "local_copilot_html_http_status": 200,
+        "smart_analyst_html_http_status": 200,
     }, sort_keys=True))
 
 if __name__ == "__main__":
