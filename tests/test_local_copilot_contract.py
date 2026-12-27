@@ -44,7 +44,7 @@ def test_no_open_ended_chat_or_generic_prompt_dead_ends():
 def test_rtl_ltr_formatting_and_single_risk_disclaimer():
     assert 'e.dir="ltr"' in CONTROLLER
     assert "unicodeBidi=\"isolate\"" in CONTROLLER
-    assert "لأغراض معلوماتية فقط وليس توصية استثمارية" in CONTROLLER
+    assert "لأغراض معلوماتية فقط وليست توصية استثمارية." in CONTROLLER
     assert "For informational purposes only; not investment advice." in CONTROLLER
 
 
