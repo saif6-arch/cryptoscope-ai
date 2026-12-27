@@ -34,7 +34,7 @@ const words=()=>ar()?{
 };
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=String(txt);if(cls)e.className=cls;return e;};
 const bdi=v=>{const e=node("bdi",v);e.dir="ltr";e.style.unicodeBidi="isolate";e.style.fontVariantNumeric="tabular-nums";return e;};
-const fmt=(v,max=4)=>Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
+const fmt=(v,max=4)=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:max});
 const pct=v=>(v>0?"+":"")+fmt(v,2)+"%";
 const esc=(v)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let pairs=[],headlines=[],meta={partial:false},active=0;
@@ -56,7 +56,7 @@ const load=async()=>{
  ]);
  const all=[];
  results.slice(0,2).forEach(r=>{if(r.status==="fulfilled"){const d=r.value;meta.partial=meta.partial||!!d.partial;all.push(...(d.items||[]));}});
- pairs=[...new Map(all.filter(x=>x.symbol&&Number.isFinite(Number(x.price))&&Number(x.price)>0).map(x=>[x.symbol,{...x,symbol:String(x.symbol).toUpperCase(),price:Number(x.price),change24h:Number(x.change24h),volume:Number(x.volume)}])).values()].sort((a,b)=>b.volume-a.volume);
+ pairs=[...new Map(all.filter(x=>x.symbol&&x.price!==null&&x.price!==undefined&&x.price!==""&&Number.isFinite(Number(x.price))&&Number(x.price)>0&&x.change24h!==null&&x.change24h!==undefined&&x.change24h!==""&&Number.isFinite(Number(x.change24h))).map(x=>[String(x.symbol).toUpperCase(),{...x,symbol:String(x.symbol).toUpperCase(),price:Number(x.price),change24h:Number(x.change24h),volume:x.volume===null||x.volume===undefined||x.volume===""||!Number.isFinite(Number(x.volume))?null:Number(x.volume)}])).values()].sort((a,b)=>(b.volume??-1)-(a.volume??-1));
  if(results[2].status==="fulfilled")headlines=results[2].value.items||[];
  if(!pairs.length){setStatus(ar()?"تعذر الحصول على أسعار موثقة من المصدر. حاول التحديث لاحقًا.":"No verified market prices are available right now. Try refreshing later.","error");render();return;}
  setStatus(meta.partial?(ar()?"بيانات السوق متاحة بتغطية جزئية.":"Market data is available with partial coverage."):words().ready,meta.partial?"partial":"fresh");
