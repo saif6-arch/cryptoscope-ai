@@ -63,14 +63,13 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert '"Intelligent Analyst"' in sidebar
 
 
-def test_analyst_timestamp_is_localized_and_rejects_invalid_or_future_values():
+def test_smart_analyst_omits_nonessential_source_and_timestamp_strip():
     controller = (ROOT / "static" / "js" / "copilot" / "controller.js").read_text(encoding="utf-8")
-    assert "const stamp=" in controller
-    assert 'toLocaleString(ar()?"ar-EG":"en-GB"' in controller
-    assert "n>Date.now()+60000" in controller
-    assert "n<946684800000" in controller
-    assert 'e.dir="ltr"' in controller
-    assert 'e.style.unicodeBidi="isolate"' in controller
+    assert 'm.hidden=true' in controller
+    assert 'tool-metadata' in controller
+    assert 'meta.asOf' not in controller
+    assert 'meta.source' not in controller
+    assert 'const stamp=' not in controller
 
 
 def test_removed_sidebar_modules_are_not_routed_or_exposed():
