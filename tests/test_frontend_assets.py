@@ -262,7 +262,10 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
     core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert 'url.includes("/api/market-universe") ? 30000 : 12000' in core
-    assert "setTimeout(() => controller.abort(), timeoutMs)" in core
+    assert "window.setTimeout(() => {" in core
+    assert "timedOut = true" in core
+    assert "controller.abort();" in core
+    assert "window.clearTimeout(requestTimeout)" in core
     assert "Candlestick data is unavailable for this pair and timeframe." in analysis
     assert "تعذر إكمال الفحص" not in analysis
     assert "failureNote = failed > 0" in analysis
@@ -496,7 +499,9 @@ def test_scanner_reports_real_endpoint_failures_and_restores_last_valid_rows():
     assert "restoreScannerSnapshot(snapshotIdentity)" in analysis
     assert "error?.message" in analysis
     assert "retryableStatuses" in core
-    assert "Market data service is temporarily unavailable" in core
+    assert "Refresh unavailable; keeping the last displayed pairs." in analysis
+    assert "No new valid rows; keeping the last valid scanner results." in analysis
+    assert "requestTimedOut" in analysis
 
 def test_empty_cloud_portfolio_cannot_replace_local_holdings_and_source_exchange_is_explicit():
     account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
