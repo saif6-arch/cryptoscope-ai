@@ -79,7 +79,8 @@ def test_market_tools_theme_sidebar_and_freshness_contracts_are_present():
     assert 'src="/static/js/shared/theme.js"' in html
     assert 'src="/static/js/pages/market-tools.js"' in html
     assert "?v=" not in html
-    assert 'src="/static/js/copilot/engine.js"' in html
+    assert 'src="/static/js/copilot/controller.js"' in html
+    assert 'src="/static/js/copilot/engine.js"' not in html
     assert 'js/shared/sidebar-parity.js' in main
     assert 'meta.as_of??meta.asOf??meta.timestamp??meta.ticker_as_of??meta.updated_at' in js
     assert 'state==="partial"' in js
