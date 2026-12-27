@@ -1,7 +1,7 @@
 /* Interactive Smart Market Analyst workspace — first-party market and publisher data only. */
 (()=>{"use strict";
-const $=id=>document.getElementById(id),host=$("tool-content"),page=document.querySelector("[data-page]")?.dataset.page;
-if(!host||page!=="ai-research")return;
+const $=id=>document.getElementById(id),host=$("tool-content"),page=document.getElementById("market-tools")?.dataset.page||document.querySelector("[data-page]")?.dataset.page;
+if(!host||!["ai-research","market-tools"].includes(page))return;
 const ar=()=>document.documentElement.lang==="ar"||document.documentElement.dir==="rtl";
 const words=()=>ar()?{
  title:"المحلل الذكي",desc:"مساحة تفاعلية لفحص السوق والعملات ومقارنة الأصول وتقييم مخاطر الصفقة.",
