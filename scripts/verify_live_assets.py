@@ -8,6 +8,7 @@ import html.parser
 import json
 import urllib.parse
 import urllib.request
+import time
 
 
 class AssetParser(html.parser.HTMLParser):
@@ -99,7 +100,21 @@ def main():
             refs = page.stylesheets if logical_name.endswith(".css") else page.sources
             if entry["url"] not in refs:
                 raise SystemExit(f"{route} HTML does not reference manifest asset {entry['url']}")
-        status, asset_body, _ = get(args.base_url, entry["url"] + "?verify=" + nonce)
+        asset_path = entry["url"] + "?verify=" + nonce
+        print(f"Verifying hashed asset {logical_name}: {entry['url']} ({entry.get('size', 'unknown')} bytes)", flush=True)
+        last_error = None
+        for attempt in range(1, 4):
+            try:
+                status, asset_body, _ = get(args.base_url, asset_path)
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                if attempt < 3:
+                    print(f"Asset fetch attempt {attempt}/3 failed for {logical_name}: {type(exc).__name__}: {exc}; retrying.", flush=True)
+                    time.sleep(2)
+        if last_error is not None:
+            raise SystemExit(f"Unable to fetch hashed asset {logical_name} ({entry['url']}) after 3 attempts: {type(last_error).__name__}: {last_error}")
         if status != 200:
             raise SystemExit(f"Hashed asset returned HTTP {status}: {entry['url']}")
         digest = hashlib.sha256(asset_body).hexdigest()
