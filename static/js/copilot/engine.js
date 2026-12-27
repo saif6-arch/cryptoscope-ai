@@ -5,7 +5,8 @@ const digits=v=>String(v??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩
 const num=v=>{const m=digits(v).replace(/,/g,"").match(/[+-]?\d+(?:\.\d+)?/);return m&&Number.isFinite(+m[0])?+m[0]:null};
 const arr=v=>Array.isArray(v)?v:[],base=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/USDT$|USDC$|BUSD$|USD$/,"");
 const read=s=>{try{const x=JSON.parse(s.getItem(KEY)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return{}}};
-const captureTime=snapshot=>Number(snapshot?.capturedAt || 0);\nconst snapshots=()=>{const a=read(window.localStorage),b=read(window.sessionStorage),m={...a};Object.entries(b).forEach(([k,v])=>{if(!m[k]||captureTime(v)>=captureTime(m[k]))m[k]=v});return m};
+const captureTime=snapshot=>Number(snapshot?.capturedAt || 0);
+const snapshots=()=>{const a=read(window.localStorage),b=read(window.sessionStorage),m={...a};Object.entries(b).forEach(([k,v])=>{if(!m[k]||captureTime(v)>=captureTime(m[k]))m[k]=v});return m};
 const save=x=>{try{localStorage.setItem(KEY,JSON.stringify(x))}catch{}try{sessionStorage.setItem(KEY,JSON.stringify(x))}catch{}};
 const chat=()=>{try{return JSON.parse(sessionStorage.getItem(CHAT)||"[]").slice(-80)}catch{return[]}};
 const persistChat=x=>{try{sessionStorage.setItem(CHAT,JSON.stringify(x.slice(-80)))}catch{}};
