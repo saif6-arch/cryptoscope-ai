@@ -1,7 +1,7 @@
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
-  return !text || /^(?:null|undefined|none|nan)$/i.test(text) ? fallback : text;
+  return !text || /^(?:null|undefined|none|nan)$/i.test(text) || text === "لا شيء" ? fallback : text;
 };
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
@@ -693,7 +693,7 @@ async function refreshTradePlanCrowding() {
           ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
           : /OKX has no listed USDT perpetual contract/i.test(detail)
             ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب تمويل Binance كبديل."
-            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمنصة البديل.")
+            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمنصة البديلة.")
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
