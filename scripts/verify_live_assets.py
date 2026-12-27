@@ -65,7 +65,7 @@ def main():
     args = parser.parse_args()
     nonce = urllib.parse.quote(args.expected_commit, safe="")
 
-    status, api_body, _ = get(args.base_url, f"/api/build/version?verify={nonce}")
+    status, api_body, _ = get(args.base_url, f"/api/build/version/?verify={nonce}")
     if status != 200:
         raise SystemExit(f"Build fingerprint endpoint returned HTTP {status}")
     commit = str(json.loads(api_body).get("commit") or "").lower()
