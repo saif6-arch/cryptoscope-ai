@@ -1,261 +1,78 @@
-/* Zero-cost Local Copilot: rules over visible, locally captured page state only. */
-(() => {
-  "use strict";
-  const STORAGE_KEY = "cryptoscope-local-copilot-context-v1";
-  const MARKET_PAGES = new Set(["major-coins", "altcoin-intelligence", "news-narratives"]);
-  const SUPPORTED_CONTEXT_PAGES = new Set(["major-coins", "altcoin-intelligence", "news-narratives", "risk-calculator"]);
-  const normalizeDigits = value => String(value ?? "").replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))).replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
-  const numberFrom = value => {
-    const match = normalizeDigits(value).replace(/,/g, "").match(/[+-]?\d+(?:\.\d+)?/);
-    if (!match) return null;
-    const number = Number(match[0]);
-    return Number.isFinite(number) ? number : null;
-  };
-  const visible = element => {
-    if (!element || element.hidden) return false;
-    try {
-      const style = window.getComputedStyle(element);
-      return style.display !== "none" && style.visibility !== "hidden";
-    } catch { return true; }
-  };
-  const cleanText = element => String(element?.innerText || element?.textContent || "").trim().replace(/\s+/g, " ");
-  const readVisiblePage = () => {
-    const root = document.querySelector("[data-page]");
-    const page = root?.dataset.page || location.pathname.split("/").filter(Boolean).pop() || "unknown";
-    const statusNode = document.getElementById("tool-status");
-    const rows = [...document.querySelectorAll("#tool-content .market-tools-table tbody tr")]
-      .filter(visible).map(row => {
-        const cells = [...row.querySelectorAll("td")].map(cleanText);
-        return { symbol: cells[0] || "", price: numberFrom(cells[1]), change24h: numberFrom(cells[2]), volume: numberFrom(cells[3]), asOf: cells[4] || "" };
-      }).filter(row => row.symbol);
-    const news = [...document.querySelectorAll("#tool-content .market-tools-list article")]
-      .filter(visible).map(article => cleanText(article)).filter(Boolean).slice(0, 20);
-    const form = {};
-    const formNode = document.querySelector("#tool-content form.market-tools-form");
-    if (formNode && visible(formNode)) {
-      [...formNode.elements].forEach(control => {
-        if (control.name && control.value !== undefined) form[control.name] = String(control.value).trim();
-      });
-    }
-    const metrics = {};
-    document.querySelectorAll("#tool-content .market-tools-metric > div").forEach(cell => {
-      if (!visible(cell)) return;
-      const label = cleanText(cell.querySelector("small"));
-      const value = cleanText(cell.querySelector("strong, bdi") || cell);
-      if (label) metrics[label.toLowerCase()] = value;
-    });
-    return {
-      page,
-      supportedPage: SUPPORTED_CONTEXT_PAGES.has(page),
-      capturedAt: Date.now(),
-      freshness: statusNode?.dataset.freshness || "unknown",
-      stale: statusNode?.dataset.stale === "true",
-      source: statusNode?.dataset.source || "",
-      asOf: statusNode?.dataset.asOf || "",
-      timeframe: statusNode?.dataset.timeframe || "",
-      reason: statusNode?.dataset.reason || "",
-      rows, news, form, metrics
-    };
-  };
-  const readStoredSnapshots = () => {
-    const read = storage => {
-      try {
-        const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "{}");
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-      } catch { return {}; }
-    };
-    const local = read(window.localStorage), session = read(window.sessionStorage);
-    const merged = { ...local };
-    Object.entries(session).forEach(([page, snapshot]) => {
-      const previous = merged[page];
-      if (!previous || Number(snapshot?.capturedAt || 0) >= Number(previous?.capturedAt || 0)) merged[page] = snapshot;
-    });
-    return merged;
-  };
-  const persistSnapshots = snapshots => {
-    const serialized = JSON.stringify(snapshots);
-    try { window.localStorage.setItem(STORAGE_KEY, serialized); } catch {}
-    try { window.sessionStorage.setItem(STORAGE_KEY, serialized); } catch {}
-  };
-  const hydrateSnapshots = async () => {
-    const snapshots = readStoredSnapshots();
-    const endpoints = [
-      ["major-coins", "/api/market-tools/universe?kind=major&exchange=binance&market=spot"],
-      ["altcoin-intelligence", "/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"],
-      ["news-narratives", "/api/news?limit=12&lang=" + (document.documentElement.lang === "ar" ? "ar" : "en")]
-    ];
-    const results = await Promise.allSettled(endpoints.map(async ([page, url]) => {
-      const response = await fetch(url, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const data = await response.json();
-      const rows = (data.items || []).map(item => ({
-        symbol: String(item.symbol || "").toUpperCase(),
-        price: numberFrom(item.price),
-        change24h: numberFrom(item.change24h),
-        volume: numberFrom(item.volume),
-        asOf: item.as_of || item.asOf || ""
-      })).filter(item => item.symbol);
-      const news = page === "news-narratives" ? (data.items || []).map(item => [item.title, item.summary].filter(Boolean).join(" — ")).filter(Boolean) : [];
-      if (!rows.length && !news.length) throw new Error("No verified rows returned");
-      snapshots[page] = {
-        capturedAt: Date.now(), freshness: data.stale || data.partial ? "partial" : "fresh",
-        stale: !!data.stale, source: (data.sources || []).join(", ") || data.source || (page === "news-narratives" ? "publisher RSS" : "verified exchange feed"),
-        asOf: data.as_of || data.asOf || "", timeframe: data.timeframe || (page === "news-narratives" ? "news-feed" : "24h"),
-        reason: data.reason || "", rows, news
-      };
-      return { page, count: rows.length || news.length };
-    }));
-    persistSnapshots(snapshots);
-    return { snapshots, results: results.map((result, index) => result.status === "fulfilled"
-      ? result.value : { page: endpoints[index][0], error: String(result.reason?.message || result.reason) }) };
-  };
-  const captureVisibleContext = () => {
-    const current = readVisiblePage();
-    const snapshots = readStoredSnapshots();
-    if (MARKET_PAGES.has(current.page) && (current.rows.length || current.news.length)) {
-      snapshots[current.page] = {
-        capturedAt: current.capturedAt, freshness: current.freshness, stale: current.stale,
-        source: current.source, asOf: current.asOf, timeframe: current.timeframe,
-        reason: current.reason, rows: current.rows, news: current.news
-      };
-      persistSnapshots(snapshots);
-    }
-    if (current.page === "risk-calculator" && Object.keys(current.form).length) {
-      snapshots["risk-calculator"] = {
-        capturedAt: current.capturedAt, freshness: current.freshness, stale: current.stale,
-        source: current.source, asOf: current.asOf, timeframe: current.timeframe,
-        reason: current.reason,
-        form: Object.fromEntries(["symbol", "exchange", "market", "direction", "account_balance", "risk_percent", "stop_price"].filter(key => current.form[key] !== undefined).map(key => [key, current.form[key]])),
-        metrics: current.metrics
-      };
-      persistSnapshots(snapshots);
-    }
-    return current;
-  };
-  const readPageContext = () => {
-    const current = readVisiblePage();
-    const snapshots = readStoredSnapshots();
-    if (MARKET_PAGES.has(current.page) && (current.rows.length || current.news.length)) snapshots[current.page] = current;
-    if (current.page === "risk-calculator" && Object.keys(current.form).length) snapshots["risk-calculator"] = current;
-    persistSnapshots(snapshots);
-    const marketRows = ["major-coins", "altcoin-intelligence"].flatMap(page => snapshots[page]?.rows || []);
-    const news = snapshots["news-narratives"]?.news || [];
-    return { current, snapshots, marketRows, news, capturedAt: Date.now() };
-  };
-  const inferIntent = query => {
-    const q = normalizeDigits(query).toLowerCase();
-    if (/(ملخص|ملخص السوق|اتجاه السوق|السوق اليوم|market summary|summari[sz]e|market overview)/i.test(q)) return "market_summary";
-    if (/(صفقت|مخاطر|حاسب|وقف الخسار|حجم المركز|risk|trade check|position size|stop.?loss)/i.test(q)) return "risk_check";
-    if (/(حداث|تحديث|طاز|مصدر|وقت البيانات|آخر تحديث|freshness|data age|data fresh|last update|source time)/i.test(q)) return "freshness_check";
-    if (/(سعر|بكام|كم|bitcoin|btc|ethereum|eth|ticker|price|quote)/i.test(q)) return "ticker_price";
-    return null;
-  };
-  const disclaimer = arabic => arabic
-    ? "تنبيه: هذه رؤى مبنية على قواعد وبيانات ظاهرة/محلية فقط، وليست ضمانًا للشراء أو البيع أو الربح."
-    : "Disclaimer: rule-based insights from visible/local data only; never a buy/sell or profit guarantee.";
-  const formatNumber = value => Number(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
-  const summarizeMarket = (context, arabic) => {
-    const rows = context.marketRows || [];
-    const unique = [...new Map(rows.filter(row => row.symbol).map(row => [row.symbol, row])).values()];
-    const valid = unique.filter(row => Number.isFinite(row.change24h));
-    const up = valid.filter(row => row.change24h > 0).length;
-    const down = valid.filter(row => row.change24h < 0).length;
-    const flat = valid.length - up - down;
-    const average = valid.length ? valid.reduce((sum, row) => sum + row.change24h, 0) / valid.length : null;
-    const headlines = (context.news || []).slice(0, 3);
-    if (!valid.length && !headlines.length) return arabic
-      ? "لا توجد لقطة محفوظة بعد. اضغط «جلب لقطة السوق الآن» أعلى المساعد لجلب العملات والأخبار من مصادر المنصة دون مغادرة الصفحة."
-      : "No saved snapshot yet. Click “Fetch market snapshot now” above to load verified coins and headlines without leaving this page.";
-    const lines = [];
-    if (valid.length) lines.push(arabic
-      ? "ملخص اللقطة الظاهرة: " + valid.length + " زوجًا؛ صاعد " + up + "، هابط " + down + "، دون تغيير " + flat + "."
-      : "Visible snapshot: " + valid.length + " pairs; advancing " + up + ", declining " + down + ", unchanged " + flat + ".");
-    if (average !== null) lines.push((arabic ? "متوسط التغير المعروض: " : "Average displayed change: ") + (average > 0 ? "+" : "") + formatNumber(average) + "%.");
-    if (headlines.length) lines.push((arabic ? "أبرز العناوين الظاهرة: " : "Visible headlines: ") + headlines.join(" | "));
-    return lines.join("\n");
-  };
-  const queryValue = (query, patterns) => {
-    const q = normalizeDigits(query).replace(/,/g, "");
-    for (const pattern of patterns) {
-      const match = q.match(new RegExp("(?:^|\\s|[,;])(?:" + pattern + ")\\s*(?:=|:|هو|هي)?\\s*([0-9]+(?:\\.[0-9]+)?)", "i"));
-      if (match) return Number(match[1]);
-    }
-    return null;
-  };
-  const riskCheck = (context, query, arabic) => {
-    const savedRisk = context.snapshots?.["risk-calculator"] || {};
-    const form = context.current?.page === "risk-calculator" ? context.current.form : (savedRisk.form || {});
-    const metrics = context.current?.page === "risk-calculator" ? context.current.metrics : (savedRisk.metrics || {});
-    const balance = queryValue(query, ["balance", "رصيد(?:ي)?", "رأس المال"]) ?? numberFrom(form.account_balance);
-    const riskPercent = queryValue(query, ["risk(?:\\s*%|\\s*percent)?", "مخاطر(?:ة)?(?:\\s*%)?", "نسبة المخاطرة"]) ?? numberFrom(form.risk_percent);
-    const stop = queryValue(query, ["stop(?:\\s*price|\\s*loss)?", "وقف(?:\\s*الخسارة)?", "ستوب"]) ?? numberFrom(form.stop_price);
-    const entry = queryValue(query, ["entry(?:\\s*price)?", "دخول", "سعر الدخول"]) ?? numberFrom(form.entry_price) ?? numberFrom(metrics["live entry"] || metrics["سعر الدخول"]);
-    if (!(balance > 0) || !(riskPercent > 0) || riskPercent > 100) return arabic
-      ? "لفحص الصفقة أدخل في رسالتك: رصيد 1000، مخاطرة 1%، وقف 65000، دخول 67000. لا أرسل أي أمر تداول."
-      : "To check a trade, enter: balance 1000, risk 1%, stop 65000, entry 67000. No trade order is sent.";
-    const riskAmount = balance * riskPercent / 100;
-    let result = arabic
-      ? "قيمة المخاطرة النظرية: " + formatNumber(riskAmount) + " USDT (" + formatNumber(riskPercent) + "% من الرصيد)."
-      : "Theoretical risk amount: " + formatNumber(riskAmount) + " USDT (" + formatNumber(riskPercent) + "% of balance).";
-    if (stop > 0 && entry > 0 && entry > stop) {
-      result += arabic
-        ? "\nحجم المركز النظري للشراء الفوري: " + formatNumber(riskAmount / (entry - stop)) + " وحدة؛ على أساس دخول " + formatNumber(entry) + " ووقف " + formatNumber(stop) + "."
-        : "\nTheoretical spot-long size: " + formatNumber(riskAmount / (entry - stop)) + " units, using entry " + formatNumber(entry) + " and stop " + formatNumber(stop) + ".";
-    } else {
-      result += arabic
-        ? "\nأدخل سعر دخول أعلى من وقف الخسارة لحساب حجم المركز. لم أستخدم سعرًا تقديريًا."
-        : "\nEnter an entry price above the stop to calculate position size. No estimated price was used.";
-    }
-    return result;
-  };
-  const tickerPrice = (context, query, arabic) => {
-    const q = normalizeDigits(query).toUpperCase();
-    const aliases = [["BTC", /\bBTC\b|BITCOIN|البيتكوين|بيتكوين|بتكوين/], ["ETH", /\bETH\b|ETHEREUM|إيثريوم|ايثريوم/], ["BNB", /\bBNB\b|BINANCE COIN|بينانس/], ["SOL", /\bSOL\b|SOLANA|سولانا/], ["XRP", /\bXRP\b|RIPPLE|ريبل/]];
-    const found = aliases.find(([, pattern]) => pattern.test(q));
-    const base = found?.[0] || q.match(/\b[A-Z0-9]{2,12}(?=USDT\b)/)?.[0];
-    if (!base) return arabic
-      ? "حدد الرمز الذي تقصده (مثل BTC أو ETH). سأبحث في اللقطة المحفوظة، ولن أخمّن سعرًا."
-      : "Name a ticker (such as BTC or ETH). I will check the saved snapshot and will not guess a price.";
-    const rows = context.marketRows || [];
-    const match = rows.find(row => String(row.symbol || "").replace(/[^A-Z0-9]/g, "").startsWith(base) && Number.isFinite(row.price));
-    if (!match) return (arabic
-      ? "لم أجد " + base + " في اللقطات المحفوظة، لذلك لا أستطيع تأكيد سعره الآن. يمكنك جلب لقطة السوق أو إدخال سعر الدخول والوقف ورأس المال لحساب المخاطرة."
-      : "Ticker " + base + " is missing from saved snapshots, so I cannot verify its current price. Fetch a market snapshot or enter entry, stop, and capital for a risk calculation.")
-      + "\n" + (arabic ? "لا يوجد سعر تقديري." : "No estimated price is shown.");
-    return (arabic ? "السعر المحفوظ لـ " : "Saved snapshot price for ") + match.symbol + ": " + formatNumber(match.price)
-      + (match.change24h !== null ? (arabic ? "؛ تغير 24 ساعة " : "; 24h change ") + formatNumber(match.change24h) + "%" : "")
-      + (match.asOf ? (arabic ? "\nوقت المصدر: " : "\nSource time: ") + match.asOf : "")
-      + (arabic ? "\nهذه لقطة محفوظة وليست سعرًا لحظيًا مضمونًا." : "\nThis is a cached snapshot, not a guaranteed live quote.");
-  };
-  const freshnessCheck = (context, arabic) => {
-    const candidates = Object.entries(context.snapshots || {}).map(([page, data]) => ({ page, ...data }));
-    if (context.current?.page !== "ai-research" && context.current?.freshness !== "idle" && (context.current?.source || context.current?.asOf)) candidates.push({ page: context.current.page, ...context.current });
-    candidates.sort((a, b) => (Date.parse(b.asOf || "") || b.capturedAt || 0) - (Date.parse(a.asOf || "") || a.capturedAt || 0));
-    const latest = candidates[0];
-    if (!latest) return arabic
-      ? "لا توجد بيانات مصدر محفوظة بعد. اضغط «جلب لقطة السوق الآن» لفحص الحداثة من داخل الصفحة."
-      : "No saved source data yet. Click “Fetch market snapshot now” to check freshness here.";
-    const state = latest.stale || ["stale", "error", "partial", "unknown", "idle"].includes(String(latest.freshness).toLowerCase())
-      ? (arabic ? "قديمة أو جزئية أو غير متاحة" : "stale, partial, or unavailable")
-      : (arabic ? "معلّمة كمحدثة في الصفحة" : "marked fresh by the page");
-    return (arabic ? "حالة البيانات: " : "Data status: ") + state
-      + (latest.source ? (arabic ? "\nالمصدر: " : "\nSource: ") + latest.source : "")
-      + (latest.asOf ? (arabic ? "\nآخر طابع زمني: " : "\nLast timestamp: ") + latest.asOf : "")
-      + (latest.timeframe ? (arabic ? "\nالإطار: " : "\nTimeframe: ") + latest.timeframe : "")
-      + (latest.reason ? (arabic ? "\nالسبب: " : "\nReason: ") + latest.reason : "");
-  };
-  const runRule = (intent, context, query = "") => {
-    const arabic = document.documentElement.lang === "ar" || document.documentElement.dir === "rtl";
-    const selected = intent || inferIntent(query);
-    let text;
-    if (selected === "market_summary") text = summarizeMarket(context || readPageContext(), arabic);
-    else if (selected === "risk_check") text = riskCheck(context || readPageContext(), query, arabic);
-    else if (selected === "freshness_check") text = freshnessCheck(context || readPageContext(), arabic);
-    else if (selected === "ticker_price") text = tickerPrice(context || readPageContext(), query, arabic);
-    else text = arabic
-      ? "أستطيع تنفيذ ثلاث مهام محلية: ملخص السوق، فحص صفقتك، وفحص حداثة البيانات. اختر زرًا أو اكتب سؤالك."
-      : "I can run three local tasks: market summary, risk check, and data freshness. Choose a quick action or ask in the input.";
-    return { intent: selected || "help", text: text + "\n\n" + disclaimer(arabic), tone: "neutral" };
-  };
-  window.CryptoScopeLocalCopilot = { readPageContext, captureVisibleContext, hydrateSnapshots, inferIntent, runRule };
+/* Zero-cost conversational analyst over verified first-party snapshots; no LLM calls. */
+(()=>{"use strict";
+const KEY="cryptoscope-local-copilot-context-v1",CHAT="cryptoscope-local-copilot-chat-v1";
+const digits=v=>String(v??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+const num=v=>{const m=digits(v).replace(/,/g,"").match(/[+-]?\d+(?:\.\d+)?/);return m&&Number.isFinite(+m[0])?+m[0]:null};
+const arr=v=>Array.isArray(v)?v:[],base=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/USDT$|USDC$|BUSD$|USD$/,"");
+const read=s=>{try{const x=JSON.parse(s.getItem(KEY)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return{}}};
+const snapshots=()=>{const a=read(localStorage),b=read(sessionStorage),m={...a};Object.entries(b).forEach(([k,v])=>{if(!m[k]||+(v?.capturedAt||0)>=+(m[k]?.capturedAt||0))m[k]=v});return m};
+const save=x=>{try{localStorage.setItem(KEY,JSON.stringify(x))}catch{}try{sessionStorage.setItem(KEY,JSON.stringify(x))}catch{}};
+const chat=()=>{try{return JSON.parse(sessionStorage.getItem(CHAT)||"[]").slice(-80)}catch{return[]}};
+const persistChat=x=>{try{sessionStorage.setItem(CHAT,JSON.stringify(x.slice(-80)))}catch{}};
+const visible=e=>{if(!e||e.hidden)return false;try{const s=getComputedStyle(e);return s.display!=="none"&&s.visibility!=="hidden"}catch{return true}};
+const text=e=>String(e?.innerText||e?.textContent||"").trim().replace(/\s+/g," ");
+const readVisible=()=>{const page=document.querySelector("[data-page]")?.dataset.page||location.pathname.split("/").pop(),st=document.getElementById("tool-status");
+ const rows=[...document.querySelectorAll("#tool-content .market-tools-table tbody tr")].filter(visible).map(r=>{const c=[...r.querySelectorAll("td")].map(text);return{symbol:c[0]||"",price:num(c[1]),change24h:num(c[2]),volume:num(c[3]),asOf:c[4]||""}}).filter(x=>x.symbol);
+ const news=[...document.querySelectorAll("#tool-content .market-tools-list article")].filter(visible).map(a=>{const l=a.querySelector("a[href]");return{title:text(a.querySelector("h3,h4,strong,a"))||text(a),summary:text(a),url:l?.href||""}}).slice(0,40);
+ return{page,capturedAt:Date.now(),freshness:st?.dataset.freshness||"unknown",stale:st?.dataset.stale==="true",source:st?.dataset.source||"",asOf:st?.dataset.asOf||"",timeframe:st?.dataset.timeframe||"",rows,news};};
+const hydrateSnapshots=async()=>{const s=snapshots(),eps=[["major-coins","/api/market-tools/universe?kind=major&exchange=binance&market=spot"],["altcoin-intelligence","/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"],["news-narratives","/api/news?limit=30&lang="+(document.documentElement.lang==="ar"?"ar":"en")]];
+ const results=await Promise.allSettled(eps.map(async([page,url])=>{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json(),items=arr(d.items);
+ const rows=page==="news-narratives"?[]:items.map(x=>({symbol:String(x.symbol||"").toUpperCase(),name:x.name||x.baseAsset||"",price:num(x.price),change24h:num(x.change24h),volume:num(x.volume),asOf:x.as_of||x.asOf||""})).filter(x=>x.symbol);
+ const news=page==="news-narratives"?items.map(x=>({title:String(x.title||""),summary:String(x.summary||""),url:x.url||x.link||"",publishedAt:x.published_at||x.publishedAt||""})).filter(x=>x.title):[];
+ if(!rows.length&&!news.length)throw Error("No verified rows returned");
+ s[page]={capturedAt:Date.now(),freshness:d.stale?"stale":d.partial?"partial":"fresh",stale:!!d.stale,source:(d.sources||[]).join(", ")||d.source||(page==="news-narratives"?"publisher feeds":"Binance public spot"),asOf:d.as_of||d.asOf||"",timeframe:d.timeframe||"24h",rows,news};return{page,count:rows.length||news.length}}));
+ save(s);return{snapshots:s,results:results.map((x,i)=>x.status==="fulfilled"?x.value:{page:eps[i][0],error:String(x.reason?.message||x.reason)})};};
+const captureVisibleContext=()=>{const c=readVisible(),s=snapshots();if(c.rows.length||c.news.length)s[c.page]=c;save(s);return c};
+const readPageContext=()=>{const current=readVisible(),s=snapshots();if(["major-coins","altcoin-intelligence","news-narratives"].includes(current.page)&&(current.rows.length||current.news.length))s[current.page]=current;save(s);
+ const rows=[...new Map(["major-coins","altcoin-intelligence"].flatMap(p=>arr(s[p]?.rows)).filter(x=>x.symbol).map(x=>[x.symbol,x])).values()];
+ return{current,snapshots:s,marketRows:rows,news:arr(s["news-narratives"]?.news),capturedAt:Date.now()};};
+const aliases=[["BTC","bitcoin btc بيتكوين البيتكوين بتكوين"],["ETH","ethereum ether eth ايثريوم إيثريوم"],["BNB","bnb binance coin بينانس"],["SOL","solana sol سولانا"],["XRP","xrp ripple ريبل"],["ADA","cardano ada كاردانو"],["DOGE","dogecoin doge دوج دوجكوين"],["TRX","tron trx ترون"],["TON","toncoin ton تون"],["AVAX","avalanche avax افالانش"],["LINK","chainlink link تشين لينك"],["DOT","polkadot dot بولكادوت"],["LTC","litecoin ltc لايتكوين"],["SHIB","shiba inu shib شيبا"],["SUI","sui سوي"],["XLM","stellar xlm"],["NEAR","near protocol near"],["APT","aptos apt"],["UNI","uniswap uni"]];
+const findMention=(q,rows,prior)=>{const u=digits(q).toUpperCase(),tokens=u.match(/\b[A-Z0-9]{2,12}\b/g)||[];for(const t of tokens){const b=base(t);if(rows.some(r=>base(r.symbol)===b))return b}
+ for(const [b,names] of aliases)if(names.split(" ").some(n=>q.toLowerCase().includes(n.toLowerCase()))&&rows.some(r=>base(r.symbol)===b))return b;
+ return prior&&rows.some(r=>base(r.symbol)===prior)?prior:null;};
+const intent=q=>{const s=digits(q).toLowerCase();
+ if(/قارن|مقارن|الفرق بين|compare|\bvs\b|versus/.test(s))return"compare";
+ if(/معايا|معي|رأس المال|راس المال|دخول|وقف|ستوب|هدف|صفقة|trade check|position size|stop.?loss/.test(s))return"trade";
+ if(/خبر|اخبار|أخبار|news|headline|sentiment/.test(s))return"news";
+ if(/أفضل العملات|افضل العملات|الرابحين|الخاسرين|أكبر خاسر|اكبر خاسر|top gain|top loser|best coin|worst coin|scan|السيول|liquidity|اتجاه السوق|market trend|breadth/.test(s))return"scan";
+ if(/ملخص السوق|السوق اليوم|market summary|market overview|summari[sz]e/.test(s))return"market";
+ if(/حداث|تحديث|مصدر|آخر تحديث|freshness|data age|last update/.test(s))return"freshness";
+ if(/مخاطر|المخاطرة|risk/.test(s))return"risk";
+ if(/سعر|بكام|كم سعر|price|quote|how much/.test(s))return"ticker";return"help";};
+const after=(q,keys)=>{const s=digits(q).replace(/,/g,"");for(const k of keys){const m=s.match(new RegExp("(?:^|\\s|[,;])(?:"+k+")\\s*(?:=|:|هو|هي)?\\s*([0-9]+(?:\\.[0-9]+)?)","i"));if(m)return +m[1]}return null};
+const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:6}),metric=(label,value,tone="neutral")=>({label,value:value==null?"—":String(value),tone});
+const latest=ctx=>Object.values(ctx.snapshots||{}).sort((a,b)=>(Date.parse(b.asOf)||b.capturedAt||0)-(Date.parse(a.asOf)||a.capturedAt||0))[0]||{};
+const row=(b,ctx)=>ctx.marketRows.find(x=>base(x.symbol)===b);
+const card=(title,summary,metrics=[],followups=[],extra={})=>({title,summary,metrics,followups,source:extra.source||"Saved platform snapshot",timestamp:extra.timestamp||"",tone:extra.tone||"neutral",links:extra.links||[],disclaimer:extra.disclaimer||""});
+const ticker=(b,ctx,ar)=>{const x=row(b,ctx);if(!x)return card(ar?"العملة غير موجودة":"Ticker not found",ar?"لا توجد بيانات محفوظة لهذا الرمز؛ حدّث لقطة السوق بدل تخمين السعر.":"No saved row for this ticker. Refresh the snapshot; no price is guessed.",[],[ar?"حدّث لقطة السوق":"Refresh snapshot"]);
+ const c=x.change24h;return card(x.symbol,ar?"بيانات محفوظة وليست سعرًا لحظيًا مضمونًا.":"Cached snapshot, not a guaranteed live quote.",[metric(ar?"السعر":"Price",x.price==null?"غير متاح":fmt(x.price)),metric(ar?"تغير 24 ساعة":"24h change",c==null?"غير متاح":(c>0?"+":"")+fmt(c)+"%",c>0?"positive":c<0?"negative":"neutral"),metric(ar?"حجم التداول":"Volume",x.volume==null?"غير متاح":fmt(x.volume))],[ar?"حلل المخاطرة":"Check risk",ar?"قارن مع ETH":"Compare with ETH",ar?"أخبار العملة":"Coin news"],{source:latest(ctx).source||"Exchange snapshot",timestamp:x.asOf||latest(ctx).asOf||"",tone:c>0?"positive":c<0?"negative":"neutral"});};
+const compare=(a,b,ctx,ar)=>{const x=row(a,ctx),y=row(b,ctx);if(!x||!y)return card(ar?"المقارنة غير مكتملة":"Comparison unavailable",ar?"يجب أن تتوفر العملتان في اللقطة المحفوظة.":"Both tickers must exist in the saved snapshot.");
+ const delta=(a,b)=>a!=null&&b!=null?fmt(a-b):"غير متاح";
+ return card(ar?"مقارنة "+x.symbol+" و"+y.symbol:"Compare "+x.symbol+" vs "+y.symbol,ar?"مقارنة من اللقطة نفسها.":"Side-by-side values from the same saved snapshot.",[
+ metric(x.symbol+" · "+(ar?"السعر":"Price"),fmt(x.price)),metric(y.symbol+" · "+(ar?"السعر":"Price"),fmt(y.price)),metric(ar?"فرق السعر":"Price delta",delta(x.price,y.price)),
+ metric(x.symbol+" · 24h",x.change24h==null?"—":fmt(x.change24h)+"%",x.change24h>0?"positive":x.change24h<0?"negative":"neutral"),metric(y.symbol+" · 24h",y.change24h==null?"—":fmt(y.change24h)+"%",y.change24h>0?"positive":y.change24h<0?"negative":"neutral"),
+ metric(ar?"فرق الزخم النسبي":"Relative momentum delta",delta(x.change24h,y.change24h)+"%"),metric(ar?"فرق الحجم":"Volume delta",delta(x.volume,y.volume))],[ar?"حلل "+x.symbol:"Analyze "+x.symbol,ar?"حلل "+y.symbol:"Analyze "+y.symbol],{timestamp:latest(ctx).asOf||""});};
+const scan=(q,ctx,ar)=>{const rows=ctx.marketRows.filter(x=>x.change24h!=null);if(!rows.length)return card(ar?"بيانات غير كافية":"Insufficient data",ar?"لا توجد تغيرات قابلة للتحقق في اللقطة.":"No verifiable 24h changes in snapshot.");
+ const loser=/خاسر|الخاسرين|loser|worst|هبوط/.test(q.toLowerCase()),liq=/سيول|liquid|volume/.test(q.toLowerCase()),xs=[...rows].sort((a,b)=>liq?(b.volume||0)-(a.volume||0):loser?a.change24h-b.change24h:b.change24h-a.change24h).slice(0,6);
+ return card(liq?(ar?"أعلى العملات حجمًا":"Highest volume"):loser?(ar?"أكبر الخاسرين":"Top decliners"):(ar?"أفضل العملات أداءً":"Top performers"),ar?"ترتيب اللقطة المتاحة وليس توصية تداول.":"Snapshot ranking, not a trading recommendation.",xs.map((x,i)=>metric((i+1)+". "+x.symbol,liq?fmt(x.volume||0):(x.change24h>0?"+":"")+fmt(x.change24h)+"%",liq?"neutral":x.change24h>0?"positive":x.change24h<0?"negative":"neutral")),[ar?"قارن BTC وETH":"Compare BTC and ETH",ar?"أخبار السوق":"Market news"],{timestamp:latest(ctx).asOf||""});};
+const newsCard=(b,ctx,ar)=>{const keys=b?[b,...(aliases.find(x=>x[0]===b)?.[1].split(" ")||[])]:[],xs=ctx.news.map(n=>{const t=(n.title+" "+n.summary).toLowerCase();return{...n,score:keys.reduce((v,k)=>v+(t.includes(k.toLowerCase())?2:0),0)+(!b&&/crypto|market|سوق|بيتكوين/.test(t)?1:0)}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,6);
+ return card(ar?(b?"أخبار "+b:"ملخص الأخبار"):(b?b+" news":"News brief"),xs.length?(ar?"عناوين مرتبطة من موجز المنصة.":"Keyword-matched headlines from platform feeds."):(ar?"لا توجد عناوين مرتبطة في اللقطة الحالية.":"No matching headlines in the current snapshot."),xs.map(x=>metric(x.title,x.summary||x.publishedAt)),xs.length?[ar?"قارن الأداء":"Compare performance"]:[ar?"حدّث الأخبار":"Refresh news"],{source:latest(ctx).source||"Publisher feeds",timestamp:latest(ctx).asOf||"",links:xs.map(x=>({title:x.title,url:x.url}))});};
+const trade=(q,ar)=>{const capital=after(q,["capital","balance","رأس\\s*المال","راس\\s*المال","معايا","معي"]),entry=after(q,["entry(?:\\s*price)?","دخول","سعر\\s*الدخول"]),stop=after(q,["stop(?:\\s*loss|\\s*price)?","وقف(?:\\s*الخسارة)?","ستوب"]),target=after(q,["target","take\\s*profit","هدف","جني\\s*الأرباح"]),pct=after(q,["risk(?:\\s*%|\\s*percent)?","مخاطرة(?:\\s*%)?","نسبة\\s*المخاطرة"]);
+ if(!(capital>0&&entry>0&&stop>0&&entry!==stop))return card(ar?"بيانات الصفقة ناقصة":"Trade inputs missing",ar?"اكتب: معايا 500 دولار دخول 90000 وقف 88000 هدف 94000.":"Example: capital 500 entry 90000 stop 88000 target 94000.",[],[ar?"حلل BTC":"Analyze BTC"]);
+ const p=pct>0&&pct<=100?pct:1,risk=capital*p/100,dist=Math.abs(entry-stop),size=risk/dist,notional=size*entry,long=entry>stop,valid=target>0&&(long?target>entry:target<entry),rr=valid?Math.abs(target-entry)/dist:null;
+ return card(ar?"فحص مخاطرة الصفقة":"Trade risk check",ar?"حساب رياضي باستخدام مخاطرة افتراضية "+fmt(p)+"% من رأس المال.":"Mathematical sizing using a "+fmt(p)+"% default capital-risk budget.",[
+ metric(ar?"حجم المركز":"Position size",fmt(size)+" units"),metric(ar?"القيمة الاسمية":"Notional",fmt(notional)+" USD"),metric(ar?"المخاطرة بالدولار":"Risk amount",fmt(risk)+" USD","negative"),metric(ar?"المخاطرة من رأس المال":"Capital risk",fmt(p)+"%"),metric(ar?"المسافة إلى الوقف":"Stop distance",fmt(dist)),metric(ar?"العائد إلى المخاطرة":"Reward / risk",rr==null?(target?"هدف غير صالح":"لم يُذكر هدف"):fmt(rr)+"R",rr!=null&&rr>=2?"positive":"neutral")
+ ],[ar?"راجع مستويات الصفقة":"Review trade levels"],{source:ar?"حساب من مدخلاتك":"User-input calculation",disclaimer:ar?"لا يشمل الرسوم والانزلاق والتمويل والرافعة.":"Excludes fees, slippage, funding and leverage."});};
+const analyze=(q,ctx,memory={})=>{const ar=document.documentElement.lang==="ar"||document.documentElement.dir==="rtl",kind=intent(q),b=findMention(q,ctx.marketRows,memory.ticker),tokens=(digits(q).toUpperCase().match(/\b[A-Z0-9]{2,12}\b/g)||[]).map(base).filter(x=>row(x,ctx));let out;
+ if(kind==="compare"){const a=tokens[0]||b,c=tokens[1];out=a&&c?compare(a,c,ctx,ar):card(ar?"حدد رمزين":"Name two tickers",ar?"مثال: قارن BTC بـ ETH.":"Example: compare BTC vs ETH.",[],[ar?"قارن BTC بـ ETH":"Compare BTC vs ETH"]);}
+ else if(kind==="trade")out=trade(q,ar);
+ else if(kind==="scan"||kind==="market")out=scan(q,ctx,ar);
+ else if(kind==="news")out=newsCard(b,ctx,ar);
+ else if(kind==="freshness"){const x=latest(ctx);out=Object.keys(x).length?card(ar?"حداثة البيانات":"Data freshness",ar?"حالة أحدث لقطة محفوظة.":"Latest saved snapshot status.",[metric(ar?"المصدر":"Source",x.source||"—"),metric(ar?"وقت المصدر":"Source time",x.asOf||"—"),metric(ar?"الحالة":"Status",x.stale||x.freshness!=="fresh"?(ar?"جزئية/قديمة":"Partial/stale"):(ar?"محدثة":"Fresh"),x.stale?"negative":"neutral")]):card(ar?"لا توجد لقطة":"No snapshot",ar?"جلب لقطة السوق أولًا.":"Fetch a market snapshot first.");}
+ else if(kind==="risk")out=b?ticker(b,ctx,ar):card(ar?"حدد العملة":"Choose an asset",ar?"اذكر رمز العملة لربط السؤال بالسياق السابق.":"Mention a ticker to bind this follow-up to the previous context.");
+ else if(b)out=ticker(b,ctx,ar);
+ else out=card(ar?"المحلل المحلي جاهز":"Local analyst ready",ar?"اسأل عن أي رمز متاح، قارن عملتين، اطلب أفضل العملات أو الخاسرين أو السيولة، حلل الأخبار، أو أرسل بيانات صفقة.":"Ask about any available ticker, compare two coins, scan leaders/losers/liquidity, correlate news, or send trade inputs.",[],[ar?"حلل BTC":"Analyze BTC",ar?"أفضل العملات":"Top performers",ar?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar?"ملخص الأخبار":"News brief"]);
+ return{...out,context:{ticker:b||memory.ticker||null,intent:kind},disclaimer:out.disclaimer||(ar?"تحليل محلي قائم على قواعد وبيانات محفوظة؛ ليس توصية أو ضمانًا.":"Local rule-based analysis of cached platform data; not advice or a guarantee.")};};
+const resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
+window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat,persistChat,resetChat};
 })();
