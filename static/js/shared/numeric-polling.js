@@ -39,7 +39,10 @@
       if (!validNumber(value)) return;
       node.dir = "ltr";
       node.style.unicodeBidi = "isolate";
-      node.textContent = (node.dataset.prefix || "") + formatValue(value, node) + (node.dataset.suffix || "");
+      const multiplier = Number(node.dataset.multiplier);
+      const scaled = Number(value) * (Number.isFinite(multiplier) ? multiplier : 1);
+      if (!Number.isFinite(scaled)) return;
+      node.textContent = (node.dataset.prefix || "") + formatValue(scaled, node) + (node.dataset.suffix || "");
       updated++;
     });
     return updated;
