@@ -18,7 +18,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
-        document_html = """<!doctype html><html lang="ar" dir="rtl"><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        document_html = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>
         body{margin:0;background:#08090c;color:#eee;font:16px sans-serif}
         .topbar{display:flex;flex-wrap:wrap;gap:8px;padding:12px}.topbar-right{display:flex;flex-wrap:wrap;gap:8px}
