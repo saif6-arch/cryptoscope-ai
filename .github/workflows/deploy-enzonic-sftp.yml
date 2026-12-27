@@ -101,16 +101,11 @@ jobs:
           pwd
           put -r app
           put -r static
-          # Atomically replace the application entry point after recursive upload.
-          rm app/main.py
-          put app/main.py app/main.py.upload
-          rename app/main.py.upload app/main.py
-          # Explicitly overwrite root-level assets after recursive folder upload.
+          # Recursive SFTP uploads overwrite existing files in place. Avoid server-side
+          # rename operations: this Enzonic SFTP endpoint rejects SSH_FXP_RENAME.
+          # The post-upload SHA/manifest checks below verify the final bytes.
           rm static/style.css
           put static/style.css static/style.css
-          rm static/app.js
-          put static/app.js static/app.js.upload
-          rename static/app.js.upload static/app.js
           rm static/config.js
           put static/config.js static/config.js
           rm static/pages/alerts.html
