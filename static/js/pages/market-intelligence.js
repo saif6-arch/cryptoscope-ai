@@ -92,7 +92,7 @@ function renderFundingNext(node, timestamp, ar) {
   value.className = "whitespace-nowrap"; node.append(label, document.createTextNode(": "), value);
 }
 
-function setLtrMetricValue(node, value, pollField = null, pollSymbol = null) {
+function setLtrMetricValue(node, value, pollField = null, pollSymbol = null, multiplier = null) {
   if (!node) return;
   let span = pollField ? node.querySelector('bdi[data-poll-field="' + pollField + '"]') : null;
   if (!span) {
@@ -104,24 +104,31 @@ function setLtrMetricValue(node, value, pollField = null, pollSymbol = null) {
       span.dataset.pollSymbol = pollSymbol || "";
       span.dataset.pollField = pollField;
       if (pollField === "averageChange24h") { span.dataset.decimals = "2"; span.dataset.suffix = "%"; }
+      if (pollField === "fundingRate") { span.dataset.decimals = "4"; span.dataset.suffix = "%"; }
+      if (pollField === "openInterest") span.dataset.decimals = "2";
+      if (multiplier != null) span.dataset.multiplier = String(multiplier);
     }
     node.replaceChildren(span);
   }
   const raw = value == null || value === "" ? "—" : String(value);
-  span.textContent = pollField === "averageChange24h" ? raw.replace(/%$/, "") : raw;
+  span.textContent = pollField === "averageChange24h" ? raw.replace(/%$/, "") : pollField === "fundingRate" ? (Number(raw) * 100).toFixed(4) : raw;
 }
-function setOrderBookMetric(id, fullText) {
+function setOrderBookMetric(id, fullText, pollField = null, pollSymbol = null) {
   const node = byId(id);
   if (!node) return;
   const text = String(fullText ?? "—");
   const split = text.indexOf(":");
-  if (split < 0) { setLtrMetricValue(node, text); return; }
+  if (split < 0) { setLtrMetricValue(node, text, pollField, pollSymbol); return; }
+  const existing = pollField ? node.querySelector('bdi[data-poll-field="' + pollField + '"]') : null;
+  const numericText = text.slice(split + 1).trim() || "—";
+  if (existing) { existing.textContent = numericText; return; }
   const label = document.createTextNode(text.slice(0, split + 1) + " ");
-  const value = document.createElement("span");
+  const value = document.createElement(pollField ? "bdi" : "span");
   value.dir = "ltr";
   value.className = "whitespace-nowrap";
   value.style.whiteSpace = "nowrap";
-  value.textContent = text.slice(split + 1).trim() || "—";
+  if (pollField) { value.dataset.pollSymbol = pollSymbol || ""; value.dataset.pollField = pollField; }
+  value.textContent = numericText;
   node.replaceChildren(label, value);
 }
 function appendLtrTokens(node, text) {
@@ -211,18 +218,25 @@ async function loadDerivativesAndBook() {
     if (requestId !== derivativesRequestSequence) return;
     const fundingRate = data.fundingRate == null ? null : Number(data.fundingRate);
     const openInterest = data.openInterest == null ? null : Number(data.openInterest);
-    setLtrMetricValue(byId("funding-rate"), Number.isFinite(fundingRate) ? `${(fundingRate * 100).toFixed(4)}%` : "—");
+    setLtrMetricValue(byId("funding-rate"), Number.isFinite(fundingRate) ? fundingRate : null, "fundingRate", symbol, 100);
     byId("funding-rate").className = Number.isFinite(fundingRate) ? (fundingRate >= 0 ? "positive" : "negative") : "";
     renderFundingNext(byId("funding-next"), data.nextFundingTime, ar);
-    setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(openInterest) : "—");
+    setLtrMetricValue(byId("open-interest"), Number.isFinite(openInterest) ? openInterest : null, "openInterest", symbol);
+    const derivativesRoot = byId("derivatives");
+    if (derivativesRoot) {
+      derivativesRoot.dataset.numericKey = "symbol";
+      derivativesRoot.dataset.numericPollUrl = derivativesUrl;
+      window.CryptoScopeNumericPolling?.stop(derivativesRoot);
+      window.CryptoScopeNumericPolling?.register(derivativesRoot);
+    }
     const rawOpenInterestUnit = String(data.openInterestUnit || "");
     byId("open-interest-unit").textContent = /^USD\s+notional$/i.test(rawOpenInterestUnit)
       ? (ar ? "القيمة الاسمية بالدولار" : "USD notional")
       : (rawOpenInterestUnit || (ar ? "وحدة المنصة" : "Venue-native units"));
     byId("open-interest-unit").dir = "auto";
-    setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? "—" : format(data.markPrice));
+    setLtrMetricValue(byId("mark-price"), data.markPrice == null || !Number.isFinite(Number(data.markPrice)) ? null : Number(data.markPrice), "markPrice", symbol);
     if (data.indexPrice == null || !Number.isFinite(Number(data.indexPrice))) byId("index-price").textContent = ar ? "سعر المؤشر غير متاح من هذه المنصة" : "Index price unavailable on this venue";
-    else setOrderBookMetric("index-price", `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`);
+    else setOrderBookMetric("index-price", `${ar ? "المؤشر" : "Index"}: ${format(data.indexPrice)}`, "indexPrice", symbol);
     const derivativesUpdatedAt = Date.now();
     derivativesSnapshots.set(derivativesKey, {
       fundingRate: byId("funding-rate").textContent,
