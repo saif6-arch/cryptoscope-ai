@@ -168,7 +168,8 @@ def main():
               "market_summary_freshness_check": None,
               "risk_calculator_guide_check": None, "settings_controls_check": None,
               "local_copilot_ui_check": None, "asset_intelligence_mobile_screenshot": None,
-              "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
+              "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": [],
+              "polling_persistence_checks": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -232,7 +233,7 @@ def main():
                         localStorage: localStorage.getItem(marker),
                         sessionStorage: sessionStorage.getItem(marker),
                         resetEvents: window.__cryptoscopeStorageResetEvents || [],
-                        hashedJs: resources.filter(url => /\\/static\\/assets\\/.*\\.js(?:\\?|$)/.test(url))
+                        hashedJs: resources.filter(url => url.includes("/static/assets/") && url.includes(".js"))
                     };
                 }""")
                 if persistence["localStorage"] != "local-storage-preserved" or persistence["sessionStorage"] != "session-storage-preserved" or persistence["resetEvents"]:
@@ -1323,7 +1324,9 @@ def main():
     if (report["http_errors"] or report["page_errors"] or report.get("page_status_failures") or
         (strict_public_sidebar_probe and report.get("sidebar_ui_failures")) or
         any(item.get("open") == "fail" or item.get("close") == "fail" for item in report.get("mobile_nav_checks", [])) or
-        (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"])):
+        (report.get("analysis_trade_plan_hard_reload_check") is None or report["analysis_trade_plan_hard_reload_check"].get("status") != "pass" or report["page_navigation_failures"] or report["module_readiness_failures"]) or
+        len(report.get("polling_persistence_checks", [])) != len(PAGES) or
+        any(item.get("status") != "PASS" for item in report.get("polling_persistence_checks", []))):
         raise SystemExit(1)
 
 
