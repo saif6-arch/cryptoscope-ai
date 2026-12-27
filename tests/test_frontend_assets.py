@@ -1214,7 +1214,8 @@ def test_live_asset_verifier_checks_smart_analyst_hashed_assets():
     verifier = (ROOT / "scripts" / "verify_live_assets.py").read_text(encoding="utf-8")
     assert '"js/copilot/controller.js"' in verifier
     assert '"style.css"' in verifier
-    assert '"/ai-research?verify=' in verifier
+    assert '("/ai-research", "Smart Analyst")' in verifier
+    assert 'get(args.base_url, f"{route}?verify={nonce}")' in verifier
     assert '"loaded_hashed_js"' in verifier
     assert '"loaded_hashed_css"' in verifier
 
