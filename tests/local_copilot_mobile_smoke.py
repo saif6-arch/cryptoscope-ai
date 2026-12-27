@@ -24,9 +24,12 @@ def main():
         page.route("https://copilot.test/ai-research", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
         page.goto("https://copilot.test/ai-research", wait_until="domcontentloaded")
         page.add_script_tag(path=str(ROOT / "static/js/pages/market-tools.js"))
+        page.evaluate("document.querySelector('[data-page]').dataset.page = 'ai-research'")
         page.add_script_tag(path=str(ROOT / "static/js/copilot/engine.js"))
+        if page.evaluate("typeof window.CryptoScopeLocalCopilot") != "object":
+            raise AssertionError("Local Copilot reasoning engine did not initialize")
         page.add_script_tag(path=str(ROOT / "static/js/copilot/controller.js"))
-        page.wait_for_selector("#local-copilot-thread")
+        page.wait_for_selector("#local-copilot-thread", timeout=10000)
         def mock(route):
             url = route.request.url
             if "kind=major" in url:
