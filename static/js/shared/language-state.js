@@ -28,7 +28,7 @@ const uiTranslations = {
     ".system-status": '<span class="status-dot"></span> محرك التحليل جاهز',
     ".topbar .eyebrow": "منصة ذكاء الأسواق",
     ".topbar h1": "مركز ذكاء الأسواق",
-    ".market-status": '<span class="status-dot"></span> بيانات السوق المباشرة',
+    ".market-status": '<span class="status-dot"></span> بيانات السوق',
     ".user-mode": "مساحة المحترفين",
     ".hero-banner .eyebrow": "رؤية السوق بالبيانات",
     ".hero-banner h2": "راقب السوق.<br><span>وافهم الإشارات.</span>",
@@ -178,7 +178,7 @@ const uiTranslations = {
     "#trade-plan-canonical-grid > div:nth-child(7) span": "الهدف الثاني",
     "#trade-plan-canonical-grid > div:nth-child(8) span": "العائد إلى المخاطرة",
     "#trade-plan-disclaimer": "سيناريو تقديري فقط؛ لا يتم تنفيذ أوامر تداول تلقائيًا.",
-    "footer.disclaimer": "تحليل تعليمي فقط، وليس نصيحة استثمارية. التقييمات مبنية على توافق المؤشرات الفنية وفق قواعد محددة، ولا تمثل احتمالات للربح. لا توجد نتائج مضمونة. لا يتم احتساب تأثير الرافعة المالية أو التصفية في العقود الآجلة."
+    "footer.disclaimer": "لأغراض معلوماتية فقط وليست توصية استثمارية."
   },
   en: {
     ".sidebar-label:nth-of-type(1)": "WORKSPACE",
@@ -206,7 +206,7 @@ const uiTranslations = {
     ".system-status": '<span class="status-dot"></span> Analysis engine ready',
     ".topbar .eyebrow": "MARKET INTELLIGENCE PLATFORM",
     ".topbar h1": "Intelligence Terminal",
-    ".market-status": '<span class="status-dot"></span> Live market data',
+    ".market-status": '<span class="status-dot"></span> Market data',
     ".user-mode": "PRO WORKSPACE",
     ".hero-banner .eyebrow": "DATA-DRIVEN MARKET CONTEXT",
     ".hero-banner h2": "See the market.<br><span>Understand the signal.</span>",
@@ -314,7 +314,7 @@ const uiTranslations = {
     "#trade-plan-canonical-grid > div:nth-child(8) span": "Risk / reward",
     "#trade-plan-canonical-grid > div:nth-child(9) span": "Setup confidence",
     "#trade-plan-disclaimer": "Illustrative scenario only; no trades are executed automatically.",
-    "footer.disclaimer": "Educational analysis only — not investment advice. Market conditions can change; assess risk before acting."
+    "footer.disclaimer": "For informational purposes only; not investment advice."
   }
 };
 
