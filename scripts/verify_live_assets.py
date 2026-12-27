@@ -54,6 +54,27 @@ def get(base_url: str, path: str, attempts: int = 4):
     raise last_error
 
 
+def wait_for_runtime(base_url: str, expected_commit: str, nonce: str, attempts: int = 90, delay: int = 3):
+    path = f"/api/build/version/?verify={nonce}"
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            status, body, headers = get(base_url, path, attempts=1)
+            payload = json.loads(body)
+            commit = str(payload.get("commit") or "").lower()
+            if status == 200 and commit == expected_commit.lower():
+                return status, body, headers
+            last_error = RuntimeError(f"Runtime reported unexpected build identity: {commit or payload}")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (502, 503, 504):
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            last_error = exc
+        if attempt + 1 < attempts:
+            time.sleep(delay)
+    raise SystemExit(f"Runtime did not become ready with expected build {expected_commit} after {attempts} checks: {last_error}")
+
 def require_asset(manifest, logical):
     entry = manifest.get("assets", {}).get(logical)
     if not isinstance(entry, dict) or not entry.get("url") or not entry.get("sha256"):
@@ -80,12 +101,10 @@ def main():
     args = parser.parse_args()
     nonce = urllib.parse.quote(args.expected_commit, safe="")
 
-    status, api_body, _ = get(args.base_url, f"/api/build/version/?verify={nonce}")
-    if status != 200:
-        raise SystemExit(f"Build fingerprint endpoint returned HTTP {status}")
+    status, api_body, _ = wait_for_runtime(args.base_url, args.expected_commit, nonce)
     commit = str(json.loads(api_body).get("commit") or "").lower()
-    if commit != args.expected_commit.lower():
-        raise SystemExit(f"Live API fingerprint mismatch: expected {args.expected_commit}, got {commit or 'missing'}")
+    if status != 200 or commit != args.expected_commit.lower():
+        raise SystemExit("Live API fingerprint mismatch: expected " + args.expected_commit + ", got " + (commit or "missing"))
 
     status, manifest_body, _ = get(args.base_url, f"/static/asset-manifest.json?verify={nonce}")
     if status != 200:
