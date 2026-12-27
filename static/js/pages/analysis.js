@@ -526,8 +526,10 @@ function renderStrategyAnalysis(analysis) {
       const ul = document.createElement("ul");
       ul.className = "strategy-detail-list";
       values.forEach(value => {
+        const safeValue = cleanAnalysisText(value, "");
+        if (!safeValue) return;
         const li = document.createElement("li");
-        const translated = translateStrategyReason(value);
+        const translated = translateStrategyReason(safeValue);
         const parts = String(translated).split(/(-?\d+(?:\.\d+)?%?)/g);
         parts.forEach(part => {
           if (/^-?\d+(?:\.\d+)?%?$/.test(part)) {
