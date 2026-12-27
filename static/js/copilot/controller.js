@@ -97,7 +97,7 @@ const renderCoin=panel=>{
 const renderCompare=panel=>{
  const t=words(),controls=node("div",null,"analyst-controls"),a=makeSelect("analyst-a",t.first,pairs[0]?.symbol),b=makeSelect("analyst-b",t.second,pairs[1]?.symbol||pairs[0]?.symbol);
  controls.append(a,b);const result=node("div",null,"analyst-compare");
- const update=()=>{result.replaceChildren();const x=find($("analyst-a").querySelector("select").value),y=find($("analyst-b").querySelector("select").value);if(!x||!y)return;
+ const update=()=>{result.replaceChildren();const x=find($("analyst-a").value),y=find($("analyst-b").value);if(!x||!y)return;
  const marketAverage=pairs.reduce((sum,p)=>sum+p.change24h,0)/pairs.length;const grid=node("div",null,"analyst-grid");[x,y].forEach(p=>{const relative=p.change24h-marketAverage;const col=card(p.symbol);col.append(metric(t.price,bdi(fmt(p.price))),metric(t.change,bdi(pct(p.change24h)),changeTone(p.change24h)),metric(t.volume,bdi(fmt(p.volume,0))),metric(t.relative,bdi(pct(relative)),changeTone(relative)));grid.append(col);});result.append(grid);
  const diff=x.change24h-y.change24h;result.append(metric(t.relative,bdi((diff>0?"+":"")+fmt(diff,2)+" pp"),changeTone(diff)));
  };
