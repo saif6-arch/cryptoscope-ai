@@ -167,7 +167,7 @@ def main():
               "color_coding_rtl_ltr_check": {"colors": None, "rtl": None, "ltr": None, "status": "pending"},
               "market_summary_freshness_check": None,
               "risk_calculator_guide_check": None, "settings_controls_check": None,
-              "local_copilot_ui_check": None,
+              "local_copilot_ui_check": None, "asset_intelligence_mobile_screenshot": None,
               "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": []}
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -216,36 +216,75 @@ def main():
                 page.close()
                 continue
             if slug == "ai-research":
-                page.wait_for_selector("#local-copilot", timeout=10000)
-                panel = page.locator("#local-copilot")
-                intents = panel.locator("button[data-intent]").evaluate_all("(nodes) => nodes.map(node => node.dataset.intent)")
-                if set(intents) != {"market_summary", "risk_check", "freshness_check"}:
-                    raise AssertionError(f"Local Copilot quick actions mismatch: {intents}")
-                output = page.locator("#local-copilot-output")
-                panel.locator('button[data-intent="market_summary"]').click()
-                if "Disclaimer" not in output.inner_text() and "تنبيه" not in output.inner_text():
-                    raise AssertionError("Local Copilot market summary is missing its built-in disclaimer")
-                query = panel.locator('input[name="query"]')
-                query.fill("balance 1000 risk 1% stop 65000 entry 67000")
-                query.press("Enter")
-                page.wait_for_function("document.querySelector('#local-copilot-output')?.innerText.includes('10 USDT')", timeout=3000)
-                risk_text = output.inner_text()
-                bidi_count = output.locator('bdi[dir="ltr"]').count()
-                risk_ok = "10 USDT" in risk_text
-                panel.locator('button[data-intent="freshness_check"]').click()
-                freshness_text = output.inner_text()
-                disclaimer_ok = "Disclaimer" in freshness_text or "تنبيه" in freshness_text
-                no_api_calls = len(api_requests) == 0
+                page.wait_for_selector(".analyst-workspace", timeout=15000)
+                tabs = page.locator(".analyst-tabs [role=tab]")
+                if tabs.count() != 4:
+                    raise AssertionError(f"Smart Analyst must expose four distinct modules; found {tabs.count()}")
+                shot_dir = Path("test-reports/smart-analyst-live")
+                shot_dir.mkdir(parents=True, exist_ok=True)
+                forbidden = [
+                    "null", "undefined", "لا شيء", "الجمهورية الصناعية", "فاحص الكوخ",
+                    "التجويف", "موسع بريد", "درع الموسكو فقط", "ات سيد المبنى", "وصفة استثمارية"
+                ]
+                shots = []
+                def verify_copy(tab_name):
+                    visible = page.locator("body").inner_text()
+                    leaks = [term for term in forbidden if term.casefold() in visible.casefold()]
+                    if leaks:
+                        raise AssertionError(f"{tab_name} contains forbidden visible copy: {leaks}")
+                movers = page.locator(".analyst-mover")
+                if movers.count() < 2:
+                    raise AssertionError("Live Market Pulse did not render verified gainers and losers")
+                for index in range(movers.count()):
+                    row = movers.nth(index).inner_text()
+                    if not re.search(r"[A-Z0-9]{3,}USDT", row) or not re.search(r"[+-]?\\d[\\d,.]*%", row):
+                        raise AssertionError(f"Live mover is missing ticker symbol or numeric metric: {row}")
+                verify_copy("Market Pulse")
+                shot = shot_dir / "market-pulse-390.png"
+                page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                shots.append(str(shot))
+
+                tabs.nth(1).click()
+                page.wait_for_selector("#analyst-coin", timeout=5000)
+                verify_copy("Coin Analyzer")
+                shot = shot_dir / "coin-analyzer-390.png"
+                page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                shots.append(str(shot))
+
+                tabs.nth(2).click()
+                page.wait_for_selector("#analyst-a", timeout=5000)
+                if page.locator("#analyst-a option").count() < 2 or page.locator("#analyst-b option").count() < 2:
+                    raise AssertionError("Compare Assets requires at least two verified market pairs")
+                verify_copy("Compare Assets")
+                shot = shot_dir / "compare-assets-390.png"
+                page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                shots.append(str(shot))
+
+                tabs.nth(3).click()
+                validation = page.locator(".analyst-results").inner_text()
+                if not ("تحقق" in validation or "Enter positive" in validation):
+                    raise AssertionError(f"Trade Evaluator must show inline validation until entry and stop are entered: {validation}")
+                verify_copy("Trade Evaluator")
+                shot = shot_dir / "trade-evaluator-390.png"
+                page.screenshot(path=str(shot), full_page=True, animations="disabled")
+                shots.append(str(shot))
                 report["local_copilot_ui_check"] = {
-                    "status": "pass" if bidi_count > 0 and risk_ok and disclaimer_ok and no_api_calls else "fail",
-                    "quick_actions": intents,
-                    "risk_result_contains_expected_risk_amount": risk_ok,
-                    "freshness_action_has_disclaimer": disclaimer_ok,
-                    "ltr_bdi_count": bidi_count,
-                    "api_requests": api_requests
+                    "status": "pass", "product": "structured Smart Analyst",
+                    "tab_count": tabs.count(), "live_mover_rows": movers.count(),
+                    "forbidden_copy_scan": "pass", "initial_trade_validation": validation,
+                    "mobile_screenshots": shots, "api_requests": api_requests
                 }
-                if not bidi_count or not risk_ok or not disclaimer_ok or not no_api_calls:
-                    raise AssertionError(f"Local Copilot RTL isolation/API-free UI check failed: {report['local_copilot_ui_check']}")
+            if slug == "analysis":
+                report["analysis_http_status"] = page_response.status
+                asset_shot_dir = Path("test-reports/asset-intelligence")
+                asset_shot_dir.mkdir(parents=True, exist_ok=True)
+                language_button = page.locator("#language-toggle")
+                if language_button.count() and "العربية" in language_button.inner_text():
+                    language_button.click()
+                    page.wait_for_timeout(350)
+                asset_shot = asset_shot_dir / "asset-intelligence-mobile-360.png"
+                page.screenshot(path=str(asset_shot), full_page=True, animations="disabled")
+                report["asset_intelligence_mobile_screenshot"] = str(asset_shot)
             if slug == "analysis":
                 report["analysis_http_status"] = page_response.status
                 sidebar_paths = page.locator(".sidebar-extra-nav .nav-link").evaluate_all(
