@@ -1,7 +1,7 @@
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
-  return !text || /^(?:null|undefined|none|nan)$/i.test(text) || text === "لا شيء" ? fallback : text;
+  return !text || /^(?:null|undefined|none|nan)$/i.test(text) ? fallback : text;
 };
 const requestedAnalysisSymbol = new URLSearchParams(window.location.search).get("symbol");
 const analysisQuery = new URLSearchParams(window.location.search);
@@ -354,7 +354,7 @@ function renderStrategyAnalysis(analysis) {
     stale.className = "muted is-error";
     stale.setAttribute("role", "alert");
     stale.textContent = ar
-      ? "تقرير غير محدث · تم إيقاف درجات الاستراتيجيات حتى وصول شموع مكتملة وحديثة من المصدر."
+      ? "تقرير غير محدث · تم إيقاف درجات الاستراتيجيات حتى وصول شموع مكتملة وحديثة من المنصة."
       : "OUTDATED REPORT · strategy scores are paused until recent completed candles arrive from the provider.";
     root.append(stale);
     return;
@@ -644,7 +644,7 @@ async function refreshTradePlanCrowding() {
     } else {
       messageText = ar ? "اتجاه OKX غير محدد؛ لا يمكن تأكيد ازدحام المراكز." : "OKX direction is undefined; crowding cannot be confirmed.";
     }
-    node.replaceChildren(document.createTextNode(messageText + (ar ? " · المصدر: " : " · Source: ")));
+    node.replaceChildren(document.createTextNode(messageText + (ar ? " · المنصة: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
     providerNode.dir = "ltr";
     providerNode.textContent = provider + (data.funding.fallback ? (ar ? " · بديل" : " · FALLBACK") : "");
@@ -667,7 +667,7 @@ async function refreshTradePlanCrowding() {
     if (direction === "unavailable" && rawDirectionReason) {
       const reasonNode = document.createElement("span");
       reasonNode.textContent = ar ? reasonArabic : rawDirectionReason;
-      node.append(document.createTextNode(ar ? " · تفاصيل المصدر: " : " · Provider detail: "), reasonNode);
+      node.append(document.createTextNode(ar ? " · تفاصيل المنصة: " : " · Provider detail: "), reasonNode);
     }
     // Crowding is a separate evidence panel. It must never overwrite the
     // canonical trade-plan source, timestamp, freshness state, or refresh timer.
@@ -693,7 +693,7 @@ async function refreshTradePlanCrowding() {
           ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
           : /OKX has no listed USDT perpetual contract/i.test(detail)
             ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب تمويل Binance كبديل."
-            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمصدر البديل.")
+            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمنصة البديل.")
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
@@ -974,7 +974,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)\b/i)?.[1] || "").toLowerCase();
   const source = byId("trade-plan-source");
   if (source) {
-    source.replaceChildren(document.createTextNode(ar ? "المصدر: " : "Source: "));
+    source.replaceChildren(document.createTextNode(ar ? "المنصة: " : "Source: "));
     const value = document.createElement("bdi");
     value.dir = "ltr"; value.textContent = tradePlanSourceLabel;
     source.append(value);
@@ -984,7 +984,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   }
   const updated = byId("trade-plan-updated");
   if (updated) {
-    updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Last updated: "));
+    updated.replaceChildren(document.createTextNode(ar ? "وقت اللقطة: " : "Last updated: "));
     const stamp = document.createElement("bdi");
     stamp.dir = "ltr";
     stamp.textContent = Number.isFinite(Number(epochSeconds)) && Number(epochSeconds) > 0
@@ -1322,7 +1322,7 @@ function updateTradePlanCountdown() {
     tradePlanRefreshFailed = true; tradePlanFreshnessState = "stale"; tradePlanNextRefreshAt = 0;
     clearTradePlanExecutionLevels();
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
-      ar ? "تجاوز عمر المصدر 90 ثانية" : "source age exceeds 90s");
+      ar ? "تجاوز عمر المنصة 90 ثانية" : "source age exceeds 90s");
     node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";
     return;
   }
@@ -1330,8 +1330,8 @@ function updateTradePlanCountdown() {
     node.textContent = tradePlanFreshnessState === "error"
       ? (ar ? "ERROR · في انتظار إعادة المحاولة" : "ERROR · retry pending")
       : tradePlanFreshnessState === "stale"
-        ? (ar ? "بيانات المصدر غير محدثة" : "Source data is outdated")
-        : (ar ? "التحديث التالي: —" : "Next refresh: —");
+        ? (ar ? "بيانات المنصة غير محدثة" : "Source data is outdated")
+        : (ar ? "التحميل التالي: —" : "Next refresh: —");
     return;
   }
   const remaining = Math.max(0, Math.ceil((tradePlanNextRefreshAt - Date.now()) / 1000));
@@ -1340,7 +1340,7 @@ function updateTradePlanCountdown() {
     ? (ar ? "ERROR · إعادة المحاولة خلال: " : "ERROR · retry in: ")
     : tradePlanFreshnessState === "stale"
       ? (ar ? "بيانات غير محدثة · إعادة المحاولة خلال: " : "OUTDATED · retry in: ")
-      : (ar ? "التحديث التالي: " : "Next refresh: ");
+      : (ar ? "التحميل التالي: " : "Next refresh: ");
   node.replaceChildren(document.createTextNode(prefix));
   const value = document.createElement("bdi");
   value.dir = "ltr"; value.style.unicodeBidi = "isolate";
@@ -1433,7 +1433,7 @@ async function refreshTradePlan() {
       renderTradePlan({status: state === "stale" ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
       setTradePlanHeader(state, tradePlanSourceLabel,
         Number.isFinite(snapshotAsOf) ? snapshotAsOf : null, tradePlanTimestampBasis,
-        state === "stale" ? (currentLanguage === "ar" ? "عمر المصدر تجاوز 90 ثانية" : "source age exceeds 90s") : "invalid source timestamp");
+        state === "stale" ? (currentLanguage === "ar" ? "عمر المنصة تجاوز 90 ثانية" : "source age exceeds 90s") : "invalid source timestamp");
       updateTradePlanCountdown();
       return false;
     }
@@ -1485,8 +1485,8 @@ async function refreshTradePlan() {
       tradePlanNextRefreshAt = Date.now() + 30000;
       setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,
         tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt / 1000 : null, tradePlanTimestampBasis,
-        staleFailure ? (currentLanguage === "ar" ? "المصدر أقدم من 90 ثانية" : "source older than 90s") :
-          (currentLanguage === "ar" ? "تعذر تحديث المصدر الحي" : "live source unavailable"));
+        staleFailure ? (currentLanguage === "ar" ? "المنصة أقدم من 90 ثانية" : "source older than 90s") :
+          (currentLanguage === "ar" ? "تعذر تحديث المنصة الحي" : "live source unavailable"));
       updateTradePlanCountdown();
     }
     return false;
@@ -1536,7 +1536,7 @@ function startTradePlanAutoRefresh() {
       ((byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures");
     tradePlanSourceLabel = selectedSource;
     if (sourceNode) {
-      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المصدر: " : "Source: "));
+      sourceNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "المنصة: " : "Source: "));
       const sourceValue = document.createElement("bdi");
       sourceValue.dir = "ltr"; sourceValue.style.unicodeBidi = "isolate";
       sourceValue.textContent = selectedSource; sourceNode.append(sourceValue);
@@ -1546,7 +1546,7 @@ function startTradePlanAutoRefresh() {
     }
     const updatedNode = byId("trade-plan-updated");
     if (updatedNode) {
-      updatedNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "آخر تحديث: " : "Last updated: "));
+      updatedNode.replaceChildren(document.createTextNode(currentLanguage === "ar" ? "وقت اللقطة: " : "Last updated: "));
       const waiting = document.createElement("bdi");
       waiting.dir = "ltr"; waiting.style.unicodeBidi = "isolate";
       waiting.textContent = currentLanguage === "ar" ? "بانتظار لقطة جديدة" : "Awaiting fresh snapshot";
@@ -1590,10 +1590,10 @@ function applyMarketCompatibility(evidenceData) {
     const sourceLabel = cleanAnalysisText(evidenceData.source, currentLanguage === "ar" ? "غير متاح" : "Unavailable");
     const ar = currentLanguage === "ar";
     updated.dir = ar ? "rtl" : "ltr";
-    updated.replaceChildren(document.createTextNode(ar ? "آخر تحديث: " : "Updated: "));
+    updated.replaceChildren(document.createTextNode(ar ? "وقت اللقطة: " : "Updated: "));
     const value = document.createElement("bdi");
     value.dir = "ltr"; value.className = "whitespace-nowrap"; value.textContent = stamp;
-    updated.append(value, document.createTextNode(" · " + (ar ? "المصدر: " : "Source: ") + sourceLabel));
+    updated.append(value, document.createTextNode(" · " + (ar ? "المنصة: " : "Source: ") + sourceLabel));
   }
   const v = evidenceData.indicators || {};
   const method = byId("unified-method");
@@ -1950,7 +1950,7 @@ function syncScannerLanguage() {
     : ["PAIR","MARKET","TIMEFRAME","DIRECTION","PRICE","24H CHANGE","24H VOLUME","FUNDING","ALIGNMENT","EMA20 DIST.","SUPPORT DIST.","RSI","QUALITY","TECHNICAL EVIDENCE"];
   document.querySelectorAll(".scanner-table thead th").forEach((node,index) => { if (headers[index]) node.textContent = headers[index]; });
   set("scanner-source", ar
-    ? "المصدر: " + exchange + " · أزواج USDT مباشرة · شموع مكتملة · التمويل للعقود الدائمة فقط."
+    ? "المنصة: " + exchange + " · أزواج USDT مباشرة · شموع مكتملة · التمويل للعقود الدائمة فقط."
     : "Source: " + exchange + " live USDT markets · completed candles · funding for Perpetual only.");
 }
 function scannerMakeCell(row, label, value, className) {
@@ -2163,9 +2163,9 @@ async function refreshScanner() {
     status.dataset.loaded = scannerHasValidSnapshot ? "true" : "false";
     const detail = error?.message || (currentLanguage === "ar" ? "سبب غير محدد" : "Unknown error");
     status.textContent = requestTimedOut
-      ? (currentLanguage === "ar" ? "انتهت مهلة التحديث (20 ثانية)؛ تم إيقاف الطلب ويمكن إعادة المحاولة." : "Refresh timed out after 20 seconds; request stopped. Retry is available.")
+      ? (currentLanguage === "ar" ? "انتهت مهلة التحميل (20 ثانية)؛ تم إيقاف الطلب ويمكن إعادة المحاولة." : "Refresh timed out after 20 seconds; request stopped. Retry is available.")
       : scannerHasValidSnapshot
-        ? (currentLanguage === "ar" ? `تعذر التحديث؛ نحتفظ بآخر الأزواج المعروضة. السبب: ${detail}` : `Refresh unavailable; keeping the last displayed pairs. Cause: ${detail}`)
+        ? (currentLanguage === "ar" ? `تعذر التحميل؛ نحتفظ بآخر الأزواج المعروضة. السبب: ${detail}` : `Refresh unavailable; keeping the last displayed pairs. Cause: ${detail}`)
         : (currentLanguage === "ar" ? `تعذر تحميل الماسح. السبب: ${detail}` : `Scanner request failed. Cause: ${detail}`);
   } finally {
     window.clearTimeout(requestTimeout);

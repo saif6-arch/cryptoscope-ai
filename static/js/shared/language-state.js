@@ -19,8 +19,8 @@ const uiTranslations = {
     "#market-pulse .section-title .eyebrow": "اتساع السوق المباشر",
     "#market-news .section-heading h2": "أخبار السوق",
     "#market-news .section-heading .eyebrow": "أحدث أخبار العملات الرقمية",
-    "#market-news .section-description": "أحدث العناوين من مصادر إخبارية متخصصة. افتح المصدر الأصلي لقراءة الخبر كاملًا.",
-    "#news-refresh": "تحديث الأخبار",
+    "#market-news .section-description": "أحدث العناوين من ناشرين متخصصين. افتح رابط الناشر لقراءة الخبر كاملًا.",
+    "#news-refresh": "إعادة تحميل الأخبار",
 
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(1)': '<span>◈</span> المشتقات',
     '.main-nav[aria-label="Intelligence navigation"] .nav-link:nth-child(2)': '<span>♧</span> التنبيهات الذكية',
@@ -474,7 +474,7 @@ function applyAlertLanguage(lang) {
   const live=byId("alerts-live-status");
   if(live&&/Waiting for verified live data|في انتظار بيانات السوق/.test(live.textContent)) live.textContent=ar?"في انتظار بيانات السوق المباشرة الموثقة.":"Waiting for verified live market data.";
   const eventEmpty=byId("alerts-events-list")?.querySelector("p.muted");
-  if(eventEmpty&&/Real triggers will appear|ستظهر هنا التنبيهات/.test(eventEmpty.textContent)) eventEmpty.textContent=ar?"ستظهر هنا التنبيهات الحقيقية مع السعر المرصود والمصدر ووقت الرصد.":"Real triggers will appear here with the observed price, source and time.";
+  if(eventEmpty&&/Real triggers will appear|ستظهر هنا التنبيهات/.test(eventEmpty.textContent)) eventEmpty.textContent=ar?"ستظهر هنا التنبيهات الحقيقية مع السعر المرصود والجهة ووقت الرصد.":"Real triggers will appear here with the observed price, source and time.";
   const alertEmpty=byId("alerts-list")?.querySelector("p.muted");
   if(alertEmpty&&/Your alerts will appear|ستظهر التنبيهات/.test(alertEmpty.textContent)) alertEmpty.textContent=ar?"ستظهر التنبيهات المحفوظة هنا.":"Your saved alerts will appear here.";
   if(typeof updateAlertValueField==="function") updateAlertValueField();

@@ -106,6 +106,11 @@
   modal.addEventListener("click", (event) => { if (event.target === modal) close(); });
   document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !modal.hidden) close(); });
   trigger.addEventListener("click", async () => { await refreshAccount(); show(); });
+  // Deep links from account-gated tools must open the sign-in/profile surface immediately.
+  if (window.location.hash === "#account" ||
+      new URLSearchParams(window.location.search).get("account") === "login") {
+    window.setTimeout(() => trigger.click(), 0);
+  }
 
   let mode = "login";
   let currentUser = null;
