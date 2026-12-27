@@ -17,11 +17,18 @@ async function loadMarketBreadth() {
   try {
     const data = await fetchJson(requestUrl, { signal: controller.signal });
     if (requestId !== breadthRequestId) return;
-    setLtrMetricValue(byId("breadth-advancing"), format(data.advancing));
-    setLtrMetricValue(byId("breadth-declining"), format(data.declining));
-    setLtrMetricValue(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`);
+    setLtrMetricValue(byId("breadth-advancing"), format(data.advancing), "advancing", "__singleton__");
+    setLtrMetricValue(byId("breadth-declining"), format(data.declining), "declining", "__singleton__");
+    setLtrMetricValue(byId("breadth-average"), `${Number(data.averageChange24h).toFixed(2)}%`, "averageChange24h", "__singleton__");
     byId("breadth-average").className = Number(data.averageChange24h) >= 0 ? "positive" : "negative";
-    setLtrMetricValue(byId("breadth-volume"), globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0)));
+    setLtrMetricValue(byId("breadth-volume"), globalVolumeFormat.format(Number(data.totalQuoteVolume24h || 0)), "totalQuoteVolume24h", "__singleton__");
+    const breadthRoot = byId("market-intelligence");
+    if (breadthRoot) {
+      breadthRoot.dataset.numericKey = "__singleton__";
+      breadthRoot.dataset.numericPollUrl = requestUrl;
+      window.CryptoScopeNumericPolling?.stop(breadthRoot);
+      window.CryptoScopeNumericPolling?.register(breadthRoot);
+    }
     const renderList = (id, rows) => {
       const root = byId(id);
       root.replaceChildren();
@@ -85,14 +92,23 @@ function renderFundingNext(node, timestamp, ar) {
   value.className = "whitespace-nowrap"; node.append(label, document.createTextNode(": "), value);
 }
 
-function setLtrMetricValue(node, value) {
+function setLtrMetricValue(node, value, pollField = null, pollSymbol = null) {
   if (!node) return;
-  const span = document.createElement("span");
-  span.dir = "ltr";
-  span.className = "whitespace-nowrap";
-  span.style.whiteSpace = "nowrap";
-  span.textContent = value == null || value === "" ? "—" : String(value);
-  node.replaceChildren(span);
+  let span = pollField ? node.querySelector('bdi[data-poll-field="' + pollField + '"]') : null;
+  if (!span) {
+    span = document.createElement(pollField ? "bdi" : "span");
+    span.dir = "ltr";
+    span.className = "whitespace-nowrap";
+    span.style.whiteSpace = "nowrap";
+    if (pollField) {
+      span.dataset.pollSymbol = pollSymbol || "";
+      span.dataset.pollField = pollField;
+      if (pollField === "averageChange24h") { span.dataset.decimals = "2"; span.dataset.suffix = "%"; }
+    }
+    node.replaceChildren(span);
+  }
+  const raw = value == null || value === "" ? "—" : String(value);
+  span.textContent = pollField === "averageChange24h" ? raw.replace(/%$/, "") : raw;
 }
 function setOrderBookMetric(id, fullText) {
   const node = byId(id);
