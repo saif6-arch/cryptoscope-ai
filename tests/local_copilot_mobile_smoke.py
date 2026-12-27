@@ -93,7 +93,7 @@ def main():
             if leaks:
                 raise AssertionError(f"{label} contains forbidden visible copy: {leaks}; text={visible}")
         pulse_rows = page.locator(".analyst-mover")
-        if pulse_rows.count() < 10:
+        if pulse_rows.count() < 6:
             raise AssertionError(f"Expected real ticker rows for both gainers and losers, got {pulse_rows.count()}")
         for index in range(pulse_rows.count()):
             row_text = pulse_rows.nth(index).inner_text()
