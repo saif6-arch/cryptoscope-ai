@@ -1082,13 +1082,50 @@ async def market_universe(
     if order not in {"asc", "desc"}:
         raise HTTPException(status_code=400, detail="Order must be asc or desc")
 
-    try:
-        items = await market_instruments(market, exchange)
-    except MarketDataError as exc:
+    requested_exchange = exchange
+    source_fallback = None
+    # Try the selected venue first, then the remaining supported public venues.
+    # Only provider/data failures trigger fallback; request validation above remains 400.
+    fallback_order = ("okx", "binance", "bybit")
+    candidates = (requested_exchange,) + tuple(
+        venue for venue in fallback_order if venue != requested_exchange
+    )
+    provider_errors = []
+    items = None
+    for provider in candidates:
+        try:
+            items = await market_instruments(market, provider)
+            exchange = provider
+            if provider != requested_exchange:
+                source_fallback = f"{requested_exchange}_unavailable"
+                logger.warning(
+                    "market_universe_provider_fallback",
+                    extra={"requested_exchange": requested_exchange, "source_exchange": provider,
+                           "market": market},
+                )
+            break
+        except MarketDataError as exc:
+            provider_errors.append(f"{provider}: {str(exc)[:160]}")
+            logger.warning(
+                "market_universe_provider_unavailable",
+                extra={"requested_exchange": requested_exchange, "failed_exchange": provider,
+                       "market": market},
+            )
+
+    if items is None:
+        request_id = secrets.token_hex(8)
+        logger.error(
+            "market_universe_all_providers_failed",
+            extra={"request_id": request_id, "requested_exchange": requested_exchange,
+                   "market": market, "provider_errors": provider_errors},
+        )
         raise HTTPException(
             status_code=502,
-            detail="Unable to load global market data",
-        ) from exc
+            detail={"code": "market_data_unavailable",
+                    "message": "Unable to load global market data from supported providers.",
+                    "request_id": request_id},
+            headers={"X-Request-ID": request_id, "Retry-After": "3"},
+        )
 
     term = search.strip().upper()
     if term:
@@ -1108,6 +1145,8 @@ async def market_universe(
 
     return {
         "exchange": exchange,
+        "requested_exchange": requested_exchange,
+        "source_fallback": source_fallback,
         "market": market,
         "page": page,
         "pageSize": page_size,
