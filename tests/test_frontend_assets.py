@@ -1058,7 +1058,7 @@ def test_sidebar_parity_bundle_is_versioned_accessible_and_explicit_about_unavai
         assert f'"{slug}"' in module
     assert 'aria-current' in nav and 'Escape' in nav
     assert 'managedByApp' in nav
-    assert "غير متاح — " in module and "This module is explicitly unconfigured" in module and 'dataset.stale' in module
+    assert "هذه الميزة غير متاحة حاليًا." in module and "This feature is temporarily unavailable." in module and "dataset.stale" in module
     assert "refreshMs" in module and 'dataset.candleCloseTime' in module
     assert 'id="tool-metadata"' in page
     assert "/api/live-price" in module and "/api/risk/calculate" in module
