@@ -8,6 +8,7 @@ import html.parser
 import json
 import urllib.parse
 import urllib.request
+import time
 
 
 class AssetParser(html.parser.HTMLParser):
@@ -29,14 +30,28 @@ class AssetParser(html.parser.HTMLParser):
                 self.stylesheets.append(href)
 
 
-def get(base_url: str, path: str):
+def get(base_url: str, path: str, attempts: int = 4):
     request = urllib.request.Request(
         base_url.rstrip("/") + path,
         headers={"Cache-Control": "no-cache", "Pragma": "no-cache",
+                 "Connection": "close",
                  "User-Agent": "CryptoScope-test-deploy-verifier/2.0"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.status, response.read(), response.headers
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.status, response.read(), response.headers
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (502, 503, 504) or attempt == attempts - 1:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt == attempts - 1:
+                raise
+            last_error = exc
+        time.sleep(min(2 ** attempt, 4))
+    raise last_error
 
 
 def require_asset(manifest, logical):
