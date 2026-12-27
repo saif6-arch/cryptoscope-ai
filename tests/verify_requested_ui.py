@@ -167,6 +167,12 @@ def analyst_trade_and_news_check(page):
     page.route("**/api/news?*", api_response)
     navigate(page, "ai-research")
     page.wait_for_selector(".analyst-workspace [role='tab']", timeout=20000)
+    page.set_viewport_size({"width":390,"height":844})
+    page.wait_for_function("""() => {
+        const root=document.querySelector('.analyst-workspace');
+        return !!root && root.getBoundingClientRect().width <= window.innerWidth + 1 &&
+            document.querySelectorAll('.analyst-workspace [role=tab]').length === 4;
+    }""", timeout=10000)
     page.get_by_role("tab", name=re.compile("مقيّم الصفقة|Trade Evaluator")).click()
     page.wait_for_selector("#trade-entry")
     if page.locator(".analyst-error").count():
@@ -192,7 +198,22 @@ def analyst_trade_and_news_check(page):
     headline = page.locator(".analyst-news a").first.inner_text()
     if headline != "ارتفاع سوق بيتكوين":
         raise AssertionError(f"Arabic analyst news did not use the translated publisher headline: {headline}")
-    return {"status":"PASS","trade_defaults":defaults,"arabic_headline":headline}
+    # A source outage must not leave the page as an empty black panel.
+    outage = page.context.new_page()
+    outage.set_viewport_size({"width":390,"height":844})
+    outage.route("**/api/market-tools/universe?*", lambda route: route.abort())
+    outage.route("**/api/news?*", lambda route: route.abort())
+    navigate(outage, "ai-research")
+    outage.wait_for_selector(".analyst-workspace [role='tab']", timeout=15000)
+    outage.get_by_role("tab", name=re.compile("مقيّم الصفقة|Trade Evaluator")).click()
+    outage.wait_for_selector("#trade-capital", timeout=5000)
+    outage_state = outage.locator("#tool-status").get_attribute("data-freshness")
+    if outage_state != "error":
+        raise AssertionError(f"Market outage was not disclosed: {outage_state}")
+    if outage.locator(".analyst-workspace").count() != 1:
+        raise AssertionError("Analyst workspace disappeared during source outage")
+    outage.close()
+    return {"status":"PASS","trade_defaults":defaults,"arabic_headline":headline,"mobile_width":390,"outage_fallback":"PASS"}
 
 
 def account_login_first_check(page):
