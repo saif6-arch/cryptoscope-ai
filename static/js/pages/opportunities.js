@@ -380,10 +380,22 @@ async function refreshOpportunityRadar() {
     const data = await fetchJson(apiUrl(`/api/opportunity-radar?${q}`));
     const actualExchange = String(data.exchange || requestedExchange).toUpperCase();
     root.replaceChildren();
-    const add = (row, value, className = "") => {
+    const add = (row, value, className = "", poll = null) => {
       const td = document.createElement("td");
       const text = value == null ? "—" : String(value);
-      if (/^[+\-−]?\d[\d,]*(?:\.\d+)?%$/.test(text)) {
+      if (poll) {
+        const numeric = document.createElement("bdi");
+        numeric.dir = "ltr";
+        numeric.className = "whitespace-nowrap";
+        numeric.dataset.pollSymbol = poll.symbol;
+        numeric.dataset.pollField = poll.field;
+        if (poll.decimals != null) numeric.dataset.decimals = String(poll.decimals);
+        if (poll.prefix) numeric.dataset.prefix = poll.prefix;
+        if (poll.suffix) numeric.dataset.suffix = poll.suffix;
+        if (poll.multiplier != null) numeric.dataset.multiplier = String(poll.multiplier);
+        numeric.textContent = (poll.prefix || "") + (poll.decimals != null && value != null ? Number(value).toFixed(poll.decimals) : text) + (poll.suffix || "");
+        td.append(numeric);
+      } else if (/^[+\-−]?\d[\d,]*(?:\.\d+)?%$/.test(text)) {
         const numeric = document.createElement("span"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = text; td.append(numeric);
       } else td.textContent = text;
       if (className) td.className = className;
@@ -391,20 +403,25 @@ async function refreshOpportunityRadar() {
     };
     (Array.isArray(data.items) ? data.items : []).forEach(item => {
       const row = document.createElement("tr");
+      row.dataset.symbol = item.symbol;
       add(row, item.symbol);
       add(row, market === "spot" ? (ar ? "فوري" : "Spot") : (ar ? "عقود دائمة" : "Perpetual"));
       add(row, interval);
       const direction = item.technical_bias || item.strategy_direction || "Neutral";
       add(row, ar ? ({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[direction] || direction) : direction, direction === "Bullish" ? "bullish" : direction === "Bearish" ? "bearish" : "");
-      add(row, format(item.price), "radar-price");
+      add(row, format(item.price), "radar-price", {field:"price",symbol:item.symbol});
       const change = Number(item.change24h);
-      add(row, Number.isFinite(change) ? `${change > 0 ? "+" : ""}${change.toFixed(2)}%` : "—", `radar-change ${change > 0 ? "positive" : change < 0 ? "negative" : ""}`);
+      add(row, Number.isFinite(change) ? change : null, `radar-change ${change > 0 ? "positive" : change < 0 ? "negative" : ""}`, {field:"change24h",symbol:item.symbol,decimals:2,prefix:change>0?"+":"",suffix:"%"});
       const volume = Number(item.quote_volume_24h);
       add(row, Number.isFinite(volume) ? new Intl.NumberFormat("en-US", {notation:"compact", maximumFractionDigits:2}).format(volume) : "—");
-      add(row, item.funding_rate == null ? "—" : `${(Number(item.funding_rate) * 100).toFixed(4)}%`);
+      add(row, item.funding_rate == null ? null : Number(item.funding_rate), "", {field:"funding_rate",symbol:item.symbol,decimals:4,multiplier:100,suffix:"%"});
       add(row, radarEvidenceText(item.evidence_summary || (ar ? "لا تتوفر أدلة فنية كافية" : "Technical evidence unavailable")), "radar-evidence");
       root.append(row);
     });
+    root.dataset.numericKey = "symbol";
+    root.dataset.numericPollUrl = apiUrl(`/api/opportunity-radar?${q}`);
+    window.CryptoScopeNumericPolling?.stop(root);
+    window.CryptoScopeNumericPolling?.register(root);
     if (!root.children.length) {
       const row = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 9;
       td.textContent = ar ? "لا توجد أزواج قابلة للتحليل وفق شروط السيولة الحالية." : "No analyzable pairs met the current liquidity filter.";
@@ -416,11 +433,12 @@ async function refreshOpportunityRadar() {
     const stamp = document.createElement("bdi"); stamp.dir = "ltr"; stamp.className = "whitespace-nowrap"; stamp.textContent = updatedAt;
     status.append(stamp, document.createTextNode(ar ? " · مصدر عام مباشر." : " · Live public venue source."));
   } catch (error) {
-    root.replaceChildren();
+    if (!root.querySelector("tr[data-symbol]")) {
     const row = document.createElement("tr"), cell = document.createElement("td");
     cell.colSpan = 9; cell.className = "is-error";
     cell.textContent = ar ? "خطأ في تحميل رادار الفرص؛ لا توجد بيانات حية معروضة. أعد المحاولة." : "Opportunity radar failed to load; no live data is being displayed. Retry the request.";
     row.append(cell); root.append(row);
+    }
     status.classList.remove("is-live", "live", "is-success");
     status.classList.add("is-error"); status.dataset.freshness = "error";
     status.textContent = ar ? "بيانات الفرص غير متاحة حاليًا؛ أعد المحاولة لاحقًا." : "Opportunity data is temporarily unavailable. Please try again later.";
