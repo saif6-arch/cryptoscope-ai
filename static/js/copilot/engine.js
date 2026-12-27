@@ -5,7 +5,7 @@ const digits=v=>String(v??"").replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩
 const num=v=>{const m=digits(v).replace(/,/g,"").match(/[+-]?\d+(?:\.\d+)?/);return m&&Number.isFinite(+m[0])?+m[0]:null};
 const arr=v=>Array.isArray(v)?v:[],base=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/USDT$|USDC$|BUSD$|USD$/,"");
 const read=s=>{try{const x=JSON.parse(s.getItem(KEY)||"{}");return x&&typeof x==="object"&&!Array.isArray(x)?x:{}}catch{return{}}};
-const snapshots=()=>{const a=read(localStorage),b=read(sessionStorage),m={...a};Object.entries(b).forEach(([k,v])=>{if(!m[k]||+(v?.capturedAt||0)>=+(m[k]?.capturedAt||0))m[k]=v});return m};
+const snapshots=()=>{const a=read(localStorage),b=read(sessionStorage),m={...a};Object.entries(b).forEach(([k,v])=>{if(!m[k]||Number(v?.capturedAt || 0)>=Number(m[k]?.capturedAt || 0))m[k]=v});return m};
 const save=x=>{try{localStorage.setItem(KEY,JSON.stringify(x))}catch{}try{sessionStorage.setItem(KEY,JSON.stringify(x))}catch{}};
 const chat=()=>{try{return JSON.parse(sessionStorage.getItem(CHAT)||"[]").slice(-80)}catch{return[]}};
 const persistChat=x=>{try{sessionStorage.setItem(CHAT,JSON.stringify(x.slice(-80)))}catch{}};
@@ -15,7 +15,7 @@ const readVisible=()=>{const page=document.querySelector("[data-page]")?.dataset
  const rows=[...document.querySelectorAll("#tool-content .market-tools-table tbody tr")].filter(visible).map(r=>{const c=[...r.querySelectorAll("td")].map(text);return{symbol:c[0]||"",price:num(c[1]),change24h:num(c[2]),volume:num(c[3]),asOf:c[4]||""}}).filter(x=>x.symbol);
  const news=[...document.querySelectorAll("#tool-content .market-tools-list article")].filter(visible).map(a=>{const l=a.querySelector("a[href]");return{title:text(a.querySelector("h3,h4,strong,a"))||text(a),summary:text(a),url:l?.href||""}}).slice(0,40);
  return{page,capturedAt:Date.now(),freshness:st?.dataset.freshness||"unknown",stale:st?.dataset.stale==="true",source:st?.dataset.source||"",asOf:st?.dataset.asOf||"",timeframe:st?.dataset.timeframe||"",rows,news};};
-const hydrateSnapshots=async()=>{const s=snapshots(),eps=[["major-coins","/api/market-tools/universe?kind=major&exchange=binance&market=spot"],["altcoin-intelligence","/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"],["news-narratives","/api/news?limit=30&lang="+(document.documentElement.lang==="ar"?"ar":"en")]];
+const hydrateSnapshots=async()=>{const s=snapshots(),eps=[["major-coins","/api/market-tools/universe?kind=major&exchange=binance&market=spot"],["altcoin-intelligence","/api/market-tools/universe?kind=altcoin&exchange=binance&market=spot"],["news-narratives","/api/news?limit=12&lang="+(document.documentElement.lang==="ar"?"ar":"en")]];
  const results=await Promise.allSettled(eps.map(async([page,url])=>{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json(),items=arr(d.items);
  const rows=page==="news-narratives"?[]:items.map(x=>({symbol:String(x.symbol||"").toUpperCase(),name:x.name||x.baseAsset||"",price:num(x.price),change24h:num(x.change24h),volume:num(x.volume),asOf:x.as_of||x.asOf||""})).filter(x=>x.symbol);
  const news=page==="news-narratives"?items.map(x=>({title:String(x.title||""),summary:String(x.summary||""),url:x.url||x.link||"",publishedAt:x.published_at||x.publishedAt||""})).filter(x=>x.title):[];
@@ -38,7 +38,7 @@ const intent=q=>{const s=digits(q).toLowerCase();
  if(/ملخص السوق|السوق اليوم|market summary|market overview|summari[sz]e/.test(s))return"market";
  if(/حداث|تحديث|مصدر|آخر تحديث|freshness|data age|last update/.test(s))return"freshness";
  if(/مخاطر|المخاطرة|risk/.test(s))return"risk";
- if(/سعر|بكام|كم سعر|price|quote|how much/.test(s))return"ticker";return"help";};
+ if(/سعر|بكام|كم سعر|price|quote|how much/.test(s))return"ticker_price";return"help";};
 const after=(q,keys)=>{const s=digits(q).replace(/,/g,"");for(const k of keys){const m=s.match(new RegExp("(?:^|\\s|[,;])(?:"+k+")\\s*(?:=|:|هو|هي)?\\s*([0-9]+(?:\\.[0-9]+)?)","i"));if(m)return +m[1]}return null};
 const fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:6}),metric=(label,value,tone="neutral")=>({label,value:value==null?"—":String(value),tone});
 const latest=ctx=>Object.values(ctx.snapshots||{}).sort((a,b)=>(Date.parse(b.asOf)||b.capturedAt||0)-(Date.parse(a.asOf)||a.capturedAt||0))[0]||{};
@@ -70,9 +70,9 @@ const analyze=(q,ctx,memory={})=>{const ar=document.documentElement.lang==="ar"|
  else if(kind==="news")out=newsCard(b,ctx,ar);
  else if(kind==="freshness"){const x=latest(ctx);out=Object.keys(x).length?card(ar?"حداثة البيانات":"Data freshness",ar?"حالة أحدث لقطة محفوظة.":"Latest saved snapshot status.",[metric(ar?"المصدر":"Source",x.source||"—"),metric(ar?"وقت المصدر":"Source time",x.asOf||"—"),metric(ar?"الحالة":"Status",x.stale||x.freshness!=="fresh"?(ar?"جزئية/قديمة":"Partial/stale"):(ar?"محدثة":"Fresh"),x.stale?"negative":"neutral")]):card(ar?"لا توجد لقطة":"No snapshot",ar?"جلب لقطة السوق أولًا.":"Fetch a market snapshot first.");}
  else if(kind==="risk"){const x=b?row(b,ctx):null;out=x?card((ar?"مخاطر السوق لـ ":"Market risk context for ")+x.symbol,ar?"هذا مؤشر تقريبي من تغير 24 ساعة وحجم التداول، وليس مقياس تقلب كاملًا أو مخاطرة صفقتك.":"A rough proxy from 24h change and volume, not a full volatility measure or your personal trade risk.",[metric(ar?"تغير 24 ساعة":"24h move",x.change24h==null?"غير متاح":fmt(Math.abs(x.change24h))+"% abs",Math.abs(x.change24h||0)>=5?"negative":"neutral"),metric(ar?"حجم التداول":"Trading volume",x.volume==null?"غير متاح":fmt(x.volume)),metric(ar?"حالة البيانات":"Data status",latest(ctx).freshness||"unknown",latest(ctx).stale?"negative":"neutral")],[ar?"افحص صفقة بأرقام الدخول والوقف":"Check a trade with entry and stop",ar?"قارن مع ETH":"Compare with ETH"],{source:latest(ctx).source||"Saved snapshot",timestamp:x.asOf||latest(ctx).asOf||"",tone:Math.abs(x.change24h||0)>=5?"negative":"neutral"}):card(ar?"حدد العملة":"Choose an asset",ar?"اذكر رمز العملة لربط فحص المخاطرة بالسياق السابق.":"Mention a ticker to bind this risk follow-up to the previous context.");}
- else if(b)out=ticker(b,ctx,ar);
+ else if(kind==="ticker_price"||b)out=b?ticker(b,ctx,ar):card(ar?"حدد الرمز":"Choose a ticker",ar?"اذكر رمز العملة أو اسمها.":"Mention a ticker or coin name.");
  else out=card(ar?"المحلل المحلي جاهز":"Local analyst ready",ar?"اسأل عن أي رمز متاح، قارن عملتين، اطلب أفضل العملات أو الخاسرين أو السيولة، حلل الأخبار، أو أرسل بيانات صفقة.":"Ask about any available ticker, compare two coins, scan leaders/losers/liquidity, correlate news, or send trade inputs.",[],[ar?"حلل BTC":"Analyze BTC",ar?"أفضل العملات":"Top performers",ar?"قارن BTC بـ ETH":"Compare BTC vs ETH",ar?"ملخص الأخبار":"News brief"]);
  return{...out,context:{ticker:b||memory.ticker||null,intent:kind},disclaimer:out.disclaimer||(ar?"تحليل محلي قائم على قواعد وبيانات محفوظة؛ ليس توصية أو ضمانًا.":"Local rule-based analysis of cached platform data; not advice or a guarantee.")};};
-const resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
-window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat,persistChat,resetChat};
+const runRule=(selected,ctx,q="")=>{const result=analyze(q||selected,ctx,{});return{intent:result.context?.intent||selected,text:[result.title,result.summary,...(result.metrics||[]).map(x=>x.label+": "+x.value)].join("\\n"),tone:result.tone||"neutral"};};\nconst legacyIntents=["market_summary","risk_check","freshness_check","risk-calculator"];\nconst arabicBitcoinAliasPattern="البيتكوين|بيتكوين|بتكوين";\nconst resetChat=()=>{try{sessionStorage.removeItem(CHAT)}catch{}};
+window.CryptoScopeLocalCopilot={readPageContext,captureVisibleContext,hydrateSnapshots,inferIntent:intent,analyze,readChat,persistChat,resetChat,runRule};
 })();
