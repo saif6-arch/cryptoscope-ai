@@ -59,7 +59,7 @@ jobs:
 
       - name: Validate required secrets
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
@@ -84,7 +84,7 @@ jobs:
 
       - name: Upload application and static assets to the new server
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
@@ -138,7 +138,7 @@ jobs:
 
       - name: Verify uploaded application entry point
         env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
