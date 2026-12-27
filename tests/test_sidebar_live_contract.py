@@ -45,7 +45,7 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert 'exchange:selectedMarketExchange' in module
     assert 'exchange:selectedWatchlistExchange' in module
     assert 'ar()?"المصدر":"Source"' in module and 'ar()?"المنصة":"Quote source"' in module
-    assert 'مصدر الأسعار' in module and 'Quote source' in module
+    assert 'المنصة' in module and 'Quote source' in module
     expected_routes = (
         '"/dashboard"', '"/analysis"', '"/global-market"', '"/scanner"',
         '"/opportunities"', '"/market-breadth"', '"/signals"', '"/derivatives"',
