@@ -56,7 +56,9 @@ def test_market_tools_shared_sign_formatter_and_bidi_are_used_for_raw_metrics():
     assert 'raw>0?"positive":raw<0?"negative":"neutral"' in js
     assert 'typeof raw==="number"&&Number.isFinite(raw)' in js
     assert 'signedMetric(x.change24h,2,"%")' in js
-    assert 'signedMetric(q.change24h,2,"%")' in js
+    assert 'change.dataset.pollField="change24h"' in js
+    assert 'change.dataset.suffix="%"' in js
+    assert 'window.CryptoScopeNumericPolling?.register' in js
     assert 'signedMetric(t.pnl,4,"")' in js
     assert 'bdiText(titleText,textDir)' in js
     assert 'bdiText(formatTimestamp(x.as_of))' in js
