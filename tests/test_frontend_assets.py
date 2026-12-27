@@ -623,7 +623,7 @@ def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_
     assert "tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000)" in analysis
     assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
     assert '"ERROR · retry in: "' in analysis
-    assert '"STALE · retry in: "' in analysis
+    assert '"OUTDATED · retry in: "' in analysis
 
 
 def test_trade_plan_crowding_relocalizes_when_language_changes():
@@ -817,7 +817,7 @@ def test_trade_plan_stale_transition_clears_levels_without_recursive_render():
     assert "function clearTradePlanExecutionLevels()" in analysis
     assert "clearTradePlanExecutionLevels();" in countdown
     assert 'renderTradePlan({status:"stale_data"' not in countdown
-    assert 'node.textContent = ar ? "STALE · تجاوز 90 ثانية؛ المستويات محجوبة" : "STALE · older than 90s; levels blocked";' in countdown
+    assert 'node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";' in countdown
 
 def test_dedicated_trade_plan_source_is_the_only_analysis_page_renderer():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
