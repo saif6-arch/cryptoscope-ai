@@ -81,6 +81,9 @@ def main():
         "js/shared/theme.js", "js/pages/market-tools.js",
         "js/copilot/controller.js",
     )
+    manifest_assets = manifest.get("assets", {})
+    if not isinstance(manifest_assets, dict) or not manifest_assets:
+        raise SystemExit("Live asset manifest has no hashed assets")
     entries = {name: require_asset(manifest, name) for name in logical_assets}
 
     pages = {}
@@ -118,13 +121,15 @@ def main():
         raise SystemExit("Hashed app.js does not declare the analysis page module for dynamic injection")
 
     verified = []
-    for logical, entry in entries.items():
+    for logical in sorted(manifest_assets):
+        entry = require_asset(manifest, logical)
         verified.append(verify_asset(args.base_url, logical, entry, nonce))
 
     print(json.dumps({
         "status": "PASS",
         "commit": commit,
         "manifest_http_status": 200,
+        "manifest_asset_count": len(manifest_assets),
         "analysis_html_http_status": 200,
         "ai_research_html_http_status": 200,
         "hashed_html_injections": {
