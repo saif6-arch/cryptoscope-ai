@@ -25,6 +25,7 @@
   const shared = [
     "shared/sidebar-parity.js",
     "shared/core.js",
+    "shared/numeric-polling.js",
     "shared/language-state.js",
     "shared/language-ui.js",
     "shared/theme.js"
