@@ -168,6 +168,9 @@ def analyst_trade_and_news_check(page):
     page.wait_for_selector("#trade-entry")
     if page.locator(".analyst-error").count():
         raise AssertionError("Trade Evaluator shows a premature validation error on clean defaults")
+    hint = page.locator(".analyst-hint").inner_text()
+    if "تحقق" not in hint:
+        raise AssertionError(f"Trade Evaluator must show inline entry/stop guidance: {hint}")
     defaults = page.evaluate("""() => ({
         capital:document.getElementById('trade-capital')?.value,
         entry:document.getElementById('trade-entry')?.value,
