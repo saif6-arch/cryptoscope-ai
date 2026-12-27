@@ -26,6 +26,26 @@
     while((match=pattern.exec(text))){if(match.index>cursor)host.append(document.createTextNode(text.slice(cursor,match.index)));const bdi=make("bdi",match[0]);bdi.setAttribute("dir", "ltr");host.append(bdi);cursor=match.index+match[0].length;}
     if(cursor<text.length)host.append(document.createTextNode(text.slice(cursor)));
   };
+  const parseSnapshotTime=value=>{
+    if(value===null||value===undefined||value==="")return null;
+    let ms;
+    if(typeof value==="number"||(typeof value==="string"&&/^-?\d+(?:\.\d+)?$/.test(value.trim()))){
+      const numeric=Number(value);if(!Number.isFinite(numeric))return null;ms=Math.abs(numeric)<1e12?numeric*1000:numeric;
+    }else{ms=Date.parse(String(value));}
+    const now=Date.now();
+    if(!Number.isFinite(ms)||ms<946684800000||ms>now+60_000)return null;
+    return Math.min(ms,now);
+  };
+  const formatSnapshotTime=ms=>{
+    if(ms===null)return arabic()?"وقت غير متاح":"Time unavailable";
+    const age=Math.max(0,Date.now()-ms);
+    const units=[["year",31_536_000_000],["month",2_592_000_000],["day",86_400_000],["hour",3_600_000],["minute",60_000],["second",1_000]];
+    const [unit,size]=units.find(([,size])=>age>=size)||units[units.length-1];
+    const amount=Math.floor(age/size);
+    const relative=new Intl.RelativeTimeFormat(arabic()?"ar":"en",{numeric:"auto"}).format(-amount,unit);
+    const local=new Date(ms).toLocaleString(arabic()?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});
+    return relative+" · "+local;
+  };
   const snapshotCards=(panel,context)=>{
     const cards=make("div",undefined,"local-copilot-context-cards");
     const allRows=context.marketRows||[],news=context.news||[];
@@ -39,9 +59,13 @@
       const sourceValue=make("bdi",(latest.source||"unavailable").trim());
       sourceValue.setAttribute("dir","ltr");
       meta.append(sourceLabel,sourceValue);
-      const timeLabel=make("span",arabic()?" · التحديث: ":" · Updated: ");
-      const timeValue=make("bdi",latest.asOf||new Date(latest.capturedAt||Date.now()).toLocaleString());
+      const parsedSourceTime=parseSnapshotTime(latest.asOf);
+      const parsedCaptureTime=parseSnapshotTime(latest.capturedAt);
+      const sourceTime=parsedSourceTime!==null?parsedSourceTime:parsedCaptureTime;
+      const timeLabel=make("span",parsedSourceTime!==null?(arabic()?" · تحديث المصدر: ":" · Source updated: "):(arabic()?" · وقت الحفظ: ":" · Saved: "));
+      const timeValue=make("bdi",formatSnapshotTime(sourceTime));
       timeValue.setAttribute("dir","ltr");
+      timeValue.style.unicodeBidi="isolate";
       meta.append(timeLabel,timeValue);
     }else meta.textContent=arabic()?"المصدر: لا توجد لقطة بعد":"Source: no snapshot yet";
     summary.append(meta);cards.append(summary);
@@ -63,6 +87,11 @@
   };
   const renderPanel=()=>{
     const host=id("tool-content");if(!host||page!=="ai-research")return;
+    const pageTitle=arabic()?"المحلل الذكي":"Intelligent Analyst";
+    const titleNode=id("tool-title"),headingNode=id("tool-heading"),breadcrumb=document.querySelector(".topbar .eyebrow");
+    if(titleNode)titleNode.textContent=pageTitle;
+    if(headingNode)headingNode.textContent=pageTitle;
+    if(breadcrumb)breadcrumb.textContent=arabic()?"استخبارات السوق / المحلل الذكي":"MARKET INTELLIGENCE / INTELLIGENT ANALYST";
     host.replaceChildren();const copy=labels(),panel=make("section",undefined,"local-copilot");panel.id="local-copilot";panel.dir=arabic()?"rtl":"ltr";
     panel.append(make("h3",copy.title),make("p",copy.subtitle,"local-copilot-subtitle"));
     const actions=make("div",undefined,"local-copilot-actions");
