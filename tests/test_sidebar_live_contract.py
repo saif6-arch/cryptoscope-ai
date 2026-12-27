@@ -57,9 +57,20 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
         assert route in sidebar, route
     assert sidebar.count('["/') == 22
     for label in ("العملات الرئيسية", "ذكاء العملات البديلة", "الأخبار والروايات",
-                  "بحث الأدلة", "حاسبة المخاطر", "التداول الورقي",
+                  "المحلل الذكي", "حاسبة المخاطر", "التداول الورقي",
                   "قوائم المراقبة", "الإعدادات", "ابدأ من هنا"):
         assert label in sidebar, label
+    assert '"Intelligent Analyst"' in sidebar
+
+
+def test_saved_snapshot_time_is_localized_relative_and_rejects_invalid_or_future_values():
+    controller = (ROOT / "static" / "js" / "copilot" / "controller.js").read_text(encoding="utf-8")
+    assert "Intl.RelativeTimeFormat" in controller
+    assert "toLocaleString(arabic()?\"ar-EG\":\"en-GB\"" in controller
+    assert "ms>now+60_000" in controller
+    assert "ms<946684800000" in controller
+    assert 'timeValue.setAttribute("dir","ltr")' in controller
+    assert 'timeValue.style.unicodeBidi="isolate"' in controller
 
 
 def test_removed_sidebar_modules_are_not_routed_or_exposed():
