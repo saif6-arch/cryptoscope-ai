@@ -16,6 +16,7 @@ const words=()=>ar()?{
  ready:"بيانات السوق المعروضة وفق آخر تحديث متاح.",unavailable:"بيانات هذا الأصل غير متاحة حاليًا.",
  noNews:"لا توجد عناوين مرتبطة بهذا الأصل ضمن الأخبار المتاحة.",select:"اختر عملة",search:"ابحث عن رمز العملة",
  noRange:"نطاق اليوم غير متاح من المصدر.",invalid:"تحقق من أن رأس المال والدخول والوقف قيم موجبة، وأن الوقف أسفل الدخول.",
+ hint:"تحقق من إدخال سعر الدخول ووقف الخسارة بقيم موجبة لحساب حجم المركز.",
  noTarget:"أدخل هدفًا أعلى من سعر الدخول لحساب نسبة العائد إلى المخاطرة.",
 }:{
  title:"Intelligent Analyst",desc:"An interactive workspace to inspect markets, analyze coins, compare assets and evaluate trade risk.",
@@ -30,6 +31,7 @@ const words=()=>ar()?{
  ready:"Market data is shown with its latest available update.",unavailable:"Data for this asset is currently unavailable.",
  noNews:"No related headlines are available for this asset.",select:"Select an asset",search:"Search ticker",
  noRange:"The source has not supplied a verified day range.",invalid:"Enter positive capital, entry and stop values, with the stop below entry.",
+ hint:"Enter positive entry and stop prices to calculate position size.",
  noTarget:"Enter a target above entry to calculate reward-to-risk.",
 };
 const node=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=String(txt);if(cls)e.className=cls;return e;};
@@ -109,13 +111,13 @@ const renderTrade=panel=>{
  const t=words(),form=node("form",null,"analyst-trade-form"),fields=[];
  [["capital","number",1000,t.capital],["entry","number","",t.entry],["stop","number","",t.stop],["target","number","",t.target],["riskPct","number",1,t.riskInput]].forEach(([id,type,value,label])=>{const l=node("label",label,"analyst-field"),i=node("input");i.id="trade-"+id;i.type=type;i.min="0";i.step="any";i.value=value;i.required=id!=="target";l.append(i);fields.push(i);form.append(l);});
  const button=node("button",t.calc);button.type="submit";form.append(button);const output=node("div",null,"analyst-results");const calculate=(showError=false)=>{output.replaceChildren();const valueAt=index=>fields[index]?.value??"";const capital=Number(valueAt(0)),entry=Number(valueAt(1)),stop=Number(valueAt(2)),target=Number(valueAt(3)),riskPctInput=Number(valueAt(4));
- if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){if(showError)output.append(node("p",t.invalid,"analyst-error"));return;}
+ if(!(capital>0&&entry>0&&stop>0&&stop<entry&&riskPctInput>0&&riskPctInput<=10)){if(showError)output.append(node("p",t.invalid,"analyst-error"));else if(!(entry>0)||!(stop>0))output.append(node("p",t.hint,"analyst-hint"));return;}
  const riskAmount=capital*riskPctInput/100,perUnit=entry-stop,quantity=riskAmount/perUnit,notional=quantity*entry,riskPercent=riskAmount/capital*100;
  const rating=riskPercent<=1?t.low:riskPercent<=2?t.moderate:riskPercent<=3?t.elevated:t.high;
- const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+" units")),metric(t.risk,bdi("$"+riskAmount.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi("$"+notional.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))));
+ const grid=node("div",null,"analyst-grid");grid.append(metric(t.size,bdi(fmt(quantity,8)+(ar()?" وحدة":" units"))),metric(t.risk,bdi("$"+riskAmount.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))),metric(t.riskPct,bdi(fmt(riskPercent,2)+"%")),metric(ar()?"القيمة الاسمية":"Position notional",bdi("$"+notional.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}))));
  if(target>entry)grid.append(metric(t.rr,bdi(fmt((target-entry)/perUnit,2)+"R"),"positive"));else if(target>0)grid.append(metric(t.rr,t.noTarget,"negative"));else grid.append(metric(t.rr,"—"));
  const badge=node("span",rating,"analyst-risk-badge");badge.dataset.rating=riskPercent<=1?"low":riskPercent<=2?"moderate":riskPercent<=3?"elevated":"high";output.append(metric(t.rating,badge),grid,node("small",ar()?"حجم المركز محسوب وفق نسبة المخاطرة المحددة، قبل الرسوم والانزلاق.":"Position size uses the selected risk budget, before fees and slippage."));
- };form.addEventListener("submit",e=>{e.preventDefault();calculate(true);});fields.forEach(input=>input.addEventListener("input",()=>calculate(false)));panel.append(form,output);
+ };form.addEventListener("submit",e=>{e.preventDefault();calculate(true);});fields.forEach(input=>input.addEventListener("input",()=>calculate(false)));panel.append(form,output);calculate(false);
 };
 const render=()=>{
  setHeader();const t=words();host.replaceChildren();const shell=node("section",null,"analyst-workspace");shell.dir=ar()?"rtl":"ltr";
