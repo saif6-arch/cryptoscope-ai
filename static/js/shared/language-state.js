@@ -314,7 +314,7 @@ const uiTranslations = {
     "#trade-plan-canonical-grid > div:nth-child(8) span": "Risk / reward",
     "#trade-plan-canonical-grid > div:nth-child(9) span": "Setup confidence",
     "#trade-plan-disclaimer": "Illustrative scenario only; no trades are executed automatically.",
-    "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled."
+    "footer.disclaimer": "Educational analysis only — not investment advice. Market conditions can change; assess risk before acting."
   }
 };
 

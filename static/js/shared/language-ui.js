@@ -184,8 +184,8 @@ function applyIntelligenceLanguage(lang) {
     radar.querySelectorAll("thead th").forEach((node, i) => { node.textContent = headers[i] || node.textContent; });
     const caveat = radar.querySelector(".data-caveat");
     if (caveat) caveat.textContent = ar
-      ? "يعتمد الترتيب على توافق الأدلة وتغطية البيانات، وليس احتمال الربح. تُستبعد الوحدات غير المتاحة أو غير الموثقة بدل اعتبارها محايدة. لا تُحتسب مخاطر الرافعة المالية والتصفية في العقود الآجلة."
-      : "Ranking is based on evidence alignment and data coverage, not probability of profit. Missing or unverified modules are excluded rather than treated as neutral votes. Futures leverage and liquidation risk are not modeled.";
+      ? "يعكس الترتيب توافق المؤشرات وجودة البيانات المتاحة؛ ولا يضمن النتائج."
+      : "Rankings reflect indicator alignment and available data quality; outcomes are not guaranteed.";
   }
   document.dispatchEvent(new CustomEvent("cryptoscope:language-changed", { detail: { lang } }));
 }
@@ -265,7 +265,7 @@ function applyPlatformLanguage(lang) {
     "#professional-workspace .professional-workspace-heading p:not(.eyebrow)": "One workspace for market breadth, multi-asset scanning, derivatives, order-book context and alerts.",
     "#professional-workspace .workspace-back-button span": "Back to dashboard",
     "#professional-workspace .workspace-live-indicator": "DATA CONNECTED",
-    "footer.disclaimer": "Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed."
+    "footer.disclaimer": "Educational analysis only — not investment advice. Market conditions can change; assess risk before acting."
   };
   Object.entries(labels).forEach(([selector, value]) => {
     if (selector === ".pair-search-field input") {

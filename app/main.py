@@ -208,6 +208,7 @@ async def prevent_stale_html_cache(request: Request, call_next):
         if response.headers.get("content-encoding", "").lower() == "gzip":
             body = gzip.decompress(body)
         body = body.replace("CRYPTOSCOPE AI · BETA".encode("utf-8"), b"MARKET INTELLIGENCE")
+        body = body.replace("Educational analysis only — not investment advice. Scores represent rule-based technical confluence, not probabilities of profit. No outcome is guaranteed. Futures leverage and liquidation are not modeled.".encode("utf-8"), "Educational analysis only — not investment advice. Market conditions can change; assess risk before acting.".encode("utf-8"))
         # The source repository may be deployed without a generated asset manifest
         # (Enzonic's FastAPI serverless bundle installs Python dependencies but does
         # not run a frontend build). Fall back to the committed canonical renderer.

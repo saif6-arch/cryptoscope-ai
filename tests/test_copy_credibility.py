@@ -24,6 +24,9 @@ def test_shared_shell_replaces_development_footer_with_product_label():
     backend = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     assert 'body = body.replace("CRYPTOSCOPE AI · BETA".encode("utf-8"), b"MARKET INTELLIGENCE")' in backend
     assert "sidebar-parity.js?v=" not in backend
+    assert "Market conditions can change; assess risk before acting." in backend
+    assert "rule-based technical confluence" not in (STATIC / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
+    assert "rule-based technical confluence" not in (STATIC / "js" / "shared" / "language-ui.js").read_text(encoding="utf-8")
     assert 'nav-link' in sidebar and 'aria-current' in sidebar
 
 
@@ -65,6 +68,9 @@ def test_analyst_displays_only_real_source_timestamps_and_safe_refresh_copy():
     assert 'timestamp:Object.values(result.snapshots||{}).map(x=>x.asOf).filter(Boolean).sort().at(-1)||""' in controller
     assert 'source:ar()?"بيانات السوق":"Market data"' in controller
     assert "Some market data sources are temporarily unavailable" in controller
+    tools = (STATIC / "js" / "pages" / "market-tools.js").read_text(encoding="utf-8")
+    assert "const displaySource=" in tools and "const displayTimeframe=" in tools
+    assert "local browser preferences and /api/auth/me" not in tools
     assert "result.results.map(x=>x.error" not in controller
 
 
@@ -85,3 +91,4 @@ def test_content_hashed_manifest_pipeline_remains_enabled():
     assert 'fetch("/static/asset-manifest.json"' in (STATIC / "app.js").read_text(encoding="utf-8")
     assert "sha256" in builder
     assert "?v=" not in html
+    assert all("?v=" not in path.read_text(encoding="utf-8") for path in STATIC.rglob("*.html"))
