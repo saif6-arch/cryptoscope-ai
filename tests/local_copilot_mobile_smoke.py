@@ -18,7 +18,7 @@ def main():
         html = (ROOT / "static/market-tools.html").read_text(encoding="utf-8")
         css = (ROOT / "static/style.css").read_text(encoding="utf-8")
         html = html.replace('<link rel="stylesheet" href="/static/style.css">', "<style>"+css+"</style>")
-        html = re.sub(r'<script[^>]+src=["\\'][^"\\']+["\\'][^>]*></script>', "", html)
+        html = re.sub(r"<script[^>]+src=['\\"][^'\\"]+['\\"][^>]*></script>", "", html)
         html = html.replace('data-page="market-tools"', 'data-page="ai-research"')
         page.add_init_script("localStorage.setItem('cryptoscope-language','ar')")
         page.route("https://copilot.test/ai-research", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
