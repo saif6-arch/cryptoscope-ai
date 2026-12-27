@@ -1189,6 +1189,11 @@ def test_local_copilot_engine_is_rule_based_and_reads_visible_market_context():
     for label in ("ملخص السوق", "فحص صفقتي", "فحص حداثة البيانات"):
         assert label in controller
     assert 'setAttribute("dir", "ltr")' in controller
+    assert 'sourceValue.setAttribute("dir","ltr")' in controller
+    assert 'timeValue.setAttribute("dir","ltr")' in controller
+    assert "local-copilot-context-meta" in controller
+    assert "البيتكوين|بيتكوين|بتكوين" in engine
+    assert "Number(snapshot?.capturedAt || 0)" in engine
     assert 'if(tool==="ai-research"){setTitle()' in market_tools
     assert "runRule(intent, engine.readPageContext(), query)" in controller
 

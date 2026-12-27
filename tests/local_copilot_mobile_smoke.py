@@ -45,8 +45,9 @@ def main():
         if toolbar["overflow"] or toolbar["overlap"] or not toolbar["metadataIsolated"]:
             raise AssertionError(f"Mobile toolbar or source metadata layout failed: {toolbar}")
         initial = page.locator("#local-copilot-output").inner_text()
-        if "جلب لقطة السوق الآن" not in page.locator(".local-copilot-fetch").inner_text():
-            raise AssertionError("Empty state does not expose the one-click snapshot action")
+        fetch_action = page.locator('[data-testid="copilot-fetch-snapshot"]')
+        if fetch_action.count() != 1 or "لقطة السوق" not in fetch_action.inner_text():
+            raise AssertionError("Empty state does not expose the one-click Arabic snapshot action")
         page.screenshot(path=str(SCREENSHOT), full_page=True)
 
         def snapshot(route):
@@ -75,6 +76,9 @@ def main():
         query.fill("كم سعر البيتكوين الان")
         page.locator(".local-copilot-form button").click()
         ticker = page.locator("#local-copilot-output").inner_text()
+        source_meta = page.locator(".local-copilot-context-meta")
+        if "المصدر:" not in source_meta.inner_text() or source_meta.locator("bdi[dir='ltr']").count() < 2:
+            raise AssertionError("Source label and LTR source/timestamp values are not separated")
         if "87,420.5" not in ticker and "87420.5" not in ticker:
             raise AssertionError(f"BTC query did not resolve from cached snapshot: {ticker}")
         if page.evaluate("localStorage.getItem('cryptoscope-local-copilot-context-v1')") is None:
@@ -89,7 +93,8 @@ def main():
         page.screenshot(path=str(SCREENSHOT), full_page=True)
         report = {"status": "PASS", "viewport": {"width": 390, "height": 844},
                   "initial_empty_state": initial, "market_summary": summary,
-                  "ticker_answer": ticker, "quick_risk": risk,
+                  "ticker_answer": ticker, "source_metadata": source_meta.inner_text(),
+                  "quick_risk": risk,
                   "persistent_snapshot": True, "screenshot": str(SCREENSHOT)}
         REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         browser.close()

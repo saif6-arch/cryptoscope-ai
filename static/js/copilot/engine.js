@@ -64,7 +64,13 @@
         return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
       } catch { return {}; }
     };
-    return { ...read(window.localStorage), ...read(window.sessionStorage) };
+    const local = read(window.localStorage), session = read(window.sessionStorage);
+    const merged = { ...local };
+    Object.entries(session).forEach(([page, snapshot]) => {
+      const previous = merged[page];
+      if (!previous || Number(snapshot?.capturedAt || 0) >= Number(previous?.capturedAt || 0)) merged[page] = snapshot;
+    });
+    return merged;
   };
   const persistSnapshots = snapshots => {
     const serialized = JSON.stringify(snapshots);
@@ -130,8 +136,8 @@
     const current = readVisiblePage();
     const snapshots = readStoredSnapshots();
     if (MARKET_PAGES.has(current.page) && (current.rows.length || current.news.length)) snapshots[current.page] = current;
-    persistSnapshots(snapshots);
     if (current.page === "risk-calculator" && Object.keys(current.form).length) snapshots["risk-calculator"] = current;
+    persistSnapshots(snapshots);
     const marketRows = ["major-coins", "altcoin-intelligence"].flatMap(page => snapshots[page]?.rows || []);
     const news = snapshots["news-narratives"]?.news || [];
     return { current, snapshots, marketRows, news, capturedAt: Date.now() };
@@ -204,7 +210,7 @@
   };
   const tickerPrice = (context, query, arabic) => {
     const q = normalizeDigits(query).toUpperCase();
-    const aliases = [["BTC", /\bBTC\b|BITCOIN|بيتكوين|بتكوين/], ["ETH", /\bETH\b|ETHEREUM|إيثريوم|ايثريوم/], ["BNB", /\bBNB\b|BINANCE COIN|بينانس/], ["SOL", /\bSOL\b|SOLANA|سولانا/], ["XRP", /\bXRP\b|RIPPLE|ريبل/]];
+    const aliases = [["BTC", /\bBTC\b|BITCOIN|البيتكوين|بيتكوين|بتكوين/], ["ETH", /\bETH\b|ETHEREUM|إيثريوم|ايثريوم/], ["BNB", /\bBNB\b|BINANCE COIN|بينانس/], ["SOL", /\bSOL\b|SOLANA|سولانا/], ["XRP", /\bXRP\b|RIPPLE|ريبل/]];
     const found = aliases.find(([, pattern]) => pattern.test(q));
     const base = found?.[0] || q.match(/\b[A-Z0-9]{2,12}(?=USDT\b)/)?.[0];
     if (!base) return arabic

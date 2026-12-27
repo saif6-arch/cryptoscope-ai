@@ -33,7 +33,17 @@
     summary.append(make("strong",arabic()?"لقطة السوق المحفوظة":"Saved market snapshot"));
     summary.append(make("span",arabic()?allRows.length+" زوجًا · "+news.length+" عنوانًا":allRows.length+" pairs · "+news.length+" headlines"));
     const latest=Object.values(context.snapshots||{}).sort((a,b)=>(b.capturedAt||0)-(a.capturedAt||0))[0];
-    const meta=make("small",latest?[(latest.source||"").trim(),latest.asOf||new Date(latest.capturedAt||Date.now()).toLocaleString()].filter(Boolean).join(" · "):(arabic()?"لا توجد لقطة بعد":"No snapshot yet"));
+    const meta=make("small",undefined,"local-copilot-context-meta");
+    if(latest){
+      const sourceLabel=make("span",arabic()?"المصدر: ":"Source: ");
+      const sourceValue=make("bdi",(latest.source||"unavailable").trim());
+      sourceValue.setAttribute("dir","ltr");
+      meta.append(sourceLabel,sourceValue);
+      const timeLabel=make("span",arabic()?" · التحديث: ":" · Updated: ");
+      const timeValue=make("bdi",latest.asOf||new Date(latest.capturedAt||Date.now()).toLocaleString());
+      timeValue.setAttribute("dir","ltr");
+      meta.append(timeLabel,timeValue);
+    }else meta.textContent=arabic()?"المصدر: لا توجد لقطة بعد":"Source: no snapshot yet";
     summary.append(meta);cards.append(summary);
     const risk=make("article",undefined,"local-copilot-context-card local-copilot-quick-risk");
     risk.append(make("strong",arabic()?"حاسبة مخاطرة سريعة":"Quick risk inputs"));
