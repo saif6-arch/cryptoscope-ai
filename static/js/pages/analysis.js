@@ -336,7 +336,7 @@ function renderStrategyAnalysis(analysis) {
     not_ready: "Not ready",
     no_directional_setup: "No directional setup",
     insufficient_data: "Insufficient data",
-    stale_data: "Stale data",
+    stale_data: "OUTDATED data",
     data_unavailable: "Timeframe data unavailable",
     Bullish: "Bullish", Bearish: "Bearish", Neutral: "Neutral",
     trend: "Trend", momentum: "Momentum", volume: "Volume",
@@ -359,22 +359,7 @@ function renderStrategyAnalysis(analysis) {
     root.append(stale);
     return;
   }
-  const sourceLabel = cleanAnalysisText(analysis?.data_source, "");
-  if (sourceLabel) {
-    const meta = document.createElement("p");
-    meta.className = "strategy-source-meta";
-    const source = ar
-      ? sourceLabel.replace(" public spot completed candles", " · شموع مكتملة من السوق الفوري")
-          .replace(" public futures completed candles", " · شموع مكتملة من سوق العقود الآجلة")
-      : sourceLabel;
-    const intervalLabel = cleanAnalysisText(analysis?.interval || byId("interval")?.value);
-    const count = analysis?.candle_count == null || !Number.isFinite(Number(analysis.candle_count))
-      ? "—" : Number(analysis.candle_count);
-    meta.textContent = (ar ? "مصدر البيانات: " : "Data source: ") + source + " · " +
-      (ar ? "الإطار الزمني: " : "Timeframe: ") + intervalLabel + " · " + count + " " +
-      (ar ? "شمعة مكتملة" : "completed candles");
-    root.before(meta);
-  }
+  // Omit duplicate source/update strips here; the Trade Plan livebar remains the canonical freshness disclosure.
 
   let entries = [];
   if (analysis?.strategies) {
