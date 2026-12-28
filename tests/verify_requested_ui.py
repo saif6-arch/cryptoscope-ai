@@ -245,6 +245,43 @@ def source_cleanup_check():
     return {"status":"PASS","cache_busting_absent":True,"arabic_labels_clean":True}
 
 
+
+def dashboard_toolbar_watchlist_check(page):
+    results = {}
+    for slug, selector in (("dashboard", ".main-content > .market-toolbar"), ("analysis", ".main-content > #asset-analysis-toolbar")):
+        page.set_viewport_size({"width": 980, "height": 844})
+        navigate(page, slug)
+        page.wait_for_selector(selector, timeout=10000)
+        layout = page.locator(selector).evaluate("""node => {
+            const children=[...node.children].filter(el=>el.matches('.field,#go'));
+            const rects=children.map(el=>el.getBoundingClientRect());
+            return {
+                count:children.length,
+                rowSpread:rects.length?Math.max(...rects.map(r=>r.top))-Math.min(...rects.map(r=>r.top)):999,
+                toolbarWidth:node.clientWidth,
+                contentWidth:node.scrollWidth,
+                columns:getComputedStyle(node).gridTemplateColumns
+            };
+        }""")
+        if layout["count"] != 7 or layout["rowSpread"] > 3 or layout["contentWidth"] > layout["toolbarWidth"] + 1:
+            raise AssertionError(f"{slug} toolbar is not a single compact row: {layout}")
+        results[slug] = layout
+    page.set_viewport_size({"width": 980, "height": 844})
+    navigate(page, "dashboard")
+    page.wait_for_function("document.querySelectorAll('#six-assets-grid .six-asset-card').length === 9", timeout=20000)
+    cards = page.locator("#six-assets-grid .six-asset-card").evaluate_all("""nodes => nodes.map(card => {
+        const change=card.querySelector('.six-asset-change');
+        const arrow=change?.querySelector('.six-asset-arrow');
+        const value=change?.querySelector('bdi')?.textContent || '';
+        return {symbol:card.dataset.symbol,value,arrow:arrow?.textContent||'',hasArrow:!!arrow,
+            validPercent:/^[+-]?\\d+\\.\\d{2}%$/.test(value)};
+    })""")
+    if len(cards) != 9 or any(not c["hasArrow"] or not c["validPercent"] for c in cards):
+        raise AssertionError(f"Nine-asset watchlist is not consistently rounded with directional arrows: {cards}")
+    results["watchlist"] = {"status":"PASS","cards":cards}
+    return {"status":"PASS","viewport":980,"dashboard":results["dashboard"],"analysis":results["analysis"],"watchlist":results["watchlist"]}
+
+
 def main():
     report = {"base_url": BASE, "checks": {}}
     with sync_playwright() as playwright:
@@ -253,6 +290,7 @@ def main():
         page = context.new_page()
         checks = [
             ("source_label_cleanup", source_cleanup_check),
+            ("dashboard_toolbar_and_nine_asset_watchlist", lambda: dashboard_toolbar_watchlist_check(page)),
             ("sidebar_start_here_second", lambda: sidebar_check(page)),
             ("settings_no_telegram_or_plan", lambda: settings_check(page)),
             ("account_deep_link_login_first", lambda: account_login_first_check(page)),
