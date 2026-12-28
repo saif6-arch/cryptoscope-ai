@@ -1634,26 +1634,34 @@ async def markets(
     requested_exchange = exchange
     source_fallback = None
     try:
-        # Use the venue's bulk 24h ticker feed instead of issuing one request per asset.
+        # One bulk venue response is the canonical snapshot for every requested card.
         universe = await market_instruments(market, exchange)
-    except MarketDataError as exc:
-        if exchange != "okx":
-            raise HTTPException(status_code=502, detail="Live market prices are temporarily unavailable") from exc
-        try:
-            universe = await market_instruments(market, "binance")
-            exchange = "binance"
-            source_fallback = "okx_unavailable"
-        except MarketDataError as fallback_exc:
-            raise HTTPException(status_code=502, detail="OKX and Binance market prices are unavailable") from fallback_exc
+    except MarketDataError as primary_error:
+        fallback_order = ("bybit", "okx") if exchange == "binance" else (("binance",) if exchange == "okx" else ())
+        universe = None
+        for fallback_exchange in fallback_order:
+            try:
+                universe = await market_instruments(market, fallback_exchange)
+                exchange = fallback_exchange
+                source_fallback = f"{requested_exchange}_unavailable"
+                break
+            except MarketDataError:
+                continue
+        if universe is None:
+            raise HTTPException(status_code=502, detail="Binance and background fallback market feeds are temporarily unavailable") from primary_error
 
     by_symbol = {item["symbol"]: item for item in universe}
     items = [by_symbol[symbol] for symbol in requested if symbol in by_symbol]
     unavailable = [symbol for symbol in requested if symbol not in by_symbol]
+    item_timestamps = [int(item.get("tickerAsOf") or 0) for item in items if int(item.get("tickerAsOf") or 0) > 0]
     return {
         "market": market,
         "exchange": exchange,
         "requested_exchange": requested_exchange,
         "source_fallback": source_fallback,
+        "connection_status": "fallback" if source_fallback else "live",
+        "as_of": min(item_timestamps) if item_timestamps else None,
+        "received_at": int(time.time() * 1000),
         "items": items,
         "unavailable": unavailable,
         "requested": len(requested),
