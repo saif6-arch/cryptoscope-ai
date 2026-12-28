@@ -629,7 +629,7 @@ def test_trade_plan_uses_atr_bounded_levels_live_funding_and_synced_countdown():
 def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_on_failure():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert "tradePlanLastUpdatedAt = snapshotAsOf * 1000" in analysis
-    assert "tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000)" in analysis
+    assert "return 20000;" in analysis and "tradePlanNextRefreshAt = Date.now() + tradePlanRefreshInterval(interval)" in analysis
     assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
     assert '"ERROR · retry in: "' in analysis
     assert '"OUTDATED · retry in: "' in analysis
@@ -672,7 +672,7 @@ def test_trade_plan_uses_selected_exchange_source_timestamp_and_explicit_waiting
     engine = (ROOT / "app" / "analysis_engine.py").read_text(encoding="utf-8")
     assert 'new URLSearchParams({symbol, interval, market, exchange})' in analysis
     assert 'tradePlanTimestampBasis = data.timestamp_basis || "exchange"' in analysis
-    assert 'setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? "live" : "error"' in analysis
+    assert 'setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? tradePlanFreshnessState : "error"' in analysis
     assert 'const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase())' in analysis
     assert 'Math.abs(values[0] - values[2]) > 4 * atr' in analysis
     assert 'formatTradePlanTimestamp(epochSeconds)' in analysis
@@ -751,7 +751,7 @@ def test_analysis_numeric_values_are_isolated_and_strategy_components_use_100_po
     assert 'atrValue.dir = "ltr"' in analysis
     assert 'split(/(-?\\d+(?:\\.\\d+)?%?)/g)' in analysis
     assert 'test(part)' in analysis
-    assert 'tradePlanFreshnessState = staleFailure ? "stale" : "error"' in analysis
+    assert 'tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error")' in analysis
     assert 'source age exceeds 90s' in analysis
     assert 'live source unavailable' in analysis
 
@@ -838,13 +838,13 @@ def test_analysis_plan_labels_no_longer_duplicate_workspace_labels():
     assert '#trade-plan .trade-plan-grid:not(#trade-plan-canonical-grid)' in language
     assert '#trade-plan-canonical-grid > div:nth-child(9) span' in language
 
-def test_trade_plan_stale_transition_clears_levels_without_recursive_render():
+def test_trade_plan_stale_transition_labels_retained_levels_without_recursive_render():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     countdown = analysis.split("function updateTradePlanCountdown()", 1)[1].split("async function refreshTradePlanLivePrice()", 1)[0]
     assert "function clearTradePlanExecutionLevels()" in analysis
-    assert "clearTradePlanExecutionLevels();" in countdown
+    assert "Keep the last validated levels visible as explicitly stale references." in countdown
     assert 'renderTradePlan({status:"stale_data"' not in countdown
-    assert 'node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";' in countdown
+    assert 'node.textContent = ar ? "بيانات قديمة · تجاوزت 90 ثانية؛ المستويات مرجعية فقط" : "STALE · older than 90s; levels are reference-only";' in countdown
 
 def test_dedicated_trade_plan_source_is_the_only_analysis_page_renderer():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
