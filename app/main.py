@@ -839,7 +839,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
             raw, live = await asyncio.wait_for(
                 asyncio.gather(
                     klines(symbol, interval, 500, market, exchange=provider),
-                    ticker(symbol, market, exchange=provider),
+                    _bulk_market_quote(symbol, market, provider),
                 ),
                 timeout=12.0,
             )
@@ -922,7 +922,7 @@ async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", ex
     errors = []
     for provider in providers:
         try:
-            live = await asyncio.wait_for(ticker(normalized, market, exchange=provider), timeout=5.0)
+            live = await asyncio.wait_for(_bulk_market_quote(normalized, market, provider), timeout=5.0)
             received_at = time.time()
             raw_timestamp = live.get("as_of") or live.get("closeTime")
             source_as_of = float(raw_timestamp) / (1000 if float(raw_timestamp) > 10_000_000_000 else 1) if raw_timestamp else None
@@ -1429,6 +1429,23 @@ async def api_order_book(
             raise HTTPException(status_code=502, detail="OKX and Binance order books are unavailable") from fallback_exc
 
 
+async def _bulk_market_quote(symbol: str, market: str, exchange: str) -> dict:
+    """Read a symbol quote from the shared bulk ticker snapshot used by all market cards."""
+    universe = await market_instruments(market, exchange)
+    item = next((row for row in universe if row.get("symbol") == symbol), None)
+    if not item or item.get("tickerAvailable", True) is False:
+        raise MarketDataError(f"{exchange.upper()} bulk snapshot has no usable quote for {symbol}.")
+    stamp = int(item.get("tickerAsOf") or 0)
+    price = float(item.get("price"))
+    change = float(item.get("change24h"))
+    age = (int(time.time() * 1000) - stamp) / 1000.0
+    if stamp <= 0 or age < -60 or age > 90:
+        raise MarketDataError(f"{exchange.upper()} bulk quote timestamp is stale or invalid.")
+    if not math.isfinite(price) or price <= 0 or not math.isfinite(change):
+        raise MarketDataError(f"{exchange.upper()} bulk quote values are invalid.")
+    return {"lastPrice": price, "priceChangePercent": change, "closeTime": stamp}
+
+
 @app.get("/api/ticker", tags=["market data"])
 async def live_ticker(
     symbol: str = "BTCUSDT",
@@ -1443,19 +1460,7 @@ async def live_ticker(
     stale = False
     cache_key = (market, normalized)
     async def quote_from_bulk_snapshot(venue: str) -> dict:
-        universe = await market_instruments(market, venue)
-        item = next((row for row in universe if row.get("symbol") == normalized), None)
-        if not item or item.get("tickerAvailable", True) is False:
-            raise MarketDataError(f"{venue.upper()} bulk snapshot has no usable quote for {normalized}.")
-        stamp = int(item.get("tickerAsOf") or 0)
-        quote_price = float(item.get("price"))
-        quote_change = float(item.get("change24h"))
-        quote_age = (int(time.time() * 1000) - stamp) / 1000.0
-        if stamp <= 0 or quote_age < -60 or quote_age > 90:
-            raise MarketDataError(f"{venue.upper()} bulk quote timestamp is stale or invalid.")
-        if not math.isfinite(quote_price) or quote_price <= 0 or not math.isfinite(quote_change):
-            raise MarketDataError(f"{venue.upper()} bulk quote values are invalid.")
-        return {"lastPrice": quote_price, "priceChangePercent": quote_change, "closeTime": stamp}
+        return await _bulk_market_quote(normalized, market, venue)
 
     try:
         try:
@@ -1557,7 +1562,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
                     snapshot.update({"cache_used": True, "received_at": now_ms,
                                      "age_seconds": round(max(0.0, quote_age), 3)})
                     return snapshot
-            quote = await ticker(normalized, market, exchange=provider)
+            quote = await _bulk_market_quote(normalized, market, provider)
             price = float(quote.get("lastPrice"))
             quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
             if not math.isfinite(price) or price <= 0 or quote_as_of <= 0:
