@@ -2204,3 +2204,27 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   #six-assets-grid .six-asset-price { font-size: 14px !important; }
   #six-assets-grid .six-asset-footer { padding-top: 4px !important; }
 }
+
+
+/* Numeric legibility: keep watchlist prices as bright as the market overview. */
+#six-assets-grid .six-asset-price,
+#six-assets-grid .six-asset-price bdi {
+  color: #f8fafc !important;
+  font-weight: 750 !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-feature-settings: "tnum" 1, "lnum" 1 !important;
+  opacity: 1 !important;
+  filter: none !important;
+  text-shadow: 0 0 0 transparent !important;
+}
+#six-assets-grid .six-asset-price {
+  -webkit-text-fill-color: #f8fafc !important;
+  transition: none !important;
+}
+#six-assets-grid .six-asset-change,
+#six-assets-grid .six-asset-change bdi {
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
