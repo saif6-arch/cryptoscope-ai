@@ -4225,3 +4225,19 @@ body:has(#six-asset-watchlist) .secondary-button {
     min-width: 0 !important;
   }
 }
+
+
+/* Final dashboard viewport guard: constrain the document scrolling box itself.
+   Dashboard-only; preserves the existing nine-asset card layout and exchange logic. */
+@media (max-width: 900px) {
+  html:has(body .page-content[data-page="dashboard"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: clip !important;
+  }
+  html:has(body .page-content[data-page="dashboard"]) > body > .app-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+}
