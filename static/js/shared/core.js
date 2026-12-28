@@ -505,7 +505,7 @@ revalidateApiCache=function(key) {
 };
 function prefetchMarketContexts() {
   const jobs=[];
-  for(const exchange of ["okx","binance"]) {
+  for(const exchange of ["binance"]) {
     for(const interval of ["1h","4h"]) {
       const params=new URLSearchParams({symbol:"BTCUSDT",interval,market:"spot",exchange,strategy:(document.getElementById("strategy")?.value||"all"),include_strategy:String(!document.getElementById("strategy-intelligence")),limit:"500"});
       jobs.push("/api/analyze?"+params);
@@ -561,7 +561,7 @@ document.addEventListener("cryptoscope:modules-ready", () => {
  const refreshPricePoll = () => {
   const symbol = (byId("symbol")?.value || "BTCUSDT").trim().toUpperCase();
   const market = byId("market")?.value || "spot";
-  const exchange = byId("exchange")?.value || "okx";
+  const exchange = "binance";
   numeric.dataset.pollSymbol = symbol;
   priceNode.dataset.numericKey = "symbol";
   priceNode.dataset.numericPollUrl = apiUrl("/api/ticker?" + new URLSearchParams({symbol,market,exchange}));
