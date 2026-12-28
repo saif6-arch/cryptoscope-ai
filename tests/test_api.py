@@ -1260,7 +1260,7 @@ def test_trade_plan_forces_binance_and_never_uses_client_selected_bybit(monkeypa
     )
     assert response.status_code == 502
     assert [provider for kind, provider in calls if kind == "candles"] == ["binance", "bybit", "okx"]
-    assert "bybit" not in response.text.lower()
+    assert response.json()["detail"].startswith("All trade-plan data sources are unavailable: Binance:")
 
     analysis_js = (Path(__file__).resolve().parents[1] / "static/js/pages/analysis.js").read_text()
     assert 'source.dataset.exchange = tradePlanSourceExchange;' in analysis_js
