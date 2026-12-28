@@ -204,22 +204,22 @@ def test_market_toolbar_is_only_visible_on_overview_and_asset_analysis():
         page_name = re.search(r'data-page="([^"]+)"', source).group(1)
         if page_name in {"dashboard", "analysis"}:
             assert "hidden" not in toolbar.group(1), page.name
-            assert source.index('class="page-content"') < source.index('class="market-toolbar panel"')
+            assert source.index('class="market-toolbar panel"') < source.index('class="page-content"')
         else:
             assert "hidden" in toolbar.group(1), page.name
 
 
 def test_market_toolbar_is_a_single_horizontal_row_in_desktop_mode_viewports():
     css = CSS.read_text(encoding="utf-8")
-    canonical = css[css.index("/* Canonical compact desktop-mode layout"):]
-    assert "grid-template-columns:repeat(7,minmax(0,1fr))!important" in canonical
-    assert "grid-auto-flow:column!important" in canonical
-    assert "grid-template-rows:auto!important" in canonical
-    assert "grid-row:1!important" in canonical
-    assert "grid-column:auto!important" in canonical
-    assert '.page-content[data-page="dashboard"]>.market-toolbar' in canonical
-    assert '.page-content[data-page="analysis"]>#asset-analysis-toolbar' in canonical
-    assert "grid-template-columns:minmax(0,1fr)!important" not in canonical
+    canonical = css[css.index("/* Restored standalone toolbar row"): ]
+    assert "grid-template-columns: repeat(7, minmax(0, 1fr)) !important" in canonical
+    assert "grid-auto-flow: row !important" in canonical
+    assert "grid-template-rows: minmax(0, auto) !important" in canonical
+    assert "grid-row: 1 !important" in canonical
+    assert "grid-column: auto !important" in canonical
+    assert ".main-content > .market-toolbar" in canonical
+    assert ".main-content > #asset-analysis-toolbar" in canonical
+    assert "grid-template-columns: minmax(0, 1fr) !important" not in canonical
 
 
 def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_arrows():
@@ -228,7 +228,7 @@ def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_ar
     assert 'Number(item.change24h).toFixed(2)' in analysis
     assert 'changeValue.dataset.decimals = "2"' in analysis
     assert 'changeValue.dataset.showSign = "true"' in analysis
-    assert 'arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→"' in analysis
+    assert 'arrow.textContent = arrowDirection === "positive" ? "↑" : arrowDirection === "negative" ? "↓" : "→"' in analysis
     assert "scaled.toFixed(2)" in polling
     assert 'arrow.textContent = sign === "positive" ? "↑" : sign === "negative" ? "↓" : "→"' in polling
 
