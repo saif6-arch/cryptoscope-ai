@@ -1426,3 +1426,30 @@ def test_trade_plan_does_not_label_an_above_price_window_low_as_support():
     assert plan["resistance"] is not None and plan["resistance"] > 100
     assert plan["entry"] is None
     assert plan["stop_loss"] is None
+
+
+def test_trade_plan_with_missing_confirmed_structure_blocks_execution_without_crashing():
+    closes = np.linspace(60.0, 100.0, 60)
+    frame = pd.DataFrame({
+        "open": closes - 0.2,
+        "high": closes + 0.5,
+        "low": closes - 0.5,
+        "close": closes,
+        "volume": np.full(60, 1000.0),
+    })
+    indicators = {
+        "price": 100.0, "atr14": 1.5,
+        "ema20": 98.0, "ema50": 95.0, "ema200": 90.0,
+        "rsi14": 60.0, "adx14": 25.0, "volume_ratio": 1.2,
+    }
+
+    plan = main.build_trade_plan(indicators, frame, "spot", "1h")
+
+    assert plan["status"] == "no_setup"
+    assert plan["direction"] == "Bullish"
+    assert plan["support"] is None
+    assert plan["resistance"] is None
+    assert plan["entry"] is None
+    assert plan["stop_loss"] is None
+    assert plan["take_profit_1"] is None
+    assert plan["take_profit_2"] is None
