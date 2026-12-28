@@ -1587,11 +1587,23 @@ async def live_market_tools_universe(
     exchange: str=Query("binance",pattern="^(binance|bybit|okx)$"),
 ):
     now_ms=int(time.time()*1000)
+    requested_exchange=exchange
+    source_fallback=None
     try:
         raw_items=await market_instruments(market,exchange,force_refresh=True)
-    except MarketDataError as exc:
-        return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
-            "as_of":None,"source":f"{exchange.upper()} public 24h ticker","stale":True,"items":[],"reason":str(exc)[:180]})
+    except MarketDataError as primary_error:
+        raw_items=None
+        for fallback_exchange in (("bybit","okx") if exchange=="binance" else ("binance",)):
+            try:
+                raw_items=await market_instruments(market,fallback_exchange,force_refresh=True)
+                exchange=fallback_exchange
+                source_fallback=f"{requested_exchange}_unavailable"
+                break
+            except MarketDataError:
+                continue
+        if raw_items is None:
+            return JSONResponse(status_code=503,content={"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
+                "as_of":None,"source":f"{requested_exchange.upper()} public 24h ticker","stale":True,"items":[],"reason":str(primary_error)[:180]})
     fresh=[]; stale_count=0
     for item in raw_items:
         try:
@@ -1622,7 +1634,7 @@ async def live_market_tools_universe(
     return {"symbol":None,"timeframe":"24h-ticker","candle_close_time":None,
         "as_of":min(row["as_of"] for row in fresh),"source":f"{exchange.upper()} public {market} 24h ticker",
         "received_at":now_ms,"ttl_seconds":90,"stale":stale_count>0,"partial":stale_count>0,"unavailable_count":stale_count,
-        "kind":kind,"universe_definition":definition,"exchange":exchange,"market":market,"items":fresh}
+        "kind":kind,"universe_definition":definition,"exchange":exchange,"requested_exchange":requested_exchange,"source_fallback":source_fallback,"connection_status":"fallback" if source_fallback else "live","market":market,"items":fresh}
 
 
 @app.get("/api/market-tools/watchlist-quotes", tags=["market intelligence"])
@@ -1634,15 +1646,27 @@ async def live_watchlist_quotes(
     if not requested or len(requested) > 20 or any(not item.isalnum() or len(item) > 20 for item in requested):
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 valid symbols.")
     now_ms = int(time.time() * 1000)
-    source = f"{exchange.upper()} public spot 24h ticker"
+    requested_exchange = exchange
+    source_fallback = None
     try:
         universe = await market_instruments("spot", exchange, force_refresh=True)
-    except MarketDataError as exc:
-        return JSONResponse(status_code=503, content={
-            "items": [], "symbol": None, "timeframe": "24h-ticker", "candle_close_time": None,
-            "as_of": None, "source": source, "ttl_seconds": 90, "stale": True,
-            "reason": str(exc)[:180],
-        })
+    except MarketDataError as primary_error:
+        universe = None
+        for fallback_exchange in (("bybit", "okx") if exchange == "binance" else ("binance",)):
+            try:
+                universe = await market_instruments("spot", fallback_exchange, force_refresh=True)
+                exchange = fallback_exchange
+                source_fallback = f"{requested_exchange}_unavailable"
+                break
+            except MarketDataError:
+                continue
+        if universe is None:
+            return JSONResponse(status_code=503, content={
+                "items": [], "symbol": None, "timeframe": "24h-ticker", "candle_close_time": None,
+                "as_of": None, "source": f"{requested_exchange.upper()} public spot 24h ticker", "ttl_seconds": 90, "stale": True,
+                "reason": str(primary_error)[:180],
+            })
+    source = f"{exchange.upper()} public spot 24h ticker"
     by_symbol = {item.get("symbol"): item for item in universe}
     items, unavailable = [], []
     for symbol in requested:
@@ -1667,6 +1691,8 @@ async def live_watchlist_quotes(
         "timeframe": "24h-ticker", "candle_close_time": None,
         "as_of": min((item["as_of"] for item in items), default=None),
         "source": source, "ttl_seconds": 90, "received_at": now_ms,
+        "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+        "connection_status": "fallback" if source_fallback else "live",
         "stale": bool(unavailable),
         "reason": "Some requested symbols have no fresh verified ticker." if unavailable else None,
     }
@@ -2393,36 +2419,43 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
 
 
 async def _okx_direction_snapshot(symbol: str, interval: str, market: str) -> dict:
-    """Derive a directional regime only from completed candles fetched directly from OKX."""
-    source = f"OKX public {market} completed candles"
-    try:
-        raw = await klines(symbol, interval, 300, market, exchange="okx")
-        frame = completed_candles_frame(raw, interval, "okx")
-        indicators = calculate(frame)
-        price = float(indicators["price"])
-        ema20 = indicators.get("ema20")
-        ema50 = indicators.get("ema50")
-        ema200 = indicators.get("ema200")
-        if any(value is None or not math.isfinite(float(value)) for value in (ema20, ema50, ema200, price)):
-            raise MarketDataError("Insufficient completed OKX candles to calculate EMA20, EMA50 and EMA200.")
-        ema20, ema50, ema200 = float(ema20), float(ema50), float(ema200)
-        trend = "bullish" if ema20 > ema50 and price > ema200 else "bearish" if ema20 < ema50 and price < ema200 else "mixed"
-        return {
-            "exchange": "okx", "market": market, "timeframe": interval, "trend": trend,
-            "price": price, "ema20": ema20, "ema50": ema50, "ema200": ema200,
-            "source": source, "as_of": int(time.time() * 1000),
-        }
-    except Exception as exc:
-        return {
-            "exchange": "okx", "market": market, "timeframe": interval, "trend": "unavailable",
-            "reason": str(exc)[:180], "source": source, "as_of": int(time.time() * 1000),
-        }
+    """Build direction from Binance completed candles, with Bybit/OKX fallback."""
+    errors = []
+    for provider in ("binance", "bybit", "okx"):
+        source = f"{provider.upper()} public {market} completed candles"
+        try:
+            raw = await klines(symbol, interval, 300, market, exchange=provider)
+            frame = completed_candles_frame(raw, interval, provider)
+            indicators = calculate(frame)
+            price = float(indicators["price"])
+            ema20 = indicators.get("ema20")
+            ema50 = indicators.get("ema50")
+            ema200 = indicators.get("ema200")
+            if any(value is None or not math.isfinite(float(value)) for value in (ema20, ema50, ema200, price)):
+                raise MarketDataError(f"Insufficient completed {provider.upper()} candles to calculate EMA20, EMA50 and EMA200.")
+            ema20, ema50, ema200 = float(ema20), float(ema50), float(ema200)
+            trend = "bullish" if ema20 > ema50 and price > ema200 else "bearish" if ema20 < ema50 and price < ema200 else "mixed"
+            return {
+                "exchange": provider, "requested_exchange": "binance",
+                "source_fallback": None if provider == "binance" else "binance_unavailable",
+                "market": market, "timeframe": interval, "trend": trend,
+                "price": price, "ema20": ema20, "ema50": ema50, "ema200": ema200,
+                "source": source, "as_of": int(time.time() * 1000),
+            }
+        except Exception as exc:
+            errors.append(f"{provider.upper()}: {str(exc)[:120]}")
+    return {
+        "exchange": "binance", "requested_exchange": "binance",
+        "market": market, "timeframe": interval, "trend": "unavailable",
+        "reason": " | ".join(errors), "source": "Binance primary; Bybit/OKX fallback unavailable",
+        "as_of": int(time.time() * 1000),
+    }
 
 
 @app.get("/api/live-evidence", tags=["market intelligence"])
 async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", interval: str = "1h", kind: str = Query(default="all", pattern="^(all|funding|book)$")):
-    """Live OKX direction and order-book context, plus perpetual funding with explicit provider fallback."""
-    normalized = validate_request(symbol, interval, market, "okx")
+    """Binance-primary candle direction with public funding and order-book context."""
+    normalized = validate_request(symbol, interval, market, "binance")
     if interval not in {"15m", "1h", "4h", "1d"}:
         raise HTTPException(status_code=400, detail="Live direction evidence supports 15m, 1h, 4h and 1d")
     payload = {"symbol": normalized, "market": market, "interval": interval, "as_of": int(time.time() * 1000)}
