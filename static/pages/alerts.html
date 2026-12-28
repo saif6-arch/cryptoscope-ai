@@ -122,11 +122,7 @@
         </label>
         <label class="field">
           <span>EXCHANGE</span>
-          <select id="exchange">
-            <option value="binance">Binance</option>
-            <option value="bybit">Bybit</option>
-            <option value="okx" selected>OKX</option>
-          </select>
+          <select id="exchange" disabled aria-label="Binance is the primary market data source"><option value="binance" selected>Binance · Primary</option></select>
         </label>
         <label class="field">
           <span>STRATEGY</span>
@@ -154,7 +150,7 @@
             <label class="field alert-threshold-field" id="alert-min-alignment-field"><span>الحد الأدنى للتوافق الاتجاهي / الدرجة</span><input id="alert-min-alignment" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" dir="ltr" value="60" aria-label="الحد الأدنى للتوافق الاتجاهي / الدرجة"></label>
             <label class="field"><span>الإطار الزمني</span><select id="alert-interval"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1h</option><option>2h</option><option>4h</option><option>6h</option><option>8h</option><option>12h</option><option>1d</option><option>3d</option><option>1w</option><option>1M</option></select></label>
             <label class="field"><span>نوع السوق</span><select id="alert-market"><option value="spot">السوق الفوري</option><option value="futures">العقود الآجلة</option></select></label>
-            <label class="field"><span>المنصة</span><select id="alert-exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option><option value="okx" selected>OKX</option></select></label>
+            <label class="field"><span>المنصة</span><select id="alert-exchange" disabled aria-label="Binance is the primary market data source"><option value="binance" selected>Binance · Primary</option></select></label>
           </div>
           <div class="alert-form">
             <label class="field">
