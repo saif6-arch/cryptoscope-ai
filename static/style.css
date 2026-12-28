@@ -2058,3 +2058,38 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 .six-asset-change .six-asset-arrow.positive { color:#22c55e!important; }
 .six-asset-change .six-asset-arrow.negative { color:#ef4444!important; }
 .six-asset-change .six-asset-arrow.flat { color:var(--muted)!important; }
+
+
+/* Desktop-site mode on phones/tablets: explicitly distribute every analysis
+   control across the full toolbar width; do not rely on auto-placement. */
+@media (max-width: 1280px) {
+  #asset-analysis-toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-areas:
+      "symbol pair-search"
+      "exchange market"
+      "interval strategy"
+      "analyze analyze" !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    justify-items: stretch !important;
+    align-items: end !important;
+    gap: 8px !important;
+  }
+  #asset-analysis-toolbar > .field:has(#symbol) { grid-area: symbol !important; }
+  #asset-analysis-toolbar > .field:has(#pair-search) { grid-area: pair-search !important; }
+  #asset-analysis-toolbar > .field:has(#exchange) { grid-area: exchange !important; }
+  #asset-analysis-toolbar > .field:has(#market) { grid-area: market !important; }
+  #asset-analysis-toolbar > .field:has(#interval) { grid-area: interval !important; }
+  #asset-analysis-toolbar > .field:has(#strategy) { grid-area: strategy !important; }
+  #asset-analysis-toolbar > #go { grid-area: analyze !important; width: 100% !important; }
+  #asset-analysis-toolbar > .field,
+  #asset-analysis-toolbar > #go {
+    justify-self: stretch !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+}
