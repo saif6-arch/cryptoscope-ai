@@ -2049,3 +2049,76 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 .six-asset-change .six-asset-arrow.positive { color:#22c55e!important; }
 .six-asset-change .six-asset-arrow.negative { color:#ef4444!important; }
 .six-asset-change .six-asset-arrow.flat { color:var(--muted)!important; }
+
+
+/* Restored standalone toolbar row used by the earlier dashboard layout.
+   Keep all seven controls on one line in desktop-site mobile viewports. */
+@media (max-width: 1280px) {
+  .main-content > .market-toolbar,
+  .main-content > #asset-analysis-toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    grid-template-rows: minmax(0, auto) !important;
+    grid-auto-flow: row !important;
+    align-items: end !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 0 16px !important;
+    padding: 10px !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+  .main-content > .market-toolbar > .field,
+  .main-content > .market-toolbar > #go,
+  .main-content > #asset-analysis-toolbar > .field,
+  .main-content > #asset-analysis-toolbar > #go {
+    display: grid !important;
+    grid-column: auto !important;
+    grid-row: 1 !important;
+    grid-area: auto !important;
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    align-self: end !important;
+    box-sizing: border-box !important;
+  }
+  .main-content > .market-toolbar > .field > span,
+  .main-content > #asset-analysis-toolbar > .field > span {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: clamp(6px, .82vw, 9px) !important;
+  }
+  .main-content > .market-toolbar input,
+  .main-content > .market-toolbar select,
+  .main-content > .market-toolbar .coin-picker-trigger,
+  .main-content > .market-toolbar > #go,
+  .main-content > #asset-analysis-toolbar input,
+  .main-content > #asset-analysis-toolbar select,
+  .main-content > #asset-analysis-toolbar .coin-picker-trigger,
+  .main-content > #asset-analysis-toolbar > #go {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 31px !important;
+    padding-inline: 3px !important;
+    font-size: clamp(7px, .9vw, 10px) !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+  .main-content > .market-toolbar .coin-picker-current-copy,
+  .main-content > #asset-analysis-toolbar .coin-picker-current-copy {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .main-content > .market-toolbar .pair-picker-status,
+  .main-content > #asset-analysis-toolbar .pair-picker-status {
+    display: none !important;
+  }
+}
+.six-asset-change { display: inline-flex !important; align-items: center !important; gap: 5px !important; white-space: nowrap !important; }
+.six-asset-arrow { flex: 0 0 auto !important; }
