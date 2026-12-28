@@ -1972,7 +1972,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 
 
 /* Canonical compact desktop-mode layout for dashboard and analysis controls. */
-@media (max-width: 1280px) {
+@media (min-width: 901px) and (max-width: 1280px) {
   .topbar {
     display:flex!important; flex-direction:row!important; flex-wrap:nowrap!important;
     align-items:center!important; justify-content:space-between!important;
@@ -2041,7 +2041,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 
 /* Restored standalone toolbar row used by the earlier dashboard layout.
    Keep all seven controls on one line in desktop-site mobile viewports. */
-@media (max-width: 1280px) {
+@media (min-width: 901px) and (max-width: 1280px) {
   .main-content > .market-toolbar:not([hidden]),
   .main-content > #asset-analysis-toolbar:not([hidden]) {
     display: grid !important;
@@ -2275,7 +2275,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   opacity: 1 !important;
   filter: none !important;
 }
-@media (max-width: 1280px) {
+@media (min-width: 901px) and (max-width: 1280px) {
   #asset-analysis-toolbar > .pair-search-field { grid-column: 2 !important; grid-row: 1 !important; }
   #asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }
 }
@@ -2283,7 +2283,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 
 /* Dashboard reference match: restore the taller, evenly spaced two-column
    filter controls shown in the approved mobile screenshot. */
-@media (max-width: 1280px) {
+@media (min-width: 901px) and (max-width: 1280px) {
   .main-content > .market-toolbar:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-auto-flow: row !important;
@@ -3216,7 +3216,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 }
 
 /* Asset Intelligence desktop-site viewport: preserve all seven controls on one row. */
-@media (min-width: 681px) and (max-width: 800px) {
+@media (min-width: 681px) and (max-width: 980px) {
   html body .main-content > #asset-analysis-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: minmax(100px,1.3fr) minmax(100px,1.3fr) repeat(4,minmax(70px,.8fr)) minmax(90px,1fr) !important;
