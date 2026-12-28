@@ -2912,3 +2912,26 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   #six-assets-grid .six-asset-name {font-size:8px !important;}
   #six-assets-grid .six-asset-price {font-size:10px !important;}
 }
+
+
+/* Desktop-site mode on phones commonly exposes a ~980 CSS-pixel layout viewport. */
+@media (min-width:761px) and (max-width:1100px) {
+  .topbar {display:grid !important;grid-template-columns:auto minmax(0,1fr) auto !important;grid-template-rows:1fr !important;align-items:center !important;gap:8px !important;min-width:0 !important;}
+  .topbar > .mobile-nav-toggle {grid-column:1 !important;grid-row:1 !important;min-width:36px !important;}
+  .topbar > .topbar-heading {grid-column:2 !important;grid-row:1 !important;min-width:0 !important;width:auto !important;}
+  .topbar > .topbar-right {grid-column:3 !important;grid-row:1 !important;display:flex !important;flex-wrap:nowrap !important;align-items:center !important;gap:6px !important;width:auto !important;min-width:0 !important;max-width:none !important;}
+  .topbar-right > * {min-width:0 !important;max-width:none !important;min-height:32px !important;padding:5px 8px !important;font-size:10px !important;white-space:nowrap !important;}
+  .main-content > .market-toolbar:not([hidden]) {display:grid !important;direction:rtl !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;grid-template-areas:"symbol pair-search" "exchange market" "timeframe strategy" "analyze analyze" !important;align-items:end !important;gap:12px 14px !important;padding:16px !important;box-sizing:border-box !important;}
+  .main-content > .market-toolbar > .symbol-field {grid-area:symbol !important;min-width:0 !important;}
+  .main-content > .market-toolbar > .pair-search-field {grid-area:pair-search !important;min-width:0 !important;}
+  .main-content > .market-toolbar > .field:nth-of-type(3) {grid-area:timeframe !important;}
+  .main-content > .market-toolbar > .field:nth-of-type(4) {grid-area:market !important;}
+  .main-content > .market-toolbar > .field:nth-of-type(5) {grid-area:exchange !important;}
+  .main-content > .market-toolbar > .field:nth-of-type(6) {grid-area:strategy !important;}
+  .main-content > .market-toolbar > #go {grid-area:analyze !important;width:100% !important;min-height:42px !important;}
+  .main-content > .market-toolbar > .field {display:grid !important;grid-template-rows:minmax(14px,auto) 44px !important;gap:6px !important;width:100% !important;min-width:0 !important;}
+  .main-content > .market-toolbar > .field > span {font-size:10px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;}
+  .main-content > .market-toolbar input,.main-content > .market-toolbar select,.main-content > .market-toolbar .coin-picker,.main-content > .market-toolbar .coin-picker-trigger {width:100% !important;min-width:0 !important;max-width:100% !important;min-height:44px !important;height:44px !important;box-sizing:border-box !important;}
+  .main-content > .market-toolbar #analysis-live-badge {grid-column:1/-1 !important;justify-self:center !important;width:max-content !important;min-width:0 !important;max-width:100% !important;min-height:18px !important;height:18px !important;margin:0 auto !important;padding:1px 9px !important;border-radius:20px !important;font-size:9px !important;line-height:1.2 !important;}
+  #six-assets-grid {grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:10px !important;}
+}
