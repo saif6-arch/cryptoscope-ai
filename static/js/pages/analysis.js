@@ -944,12 +944,12 @@ async function refreshSixAssetWatchlist() {
         ? `تم تحديث ${items.length} من 9 أسعار${unavailableCount ? ` · ${unavailableCount} غير متاح` : ""}`
         : `${items.length} of 9 prices updated${unavailableCount ? ` · ${unavailableCount} unavailable` : ""}`;
       const sourceName = String(data.exchange || "binance").toUpperCase();
-      const feedState = data.stale ? "partial" : (data.connection_status || (data.source_fallback ? "fallback" : "live"));
+      const feedState = data.stale || data.partial ? "partial" : (data.connection_status || (data.source_fallback ? "fallback" : "live"));
       status.dataset.freshness = feedState;
       status.dataset.exchange = sourceName;
       status.textContent += currentLanguage === "ar"
-        ? (data.stale ? " · جزئي" : data.source_fallback ? " · احتياطي " + sourceName : " · BINANCE")
-        : (data.stale ? " · PARTIAL" : data.source_fallback ? " · FALLBACK " + sourceName : " · BINANCE");
+        ? (data.stale || data.partial ? " · جزئي" : data.source_fallback ? " · احتياطي " + sourceName : " · BINANCE")
+        : (data.stale || data.partial ? " · PARTIAL" : data.source_fallback ? " · FALLBACK " + sourceName : " · BINANCE");
       status.title = String(data.source || "BINANCE public bulk 24h ticker snapshot");
     }
   } catch (error) {
