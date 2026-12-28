@@ -1681,17 +1681,30 @@ window.addEventListener("cryptoscope:api-refreshed", event => {
   if (path === "/api/evidence-intelligence" && byId("market-confluence-panel")) loadMarketCompatibility();
 });
 
+let activeMarketAnalysisContextKey = "";
+
 async function analyzeMarket() {
-  activeMarketAnalysisController?.abort();
-  const requestController = new AbortController();
-  activeMarketAnalysisController = requestController;
-  const requestSignal = requestController.signal;
   const button = byId("go");
-  const symbol = byId("symbol").value.trim().toUpperCase();
+  const symbol = byId("symbol")?.value?.trim().toUpperCase() || "";
   if (!symbol) {
     setStatus(message("Enter a trading pair, for example BTCUSDT."), true);
     return;
   }
+  const requestContextKey = [
+    symbol,
+    byId("interval")?.value || "1h",
+    byId("market")?.value || "spot",
+    byId("exchange")?.value || "okx",
+    byId("strategy")?.value || "all"
+  ].join("|");
+  // A periodic refresh must never cancel an identical request and leave its
+  // loading state stranded. Only a genuine context change supersedes it.
+  if (activeMarketAnalysisController && activeMarketAnalysisContextKey === requestContextKey) return;
+  activeMarketAnalysisController?.abort();
+  const requestController = new AbortController();
+  activeMarketAnalysisController = requestController;
+  activeMarketAnalysisContextKey = requestContextKey;
+  const requestSignal = requestController.signal;
   setLoading(button, true, "Analyze market");
   const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.add("is-analysis-loading");pageRoot.setAttribute("aria-busy","true");}
   setStatus(message("Loading market data…"));
@@ -1902,6 +1915,7 @@ async function analyzeMarket() {
   } finally {
     if (activeMarketAnalysisController === requestController) {
       activeMarketAnalysisController = null;
+      activeMarketAnalysisContextKey = "";
       const pageRoot=document.querySelector(".page-content");if(pageRoot){pageRoot.classList.remove("is-analysis-loading");pageRoot.removeAttribute("aria-busy");}
       setLoading(button, false, "Analyze market");
     }
