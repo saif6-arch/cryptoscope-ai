@@ -841,7 +841,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
             raw, live = await asyncio.wait_for(
                 asyncio.gather(
                     klines(symbol, interval, 500, market, exchange=provider),
-                    _bulk_market_quote(symbol, market, provider),
+                    ticker(symbol, market, exchange=provider),
                 ),
                 timeout=12.0,
             )
