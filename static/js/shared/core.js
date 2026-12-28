@@ -528,6 +528,20 @@ function prefetchMarketContexts() {
 window.fetchJson=fetchJson; window.fetchJsonCached=fetchJsonCached;
 window.prefetchMarketContexts=prefetchMarketContexts;
 window.getCryptoScopeApiCacheInfo=getApiCacheInfo;
+window.CryptoScopeSetMarketFeedStatus = (node, payload = {}, language = document.documentElement.lang) => {
+ if (!node) return;
+ const ar = language === "ar";
+ const state = payload.stale || payload.connection_status === "stale" ? "cached"
+   : payload.connection_status === "fallback" || payload.source_fallback ? "fallback" : "live";
+ const source = String(payload.exchange || payload.source || "binance").toUpperCase();
+ const labels = ar
+   ? {live:"مباشر · BINANCE",fallback:"احتياطي · "+source,cached:"آخر سعر محفوظ · BINANCE",reconnecting:"إعادة الاتصال · BINANCE"}
+   : {live:"LIVE · BINANCE",fallback:"FALLBACK · "+source,cached:"CACHED · BINANCE",reconnecting:"RECONNECTING · BINANCE"};
+ node.textContent = labels[state] || labels.live;
+ node.dataset.freshness = state;
+ node.dataset.exchange = source;
+ node.setAttribute("aria-live", "polite");
+};
 window.abortCryptoScopeApiContext=abortApiContextRequests;
 (function installMarketSyncState(){
  document.querySelectorAll(".topbar-right .market-status").forEach(status=>{
