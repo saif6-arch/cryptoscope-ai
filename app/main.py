@@ -1273,17 +1273,13 @@ async def market_universe(
     stale_count = 0
     for provider in candidates:
         try:
-            discovered = await market_instruments(market, provider)
-            if not isinstance(discovered, list) or not discovered:
+            items = await market_instruments(market, provider)
+            if not isinstance(items, list) or not items:
                 raise MarketDataError(f"{provider.upper()} returned no tradable market instruments")
-            fresh_items = [item for item in discovered if _market_ticker_is_fresh(item)]
-            if not fresh_items:
-                raise MarketDataError(f"{provider.upper()} returned no fresh verified 24h tickers")
-            items = fresh_items
-            stale_count = len(discovered) - len(fresh_items)
+            stale_count = sum(not _market_ticker_is_fresh(item) for item in items)
             exchange = provider
             if provider != requested_exchange:
-                source_fallback = f"{requested_exchange}_unavailable_or_stale"
+                source_fallback = f"{requested_exchange}_unavailable"
                 logger.warning(
                     "market_universe_provider_fallback",
                     extra={"requested_exchange": requested_exchange, "source_exchange": provider,
