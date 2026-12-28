@@ -382,6 +382,8 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         provider_order = (exchange, "bybit", "okx") if exchange == "binance" else (exchange,)
         selected = None
         errors = []
+        stale_errors = []
+        timed_out = False
         for provider in provider_order:
             try:
                 candle_request = (
@@ -397,17 +399,24 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
                 frame = completed_candles_frame(raw, timeframe, provider)
                 freshness = market_data_freshness(frame, timeframe)
                 if freshness["stale"]:
+                    stale_errors.append(freshness["reason"] or f"{provider.upper()} strategy candles are stale.")
                     raise MarketDataError(freshness["reason"] or f"{provider.upper()} strategy candles are stale.")
                 selected = (provider, frame, freshness)
                 break
             except Exception as exc:
-                errors.append(f"{provider.upper()}: {str(exc)[:120]}")
+                if isinstance(exc, asyncio.TimeoutError):
+                    timed_out = True
+                    errors.append(f"{provider.upper()}: strategy upstream exceeded the {ANALYSIS_STRATEGY_TIMEOUT_SECONDS}s budget")
+                else:
+                    errors.append(f"{provider.upper()}: {str(exc)[:120]}")
         if selected is None:
-            reason = "Strategy timeframe data unavailable: " + " | ".join(errors)
-            stale_only = any("stale" in error.lower() or "older than the allowed timeframe window" in error.lower() for error in errors)
-            timed_out = any("exceeded the" in error.lower() and "budget" in error.lower() for error in errors)
+            stale_only = bool(stale_errors) and not timed_out
             failure_status = "stale_data" if stale_only else "data_unavailable"
             freshness_status = "stale" if stale_only else ("error" if timed_out else "unavailable")
+            reason = (
+                "Strategy timeframe candles are stale: " + " | ".join(stale_errors)
+                if stale_only else "Strategy timeframe data unavailable: " + " | ".join(errors)
+            )
             return key, {
                 "strategy": key, "name": PROFILES[key]["name"], "status": failure_status, "score": None,
                 "direction": "Unknown", "timeframe": timeframe,
