@@ -1386,7 +1386,7 @@ function updateTradePlanCountdown() {
     // They are never presented as fresh or active after every source has failed.
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
       ar ? "تجاوز عمر المنصة 90 ثانية" : "source age exceeds 90s");
-    node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";
+    node.textContent = ar ? "بيانات قديمة · تجاوزت 90 ثانية؛ المستويات مرجعية فقط" : "STALE · older than 90s; levels are reference-only";
     return;
   }
   if (!tradePlanNextRefreshAt) {
@@ -1516,6 +1516,7 @@ async function refreshTradePlan(force = false) {
     tradePlanLastUpdatedAt = snapshotAsOf * 1000;
     const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase());
     tradePlanRefreshFailed = !incomingValid && !confirmedExpired && !safeNoSetup;
+    if (!tradePlanRefreshFailed) window.__tradePlanRetryCount = 0;
     tradePlanFreshnessState = incomingValid || confirmedExpired || safeNoSetup
       ? (data.status === "delayed" || Number(data.age_seconds) >= 30 ? "delayed" : "live")
       : "error";
@@ -1545,9 +1546,11 @@ async function refreshTradePlan(force = false) {
       const supportedExchange = ["okx", "binance"].includes(selectedExchange)
         ? selectedExchange.toUpperCase() : "";
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
-      tradePlanSourceLabel = supportedExchange
-        ? supportedExchange + " · " + selectedMarket
-        : (currentLanguage === "ar" ? "المنصة غير متاحة" : "Venue unavailable");
+      if (!hasPreviousPlan) {
+        tradePlanSourceLabel = supportedExchange
+          ? supportedExchange + " · " + selectedMarket
+          : (currentLanguage === "ar" ? "المنصة غير متاحة" : "Venue unavailable");
+      }
       if (!hasPreviousPlan) {
         renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
       }
