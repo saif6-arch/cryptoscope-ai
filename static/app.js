@@ -22,6 +22,11 @@
       } else if (control && saved && [...control.options].some(option => option.value === saved)) control.value = saved;
     });
   } catch {}
+  document.querySelectorAll('select[id$="exchange"]').forEach(control => {
+    if ([...control.options].some(option => option.value === "binance")) control.value = "binance";
+    control.disabled = true;
+    control.setAttribute("aria-label", "Binance is the platform primary market-data source");
+  });
   document.addEventListener("change", event => {
     const id = event.target?.id, key = marketPreferenceKeys[id];
     if (!key || !event.target.value) return;
