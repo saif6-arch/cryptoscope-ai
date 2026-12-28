@@ -1111,7 +1111,6 @@ function renderTradePlan(plan) {
   const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
   const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
   const incomingPlanIsValid = geometry.valid;
-  tradePlanUsingPreviousData = false;
   if (incomingPlanIsValid || confirmedStopBreak) {
     latestTradePlan = plan;
     tradePlanContextKey = currentKey;
@@ -1538,6 +1537,7 @@ async function refreshTradePlan(force = false) {
       ? (data.status === "delayed" || Number(data.age_seconds) >= 30 ? "delayed" : "live")
       : "error";
     tradePlanNextRefreshAt = Date.now() + tradePlanRefreshInterval(interval);
+    tradePlanUsingPreviousData = false;
     renderTradePlan(incoming);
     syncTradePlanTools(latestTradePlan || incoming);
     void refreshTradePlanCrowding();
