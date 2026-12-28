@@ -1035,17 +1035,14 @@ async def api_multi_timeframe(
     exchange: str = "binance",
     cs_session: str | None = Cookie(default=None),
 ):
-    """Compare confirmed 1h, 4h and 1d EMA alignment for eligible plans."""
+    """Compare confirmed 1h, 4h and 1d alignment from one provider snapshot."""
     _require_feature(cs_session, "multi_timeframe")
-    exchange = exchange.strip().lower()
-    normalized = validate_request(symbol, "1h", market, exchange)
+    requested_exchange = exchange.strip().lower()
+    normalized = validate_request(symbol, "1h", market, requested_exchange)
 
-    async def fetch_timeframe(timeframe):
-        if exchange == "binance":
-            raw = await klines(normalized, timeframe, 260, market)
-        else:
-            raw = await klines(normalized, timeframe, 260, market, exchange=exchange)
-        raw = _with_confirmed_candle_close_times(raw, timeframe, exchange)
+    async def fetch_timeframe(timeframe, provider):
+        raw = await klines(normalized, timeframe, 260, market, exchange=provider)
+        raw = _with_confirmed_candle_close_times(raw, timeframe, provider)
         frame = candles_to_frame(raw)
         now_ms = int(time.time() * 1000)
         frame = frame[frame["close_time"].notna() & (frame["close_time"] < now_ms)].reset_index(drop=True)
@@ -1053,24 +1050,43 @@ async def api_multi_timeframe(
             raise ValueError("Insufficient completed candles")
         return classify_timeframe(calculate(frame))
 
-    results = await asyncio.gather(
-        *(fetch_timeframe(timeframe) for timeframe in ("1h", "4h", "1d")),
-        return_exceptions=True,
+    provider_order = (
+        (requested_exchange, "bybit", "okx") if requested_exchange == "binance"
+        else (requested_exchange, "binance", "bybit", "okx")
     )
-    rows = {
-        timeframe: result if not isinstance(result, Exception) else None
-        for timeframe, result in zip(("1h", "4h", "1d"), results)
-    }
+    selected_rows = None
+    selected_exchange = requested_exchange
+    errors = []
+    for provider in dict.fromkeys(provider_order):
+        results = await asyncio.gather(
+            *(fetch_timeframe(timeframe, provider) for timeframe in ("1h", "4h", "1d")),
+            return_exceptions=True,
+        )
+        valid_count = sum(not isinstance(result, Exception) for result in results)
+        if valid_count == 3 or selected_rows is None:
+            selected_rows = {
+                timeframe: result if not isinstance(result, Exception) else None
+                for timeframe, result in zip(("1h", "4h", "1d"), results)
+            }
+            selected_exchange = provider
+        if valid_count == 3:
+            break
+        errors.append(f"{provider.upper()}: {3 - valid_count}/3 timeframes unavailable")
+    rows = selected_rows or {"1h": None, "4h": None, "1d": None}
     summary = summarize_timeframes(rows)
+    source_fallback = None if selected_exchange == requested_exchange else f"{requested_exchange}_unavailable"
     summary.update({
         "symbol": normalized,
         "market": market,
-        "exchange": exchange,
+        "exchange": selected_exchange,
+        "requested_exchange": requested_exchange,
+        "source_fallback": source_fallback,
+        "connection_status": "fallback" if source_fallback else "live",
         "as_of": int(time.time() * 1000),
-        "source": f"{exchange.title()} public {market} klines",
+        "source": f"{selected_exchange.title()} public {market} klines",
+        "provider_errors": errors,
     })
     return summary
-
 
 @app.get("/api/backtest", tags=["backtesting"])
 async def api_backtest(
