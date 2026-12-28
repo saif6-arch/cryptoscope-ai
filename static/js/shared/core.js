@@ -252,6 +252,69 @@ function enforcePrimaryExchange() {
 document.addEventListener("DOMContentLoaded", enforcePrimaryExchange);
 enforcePrimaryExchange();
 
+
+function buildSnapshotMetadata(payload, requestUrl) {
+  const params = new URL(requestUrl, window.location.href).searchParams;
+  const metadata = {
+    source_used: typeof payload?.source_used === "string" && payload.source_used.trim() ? payload.source_used.trim().toUpperCase() : null,
+    is_fallback: payload?.is_fallback === true,
+    fetched_at: payload?.fetched_at ?? null,
+    timeframe: payload?.timeframe ?? payload?.interval ?? params.get("timeframe") ?? params.get("interval") ?? byId("interval")?.value ?? null,
+    market: payload?.market ?? params.get("market") ?? byId("market")?.value ?? null,
+    received_at: new Date().toISOString()
+  };
+  window.__CRYPTOSCOPE_SNAPSHOT__ = Object.freeze({ ...metadata });
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) payload.snapshot_metadata = window.__CRYPTOSCOPE_SNAPSHOT__;
+  renderSnapshotMetadata(window.__CRYPTOSCOPE_SNAPSHOT__);
+  return metadata;
+}
+
+function renderSnapshotMetadata(metadata) {
+  const host = document.querySelector(".topbar-right") || document.querySelector(".topbar");
+  if (!host || !metadata) return;
+  let node = document.querySelector("[data-snapshot-metadata]");
+  if (!node) {
+    node = document.createElement("span");
+    node.dataset.snapshotMetadata = "true";
+    node.className = "market-status snapshot-metadata";
+    node.setAttribute("role", "status");
+    host.append(node);
+  }
+  const ar = typeof currentLanguage !== "undefined" && currentLanguage === "ar";
+  const parsed = metadata.fetched_at == null ? null : new Date(
+    typeof metadata.fetched_at === "number" && metadata.fetched_at < 1e12 ? metadata.fetched_at * 1000 : metadata.fetched_at
+  );
+  const timeLabel = parsed && Number.isFinite(parsed.getTime())
+    ? parsed.toLocaleTimeString(ar ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : (ar ? "وقت الاستلام المحلي" : "client received");
+  const source = metadata.source_used || (ar ? "المصدر غير محدد" : "Source unavailable");
+  const fallback = metadata.is_fallback ? (ar ? " · بديل" : " · Fallback") : "";
+  node.textContent = `${source}${fallback} · ${String(metadata.market || "—").toUpperCase()} · ${String(metadata.timeframe || "—").toUpperCase()} · ${timeLabel}`;
+  node.classList.toggle("is-fallback", metadata.is_fallback);
+  node.title = [
+    `source_used: ${metadata.source_used || "unavailable"}`,
+    `is_fallback: ${metadata.is_fallback}`,
+    `fetched_at: ${metadata.fetched_at || "unavailable"}`,
+    `timeframe: ${metadata.timeframe || "unavailable"}`,
+    `market: ${metadata.market || "unavailable"}`,
+    `received_at: ${metadata.received_at}`
+  ].join("\\n");
+
+  const selector = "article.panel.metric-card, article.panel.chart-panel, article.panel.section-panel";
+  document.querySelectorAll(selector).forEach(card => {
+    let stamp = card.querySelector(":scope > [data-snapshot-card-metadata]");
+    if (!stamp) {
+      stamp = document.createElement("small");
+      stamp.dataset.snapshotCardMetadata = "true";
+      stamp.className = "snapshot-card-metadata";
+      stamp.style.cssText = "display:block;margin-top:10px;padding-top:7px;border-top:1px solid rgba(214,168,75,.14);color:var(--muted,#A6A19A);font-size:10px;line-height:1.4;direction:ltr;text-align:left;unicode-bidi:isolate";
+      card.append(stamp);
+    }
+    stamp.textContent = node.textContent;
+    stamp.title = node.title;
+  });
+}
+
 // Share concurrent requests for the same endpoint; failed requests remain retryable.
 const fetchJsonOriginal = fetchJson;
 const fetchJsonInFlight = new Map();
@@ -260,6 +323,6 @@ fetchJson = async function(url) {
   if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
   const pending = fetchJsonOriginal(url);
   fetchJsonInFlight.set(key, pending);
-  try { return renderSourceProvenance(await pending); }
+  try { const payload = renderSourceProvenance(await pending); buildSnapshotMetadata(payload, key); return payload; }
   finally { if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key); }
 };
