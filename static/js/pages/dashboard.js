@@ -82,7 +82,7 @@ async function loadDashboardSnapshot() {
       if (Number.isFinite(livePrice) && livePrice > 0) liveTickerPrice = livePrice;
       if (priceStatus) window.CryptoScopeSetMarketFeedStatus?.(priceStatus, tickerData);
     } catch (tickerError) {
-      if (priceStatus) priceStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن؛ المعروض إغلاق آخر شمعة مكتملة" : "Live ticker unavailable; showing last completed candle close";
+      if (priceStatus) window.CryptoScopeSetMarketFeedStatus?.(priceStatus, {connection_status:"reconnecting"});
     }
     const values = {
       pair: data.symbol, price: closedPriceText,
