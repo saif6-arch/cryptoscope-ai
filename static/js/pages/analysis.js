@@ -1825,7 +1825,7 @@ async function analyzeMarket() {
       const livePrice = Number(tickerData.price);
       if (Number.isFinite(livePrice) && livePrice > 0) setPriceDisplay(format(livePrice));
       const liveStatus = byId("price-live-status");
-      if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
+      if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, tickerData);
       return tickerData;
     });
     const [analysisResult, tickerResult] = await Promise.allSettled([analysisPromise, tickerPromise]);
@@ -1839,10 +1839,10 @@ async function analyzeMarket() {
       if (tickerData && Number(tickerData.price) > 0) {
         setPriceDisplay(format(Number(tickerData.price)));
         const liveStatus = byId("price-live-status");
-        if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${String(tickerData.exchange || exchange).toUpperCase()}` : `LIVE · ${String(tickerData.exchange || exchange).toUpperCase()}`;
+        if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, tickerData);
       } else {
         const liveStatus = byId("price-live-status");
-        if (liveStatus) liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
+        if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, {connection_status:"reconnecting"});
       }
       setStatus(currentLanguage === "ar" ? "تم تحديث التحليل؛ لم تتغير الشمعة المكتملة الأخيرة." : message(`Analysis updated for ${symbol}; latest completed candle unchanged.`));
       return;
@@ -1877,7 +1877,7 @@ async function analyzeMarket() {
     const canonicalPrice=Number(completedCandle?.close ?? data.indicators.price);
     if(Number.isFinite(canonicalPrice)&&canonicalPrice>0)data.indicators.price=canonicalPrice;
     setPriceDisplay(tickerData && Number(tickerData.price) > 0 ? format(Number(tickerData.price)) : format(data.indicators.price));
-    const priceStatus=byId("price-live-status");if(priceStatus)priceStatus.textContent=tickerData?(currentLanguage==="ar"?`لحظي · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`:`LIVE · ${String(tickerData.exchange||byId("exchange").value).toUpperCase()}`):(currentLanguage==="ar"?"السعر اللحظي غير متاح؛ المعروض إغلاق آخر شمعة مكتملة":"Live ticker unavailable; showing last completed candle close");
+    const priceStatus=byId("price-live-status");if(priceStatus)window.CryptoScopeSetMarketFeedStatus?.(priceStatus,tickerData||{connection_status:"reconnecting"});
     const closeStatus=byId("price-candle-close");if(closeStatus)closeStatus.textContent=currentLanguage==="ar"?`إغلاق آخر شمعة مكتملة · ${data.interval||interval}: ${format(data.indicators.price)}`:`Last completed candle close · ${data.interval||interval}: ${format(data.indicators.price)}`;
     byId("score").textContent = `${data.score}/100`;
     byId("bias").textContent = translated(data.bias);
