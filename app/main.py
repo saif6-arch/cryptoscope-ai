@@ -915,9 +915,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
 
 @app.get("/api/trade-plan", tags=["analysis"])
 async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
-    exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance"}:
-        raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
+    exchange = "binance"  # Trade-plan candles and quote always use Binance with background fallback.
     normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
         raise HTTPException(status_code=400, detail="Trade-plan auto-refresh supports 15m, 1h, 4h and 1d")
@@ -926,9 +924,7 @@ async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: 
 
 @app.get("/api/trade-plan-price", tags=["market data"])
 async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance"):
-    exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance"}:
-        raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
+    exchange = "binance"  # Trade-plan live price is Binance-primary; fallbacks are automatic.
     normalized = validate_request(symbol, "1h", market, exchange)
     providers = (
         ["binance", "bybit", "okx"] if exchange == "binance"
@@ -1574,7 +1570,7 @@ async def live_ticker(
 
 async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, module: str = "live-price") -> dict:
     """Return a fresh same-venue Binance-first quote/candle snapshot with bounded cache."""
-    requested_exchange = exchange
+    requested_exchange = "binance"  # Never allow a client-selected venue to replace Binance.
     normalized = validate_request(symbol, "1m", market, requested_exchange)
     now_ms = int(time.time() * 1000)
     provider_order = (
