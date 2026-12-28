@@ -19,7 +19,7 @@ if (requestedAnalysisSymbol && /^[A-Z0-9]{3,20}$/.test(requestedAnalysisSymbol))
   }
 }
 const requestedAnalysisExchange = analysisQuery.get("exchange");
-if (["binance", "okx"].includes(requestedAnalysisExchange)) {
+if (requestedAnalysisExchange === "binance") {
   const exchangeSelect = byId("exchange");
   if (exchangeSelect) exchangeSelect.value = requestedAnalysisExchange;
 }
@@ -1138,7 +1138,7 @@ function renderTradePlan(plan) {
       }
     }
   }
-  const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
+  const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot", byId("exchange")?.value || "binance"].join("|");
   const geometry = validateTradePlanGeometry(plan);
   const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
   const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
@@ -2075,7 +2075,7 @@ function scannerLabel(value) {
 function scannerOpenPair(symbol) {
   if (!symbol) return;
   window.location.assign("/analysis?symbol=" + encodeURIComponent(symbol) + "&exchange=" +
-    encodeURIComponent(byId("scanner-exchange")?.value || "okx") + "&market=" +
+    encodeURIComponent(byId("scanner-exchange")?.value || "binance") + "&market=" +
     encodeURIComponent(byId("scanner-market")?.value || "spot"));
 }
 function syncScannerLanguage() {
@@ -2363,16 +2363,16 @@ async function runMultiTimeframeCheck(){
  const button=byId("mtf-refresh"),root=byId("mtf-results"),status=byId("mtf-status");if(!button||!root||!status)return;
  activeMtfController?.abort();const controller=new AbortController();activeMtfController=controller;
  const symbol=byId("symbol").value.trim().toUpperCase(),market=byId("market").value,frames=["15m","1h","4h","1d"],ar=currentLanguage==="ar";
- button.disabled=true;status.textContent=ar?"جارٍ فحص أربعة أطر زمنية من شموع OKX المكتملة…":"Fetching four completed OKX candle timeframes…";
+ button.disabled=true;status.textContent=ar?"جارٍ فحص أربعة أطر زمنية من شموع Binance المكتملة…":"Fetching four completed Binance candle timeframes…";
  try{
-  const results=await Promise.allSettled(frames.map(tf=>{const q=new URLSearchParams({symbol:symbol,interval:tf,market:market,exchange:"okx",limit:"500",include_strategy:"false"});return fetchJson(apiUrl("/api/analyze?"+q),{signal:controller.signal});}));
+  const results=await Promise.allSettled(frames.map(tf=>{const q=new URLSearchParams({symbol:symbol,interval:tf,market:market,exchange:"binance",limit:"500",include_strategy:"false"});return fetchJson(apiUrl("/api/analyze?"+q),{signal:controller.signal});}));
   if(controller.signal.aborted||symbol!==byId("symbol").value.trim().toUpperCase()||market!==byId("market").value)return;
   const rows=[];
   results.forEach((result,i)=>{const tf=frames[i];if(result.status==="fulfilled"){const x=result.value.indicators||{},price=Number(x.price),e20=Number(x.ema20),e50=Number(x.ema50),rsi=Number(x.rsi14);if([price,e20,e50,rsi].every(Number.isFinite))lastValidMtfRows[tf]={direction:price>e20&&e20>e50?"Bullish":price<e20&&e20<e50?"Bearish":"Neutral",ema20:e20,ema50:e50,rsi:rsi};}rows.push({tf:tf,item:lastValidMtfRows[tf],fresh:result.status==="fulfilled"&&Boolean(lastValidMtfRows[tf])});});
   root.replaceChildren();
   rows.forEach(({tf,item,fresh})=>{const row=document.createElement("div");row.className="unified-evidence-item";const title=document.createElement("strong");title.textContent=tf;title.dir="ltr";const detail=document.createElement("span");if(item){const d=ar?({Bullish:"صاعد",Bearish:"هابط",Neutral:"محايد"}[item.direction]):item.direction;detail.textContent=d+" · RSI "+item.rsi.toFixed(1)+(fresh?"":(ar?" · آخر قراءة سليمة":" · last valid reading"));detail.title="EMA20 "+format(item.ema20)+" · EMA50 "+format(item.ema50);}else detail.textContent=ar?"جارٍ إعادة محاولة هذا الإطار":"Retrying this timeframe";detail.dir="ltr";detail.style.unicodeBidi="isolate";row.append(title,detail);root.append(row);});
   const valid=rows.filter(x=>x.item),bull=valid.filter(x=>x.item.direction==="Bullish").length,bear=valid.filter(x=>x.item.direction==="Bearish").length,aligned=Math.max(bull,bear),bias=bull>bear?(ar?"ميل صاعد":"Bullish bias"):bear>bull?(ar?"ميل هابط":"Bearish bias"):(ar?"توازن / حياد":"Balanced / neutral");
-  status.textContent=bias+" · "+(ar?"نسبة التوافق ":"Alignment ")+aligned+"/4 · "+(ar?"قراءات صالحة ":"valid readings ")+valid.length+"/4 · OKX";status.dataset.hasResult="true";
+  status.textContent=bias+" · "+(ar?"نسبة التوافق ":"Alignment ")+aligned+"/4 · "+(ar?"قراءات صالحة ":"valid readings ")+valid.length+"/4 · Binance";status.dataset.hasResult="true";
  }catch(e){if(e?.name!=="AbortError")console.warn("MTF refresh failed; keeping last valid readings:",e);}
  finally{if(activeMtfController===controller){activeMtfController=null;button.disabled=false;}}
 }
@@ -2391,7 +2391,8 @@ function restoreSignalAnalysisContext(){
       }
       byId("symbol").value=saved.symbol;
     }
-    ["interval","market","exchange"].forEach(key=>{if(saved[key]&&byId(key))byId(key).value=saved[key];});
+    ["interval","market"].forEach(key=>{if(saved[key]&&byId(key))byId(key).value=saved[key];});
+    if(byId("exchange"))byId("exchange").value="binance";
   } catch {}
 }
 restoreSignalAnalysisContext();
