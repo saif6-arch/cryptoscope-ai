@@ -1364,6 +1364,67 @@ def main():
             raise AssertionError(f"Alerts touchscreen desktop mode overflows horizontally: {touch_result}")
         touch_context.close()
         report["alerts_touch_desktop_mode"] = {"status": "pass", **touch_result}
+
+        # Verify the exact requested analysis layout in Android Chrome desktop-site mode.
+        analysis_context = browser.new_context(
+            viewport={"width": 980, "height": 900},
+            device_scale_factor=1,
+            is_mobile=True,
+            has_touch=True,
+        )
+        analysis_page = analysis_context.new_page()
+        analysis_page.route("**/api/markets?*", lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            json={
+                "exchange": "okx",
+                "market": "spot",
+                "items": [
+                    {"symbol": symbol, "price": 100.0 + index, "change24h": (1.09 if index % 2 == 0 else -0.38)}
+                    for index, symbol in enumerate(["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","ADAUSDT","LTCUSDT","DOGEUSDT","LINKUSDT"])
+                ],
+                "unavailable": [],
+            },
+        ))
+        analysis_response = analysis_page.goto(f"{BASE}/analysis", wait_until="domcontentloaded", timeout=45000)
+        if analysis_response is None or analysis_response.status >= 400:
+            raise AssertionError("Analysis route failed in touchscreen desktop-site mode")
+        analysis_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        analysis_page.wait_for_function("document.querySelectorAll('#six-assets-grid button[data-symbol]').length === 9", timeout=15000)
+        analysis_page.wait_for_function(
+            "document.querySelector('#six-assets-grid .six-asset-change bdi')?.textContent === '+1.09'",
+            timeout=10000,
+        )
+        analysis_layout = analysis_page.evaluate("""() => {
+            const root=document.getElementById('asset-analysis-toolbar');
+            const selectors=['.symbol-field','.pair-search-field','.exchange-field','.market-field','.timeframe-field','.strategy-field'];
+            const boxes=selectors.map(selector=>{
+                const node=root.querySelector(selector), rect=node.getBoundingClientRect();
+                return {selector,x:rect.x,width:rect.width,right:rect.right};
+            });
+            const toolbar=root.getBoundingClientRect();
+            const values=[...document.querySelectorAll('#six-assets-grid .six-asset-change bdi')].map(node=>node.textContent.trim());
+            const arrows=[...document.querySelectorAll('#six-assets-grid .six-asset-arrow')].map(node=>node.textContent.trim());
+            return {
+                toolbarWidth:toolbar.width,
+                fieldWidths:boxes.map(item=>item.width),
+                fieldSpan:Math.max(...boxes.map(item=>item.right))-Math.min(...boxes.map(item=>item.x)),
+                values,arrows,
+                gridColumns:getComputedStyle(root).gridTemplateColumns,
+                documentWidth:document.documentElement.scrollWidth,
+                viewportWidth:innerWidth
+            };
+        }""")
+        if min(analysis_layout["fieldWidths"]) < analysis_layout["toolbarWidth"] * 0.40 or analysis_layout["fieldSpan"] < analysis_layout["toolbarWidth"] * 0.90:
+            raise AssertionError(f"Analysis filters do not fill the toolbar in desktop-site mode: {analysis_layout}")
+        if len(analysis_layout["values"]) != 9 or any(not re.fullmatch(r"[+-]?\\d+\\.\\d{2}", value) for value in analysis_layout["values"]):
+            raise AssertionError(f"Nine-coin changes are not formatted to two decimals: {analysis_layout}")
+        if analysis_layout["arrows"] != ["↗" if i % 2 == 0 else "↘" for i in range(9)]:
+            raise AssertionError(f"Nine-coin direction arrows are missing or incorrect: {analysis_layout}")
+        if analysis_layout["documentWidth"] > analysis_layout["viewportWidth"] + 1:
+            raise AssertionError(f"Analysis desktop-site mode overflows horizontally: {analysis_layout}")
+        report["analysis_touch_desktop_mode"] = {"status":"pass", **analysis_layout}
+        analysis_context.close()
         # A transient gateway error is considered recovered only when the exact
         # same API URL subsequently returns a successful response during this run.
         successful_api_urls = {
