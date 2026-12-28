@@ -632,13 +632,20 @@ def main():
                 if slug == "analysis":
                     report["analysis_loader_version"] = loader_src
                     toolbar_grid = page.locator("#asset-analysis-toolbar").evaluate("""node => {
-                        const rect = selector => {
-                            const element = node.querySelector(selector);
-                            const box = element.getBoundingClientRect();
-                            const itemStyle = getComputedStyle(element);
+                        // Compare the visible interactive controls, not the outer field wrappers.
+                        // The symbol field may contain helper/status content that changes wrapper height
+                        // without moving the actual coin-picker button.
+                        const rect = (selector, controlSelector = null) => {
+                            const wrapper = node.querySelector(selector);
+                            const control = controlSelector ? wrapper.querySelector(controlSelector) : wrapper;
+                            const box = control.getBoundingClientRect();
+                            const wrapperStyle = getComputedStyle(wrapper);
+                            const controlStyle = getComputedStyle(control);
                             return {
                                 top: box.top, centerY: box.top + box.height / 2, left: box.left, right: box.right, width: box.width,
-                                gridRowStart: itemStyle.gridRowStart, gridColumnStart: itemStyle.gridColumnStart
+                                gridRowStart: wrapperStyle.gridRowStart, gridColumnStart: wrapperStyle.gridColumnStart,
+                                controlVisible: !!(box.width && box.height) && controlStyle.visibility !== "hidden" && controlStyle.display !== "none",
+                                controlTag: control.tagName.toLowerCase()
                             };
                         };
                         const style = getComputedStyle(node);
@@ -648,12 +655,12 @@ def main():
                             toolbarWidth: node.getBoundingClientRect().width,
                             documentWidth: document.documentElement.scrollWidth,
                             viewportWidth: innerWidth,
-                            symbol: rect(".symbol-field"),
-                            search: rect(".pair-search-field"),
-                            exchange: rect(".exchange-field"),
-                            market: rect(".market-field"),
-                            timeframe: rect(".timeframe-field"),
-                            strategy: rect(".strategy-field"),
+                            symbol: rect(".symbol-field", "#coin-picker-trigger"),
+                            search: rect(".pair-search-field", "#pair-search"),
+                            exchange: rect(".exchange-field", "#exchange"),
+                            market: rect(".market-field", "#market"),
+                            timeframe: rect(".timeframe-field", "#interval"),
+                            strategy: rect(".strategy-field", "#strategy"),
                             button: rect("#go")
                         };
                     }""")
