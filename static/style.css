@@ -2002,3 +2002,34 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   .topbar-right>*{flex:0 0 auto!important;min-width:0!important;white-space:nowrap!important}
   .topbar-right .user-mode,#cs-account-trigger{padding:6px 8px!important;font-size:9px!important;letter-spacing:0!important}
 }
+
+
+/* Final mobile/tablet asset-analysis toolbar layout: fill the panel evenly. */
+#asset-analysis-toolbar.market-toolbar {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  justify-content: stretch !important;
+  justify-items: stretch !important;
+  align-content: start !important;
+  align-items: start !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+#asset-analysis-toolbar.market-toolbar > .field,
+#asset-analysis-toolbar.market-toolbar > #go {
+  justify-self: stretch !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+#asset-analysis-toolbar.market-toolbar > .field:has(#symbol) { grid-area: 1 / 1 / 2 / 2 !important; }
+#asset-analysis-toolbar.market-toolbar > .field:has(#pair-search) { grid-area: 1 / 2 / 2 / 3 !important; }
+#asset-analysis-toolbar.market-toolbar > .field:has(#exchange) { grid-area: 2 / 1 / 3 / 2 !important; }
+#asset-analysis-toolbar.market-toolbar > .field:has(#market) { grid-area: 2 / 2 / 3 / 3 !important; }
+#asset-analysis-toolbar.market-toolbar > .field:has(#interval) { grid-area: 3 / 1 / 4 / 2 !important; }
+#asset-analysis-toolbar.market-toolbar > .field:has(#strategy) { grid-area: 3 / 2 / 4 / 3 !important; }
+#asset-analysis-toolbar.market-toolbar > #go { grid-area: 4 / 1 / 5 / 3 !important; }
