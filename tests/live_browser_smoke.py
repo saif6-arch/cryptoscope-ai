@@ -1417,7 +1417,7 @@ def main():
         }""")
         if min(analysis_layout["fieldWidths"]) < analysis_layout["toolbarWidth"] * 0.40 or analysis_layout["fieldSpan"] < analysis_layout["toolbarWidth"] * 0.90:
             raise AssertionError(f"Analysis filters do not fill the toolbar in desktop-site mode: {analysis_layout}")
-        if len(analysis_layout["values"]) != 9 or any(not re.fullmatch(r"[+-]?\\d+\\.\\d{2}", value) for value in analysis_layout["values"]):
+        if len(analysis_layout["values"]) != 9 or any(not re.fullmatch(r"[+-]?\d+\.\d{2}", value) for value in analysis_layout["values"]):
             raise AssertionError(f"Nine-coin changes are not formatted to two decimals: {analysis_layout}")
         if analysis_layout["arrows"] != ["↗" if i % 2 == 0 else "↘" for i in range(9)]:
             raise AssertionError(f"Nine-coin direction arrows are missing or incorrect: {analysis_layout}")
