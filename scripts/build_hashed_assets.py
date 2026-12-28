@@ -10,7 +10,11 @@ import shutil
 from pathlib import Path
 
 REFERENCE = re.compile(
-    r"""(?P<quote>["'])(?P<url>/static/(?!assets/)[A-Za-z0-9_./-]+\.(?:js|css))(?:\?[^"']*)?(?P=quote)"""
+    r"""(?P<quote>["'])(?P<url>/static/(?!assets/)[A-Za-z0-9_./-]+\.(?:js|css))(?P<query>\?[^"']*)?(?P=quote)"""
+)
+
+HASHED_REFERENCE = re.compile(
+    r"""(?P<quote>["'])/static/assets/(?P<logical>[A-Za-z0-9_./-]+?)\.[a-f0-9]{16}\.(?P<ext>js|css)(?P<query>\?[^"']*)?(?P=quote)"""
 )
 
 
@@ -53,12 +57,27 @@ def build(static_root: Path) -> dict:
     for html_path in sorted(static_root.rglob("*.html")):
         source = html_path.read_text(encoding="utf-8")
 
+        # Normalize references from a previous build before deriving new hashes.
+        # This keeps repeated builds correct after a source asset changes.
+        source = HASHED_REFERENCE.sub(
+            lambda match: (
+                f'{match.group("quote")}/static/{match.group("logical")}.{match.group("ext")}'
+                f'{match.group("query") or ""}{match.group("quote")}'
+            ),
+            source,
+        )
+
         def replace_reference(match: re.Match) -> str:
             logical = match.group("url").removeprefix("/static/")
             entry = manifest["assets"].get(logical)
             if not entry:
                 raise ValueError(f"HTML references an unbuilt asset: {logical} ({html_path})")
-            return match.group("quote") + entry["url"] + match.group("quote")
+            return (
+                match.group("quote")
+                + entry["url"]
+                + (match.group("query") or "")
+                + match.group("quote")
+            )
 
         rewritten = REFERENCE.sub(replace_reference, source)
         html_path.write_text(rewritten, encoding="utf-8")
