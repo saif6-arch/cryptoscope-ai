@@ -1396,7 +1396,7 @@ def main():
         report["service_worker_state"] = service_worker_state
         analysis_page.wait_for_function("document.querySelectorAll('#six-assets-grid button[data-symbol]').length === 9", timeout=15000)
         analysis_page.wait_for_function(
-            "document.querySelector('#six-assets-grid .six-asset-change bdi')?.textContent === '+1.09'",
+            "document.querySelector('#six-assets-grid .six-asset-change bdi')?.textContent === '+1.09%'",
             timeout=10000,
         )
         analysis_layout = analysis_page.evaluate("""() => {
