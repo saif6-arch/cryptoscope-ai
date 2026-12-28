@@ -69,6 +69,15 @@ def test_spot_trade_plan_prefers_okx_when_primary_is_fresh(monkeypatch):
     assert calls == [("candles", "okx"), ("ticker", "okx")]
 
 
+def test_spot_trade_plan_marks_30_to_90_second_quote_as_delayed(monkeypatch):
+    _install_trade_plan_fakes(monkeypatch, fail_okx=False, quote_age=45)
+    result = asyncio.run(main._trade_plan_provider_snapshot("BTCUSDT", "1h", "spot", "okx"))
+
+    assert result["status"] == "delayed"
+    assert 30 <= result["age_seconds"] <= 90
+    assert result["source_exchange"] == "okx"
+
+
 def test_spot_trade_plan_rejects_quote_older_than_90_seconds_after_failover(monkeypatch):
     _install_trade_plan_fakes(monkeypatch, fail_okx=True, quote_age=91)
 
