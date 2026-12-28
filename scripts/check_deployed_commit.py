@@ -63,10 +63,10 @@ def main():
                 base + f"/{page}?verify={nonce}", "text/html"
             )
             html = html_raw.decode("utf-8", "replace")
-            scripts = re.findall(r'<script\\b[^>]*\\bsrc=["\\']([^"\\']+)["\\'][^>]*>', html, re.I)
-            styles = re.findall(r'<link\\b[^>]*\\bhref=["\\']([^"\\']+\\.css(?:\\?[^"\\']*)?)["\\'][^>]*>', html, re.I)
-            app_src = next((src for src in scripts if re.search(r"/app(?:\\.[a-f0-9]{16})?\\.js$", src)), None)
-            style_src = next((src for src in styles if re.search(r"/style(?:\\.[a-f0-9]{16})?\\.css$", src)), None)
+            scripts = re.findall(r'<script[^>]*src=["\']([^"\']+)["\'][^>]*>', html, re.I)
+            styles = re.findall(r'<link[^>]*href=["\']([^"\']+\.css(?:\?[^"\']*)?)["\'][^>]*>', html, re.I)
+            app_src = next((src for src in scripts if re.search(r"/app(?:\.[a-f0-9]{16})?\.js$", src)), None)
+            style_src = next((src for src in styles if re.search(r"/style(?:\.[a-f0-9]{16})?\.css$", src)), None)
             expected_app = assets.get("app.js", {}).get("url")
             expected_style = assets.get("style.css", {}).get("url")
             page_record = {
