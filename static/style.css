@@ -3334,3 +3334,74 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     grid-column: 7 / 8 !important;
   }
 }
+
+
+/* Wide desktop analysis toolbar: replace the historical two-column default
+   with a true seven-control row; the 901–1100px desktop-site override remains
+   intentionally separate, as do the 681–900px tablet and <=680px phone rules. */
+@media (min-width: 1281px) {
+  html body #asset-analysis-toolbar {
+    display: grid !important;
+    direction: rtl !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+    grid-template-areas: none !important;
+    grid-auto-flow: row !important;
+    align-items: end !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+  }
+  html body #asset-analysis-toolbar > .field:has(#pair-search) { grid-area: 1 / 1 / 2 / 2 !important; }
+  html body #asset-analysis-toolbar > .field:has(#symbol) { grid-area: 1 / 2 / 2 / 3 !important; }
+  html body #asset-analysis-toolbar > .field:has(#interval) { grid-area: 1 / 3 / 2 / 4 !important; }
+  html body #asset-analysis-toolbar > .field:has(#market) { grid-area: 1 / 4 / 2 / 5 !important; }
+  html body #asset-analysis-toolbar > .field:has(#exchange) { grid-area: 1 / 5 / 2 / 6 !important; }
+  html body #asset-analysis-toolbar > .field:has(#strategy) { grid-area: 1 / 6 / 2 / 7 !important; }
+  html body #asset-analysis-toolbar > button#go { grid-area: 1 / 7 / 2 / 8 !important; }
+  html body #asset-analysis-toolbar > .field {
+    display: grid !important;
+    grid-template-rows: 14px 42px !important;
+    gap: 4px !important;
+    height: 60px !important;
+    min-height: 60px !important;
+    align-self: start !important;
+    min-width: 0 !important;
+  }
+  html body #asset-analysis-toolbar > .field > span {
+    height: 14px !important;
+    min-height: 14px !important;
+    line-height: 14px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  html body #asset-analysis-toolbar > .symbol-field { position: relative !important; }
+  html body #asset-analysis-toolbar > .symbol-field > #symbol.native-pair-select {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  html body #asset-analysis-toolbar > .symbol-field #pair-picker-status { display: none !important; }
+  html body #asset-analysis-toolbar input,
+  html body #asset-analysis-toolbar select,
+  html body #asset-analysis-toolbar .coin-picker,
+  html body #asset-analysis-toolbar .coin-picker-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    box-sizing: border-box !important;
+  }
+  html body #asset-analysis-toolbar > button#go {
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    margin-top: 18px !important;
+    align-self: start !important;
+  }
+}
