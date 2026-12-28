@@ -2990,6 +2990,13 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   /* The pair-picker status is supplemental text; keep it out of the symbol
      field's two-row grid so it cannot push the picker below its paired input. */
   #asset-analysis-toolbar > .symbol-field { position:relative !important; }
+  /* The hidden native select remains the JS value source, but must not take
+     a grid row ahead of the visible custom coin-picker button. */
+  #asset-analysis-toolbar > .symbol-field > #symbol.native-pair-select {
+    position:absolute !important; width:1px !important; height:1px !important;
+    min-height:1px !important; opacity:0 !important; pointer-events:none !important;
+    inset:auto !important;
+  }
   #asset-analysis-toolbar > .symbol-field #pair-picker-status {
     position:absolute !important; inset-inline:0 !important; top:100% !important;
     z-index:2 !important; margin:1px 0 0 !important; font-size:7px !important;
