@@ -1372,3 +1372,32 @@ def test_strict_live_price_cache_is_scoped_by_module_symbol_timeframe_and_candle
     assert second["cache_used"] is True
     assert quote_calls==[("BTCUSDT","spot","binance")]
     assert ("paper-trading","BTCUSDT","1m",now_ms-1000,"binance","spot") in main._MARKET_TOOLS_CACHE
+
+def test_trade_plan_returns_candle_derived_support_resistance_without_directional_setup():
+    closes = 100 + np.sin(np.arange(60) * np.pi / 4)
+    frame = pd.DataFrame({
+        "open": closes - 0.1,
+        "high": closes + 1.0,
+        "low": closes - 1.0,
+        "close": closes,
+        "volume": np.full(60, 1000.0),
+    })
+    indicators = {
+        "price": 100.0, "atr14": 2.0,
+        "ema20": 100.0, "ema50": 100.0, "ema200": 100.0,
+        "rsi14": 50.0, "adx14": 12.0, "volume_ratio": 1.0,
+    }
+
+    plan = main.build_trade_plan(indicators, frame, "spot", "1h")
+
+    assert plan["status"] == "no_setup"
+    assert plan["direction"] == "Neutral"
+    assert plan["support"] is not None and 0 < plan["support"] < 100
+    assert plan["resistance"] is not None and plan["resistance"] > 100
+    assert plan["swing_low"] == plan["support"]
+    assert plan["swing_high"] == plan["resistance"]
+    assert plan["entry_low"] is None
+    assert plan["entry_high"] is None
+    assert plan["stop_loss"] is None
+    assert plan["take_profit_1"] is None
+    assert plan["take_profit_2"] is None
