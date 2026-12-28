@@ -4126,3 +4126,82 @@ body:has(#six-asset-watchlist) .secondary-button {
     overflow-x:auto !important;
   }
 }
+
+
+/* Dashboard responsive containment: prevent intrinsic grid/flex children from
+   widening the body on 360px phones. Layout order, card styling and colors stay intact. */
+@media (max-width: 900px) {
+  body:has(.page-content[data-page="dashboard"]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .app-shell,
+  body:has(.page-content[data-page="dashboard"]) .main-content,
+  body:has(.page-content[data-page="dashboard"]) .topbar,
+  body:has(.page-content[data-page="dashboard"]) .page-content,
+  body:has(.page-content[data-page="dashboard"]) .page-content > *,
+  body:has(.page-content[data-page="dashboard"]) .section-block,
+  body:has(.page-content[data-page="dashboard"]) .section-panel,
+  body:has(.page-content[data-page="dashboard"]) .panel,
+  body:has(.page-content[data-page="dashboard"]) .metric-grid,
+  body:has(.page-content[data-page="dashboard"]) .metric-card,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar > *,
+  body:has(.page-content[data-page="dashboard"]) .field,
+  body:has(.page-content[data-page="dashboard"]) .six-assets-grid,
+  body:has(.page-content[data-page="dashboard"]) .six-assets-grid > *,
+  body:has(.page-content[data-page="dashboard"]) .chart-panel,
+  body:has(.page-content[data-page="dashboard"]) #chart {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar > .field {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar input,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar select,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar .coin-picker,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar .coin-picker-trigger {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .topbar,
+  body:has(.page-content[data-page="dashboard"]) .topbar-right,
+  body:has(.page-content[data-page="dashboard"]) .section-heading,
+  body:has(.page-content[data-page="dashboard"]) .section-title,
+  body:has(.page-content[data-page="dashboard"]) .six-asset-heading,
+  body:has(.page-content[data-page="dashboard"]) .six-asset-footer {
+    flex-wrap: wrap !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .six-assets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) canvas,
+  body:has(.page-content[data-page="dashboard"]) svg,
+  body:has(.page-content[data-page="dashboard"]) img,
+  body:has(.page-content[data-page="dashboard"]) iframe {
+    max-width: 100% !important;
+  }
+}
+@media (max-width: 380px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content,
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar,
+  body:has(.page-content[data-page="dashboard"]) #six-asset-watchlist .section-panel {
+    padding-inline: 8px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar {
+    gap: 7px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .six-assets-grid {
+    gap: 6px !important;
+  }
+}
