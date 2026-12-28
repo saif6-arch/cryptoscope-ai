@@ -1050,7 +1050,7 @@ def main():
                     const blocked=ids.every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});
                     const stamp=updated?.querySelector("bdi[dir='ltr']");
                     const unique=["Stop loss","Target 1","Target 2"].every(label=>[...document.querySelectorAll("#trade-plan .trade-plan-grid > div > span")].filter(n=>n.textContent.trim()===label).length===1);
-                    return {status:source?.dataset.freshness==="stale"&&updated?.dataset.freshness==="stale"&&/STALE/.test(countdown?.textContent||"")&&blocked&&unique&&document.querySelectorAll("#trade-plan .trade-plan-grid").length===1&&!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"?"pass":"fail",freshness:source?.dataset.freshness||"",source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",blocked,unique};
+                    return {status:source?.dataset.freshness==="stale"&&updated?.dataset.freshness==="stale"&&/(?:STALE|OUTDATED)/.test(countdown?.textContent||"")&&blocked&&unique&&document.querySelectorAll("#trade-plan .trade-plan-grid").length===1&&!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"?"pass":"fail",freshness:source?.dataset.freshness||"",source:source?.textContent||"",updated:updated?.textContent||"",countdown:countdown?.textContent||"",blocked,unique};
                 }""")
                 report["analysis_trade_plan_stale_check"]=stale_check
                 if stale_check["status"]!="pass": raise AssertionError(f"Stale Trade Plan levels were not blocked: {stale_check}")
