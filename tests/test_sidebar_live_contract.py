@@ -107,3 +107,29 @@ def test_daily_market_brief_is_a_real_independent_route_with_live_source_contrac
     assert 'افتح الأخبار والروايات لقراءة العناوين' in brief
     assert 'موجز السوق اليومي' in sidebar
     assert 'Daily Market Brief' in module
+
+
+def test_platform_source_is_locked_to_binance_and_reconnect_badge_is_explicit():
+    import re
+
+    pages = (
+        "dashboard", "analysis", "global-market", "scanner", "opportunities",
+        "market-breadth", "signals", "derivatives", "alerts", "portfolio",
+        "strategy-lab", "workspace",
+    )
+    for page in pages:
+        html = (ROOT / "static" / "pages" / f"{page}.html").read_text(encoding="utf-8")
+        selectors = re.findall(
+            r'<select\\b[^>]*\\bid=["\\'](?:exchange|scanner-exchange|radar-exchange|opportunity-exchange|alert-exchange|backtest-exchange)["\\'][^>]*>[\\s\\S]*?</select>',
+            html,
+            flags=re.IGNORECASE,
+        )
+        assert selectors, page
+        for selector in selectors:
+            assert "disabled" in selector
+            assert 'value="binance" selected' in selector
+            assert 'value="bybit"' not in selector and 'value="okx"' not in selector
+
+    core = (ROOT / "static" / "js" / "shared" / "core.js").read_text(encoding="utf-8")
+    assert 'connection === "reconnecting" || connection === "error" ? "reconnecting"' in core
+    assert 'RECONNECTING · BINANCE' in core
