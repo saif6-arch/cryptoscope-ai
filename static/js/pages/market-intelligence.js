@@ -48,7 +48,7 @@ async function loadMarketBreadth() {
     renderList("breadth-laggards", data.laggards || []);
     lastBreadthUpdatedAt = Date.now();
     const breadthTime = new Date(lastBreadthUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر OKX` : ` · ${data.exchange.toUpperCase()} fallback after OKX unavailable`) : "";
+    const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر Binance` : ` · ${data.exchange.toUpperCase()} fallback after Binance unavailable`) : "";
     status.dir = currentLanguage === "ar" ? "rtl" : "ltr";
     setStatusTime(status,
       currentLanguage === "ar"
@@ -253,7 +253,7 @@ async function loadDerivativesAndBook() {
     });
     const derivativesCacheInfo = getApiCacheInfo(derivativesUrl);
     const derivativesTime = new Date(derivativesCacheInfo.storedAt || derivativesUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const fallbackNote = data.source_fallback ? (ar ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر OKX` : ` · ${data.exchange.toUpperCase()} fallback after OKX unavailable`) : "";
+    const fallbackNote = data.source_fallback ? (ar ? ` · مصدر احتياطي ${data.exchange.toUpperCase()} بعد تعذر Binance` : ` · ${data.exchange.toUpperCase()} fallback after Binance unavailable`) : "";
     derivativesStatus.dir = ar ? "rtl" : "ltr"; derivativesStatus.style.unicodeBidi = "plaintext";
     setStatusTime(derivativesStatus,
       `${data.symbol} · ${data.exchange.toUpperCase()} · ${ar ? "بيانات العقود الدائمة العامة" : "Public perpetual-contract data"} · ${ar ? "آخر تحديث" : "Last update"} `,
@@ -307,7 +307,7 @@ async function loadDerivativesAndBook() {
     });
     const bookCacheInfo = getApiCacheInfo(bookUrl);
     const bookTime = new Date(bookCacheInfo.storedAt || orderBookUpdatedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const bookFallback = data.source_fallback ? (ar ? ` · تم التحويل إلى ${data.exchange.toUpperCase()} بعد تعذر توثيق عمق OKX` : ` · switched to ${data.exchange.toUpperCase()} because OKX depth was unavailable or unverified`) : "";
+    const bookFallback = data.source_fallback ? (ar ? ` · تم التحويل إلى ${data.exchange.toUpperCase()} بعد تعذر توثيق عمق Binance` : ` · switched to ${data.exchange.toUpperCase()} because Binance depth was unavailable or unverified`) : "";
     bookStatus.dir = ar ? "rtl" : "ltr"; bookStatus.style.unicodeBidi = "plaintext";
     setStatusTime(bookStatus,
       `${data.symbol} · ${data.exchange.toUpperCase()} · ${data.levels} ${ar ? "مستوى لكل جانب" : "levels per side"} · ±1% ${ar ? "حول السعر المتوسط" : "from mid-price"} · ${ar ? "تنعيم EMA قصير" : "short EMA smoothing"} · ${ar ? "آخر تحديث" : "Last update"} `,
