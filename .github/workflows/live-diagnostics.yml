@@ -185,7 +185,7 @@ jobs:
         if: always() && github.ref == 'refs/heads/feat/multipage-architecture'
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
-          CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/public-domain-live-browser-report.json
+          CRYPTOSCOPE_LIVE_BROWSER_REPORT: test-reports/lon-two-required-live-browser-report.json
         run: |
           python tests/live_browser_smoke.py
 
