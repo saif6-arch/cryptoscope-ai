@@ -406,7 +406,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
             except Exception as exc:
                 if isinstance(exc, asyncio.TimeoutError):
                     timed_out = True
-                    errors.append(f"{provider.upper()}: strategy upstream exceeded the {ANALYSIS_STRATEGY_TIMEOUT_SECONDS}s budget")
+                    errors.append(f"{provider.upper()}: exceeded the {ANALYSIS_STRATEGY_TIMEOUT_SECONDS}s strategy upstream budget")
                 else:
                     errors.append(f"{provider.upper()}: {str(exc)[:120]}")
         if selected is None:
