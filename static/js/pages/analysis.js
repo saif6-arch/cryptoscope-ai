@@ -1471,7 +1471,11 @@ async function refreshTradePlanLivePrice() {
   activeTradePlanPriceController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase();
   const market = byId("market")?.value || "spot";
-  const exchange = String(byId("price-live-status")?.dataset.exchange || byId("exchange")?.value || "binance").toLowerCase();
+  const currentPriceExchange = () => {
+    const planSource = String(tradePlanSourceLabel || "").split(" · ")[0].trim().toLowerCase();
+    return ["binance", "bybit", "okx"].includes(planSource) ? planSource : String(byId("price-live-status")?.dataset.exchange || byId("exchange")?.value || "binance").toLowerCase();
+  };
+  const exchange = currentPriceExchange();
   const contextKey = [symbol, market, exchange].join("|");
   const timeout = window.setTimeout(() => controller.abort(), 8000);
   try {
@@ -1480,7 +1484,7 @@ async function refreshTradePlanLivePrice() {
     const currentKey = [
       byId("symbol")?.value.trim().toUpperCase(),
       byId("market")?.value || "spot",
-      String(byId("price-live-status")?.dataset.exchange || byId("exchange")?.value || "binance").toLowerCase()
+      currentPriceExchange()
     ].join("|");
     if (controller.signal.aborted || activeTradePlanPriceController !== controller || contextKey !== currentKey) return false;
     const price = Number(data?.price);
