@@ -70,7 +70,7 @@
           const arrow = signTarget.closest(".six-asset-card")?.querySelector(".six-asset-arrow");
           if (arrow) {
             arrow.className = "six-asset-arrow " + sign;
-            arrow.textContent = sign === "positive" ? "↑" : sign === "negative" ? "↓" : "→";
+            arrow.textContent = sign === "positive" ? "↗" : sign === "negative" ? "↘" : "→";
             arrow.setAttribute("aria-label", sign === "positive" ? "Up" : sign === "negative" ? "Down" : "Flat");
           }
         }
