@@ -752,6 +752,32 @@ syncFavoriteQuickbar();
 let liveTickerTimer = null;
 let liveAnalysisTimer = null;
 let liveTickerInFlight = false;
+let analysisSnapshotReceivedAt = 0;
+let analysisLiveClockTimer = null;
+
+function updateAnalysisLiveBadge() {
+  const badge = byId("analysis-live-badge");
+  if (!badge) return;
+  const ar = currentLanguage === "ar";
+  if (!analysisSnapshotReceivedAt) {
+    badge.textContent = ar ? "SYNC · —" : "SYNC · —";
+    badge.dataset.state = "syncing";
+    badge.setAttribute("aria-label", ar ? "في انتظار أول تحديث ناجح لبيانات التحليل" : "Waiting for the first successful analysis update");
+    return;
+  }
+  const elapsed = Math.max(0, Math.floor((Date.now() - analysisSnapshotReceivedAt) / 1000));
+  const stale = elapsed > 60;
+  badge.textContent = (stale ? (ar ? "متأخر" : "STALE") : "LIVE") + " · " + elapsed + "s";
+  badge.dataset.state = stale ? "stale" : "live";
+  badge.setAttribute("aria-label", (stale ? (ar ? "آخر تحديث منذ " : "Last successful update ") : (ar ? "آخر تحديث ناجح منذ " : "Last successful update ")) + elapsed + (ar ? " ثانية" : " seconds ago"));
+}
+
+function startAnalysisLiveClock() {
+  if (analysisLiveClockTimer) window.clearInterval(analysisLiveClockTimer);
+  updateAnalysisLiveBadge();
+  analysisLiveClockTimer = window.setInterval(updateAnalysisLiveBadge, 1000);
+}
+startAnalysisLiveClock();
 
 function formatMarketTimestamp(timestamp) {
   const date = new Date(Number(timestamp) * 1000);
@@ -1833,6 +1859,8 @@ async function analyzeMarket() {
     if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return;
     if (analysisResult.status === "rejected") throw analysisResult.reason;
     const data = analysisResult.value;
+    analysisSnapshotReceivedAt = Date.now();
+    updateAnalysisLiveBadge();
     let tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
     const candleSource = String(data.exchange || exchange).toLowerCase();
     if (!tickerData || String(tickerData.exchange || "").toLowerCase() !== candleSource) {
