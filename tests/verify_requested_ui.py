@@ -257,16 +257,30 @@ def dashboard_toolbar_watchlist_check(page):
         layout = page.locator(selector).evaluate("""node => {
             const children=[...node.children].filter(el=>el.matches('.field,#go'));
             const rects=children.map(el=>el.getBoundingClientRect());
+            const search=node.querySelector('.pair-search-field')?.getBoundingClientRect();
+            const symbol=node.querySelector('.symbol-field')?.getBoundingClientRect();
             return {
                 count:children.length,
                 rowSpread:rects.length?Math.max(...rects.map(r=>r.top))-Math.min(...rects.map(r=>r.top)):999,
+                pairRowSpread:search&&symbol?Math.abs(search.top-symbol.top):999,
+                pairSearch:search?{left:search.left,right:search.right,top:search.top}:null,
+                tradingPair:symbol?{left:symbol.left,right:symbol.right,top:symbol.top}:null,
                 toolbarWidth:node.clientWidth,
                 contentWidth:node.scrollWidth,
                 columns:getComputedStyle(node).gridTemplateColumns
             };
         }""")
-        if layout["count"] != 7 or layout["rowSpread"] > 3 or layout["contentWidth"] > layout["toolbarWidth"] + 1:
-            raise AssertionError(f"{slug} toolbar is not a single compact row: {layout}")
+        if layout["count"] != 7 or layout["contentWidth"] > layout["toolbarWidth"] + 1:
+            raise AssertionError(f"{slug} toolbar controls overflow or are missing: {layout}")
+        if slug == "dashboard":
+            search, symbol = layout["pairSearch"], layout["tradingPair"]
+            adjacent = search and symbol and layout["pairRowSpread"] <= 3 and (
+                search["right"] <= symbol["left"] + 2 or symbol["right"] <= search["left"] + 2
+            )
+            if not adjacent:
+                raise AssertionError(f"Dashboard pair search and trading-pair selector must share one row: {layout}")
+        elif layout["rowSpread"] > 3:
+            raise AssertionError(f"{slug} analysis toolbar is not a single compact row: {layout}")
         results[slug] = layout
     page.set_viewport_size({"width": 980, "height": 844})
     navigate(page, "dashboard")
