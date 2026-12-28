@@ -109,7 +109,7 @@ function renderLiveEvidence(){
  if(f){
   const rate=Number(f.fundingRate)*100,n=byId("live-funding-rate");if(n){n.textContent=(rate>=0?"+":"")+rate.toFixed(5)+"%";n.dir="ltr";}
   const c=byId("live-funding-context");if(c)c.textContent=ar?({buy_crowded:"زحام شراء · التمويل موجب",sell_crowded:"زحام بيع · التمويل سالب",neutral:"محايد · لا يوجد ازدحام واضح"}[f.context]||"سياق التمويل"):({buy_crowded:"Long positioning crowded",sell_crowded:"Short positioning crowded",neutral:"Neutral positioning"}[f.context]);
-  const src=byId("funding-source");if(src)src.textContent=(f.exchange||"okx").toUpperCase()+(f.fallback?" · احتياطي Binance":" · SWAP");
+  const src=byId("funding-source");if(src)src.textContent=(f.exchange||"binance").toUpperCase()+(f.fallback?" · احتياطي Binance":" · SWAP");
   const next=byId("live-funding-next");if(next){next.textContent=(ar?"موعد التمويل القادم: ":"Next funding: ")+new Date(Number(f.nextFundingTime)).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});next.dir="ltr";}
  }
  if(b){
@@ -149,7 +149,7 @@ async function loadSignalsPage(){
   const analysis=results[0].value,evidence=results[1].status==="fulfilled"?results[1].value:{unified:{},confluence:{}};
   analysis.confluence={...(analysis.confluence||{}),...(evidence.confluence||{}),unified:evidence.unified||{}};
   renderMarketConfluence(analysis);
-  const updated=byId("unified-updated-at");if(updated){const rawAsOf=Number(evidence.as_of);const stamp=Number.isFinite(rawAsOf)&&rawAsOf>0?new Date(rawAsOf*1000).toLocaleString(currentLanguage==="ar"?"ar-EG":"en-GB"):"—";const value=document.createElement("bdi");value.dir="ltr";value.textContent=stamp;updated.replaceChildren(document.createTextNode(currentLanguage==="ar"?"آخر تحديث: ":"Updated: "),value,document.createTextNode(currentLanguage==="ar"?" · المصدر: OKX":" · Source: OKX"));updated.dir=currentLanguage==="ar"?"rtl":"ltr";}
+  const updated=byId("unified-updated-at");if(updated){const rawAsOf=Number(evidence.as_of);const stamp=Number.isFinite(rawAsOf)&&rawAsOf>0?new Date(rawAsOf*1000).toLocaleString(currentLanguage==="ar"?"ar-EG":"en-GB"):"—";const value=document.createElement("bdi");value.dir="ltr";value.textContent=stamp;updated.replaceChildren(document.createTextNode(currentLanguage==="ar"?"آخر تحديث: ":"Updated: "),value,document.createTextNode(currentLanguage==="ar"?" · المصدر: BINANCE":" · Source: BINANCE"));updated.dir=currentLanguage==="ar"?"rtl":"ltr";}
   startLiveEvidenceRefresh();runMultiTimeframeCheck();
  }catch(e){const n=byId("unified-quality");if(n)n.textContent=currentLanguage==="ar"?"جارٍ إعادة محاولة جلب بيانات السوق المباشرة":"Retrying live market data";console.warn("Signals page data refresh failed:",e);}
 }
