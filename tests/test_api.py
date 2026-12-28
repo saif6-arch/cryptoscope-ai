@@ -150,17 +150,22 @@ def test_market_universe_uses_recent_cached_provider_snapshot_on_network_error(m
 
 
 def test_live_ticker_endpoint_returns_source_and_timestamp(monkeypatch):
-    async def fake_ticker(symbol, market, exchange="binance"):
-        return {"lastPrice": "65000.5", "priceChangePercent": "1.25"}
+    now_ms = int(main.time.time() * 1000)
+    async def fake_market_instruments(market, exchange):
+        assert (market, exchange) == ("spot", "binance")
+        return [{"symbol":"BTCUSDT","price":65000.5,"change24h":1.25,"tickerAsOf":now_ms,"tickerAvailable":True}]
 
-    monkeypatch.setattr(main, "ticker", fake_ticker)
+    main._BINANCE_LAST_PRICE_CACHE.clear()
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
     response = client.get("/api/ticker", params={"symbol": "btcusdt", "exchange": "binance"})
     assert response.status_code == 200
     data = response.json()
     assert data["symbol"] == "BTCUSDT"
     assert data["price"] == 65000.5
     assert data["change24h"] == 1.25
-    assert data["source"] == "binance"
+    assert data["source"] == "BINANCE public spot ticker"
+    assert data["exchange"] == "binance"
+    assert data["connection_status"] == "live"
     assert data["asOf"] > 0
 
 
@@ -189,10 +194,11 @@ def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeyp
 
 
 def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
-    async def failing_ticker(*args, **kwargs):
+    async def failing_market_instruments(*args, **kwargs):
         raise market_data.MarketDataError("provider unavailable")
 
-    monkeypatch.setattr(main, "ticker", failing_ticker)
+    main._BINANCE_LAST_PRICE_CACHE.clear()
+    monkeypatch.setattr(main, "market_instruments", failing_market_instruments)
     response = client.get("/api/ticker", params={"symbol": "BTCUSDT"})
     assert response.status_code == 502
     assert "unavailable" in response.json()["detail"].lower()
@@ -1093,8 +1099,9 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()
 
-    async def fake_ticker(*args, **kwargs):
-        return {"lastPrice": 110.0, "as_of": main.time.time(), "priceChangePercent": 0.0}
+    async def fake_market_instruments(market, exchange):
+        return [{"symbol":"BTCUSDT","price":110.0,"change24h":0.0,
+                 "tickerAsOf":int(main.time.time()*1000),"tickerAvailable":True}]
 
     def fake_freshness(frame, interval):
         return {"status": "fresh", "stale": False, "reason": None,
@@ -1111,7 +1118,7 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
         }
 
     monkeypatch.setattr(main, "klines", fake_klines)
-    monkeypatch.setattr(main, "ticker", fake_ticker)
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
     monkeypatch.setattr(main, "market_data_freshness", fake_freshness)
     monkeypatch.setattr(main, "build_trade_plan", fake_plan)
     response = client.get(
