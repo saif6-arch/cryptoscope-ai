@@ -2054,8 +2054,8 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 /* Restored standalone toolbar row used by the earlier dashboard layout.
    Keep all seven controls on one line in desktop-site mobile viewports. */
 @media (max-width: 1280px) {
-  .main-content > .market-toolbar,
-  .main-content > #asset-analysis-toolbar {
+  .main-content > .market-toolbar:not([hidden]),
+  .main-content > #asset-analysis-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
     grid-template-rows: minmax(0, auto) !important;
@@ -2070,10 +2070,10 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     overflow: visible !important;
     box-sizing: border-box !important;
   }
-  .main-content > .market-toolbar > .field,
-  .main-content > .market-toolbar > #go,
-  .main-content > #asset-analysis-toolbar > .field,
-  .main-content > #asset-analysis-toolbar > #go {
+  .main-content > .market-toolbar:not([hidden]) > .field,
+  .main-content > .market-toolbar:not([hidden]) > #go,
+  .main-content > #asset-analysis-toolbar:not([hidden]) > .field,
+  .main-content > #asset-analysis-toolbar:not([hidden]) > #go {
     display: grid !important;
     grid-column: auto !important;
     grid-row: 1 !important;
@@ -2085,22 +2085,22 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     align-self: end !important;
     box-sizing: border-box !important;
   }
-  .main-content > .market-toolbar > .field > span,
-  .main-content > #asset-analysis-toolbar > .field > span {
+  .main-content > .market-toolbar:not([hidden]) > .field > span,
+  .main-content > #asset-analysis-toolbar:not([hidden]) > .field > span {
     min-width: 0 !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
     font-size: clamp(6px, .82vw, 9px) !important;
   }
-  .main-content > .market-toolbar input,
-  .main-content > .market-toolbar select,
-  .main-content > .market-toolbar .coin-picker-trigger,
-  .main-content > .market-toolbar > #go,
-  .main-content > #asset-analysis-toolbar input,
-  .main-content > #asset-analysis-toolbar select,
-  .main-content > #asset-analysis-toolbar .coin-picker-trigger,
-  .main-content > #asset-analysis-toolbar > #go {
+  .main-content > .market-toolbar:not([hidden]) input,
+  .main-content > .market-toolbar:not([hidden]) select,
+  .main-content > .market-toolbar:not([hidden]) .coin-picker-trigger,
+  .main-content > .market-toolbar:not([hidden]) > #go,
+  .main-content > #asset-analysis-toolbar:not([hidden]) input,
+  .main-content > #asset-analysis-toolbar:not([hidden]) select,
+  .main-content > #asset-analysis-toolbar:not([hidden]) .coin-picker-trigger,
+  .main-content > #asset-analysis-toolbar:not([hidden]) > #go {
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
@@ -2110,13 +2110,13 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     white-space: nowrap !important;
     box-sizing: border-box !important;
   }
-  .main-content > .market-toolbar .coin-picker-current-copy,
-  .main-content > #asset-analysis-toolbar .coin-picker-current-copy {
+  .main-content > .market-toolbar:not([hidden]) .coin-picker-current-copy,
+  .main-content > #asset-analysis-toolbar:not([hidden]) .coin-picker-current-copy {
     min-width: 0 !important;
     overflow: hidden !important;
   }
-  .main-content > .market-toolbar .pair-picker-status,
-  .main-content > #asset-analysis-toolbar .pair-picker-status {
+  .main-content > .market-toolbar:not([hidden]) .pair-picker-status,
+  .main-content > #asset-analysis-toolbar:not([hidden]) .pair-picker-status {
     display: none !important;
   }
 }
