@@ -1677,7 +1677,8 @@ async def opportunity_radar(
         }
 
     market_by_symbol = {item["symbol"]: item for item in eligible}
-    semaphore = asyncio.Semaphore(5)
+    # Keep concurrent market analysis bounded for the 512 MB test container.
+    semaphore = asyncio.Semaphore(2)
 
     async def analyze_symbol_for_provider(symbol: str, provider: str):
         async with semaphore:
@@ -1688,7 +1689,7 @@ async def opportunity_radar(
                     return None, str(exc)[:240]
 
             try:
-                candles_task = klines(symbol, interval, 300, market) if provider == "binance" else klines(symbol, interval, 300, market, exchange=provider)
+                candles_task = klines(symbol, interval, 200, market) if provider == "binance" else klines(symbol, interval, 200, market, exchange=provider)
                 derivatives_task = (
                     optional(derivatives_snapshot(symbol, provider))
                     if market == "futures"
@@ -1823,8 +1824,8 @@ async def opportunity_radar(
         key=lambda item: (
             item.get("opportunity_status") == "candidate",
             item.get("strategy_score") if item.get("strategy_score") is not None else -1,
-            item["directional_alignment_percent"],
-            item["available_modules"],
+            item.get("directional_alignment_percent") if item.get("directional_alignment_percent") is not None else -1,
+            item.get("available_modules") if item.get("available_modules") is not None else 0,
             item["quote_volume_24h"] or 0,
         ),
         reverse=True,
