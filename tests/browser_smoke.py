@@ -485,8 +485,10 @@ def main() -> None:
                 "limits": {"watchlist_symbols": 200, "active_alerts": 100, "portfolio_holdings": 500, "backtest_candles": 10000},
             },
         }
+        plan_api_calls = []
         def account_api(route):
             path = urlparse(route.request.url).path
+            plan_api_calls.append(path)
             payloads = {
                 "/api/auth/me": {"id": "browser-smoke-user", "email": "smoke@example.test"},
                 "/api/auth/plans": {"plans": plan_catalog},
@@ -537,8 +539,14 @@ def main() -> None:
         plan_page.locator("#cs-account-trigger").click()
         plan_page.locator("#cs-account-modal").wait_for(state="visible")
         plan_page.get_by_text("مقارنة الخطط", exact=True).wait_for()
-        if plan_page.locator("#cs-account-body article").count() != 3:
-            raise AssertionError("Arabic plan comparison must retain all three plans")
+        arabic_plan_cards = plan_page.locator("#cs-account-body article").count()
+        if arabic_plan_cards != 3:
+            raise AssertionError(
+                "Arabic plan comparison must retain all three plans; "
+                f"lang={plan_page.evaluate('document.documentElement.lang')}; "
+                f"cards={arabic_plan_cards}; api_calls={plan_api_calls}; "
+                f"body={plan_page.locator('#cs-account-body').inner_text()!r}"
+            )
         plan_page.close()
 
         expected_by_page = {
