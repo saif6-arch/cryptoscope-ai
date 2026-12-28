@@ -3499,3 +3499,74 @@ html[dir="rtl"] #six-asset-watchlist #six-assets-grid .six-asset-arrow{transform
   #six-asset-watchlist .section-heading{align-items:flex-start}
   #six-asset-watchlist .section-heading .secondary-button{min-height:38px;white-space:nowrap}
 }
+
+
+/* Dashboard top controls: keep every setting in an aligned two-column pair.
+   Scoped to the dashboard toolbar; does not affect other pages or data logic. */
+@media (max-width: 1100px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-areas:
+      "pair-search symbol"
+      "timeframe market"
+      "exchange strategy"
+      "analyze analyze"!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    column-gap:12px!important;
+    row-gap:12px!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .pair-search-field {
+    grid-area:pair-search!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .symbol-field {
+    grid-area:symbol!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#interval) {
+    grid-area:timeframe!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#market) {
+    grid-area:market!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#exchange) {
+    grid-area:exchange!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#strategy) {
+    grid-area:strategy!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > #go {
+    grid-area:analyze!important;
+    width:100%!important;
+    min-width:0!important;
+    justify-self:stretch!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field {
+    display:grid!important;
+    grid-template-rows:minmax(14px,auto) 44px!important;
+    align-content:stretch!important;
+    align-self:stretch!important;
+    width:100%!important;
+    min-width:0!important;
+    height:auto!important;
+    box-sizing:border-box!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field > span {
+    min-height:14px!important;
+    line-height:14px!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field input,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field select,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field .coin-picker,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field .coin-picker-trigger {
+    width:100%!important;
+    min-width:0!important;
+    height:44px!important;
+    min-height:44px!important;
+    max-height:44px!important;
+    box-sizing:border-box!important;
+  }
+}
