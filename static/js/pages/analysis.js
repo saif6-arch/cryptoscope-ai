@@ -1032,7 +1032,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   tradePlanSourceLabel = String(sourceLabel || "—");
   tradePlanTimestampBasis = timestampBasis || "exchange";
   const ar = currentLanguage === "ar";
-  const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)\b/i)?.[1] || "").toLowerCase();
+  const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE|BYBIT)\b/i)?.[1] || "").toLowerCase();
   const source = byId("trade-plan-source");
   if (source) {
     source.replaceChildren();
