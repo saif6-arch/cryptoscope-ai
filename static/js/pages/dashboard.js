@@ -72,7 +72,7 @@ async function loadDashboardSnapshot() {
     const closeNode = byId("price-candle-close");
     if (closeNode) closeNode.textContent = currentLanguage === "ar" ? `إغلاق آخر شمعة مكتملة · ${data.interval || byId("interval")?.value || "1h"}: ${closedPriceText}` : `Last completed candle close · ${data.interval || byId("interval")?.value || "1h"}: ${closedPriceText}`;
     const priceStatus = byId("price-live-status");
-    if (priceStatus) window.CryptoScopeSetMarketFeedStatus?.(priceStatus, data.live_price || {exchange:data.exchange,connection_status:"live"});
+    if (priceStatus) window.CryptoScopeSetMarketFeedStatus?.(priceStatus, data);
     const chartState = byId("chart-state");
     if (chartState) chartState.textContent = currentLanguage === "ar" ? `إغلاق آخر شمعة مكتملة · ${data.interval || byId("interval")?.value || "1h"}` : `Last completed candle close · ${data.interval || byId("interval")?.value || "1h"}`;
     try {
