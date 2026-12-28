@@ -512,11 +512,13 @@ async function loadGlobalMarket() {
     renderGlobalMarketRows(globalMarketCurrentItems);
     updateGlobalMarketMoreButton();
 
+    const actualSource = String(data.exchange || byId("exchange").value).toUpperCase();
+    const fallbackLabel = data.source_fallback ? (ar ? " · مصدر احتياطي" : " · FALLBACK") : "";
     status.textContent = ar
-      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${byId("exchange").value.toUpperCase()} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
-      : `${Number(data.total || 0).toLocaleString()} pairs · ${byId("exchange").value.toUpperCase()} · ${byId("market").value.toUpperCase()}`;
+      ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${actualSource}${fallbackLabel} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
+      : `${Number(data.total || 0).toLocaleString()} pairs · ${actualSource}${fallbackLabel} · ${byId("market").value.toUpperCase()}`;
     const cacheInfo = getApiCacheInfo(requestUrl);
-    setDataStatusBadge(status, cacheInfo.stale ? "cached" : "live", cacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : "LIVE");
+    setDataStatusBadge(status, cacheInfo.stale ? "cached" : data.source_fallback ? "fallback" : "live", cacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : data.source_fallback ? "FALLBACK" : "LIVE");
 
     byId("global-market-page").textContent = ar
       ? `صفحة ${globalMarketPage} من ${globalMarketPages}`
