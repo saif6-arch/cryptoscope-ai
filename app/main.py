@@ -426,6 +426,8 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         for key, timeframe in STRATEGY_PROFILE_INTERVALS.items()
     ))
     strategies = dict(pairs)
+    actual_sources = sorted({item.get("data_source") for item in strategies.values() if item.get("data_source")})
+    fallback_used = any(item.get("source_fallback") for item in strategies.values())
     profile_freshness = {
         key: item.get("freshness", {"status": "unavailable", "stale": True})
         for key, item in strategies.items()
@@ -437,6 +439,8 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         "interval": chart_interval,
         "market": market,
         "exchange": exchange,
+        "source_fallback": "binance_unavailable" if fallback_used else None,
+        "actual_sources": actual_sources,
         "timeframe_mode": "independent_strategy_timeframes",
         "strategy_timeframes": dict(STRATEGY_PROFILE_INTERVALS),
         "freshness": {
@@ -444,7 +448,7 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
             "stale": all_stale,
             "profiles": profile_freshness,
         },
-        "data_source": f"{exchange.upper()} public {market} completed candles · independent strategy timeframes",
+        "data_source": " | ".join(actual_sources) + " · independent strategy timeframes" if actual_sources else f"{exchange.upper()} public {market} completed candles · independent strategy timeframes",
         "strategies": strategies,
         "disclaimer": (
             "Educational decision support only. Scores are not win probabilities. "
