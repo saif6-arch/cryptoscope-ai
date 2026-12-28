@@ -1,12 +1,32 @@
 applyLanguage(currentLanguage);
 loadTradingPairs();
 
+// Ignore background refreshes that belong to a different analysis selection.
+function matchesCurrentContext(path, params) {
+  const current = {
+    symbol: byId("symbol")?.value?.trim().toUpperCase() || "",
+    market: byId("market")?.value || "",
+    exchange: byId("exchange")?.value || "",
+    interval: byId("interval")?.value || ""
+  };
+  if (!current.symbol || !current.market || !current.exchange) return false;
+  return params.get("symbol")?.trim().toUpperCase() === current.symbol
+    && params.get("market") === current.market
+    && params.get("exchange") === current.exchange
+    && (path !== "/api/analyze" || params.get("interval") === current.interval);
+}
+
 // A completed SWR refresh re-renders only the currently mounted module, from the just-updated cache.
 window.addEventListener("cryptoscope:api-refreshed", event => {
   if (document.visibilityState !== "visible") return;
   let path = "";
   try { path = new URL(event.detail?.url || "", location.href).pathname; } catch {}
-  if (path === "/api/market-universe") {
+  if (path === "/api/analyze") {
+    let params;
+    try { params = new URL(event.detail?.url || "", location.href).searchParams; } catch { return; }
+    if (!matchesCurrentContext(path, params)) return;
+    if (byId("chart")) analyzeMarket();
+  } else if (path === "/api/market-universe") {
     if (byId("pair-picker-status")) loadTradingPairs();
     if (byId("global-market-list")) loadGlobalMarket();
   } else if (path === "/api/market-intelligence" && byId("breadth-status")) {
