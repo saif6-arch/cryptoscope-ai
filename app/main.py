@@ -317,6 +317,14 @@ def validate_request(symbol: str, interval: str, market: str, exchange: str = "b
     return normalized
 
 
+def _primary_market_exchange(requested_exchange: str) -> str:
+    """Validate legacy venue input, then enforce Binance as the sole user-facing primary."""
+    requested = str(requested_exchange or "binance").strip().lower()
+    if requested not in {"binance", "bybit", "okx"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange")
+    return "binance"
+
+
 def _with_confirmed_candle_close_times(raw: list, interval: str, exchange: str) -> list:
     """Add close timestamps for confirmed Bybit/OKX candles that omit them."""
     if exchange == "binance":
@@ -694,7 +702,7 @@ async def api_analyze(
     include_context: bool = Query(default=False),
     cs_session: str | None = Cookie(default=None),
 ):
-    exchange = "binance"  # Binance is the permanent primary candle source; alternatives are backend fallbacks only.
+    exchange = _primary_market_exchange(exchange)  # Binance is the permanent primary candle source; alternatives are backend fallbacks only.
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     if include_context:
         _require_feature(cs_session, "advanced_signal_context")
@@ -915,7 +923,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
 
 @app.get("/api/trade-plan", tags=["analysis"])
 async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
-    exchange = "binance"  # Trade-plan candles and quote always use Binance with background fallback.
+    exchange = _primary_market_exchange(exchange)  # Trade-plan candles and quote always use Binance with background fallback.
     normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
         raise HTTPException(status_code=400, detail="Trade-plan auto-refresh supports 15m, 1h, 4h and 1d")
@@ -924,7 +932,7 @@ async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: 
 
 @app.get("/api/trade-plan-price", tags=["market data"])
 async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance"):
-    exchange = "binance"  # Trade-plan live price is Binance-primary; fallbacks are automatic.
+    exchange = _primary_market_exchange(exchange)  # Trade-plan live price is Binance-primary; fallbacks are automatic.
     normalized = validate_request(symbol, "1h", market, exchange)
     providers = (
         ["binance", "bybit", "okx"] if exchange == "binance"
@@ -966,7 +974,7 @@ async def api_candle_history(
     exchange: str = "binance",
 ):
     """Load a bounded page of older completed candles for chart scroll-back."""
-    exchange = "binance"  # Historical chart candles use the same Binance-first venue.
+    exchange = _primary_market_exchange(exchange)  # Historical chart candles use the same Binance-first venue.
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     requested_exchange = exchange
     source_fallback = None
@@ -1014,7 +1022,7 @@ async def api_strategy_analysis(
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
 ):
     """Load the non-critical strategy assessment independently when its panel is needed."""
-    exchange = "binance"  # Strategy candles follow the canonical Binance feed.
+    exchange = _primary_market_exchange(exchange)  # Strategy candles follow the canonical Binance feed.
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
         result = await load_strategy_assessment(
@@ -1048,7 +1056,7 @@ async def api_multi_timeframe(
 ):
     """Compare confirmed 1h, 4h and 1d alignment from one provider snapshot."""
     _require_feature(cs_session, "multi_timeframe")
-    requested_exchange = "binance"  # All timeframe comparisons share the canonical venue.
+    requested_exchange = _primary_market_exchange(exchange)  # All timeframe comparisons share the canonical venue.
     normalized = validate_request(symbol, "1h", market, requested_exchange)
 
     async def fetch_timeframe(timeframe, provider):
@@ -1119,7 +1127,7 @@ async def api_backtest(
     market: str = Query(default="spot", pattern="^(spot|futures)$"),
 ):
     """Backtest completed public candles with explicit costs and conservative stop/target fills."""
-    exchange = "binance"  # Backtests use the same canonical candle source as live analysis.
+    exchange = _primary_market_exchange(exchange)  # Backtests use the same canonical candle source as live analysis.
     normalized = validate_request(symbol, interval, market, exchange)
     entitlements = _request_entitlements(cs_session)
     candle_limit = entitlements["limits"]["backtest_candles"]
@@ -1185,7 +1193,7 @@ async def unified_intelligence(
 ):
     """Combine technical analysis with optional derivatives and verified order-book context."""
     _require_feature(cs_session, "advanced_signal_context")
-    exchange = "binance"  # Unified technical analysis is Binance-primary; venue fallbacks stay internal.
+    exchange = _primary_market_exchange(exchange)  # Unified technical analysis is Binance-primary; venue fallbacks stay internal.
     normalized = validate_request(symbol, interval, market, exchange)
     requested_exchange = exchange
     source_fallback = None
@@ -1246,7 +1254,7 @@ async def market_universe(
     sort: str = "volume",
     order: str = "desc",
 ):
-    exchange = "binance"  # Market universe and all ticker cards share Binance's bulk snapshot.
+    exchange = _primary_market_exchange(exchange)  # Market universe and all ticker cards share Binance's bulk snapshot.
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
     if sort not in {"volume", "change", "price", "symbol"}:
@@ -1341,7 +1349,7 @@ async def market_intelligence(
     exchange: str = "binance",
 ):
     """Market breadth and leaders/laggards calculated from live 24h venue tickers."""
-    exchange = "binance"  # Market breadth and leaders use the same Binance bulk ticker source.
+    exchange = _primary_market_exchange(exchange)  # Market breadth and leaders use the same Binance bulk ticker source.
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
     requested_exchange = exchange
@@ -1486,7 +1494,7 @@ async def live_ticker(
     exchange: str = "binance",
 ):
     """Return a verified quote; Binance is primary with explicit background fallbacks."""
-    requested_exchange = "binance"  # Ignore legacy UI venue values; fallbacks are server-managed.
+    requested_exchange = _primary_market_exchange(exchange)  # Ignore legacy UI venue values; fallbacks are server-managed.
     normalized = validate_request(symbol, "1h", market, requested_exchange)
     actual_exchange = requested_exchange
     source_fallback = None
@@ -1570,7 +1578,7 @@ async def live_ticker(
 
 async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, module: str = "live-price") -> dict:
     """Return a fresh same-venue Binance-first quote/candle snapshot with bounded cache."""
-    requested_exchange = "binance"  # Never allow a client-selected venue to replace Binance.
+    requested_exchange = _primary_market_exchange(exchange)  # Never allow a client-selected venue to replace Binance.
     normalized = validate_request(symbol, "1m", market, requested_exchange)
     now_ms = int(time.time() * 1000)
     provider_order = (
@@ -1674,7 +1682,7 @@ async def live_market_tools_universe(
     market: str=Query("spot",pattern="^(spot|futures)$"),
     exchange: str=Query("binance",pattern="^(binance|bybit|okx)$"),
 ):
-    exchange = "binance"  # Market-tools universe is permanently Binance-primary.
+    exchange = _primary_market_exchange(exchange)  # Market-tools universe is permanently Binance-primary.
     now_ms=int(time.time()*1000)
     requested_exchange=exchange
     source_fallback=None
@@ -1734,7 +1742,7 @@ async def live_watchlist_quotes(
     requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if not requested or len(requested) > 20 or any(not item.isalnum() or len(item) > 20 for item in requested):
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 valid symbols.")
-    exchange = "binance"  # Watchlist quote batches use the same canonical Binance snapshot.
+    exchange = _primary_market_exchange(exchange)  # Watchlist quote batches use the same canonical Binance snapshot.
     now_ms = int(time.time() * 1000)
     requested_exchange = exchange
     source_fallback = None
@@ -1804,7 +1812,7 @@ async def markets(
     if not requested or len(requested) > 20:
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 symbols")
 
-    requested_exchange = "binance"  # Multi-card quote batches always start from Binance.
+    requested_exchange = _primary_market_exchange(exchange)  # Multi-card quote batches always start from Binance.
     provider_order = (
         ("binance", "bybit", "okx") if requested_exchange == "binance"
         else (requested_exchange,)
@@ -1872,7 +1880,7 @@ async def opportunity_radar(
     The endpoint uses active USDT instruments, technical candles, derivatives context,
     and quote-normalized order-book depth. Missing optional sources remain visible.
     """
-    exchange = "binance"  # Opportunity candle/quote evidence uses the Binance primary feed.
+    exchange = _primary_market_exchange(exchange)  # Opportunity candle/quote evidence uses the Binance primary feed.
     requested_exchange = exchange
     source_fallback = None
     validate_request("BTCUSDT", interval, market, exchange)
@@ -2169,7 +2177,7 @@ async def scan_live_spot_opportunities(
     exchange: str = "binance",
 ):
     """Create immutable candidate records from completed Spot candles on one venue."""
-    exchange = "binance"  # Live opportunity scans use Binance candles with background fallback.
+    exchange = _primary_market_exchange(exchange)  # Live opportunity scans use Binance candles with background fallback.
     validate_request("BTCUSDT", interval, "spot", exchange)
     requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if not requested or len(requested) > 10:
@@ -2317,7 +2325,7 @@ async def scan(
     limit: int = Query(default=10, ge=1, le=20),
     exchange: str = "binance",
 ):
-    exchange = "binance"  # Scanner universe and analysis are Binance-primary.
+    exchange = _primary_market_exchange(exchange)  # Scanner universe and analysis are Binance-primary.
     validate_request("BTCUSDT", interval, market, exchange)
     # Build the scan universe from live venue tickers, ranked by 24h quote volume.
     try:
@@ -2599,7 +2607,7 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", inter
 @app.get("/api/evidence-intelligence", tags=["analysis", "market intelligence"])
 async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
     """Public evidence snapshot built from the selected venue's current candles."""
-    exchange = "binance"  # Evidence candles use the canonical Binance venue.
+    exchange = _primary_market_exchange(exchange)  # Evidence candles use the canonical Binance venue.
     normalized = validate_request(symbol, interval, market, exchange)
     requested_exchange = exchange
     source_fallback = None
