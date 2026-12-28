@@ -67,6 +67,18 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     candle_bear = float(last.close) < float(last.open) and float(last.close) <= float(previous.close)
 
     direction = ema_trend_direction(price, ema20, ema50, ema200)
+    if support is None or resistance is None:
+        plan = empty_plan(
+            "no_setup", direction,
+            "No confirmed swing pivot is available on both sides of the reference price; support/resistance and execution levels are withheld.",
+            support, resistance
+        )
+        plan["activation_conditions"] = [
+            "Wait for confirmed swing pivots below and above the latest completed-candle close.",
+            "Do not infer support or resistance from an unconfirmed window extreme."
+        ]
+        return plan
+
     trend_up = direction == "Bullish"
     trend_down = direction == "Bearish"
     if trend_up:
