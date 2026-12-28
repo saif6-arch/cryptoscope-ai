@@ -3726,301 +3726,379 @@ html[dir="rtl"] #six-asset-watchlist #six-assets-grid .six-asset-arrow{transform
 
 
 
-/* CryptoScope dashboard visual correction — reference image 2.
-   Strong black/gold contrast and a collision-safe nine-asset grid.
-   CSS only: keep every existing control, ID, data hook and interaction intact. */
-body:has(#six-asset-watchlist){
-  background:#050505!important;
-  color:#F3F3F3!important;
+
+/* Dashboard reference-image parity.
+   CSS presentation only: preserve all existing controls, source badges and market logic. */
+body:has(#six-asset-watchlist) {
+  background:#070707 !important;
+  color:#f2f2f2 !important;
 }
-body:has(#six-asset-watchlist) .main-content{
-  color:#F3F3F3!important;
+body:has(#six-asset-watchlist) .main-content {
+  color:#f2f2f2 !important;
 }
 body:has(#six-asset-watchlist) .panel,
 body:has(#six-asset-watchlist) .section-panel,
-body:has(#six-asset-watchlist) .metric-card{
-  background:linear-gradient(145deg,#141414 0%,#0D0D0D 100%)!important;
-  border-color:#342C1D!important;
-  box-shadow:0 8px 24px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.025)!important;
+body:has(#six-asset-watchlist) .metric-card {
+  background:#101010 !important;
+  border:1px solid #292929 !important;
+  box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.025) !important;
 }
 body:has(#six-asset-watchlist) .eyebrow,
-body:has(#six-asset-watchlist) .section-caption{
-  color:#C6A052!important;
+body:has(#six-asset-watchlist) .section-caption {
+  color:#c5a45b !important;
 }
 body:has(#six-asset-watchlist) .section-title h2,
 body:has(#six-asset-watchlist) .section-heading h2,
-body:has(#six-asset-watchlist) .metric-card h3{
-  color:#F7F7F7!important;
+body:has(#six-asset-watchlist) .metric-card h3 {
+  color:#f4f4f4 !important;
 }
 body:has(#six-asset-watchlist) .muted,
 body:has(#six-asset-watchlist) .section-description,
-body:has(#six-asset-watchlist) .six-assets-note{
-  color:#B7B7B7!important;
+body:has(#six-asset-watchlist) .six-assets-note {
+  color:#a9a9a9 !important;
 }
-body:has(#six-asset-watchlist) .hero-banner{
-  border-color:#806126!important;
-  background:radial-gradient(ellipse at 88% 50%,rgba(178,132,39,.17),transparent 42%),linear-gradient(110deg,#080808,#151109 100%)!important;
-  box-shadow:0 12px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(236,190,91,.08)!important;
+body:has(#six-asset-watchlist) .hero-banner {
+  background:radial-gradient(ellipse at 84% 45%,rgba(176,132,44,.13),transparent 43%),linear-gradient(110deg,#090909,#15120c) !important;
+  border:1px solid #554522 !important;
+  box-shadow:0 10px 26px rgba(0,0,0,.32) !important;
 }
 body:has(#six-asset-watchlist) .hero-banner .eyebrow,
-body:has(#six-asset-watchlist) .hero-banner h2 span{
-  color:#E8BE59!important;
+body:has(#six-asset-watchlist) .hero-banner h2 span {
+  color:#e1b94f !important;
 }
-body:has(#six-asset-watchlist) .primary-button{
-  background:linear-gradient(100deg,#E0B44F 0%,#A87922 100%)!important;
-  color:#171108!important;
-  border:1px solid #E8C46C!important;
-  box-shadow:0 5px 16px rgba(190,139,40,.22)!important;
+body:has(#six-asset-watchlist) .primary-button {
+  color:#17120a !important;
+  background:linear-gradient(100deg,#e6bd58,#a77b29) !important;
+  border:1px solid #d4aa49 !important;
 }
-body:has(#six-asset-watchlist) .secondary-button,
-body:has(#six-asset-watchlist) input,
-body:has(#six-asset-watchlist) select{
-  background:#171717!important;
-  color:#F1F1F1!important;
-  border-color:#403522!important;
-}
-body:has(#six-asset-watchlist) .market-toolbar{
-  background:linear-gradient(145deg,#151515,#0D0D0D)!important;
-  border:1px solid #3C321F!important;
-  border-radius:13px!important;
-  box-shadow:0 8px 24px rgba(0,0,0,.35)!important;
-}
-body:has(#six-asset-watchlist) .market-toolbar .field>span{
-  color:#C6B17D!important;
+body:has(#six-asset-watchlist) .secondary-button {
+  color:#e3d2a8 !important;
+  background:#15130f !important;
+  border:1px solid #4a3b20 !important;
 }
 
-/* Nine cards: three clean columns at tablet/desktop widths, no text collision. */
-#six-asset-watchlist .section-panel{
-  padding:18px!important;
-  background:linear-gradient(145deg,#121212,#090909)!important;
-  border:1px solid #594522!important;
+/* Match the reference toolbar: pair selector/search, then paired settings. */
+@media (max-width:1100px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
+    display:grid !important;
+    direction:rtl !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-template-areas:
+      "symbol pair-search"
+      "timeframe market"
+      "exchange strategy"
+      "analyze analyze" !important;
+    grid-auto-flow:row !important;
+    align-items:end !important;
+    gap:10px 12px !important;
+    min-width:0 !important;
+    padding:14px !important;
+    background:#101010 !important;
+    border:1px solid #303030 !important;
+    border-radius:12px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .symbol-field {
+    grid-area:symbol !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .pair-search-field {
+    grid-area:pair-search !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#interval) {
+    grid-area:timeframe !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#market) {
+    grid-area:market !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#exchange) {
+    grid-area:exchange !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:has(#strategy) {
+    grid-area:strategy !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > #go {
+    grid-area:analyze !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:39px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field {
+    display:grid !important;
+    grid-template-rows:minmax(13px,auto) 42px !important;
+    align-content:stretch !important;
+    align-self:stretch !important;
+    width:100% !important;
+    height:auto !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field > span {
+    min-height:13px !important;
+    line-height:13px !important;
+    color:#bda66f !important;
+    white-space:nowrap !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field input,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field select,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field .coin-picker,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field .coin-picker-trigger {
+    width:100% !important;
+    min-width:0 !important;
+    height:42px !important;
+    min-height:42px !important;
+    max-height:42px !important;
+    box-sizing:border-box !important;
+    color:#ededed !important;
+    background:#171717 !important;
+    border-color:#333333 !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar #analysis-live-badge {
+    grid-column:1 / -1 !important;
+    justify-self:end !important;
+    height:18px !important;
+    min-height:18px !important;
+    max-height:18px !important;
+    padding:1px 9px !important;
+    line-height:1.2 !important;
+    white-space:nowrap !important;
+  }
 }
-#six-asset-watchlist .section-heading{
-  margin-bottom:12px!important;
-  align-items:center!important;
+
+/* Nine-asset cards: charcoal surfaces, readable prices and separated change values. */
+#six-asset-watchlist .section-panel {
+  padding:18px !important;
+  background:#0e0e0e !important;
+  border:1px solid #292929 !important;
+  border-radius:12px !important;
 }
-#six-assets-grid{
-  display:grid!important;
-  grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  align-items:stretch!important;
-  gap:12px!important;
-  width:100%!important;
-  min-width:0!important;
-  margin-top:14px!important;
+#six-asset-watchlist .section-heading {
+  align-items:center !important;
+  margin-bottom:10px !important;
 }
-#six-assets-grid .six-asset-card{
-  box-sizing:border-box!important;
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:stretch!important;
-  justify-content:space-between!important;
-  gap:12px!important;
-  width:100%!important;
-  min-width:0!important;
-  max-width:100%!important;
-  min-height:142px!important;
-  padding:13px 14px!important;
-  overflow:hidden!important;
-  border:1px solid #4A3A20!important;
-  border-radius:12px!important;
-  background:linear-gradient(145deg,#191714 0%,#0D0D0D 78%)!important;
-  box-shadow:inset 0 1px 0 rgba(255,220,150,.055),0 5px 15px rgba(0,0,0,.38)!important;
-  color:#F4F4F4!important;
-  text-align:start!important;
-  transform:none!important;
+#six-assets-grid {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  align-items:stretch !important;
+  gap:10px !important;
+  width:100% !important;
+  min-width:0 !important;
+  margin-top:12px !important;
 }
-#six-assets-grid .six-asset-card:hover{
-  border-color:#C99B3C!important;
-  background:linear-gradient(145deg,#211B10,#101010)!important;
-  box-shadow:0 8px 22px rgba(0,0,0,.45),0 0 0 1px rgba(201,155,60,.12)!important;
+#six-assets-grid .six-asset-card {
+  box-sizing:border-box !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  width:100% !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  min-height:112px !important;
+  padding:12px !important;
+  overflow:hidden !important;
+  color:#f0f0f0 !important;
+  background:linear-gradient(145deg,#151515,#0d0d0d) !important;
+  border:1px solid #303030 !important;
+  border-radius:11px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 5px 14px rgba(0,0,0,.25) !important;
+  text-align:start !important;
+  transform:none !important;
 }
-#six-assets-grid .six-asset-heading{
-  display:flex!important;
-  align-items:center!important;
-  justify-content:space-between!important;
-  gap:8px!important;
-  width:100%!important;
-  min-width:0!important;
-  grid-column:auto!important;
+#six-assets-grid .six-asset-card:hover {
+  background:linear-gradient(145deg,#1b1914,#101010) !important;
+  border-color:#6b542a !important;
+  box-shadow:0 8px 18px rgba(0,0,0,.32) !important;
 }
-#six-assets-grid .six-asset-identity{
-  display:flex!important;
-  align-items:center!important;
-  gap:9px!important;
-  min-width:0!important;
-  max-width:calc(100% - 20px)!important;
+#six-assets-grid .six-asset-heading {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:8px !important;
+  width:100% !important;
+  min-width:0 !important;
 }
-#six-assets-grid .six-asset-symbol{
-  display:grid!important;
-  place-items:center!important;
-  box-sizing:border-box!important;
-  width:36px!important;
-  height:36px!important;
-  min-width:36px!important;
-  max-width:36px!important;
-  min-height:36px!important;
-  max-height:36px!important;
-  flex:0 0 36px!important;
-  overflow:hidden!important;
-  border:1px solid #725724!important;
-  border-radius:50%!important;
-  background:#080808!important;
+#six-assets-grid .six-asset-identity {
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  min-width:0 !important;
+  max-width:calc(100% - 28px) !important;
 }
-#six-assets-grid .six-asset-symbol img{
-  display:block!important;
-  width:29px!important;
-  height:29px!important;
-  min-width:29px!important;
-  max-width:29px!important;
-  min-height:29px!important;
-  max-height:29px!important;
-  object-fit:contain!important;
+#six-assets-grid .six-asset-symbol {
+  display:grid !important;
+  place-items:center !important;
+  box-sizing:border-box !important;
+  flex:0 0 32px !important;
+  width:32px !important;
+  height:32px !important;
+  min-width:32px !important;
+  min-height:32px !important;
+  overflow:hidden !important;
+  border:1px solid #383838 !important;
+  border-radius:50% !important;
+  background:#090909 !important;
 }
-#six-assets-grid .six-asset-labels{
-  display:grid!important;
-  gap:3px!important;
-  min-width:0!important;
-  max-width:100%!important;
-  overflow:hidden!important;
+#six-assets-grid .six-asset-symbol img {
+  display:block !important;
+  width:26px !important;
+  height:26px !important;
+  object-fit:contain !important;
 }
-#six-assets-grid .six-asset-name{
-  display:block!important;
-  max-width:100%!important;
-  overflow:hidden!important;
-  color:#F5F0E5!important;
-  font-size:12px!important;
-  font-weight:800!important;
-  line-height:1.35!important;
-  text-overflow:ellipsis!important;
-  white-space:nowrap!important;
+#six-assets-grid .six-asset-labels {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:3px !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  overflow:hidden !important;
 }
-#six-assets-grid .six-asset-pair{
-  display:block!important;
-  max-width:100%!important;
-  overflow:hidden!important;
-  color:#B9B2A5!important;
-  font-size:9px!important;
-  font-weight:650!important;
-  line-height:1.3!important;
-  letter-spacing:.25px!important;
-  text-overflow:ellipsis!important;
-  white-space:nowrap!important;
+#six-assets-grid .six-asset-name {
+  display:block !important;
+  max-width:100% !important;
+  overflow:hidden !important;
+  color:#f0f0f0 !important;
+  font-size:12px !important;
+  font-weight:750 !important;
+  line-height:1.3 !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
 }
-#six-assets-grid .six-asset-arrow{
-  flex:0 0 23px!important;
-  display:grid!important;
-  place-items:center!important;
-  width:23px!important;
-  height:23px!important;
-  border-radius:7px!important;
-  background:#FFFFFF0A!important;
-  font-size:15px!important;
-  font-weight:900!important;
+#six-assets-grid .six-asset-pair {
+  display:block !important;
+  max-width:100% !important;
+  overflow:hidden !important;
+  color:#999999 !important;
+  font-size:9px !important;
+  line-height:1.25 !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
 }
-#six-assets-grid .six-asset-arrow.positive{color:#31D69A!important;background:#0D3325!important}
-#six-assets-grid .six-asset-arrow.negative{color:#FF626B!important;background:#38191B!important}
-#six-assets-grid .six-asset-arrow.flat{color:#C9C9C9!important}
-#six-assets-grid .six-asset-price{
-  display:block!important;
-  width:100%!important;
-  min-width:0!important;
-  max-width:100%!important;
-  overflow:hidden!important;
-  color:#F3D17A!important;
-  font-size:clamp(16px,1.8vw,22px)!important;
-  font-weight:850!important;
-  font-variant-numeric:tabular-nums lining-nums!important;
-  letter-spacing:-.25px!important;
-  line-height:1.3!important;
-  white-space:nowrap!important;
-  text-overflow:clip!important;
+#six-assets-grid .six-asset-arrow {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 22px !important;
+  width:22px !important;
+  height:22px !important;
+  border-radius:6px !important;
+  background:#1b1b1b !important;
+  font-size:14px !important;
+  font-weight:850 !important;
+  line-height:1 !important;
+  transform:none !important;
+}
+#six-assets-grid .six-asset-arrow.positive {
+  color:#27c98b !important;
+  background:rgba(39,201,139,.10) !important;
+}
+#six-assets-grid .six-asset-arrow.negative {
+  color:#ed5964 !important;
+  background:rgba(237,89,100,.10) !important;
+}
+#six-assets-grid .six-asset-arrow.flat {
+  color:#aaaaaa !important;
+}
+#six-assets-grid .six-asset-price {
+  display:block !important;
+  width:100% !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  overflow:hidden !important;
+  color:#f5f5f5 !important;
+  font-size:clamp(14px,1.55vw,19px) !important;
+  font-weight:800 !important;
+  letter-spacing:-.2px !important;
+  line-height:1.25 !important;
+  font-variant-numeric:tabular-nums lining-nums !important;
+  white-space:nowrap !important;
+  text-overflow:ellipsis !important;
 }
 #six-assets-grid .six-asset-price bdi,
-#six-assets-grid .six-asset-change bdi{
-  direction:ltr!important;
-  unicode-bidi:isolate!important;
-  font-variant-numeric:tabular-nums lining-nums!important;
-  white-space:nowrap!important;
+#six-assets-grid .six-asset-change bdi {
+  direction:ltr !important;
+  unicode-bidi:isolate !important;
+  font-variant-numeric:tabular-nums lining-nums !important;
+  white-space:nowrap !important;
 }
-#six-assets-grid .six-asset-footer{
-  display:flex!important;
-  align-items:center!important;
-  justify-content:space-between!important;
-  flex-wrap:nowrap!important;
-  gap:7px!important;
-  width:100%!important;
-  min-width:0!important;
-  padding-top:8px!important;
-  border-top:1px solid rgba(214,168,75,.16)!important;
+#six-assets-grid .six-asset-footer {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  flex-wrap:nowrap !important;
+  gap:7px !important;
+  width:100% !important;
+  min-width:0 !important;
+  padding-top:7px !important;
+  border-top:1px solid #252525 !important;
 }
-#six-assets-grid .six-asset-change{
-  display:inline-flex!important;
-  align-items:center!important;
-  min-width:0!important;
-  padding:3px 7px!important;
-  border-radius:6px!important;
-  font-size:11px!important;
-  font-weight:850!important;
-  line-height:1.35!important;
-  font-variant-numeric:tabular-nums!important;
+#six-assets-grid .six-asset-change {
+  display:inline-flex !important;
+  align-items:center !important;
+  flex:0 0 auto !important;
+  min-width:0 !important;
+  padding:3px 6px !important;
+  border-radius:5px !important;
+  font-size:10px !important;
+  font-weight:800 !important;
+  line-height:1.3 !important;
+  font-variant-numeric:tabular-nums !important;
 }
-#six-assets-grid .six-asset-change.positive{color:#32D69A!important;background:rgba(31,190,129,.12)!important}
-#six-assets-grid .six-asset-change.negative{color:#FF6872!important;background:rgba(239,68,78,.12)!important}
+#six-assets-grid .six-asset-change.positive {
+  color:#27c98b !important;
+  background:rgba(39,201,139,.09) !important;
+}
+#six-assets-grid .six-asset-change.negative {
+  color:#ed5964 !important;
+  background:rgba(237,89,100,.09) !important;
+}
 #six-assets-grid .six-asset-change.flat,
-#six-assets-grid .six-asset-change.unavailable{color:#D1D1D1!important;background:rgba(255,255,255,.07)!important}
-#six-assets-grid .six-asset-period{
-  min-width:0!important;
-  overflow:hidden!important;
-  color:#A9A49A!important;
-  font-size:9px!important;
-  line-height:1.3!important;
-  text-align:end!important;
-  text-overflow:ellipsis!important;
-  white-space:nowrap!important;
+#six-assets-grid .six-asset-change.unavailable {
+  color:#b7b7b7 !important;
+  background:rgba(255,255,255,.05) !important;
 }
-#six-asset-watchlist .six-assets-note{
-  color:#AFA99E!important;
-  border-top:1px solid rgba(214,168,75,.16)!important;
+#six-assets-grid .six-asset-period {
+  min-width:0 !important;
+  overflow:hidden !important;
+  color:#888888 !important;
+  font-size:8px !important;
+  line-height:1.25 !important;
+  text-align:end !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
 }
-
-/* Compact two-column cards on narrow phones; single column on very narrow screens. */
-@media(max-width:599px){
-  #six-asset-watchlist .section-panel{padding:12px!important}
-  #six-assets-grid{
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:9px!important;
-  }
-  #six-assets-grid .six-asset-card{
-    min-height:132px!important;
-    padding:10px!important;
-    gap:9px!important;
-  }
-  #six-assets-grid .six-asset-identity{gap:7px!important}
-  #six-assets-grid .six-asset-symbol{
-    width:31px!important;height:31px!important;
-    min-width:31px!important;max-width:31px!important;
-    min-height:31px!important;max-height:31px!important;
-    flex-basis:31px!important;
-  }
-  #six-assets-grid .six-asset-symbol img{
-    width:25px!important;height:25px!important;
-    min-width:25px!important;max-width:25px!important;
-    min-height:25px!important;max-height:25px!important;
-  }
-  #six-assets-grid .six-asset-name{font-size:11px!important}
-  #six-assets-grid .six-asset-pair{font-size:8px!important}
-  #six-assets-grid .six-asset-price{font-size:clamp(14px,4vw,17px)!important}
-  #six-assets-grid .six-asset-change{font-size:10px!important;padding:3px 5px!important}
-  #six-assets-grid .six-asset-period{font-size:8px!important}
+#six-asset-watchlist .six-assets-note {
+  color:#999999 !important;
+  border-top:1px solid #292929 !important;
 }
-@media(max-width:380px){
-  #six-assets-grid{grid-template-columns:1fr!important;gap:8px!important}
-  #six-assets-grid .six-asset-card{
-    min-height:112px!important;
-    padding:12px!important;
+@media (max-width:520px) {
+  #six-assets-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    gap:8px !important;
   }
-  #six-assets-grid .six-asset-price{font-size:19px!important}
-  #six-assets-grid .six-asset-name{font-size:12px!important}
-  #six-assets-grid .six-asset-pair{font-size:9px!important}
-  #six-assets-grid .six-asset-change{font-size:11px!important}
+  #six-assets-grid .six-asset-card {
+    min-height:112px !important;
+    padding:9px !important;
+    gap:8px !important;
+  }
+  #six-assets-grid .six-asset-identity { gap:6px !important; }
+  #six-assets-grid .six-asset-symbol {
+    flex-basis:28px !important;
+    width:28px !important;
+    height:28px !important;
+    min-width:28px !important;
+    min-height:28px !important;
+  }
+  #six-assets-grid .six-asset-symbol img { width:23px !important;height:23px !important; }
+  #six-assets-grid .six-asset-name { font-size:10px !important; }
+  #six-assets-grid .six-asset-pair { font-size:8px !important; }
+  #six-assets-grid .six-asset-price { font-size:14px !important; }
+  #six-assets-grid .six-asset-change { font-size:9px !important;padding:3px 5px !important; }
+  #six-assets-grid .six-asset-period { font-size:7px !important; }
+}
+@media (max-width:360px) {
+  #six-assets-grid { gap:6px !important; }
+  #six-assets-grid .six-asset-card { padding:8px !important; }
+  #six-assets-grid .six-asset-price { font-size:13px !important; }
 }
