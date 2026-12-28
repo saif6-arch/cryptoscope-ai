@@ -849,11 +849,11 @@ async def api_analyze(
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "binance"):
     """Build a plan only from fresh completed candles and a fresh quote from one venue."""
     labels = {"binance": "Binance", "bybit": "Bybit", "okx": "OKX"}
-    # Keep candles and quote on one venue. Binance is primary and OKX is
-    # the only background fallback; never mix venues within a plan snapshot.
+    # Keep candles and quote on one venue. Binance is primary; Bybit then
+    # OKX are background fallbacks. Never mix venues within a plan snapshot.
     provider_order = (
-        ["binance", "okx"] if preferred_exchange == "binance"
-        else [preferred_exchange] + [venue for venue in ("binance", "okx") if venue != preferred_exchange]
+        ["binance", "bybit", "okx"] if preferred_exchange == "binance"
+        else [preferred_exchange] + [venue for venue in ("binance", "bybit", "okx") if venue != preferred_exchange]
     )
     errors = []
     for provider in provider_order:
