@@ -1106,7 +1106,7 @@ function syncTradePlanLivebarLanguage() {
   updateTradePlanCountdown();
 }
 function renderTradePlan(plan) {
-  const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot"].join("|");
+  const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
   const geometry = validateTradePlanGeometry(plan);
   const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
   const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
@@ -1498,13 +1498,22 @@ async function refreshTradePlan(force = false) {
     if (!Number.isFinite(snapshotAsOf) || snapshotAgeMs < -60000 || staleResponse) {
       tradePlanLastUpdatedAt = Number.isFinite(snapshotAsOf) ? snapshotAsOf * 1000 : 0;
       tradePlanRefreshFailed = true;
-      latestTradePlan = null;
-      tradePlanNextRefreshAt = Date.now() + 30000;
+      const cachedKey = [symbol, interval, market, exchange].join("|");
+      const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === cachedKey;
+      if (!hasPreviousPlan) latestTradePlan = null;
+      tradePlanNextRefreshAt = Date.now() + 15000;
       const state = staleResponse ? "stale" : "error";
       tradePlanFreshnessState = state;
       tradePlanSourceLabel = data.source || tradePlanSourceLabel;
       tradePlanTimestampBasis = data.timestamp_basis || "exchange";
-      renderTradePlan({status: state === "stale" ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
+      if (hasPreviousPlan) {
+        tradePlanUsingPreviousData = true;
+        renderTradePlan(latestTradePlan);
+        tradePlanUsingPreviousData = true;
+        syncTradePlanTools(latestTradePlan);
+      } else {
+        renderTradePlan({status: state === "stale" ? "stale_data" : "error", direction:"Unknown", activation_conditions:[]});
+      }
       setTradePlanHeader(state, tradePlanSourceLabel,
         Number.isFinite(snapshotAsOf) ? snapshotAsOf : null, tradePlanTimestampBasis,
         state === "stale" ? (currentLanguage === "ar" ? "عمر المنصة تجاوز 90 ثانية" : "source age exceeds 90s") : "invalid source timestamp");
@@ -1548,7 +1557,7 @@ async function refreshTradePlan(force = false) {
       const message = String(error?.message || "");
       const snapshotAge = tradePlanLastUpdatedAt > 0 ? Date.now() - tradePlanLastUpdatedAt : Infinity;
       const staleFailure = snapshotAge > 90000;
-      const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === [symbol, interval, market].join("|");
+      const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === key;
       tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error");
       const selectedExchange = String(byId("exchange")?.value || "okx").trim().toLowerCase();
       const supportedExchange = ["okx", "binance"].includes(selectedExchange)
