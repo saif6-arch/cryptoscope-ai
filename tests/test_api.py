@@ -415,7 +415,8 @@ def test_market_intelligence_keeps_partial_primary_universe_without_fallback(mon
     response = client.get("/api/market-intelligence", params={"exchange": "okx"})
     assert response.status_code == 200
     data = response.json()
-    assert data["exchange"] == "okx"
+    assert data["exchange"] == "binance"
+    assert data["requested_exchange"] == "binance"
     assert data["source_fallback"] is None
     assert data["universeSize"] == 1
     assert data["discoveredUniverseSize"] == 2
@@ -895,7 +896,7 @@ def test_analyze_can_skip_noncritical_strategy_computation(monkeypatch):
 
 def test_candle_history_endpoint_returns_older_completed_candles(monkeypatch):
     async def fake_klines_before(symbol, interval, limit, market, exchange, before_ms):
-        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 500, "spot", "okx")
+        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 500, "spot", "binance")
         assert before_ms == 10**15
         return raw_klines()
 
@@ -905,7 +906,7 @@ def test_candle_history_endpoint_returns_older_completed_candles(monkeypatch):
     })
     assert response.status_code == 200
     payload = response.json()
-    assert payload["exchange"] == "okx"
+    assert payload["exchange"] == "binance"
     assert len(payload["candles"]) == 260
     assert payload["candles"][0]["time"] == 0
     assert payload["candles"][-1]["close"] > 0
@@ -1243,23 +1244,25 @@ def test_trade_plan_endpoint_blocks_stale_completed_candles(monkeypatch):
 
 
 
-def test_trade_plan_freshness_error_blocks_bybit_and_never_exposes_it_as_source(monkeypatch):
+def test_trade_plan_forces_binance_and_never_uses_client_selected_bybit(monkeypatch):
+    calls = []
+    async def fake_klines(symbol, interval, limit, market, exchange="binance"):
+        calls.append(("candles", exchange))
+        return raw_klines()
+    async def fake_ticker(symbol, market, exchange="binance"):
+        calls.append(("ticker", exchange))
+        return {"lastPrice": 100.0, "priceChangePercent": 1.0, "as_of": int(main.time.time() * 1000)}
+    monkeypatch.setattr(main, "klines", fake_klines)
+    monkeypatch.setattr(main, "ticker", fake_ticker)
     response = client.get(
         "/api/trade-plan",
         params={"symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "bybit"},
     )
-
-    # Trade Plan supports OKX/Binance only. Unsupported Bybit is rejected before
-    # any provider call and cannot appear in a successful source/key-level payload.
-    assert response.status_code == 400
-    payload = response.json()
-    assert payload["detail"] == "Unsupported trade-plan exchange"
-    assert "source" not in payload
-    assert "key_levels" not in payload
+    assert response.status_code == 502
+    assert calls and all(provider == "binance" for _, provider in calls)
     assert "bybit" not in response.text.lower()
 
     analysis_js = (Path(__file__).resolve().parents[1] / "static/js/pages/analysis.js").read_text()
-    assert '["okx", "binance"].includes(selectedExchange)' in analysis_js
     assert 'source.dataset.exchange = tradePlanSourceExchange;' in analysis_js
     assert 'updated.dataset.exchange = tradePlanSourceExchange;' in analysis_js
     assert 'tradePlanSourceLabel = supportedExchange' in analysis_js
@@ -1399,10 +1402,10 @@ def test_market_tools_universe_failure_is_explicit_and_never_uses_stale_cache(mo
     assert response.status_code==503
     data=response.json()
     assert data["stale"] is True and data["items"]==[]
-    assert data["source"]=="BYBIT public 24h ticker"
+    assert data["source"]=="BINANCE public 24h ticker"
 
 
-def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
+def test_strict_live_price_tries_binance_then_background_fallbacks(monkeypatch):
     calls=[]
     async def fail_market_instruments(market,exchange):
         calls.append(exchange)
@@ -1414,9 +1417,9 @@ def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
     monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[int(main.time.time()*1000)-1000]}))
     monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
     response=client.get("/api/live-price",params={"symbol":"BTCUSDT","market":"spot","exchange":"bybit"})
-    assert response.status_code==503 and calls==["bybit"]
+    assert response.status_code==503 and calls==["binance", "bybit", "okx"]
     detail=response.json()["detail"]
-    assert detail["stale"] is True and detail["requested_exchange"]=="bybit"
+    assert detail["stale"] is True and detail["requested_exchange"]=="binance"
     assert detail["candle_close_time"] is None
 
 
