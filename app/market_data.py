@@ -543,6 +543,15 @@ async def coinbase_ticker(symbol: str) -> dict[str, Any]:
         raise MarketDataError("Unable to retrieve valid market data from Coinbase Exchange") from exc
 
 
+def _change_percent_from_prices(current_price: Any, reference_price: Any) -> float:
+    """Calculate a 24h percentage move from the current and 24h reference prices."""
+    current = float(current_price)
+    reference = float(reference_price)
+    if not math.isfinite(current) or not math.isfinite(reference) or current <= 0 or reference <= 0:
+        raise ValueError("Invalid current or 24h reference price")
+    return (current - reference) / reference * 100
+
+
 async def market_instruments(
     market: str,
     exchange: str = "binance",
@@ -729,7 +738,7 @@ async def market_instruments(
                     volume = float(item.get("volCcy24h", 0)) * last
             else:
                 last = float(item["lastPrice"])
-                change = (
+                provider_change = (
                     float(item["priceChangePercent"])
                     if exchange == "binance"
                     else float(item["price24hPcnt"]) * 100
@@ -739,10 +748,21 @@ async def market_instruments(
                     if exchange == "binance"
                     else item["turnover24h"]
                 )
-                opened = last / (1 + change / 100) if change != -100 else 0
+                # Prefer the venue's actual 24h reference price so every asset's
+                # percentage is derived consistently from price movement.
+                reference_key = "openPrice" if exchange == "binance" else "prevPrice24h"
+                try:
+                    opened = float(item.get(reference_key))
+                except (TypeError, ValueError):
+                    opened = 0.0
+                change = (
+                    _change_percent_from_prices(last, opened)
+                    if math.isfinite(opened) and opened > 0
+                    else provider_change
+                )
 
             if exchange == "okx":
-                change = (last - opened) / opened * 100 if opened > 0 else 0
+                change = _change_percent_from_prices(last, opened)
 
             results.append({
                 "symbol": symbol,
