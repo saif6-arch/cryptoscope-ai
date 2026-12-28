@@ -1826,19 +1826,21 @@ async function analyzeMarket() {
     const query = new URLSearchParams({ symbol, interval, market, exchange, strategy: selectedStrategy, include_strategy: hasDeferredStrategyPanel ? "false" : "true", limit: "500" });
     const tickerQuery = new URLSearchParams({ symbol, market, exchange });
     const analysisPromise = fetchJsonCached(apiUrl(`/api/analyze?${query}`), 5000, { signal: requestSignal });
-    const tickerPromise = fetchJsonCached(apiUrl(`/api/ticker?${tickerQuery}`), 2500, { signal: requestSignal }).then(tickerData => {
-      if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return tickerData;
-      const livePrice = Number(tickerData.price);
-      if (Number.isFinite(livePrice) && livePrice > 0) setPriceDisplay(format(livePrice));
-      const liveStatus = byId("price-live-status");
-      if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, tickerData);
-      return tickerData;
-    });
+    const tickerPromise = fetchJsonCached(apiUrl(`/api/ticker?${tickerQuery}`), 2500, { signal: requestSignal });
     const [analysisResult, tickerResult] = await Promise.allSettled([analysisPromise, tickerPromise]);
     if (requestSignal.aborted || activeMarketAnalysisController !== requestController) return;
     if (analysisResult.status === "rejected") throw analysisResult.reason;
     const data = analysisResult.value;
-    const tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
+    let tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
+    const candleSource = String(data.exchange || exchange).toLowerCase();
+    if (tickerData && String(tickerData.exchange || "").toLowerCase() !== candleSource) {
+      try {
+        const matchingTickerQuery = new URLSearchParams({symbol, market, exchange:candleSource});
+        tickerData = await fetchJsonCached(apiUrl(`/api/ticker?${matchingTickerQuery}`), 2500, { signal: requestSignal });
+      } catch {
+        tickerData = null;
+      }
+    }
     const latestCandle = Array.isArray(data.candles) && data.candles.length ? data.candles[data.candles.length - 1] : null;
     const analysisSignature = [contextKey, selectedStrategy, latestCandle?.time, latestCandle?.close].join("|");
     if (analysisSignature === lastMarketAnalysisSignature) {
