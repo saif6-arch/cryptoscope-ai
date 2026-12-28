@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
-WIDTHS = (360, 390, 430, 768, 1024, 1366)
+WIDTHS = (360, 390, 430, 768, 980, 1024, 1366)
 PAGES = (
     "dashboard", "analysis", "global-market", "scanner", "opportunities",
     "market-breadth", "signals", "derivatives", "alerts", "portfolio",
@@ -273,6 +273,29 @@ def main() -> None:
                     raise AssertionError(f"Market toolbar visibility is wrong: {slug}/{width}")
                 if metrics["horizontalOverflow"]:
                     raise AssertionError(f"Horizontal overflow: {slug}/{width}: {metrics}")
+                if width == 980 and toolbar_should_show:
+                    desktop_site_layout = page.evaluate("""() => {
+                        const toolbar = document.querySelector('.market-toolbar');
+                        const topbar = document.querySelector('.topbar');
+                        const assets = document.querySelector('#six-assets-grid');
+                        const badge = document.querySelector('#analysis-live-badge');
+                        return {
+                            toolbarColumns: getComputedStyle(toolbar).gridTemplateColumns.split(' ').length,
+                            topbarColumns: getComputedStyle(topbar).gridTemplateColumns.split(' ').length,
+                            topbarActionsWrap: getComputedStyle(topbar.querySelector('.topbar-right')).flexWrap,
+                            assetColumns: assets ? getComputedStyle(assets).gridTemplateColumns.split(' ').length : 0,
+                            liveBadgeHeight: badge ? Math.round(badge.getBoundingClientRect().height) : 0
+                        };
+                    }""")
+                    if (desktop_site_layout["toolbarColumns"] != 2 or desktop_site_layout["topbarColumns"] != 3 or
+                        desktop_site_layout["topbarActionsWrap"] != "nowrap" or desktop_site_layout["assetColumns"] != 3 or
+                        desktop_site_layout["liveBadgeHeight"] > 20):
+                        raise AssertionError(f"Desktop-site reference layout mismatch at 980px: {desktop_site_layout}")
+                    if slug == "dashboard":
+                        evidence = Path("test-reports/desktop-site-layout")
+                        evidence.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(evidence / "dashboard-desktop-site-980.png"), full_page=True, animations="disabled")
+
                 if not metrics["sidebarExists"] or not metrics["toggleExists"] or metrics["navLinks"] < 12 or metrics["activeLinks"] != 1:
                     raise AssertionError(f"Navigation shell invalid: {slug}/{width}: {metrics}")
                 if toolbar_should_show:
