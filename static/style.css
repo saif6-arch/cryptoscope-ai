@@ -2915,7 +2915,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 
 
 /* Desktop-site mode on phones commonly exposes a ~980 CSS-pixel layout viewport. */
-@media (min-width:761px) and (max-width:1100px) {
+@media (min-width:901px) and (max-width:1100px) {
   .topbar {display:grid !important;grid-template-columns:auto minmax(0,1fr) auto !important;grid-template-rows:1fr !important;align-items:center !important;gap:8px !important;min-width:0 !important;}
   .topbar > .mobile-nav-toggle {grid-column:1 !important;grid-row:1 !important;min-width:36px !important;}
   .topbar > .topbar-heading {grid-column:2 !important;grid-row:1 !important;min-width:0 !important;width:auto !important;}
@@ -2938,7 +2938,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 
 
 /* Nine-asset watchlist: desktop-site readability and directional arrows. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   #six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
   #six-assets-grid .six-asset-card {
     min-width: 0 !important; min-height: 116px !important; padding: 12px !important;
@@ -2968,7 +2968,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 
 
 /* Desktop-site viewport regression guard: keep the analysis controls in two columns. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   html body .main-content > .market-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -3009,7 +3009,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 
 /* Dashboard desktop-site correction: the paired control layout must override
    the legacy six-column dashboard rule at 761–1100px. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-template-areas:
@@ -3022,7 +3022,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 }
 
 /* Keep the directional marker clear of the coin logo on desktop-site cards. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   #six-assets-grid .six-asset-card .six-asset-arrow {
     position: absolute !important;
     top: 12px !important;
@@ -3035,7 +3035,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 }
 
 /* Dashboard polish from the 980px desktop-site reference. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
     grid-template-areas:
       "pair-search symbol"
@@ -3117,7 +3117,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 
 /* Desktop-site viewport (761–1100px): keep the dashboard controls and
    watchlist in a deterministic three-column layout without changing phones. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -3165,7 +3165,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 }
 
 /* Keep optional pair search directly opposite the trading-pair selector. */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 901px) and (max-width: 1100px) {
   body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
