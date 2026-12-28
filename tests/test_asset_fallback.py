@@ -146,6 +146,7 @@ def test_missing_hashed_asset_falls_back_to_canonical(static_dir):
 
 
 def test_missing_hashed_and_canonical_assets_are_untouched(static_dir):
+    (static_dir / "app.js").unlink()
     source = '<script defer src="/static/assets/app.cccccccccccccccc.js"></script>'
     assert _rewrite(source) == source
 
