@@ -1677,7 +1677,7 @@ async def calculate_live_trade_risk(request: Request):
         "quantity":quantity,"position_notional":quantity*entry}
 
 
-MARKET_TICKER_MAX_AGE_SECONDS = 90  # All visible live-price cards use the same 90-second freshness bound.
+MARKET_TICKER_MAX_AGE_SECONDS = 300  # Venue ticker timestamps can lag per symbol; market-tools accepts up to five minutes.
 
 
 @app.get("/api/market-tools/universe", tags=["market intelligence"])
