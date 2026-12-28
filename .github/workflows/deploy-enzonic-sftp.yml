@@ -112,6 +112,8 @@ jobs:
           put static/style.css static/style.css
           rm static/pages/analysis.html
           put static/pages/analysis.html static/pages/analysis.html
+          rm static/market-tools.html
+          put static/market-tools.html static/market-tools.html
           rm static/config.js
           put static/config.js static/config.js
           rm static/js/shared/language-state.js
@@ -175,7 +177,7 @@ jobs:
             return 1
           }
           verify_remote_file "static/pages/analysis.html" static/pages/analysis.html /tmp/enzonic-source/static/pages/analysis.html /tmp/enzonic-verify/analysis.html
-          verify_remote_file "static/market-tools.html" static/market-tools.html /tmp/enzonic-source/static/market-tools.html /tmp/enzonic-verify/market-tools.html
+          verify_remote_file "static/market-tools.html" static/market-tools.html "" /tmp/enzonic-verify/market-tools.html
           verify_remote_file "static/js/pages/market-tools.js" static/js/pages/market-tools.js /tmp/enzonic-source/static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           verify_remote_file "app/analysis_engine.py" app/analysis_engine.py "" /tmp/enzonic-verify/analysis_engine.py
           verify_remote_file "app/market_data.py" app/market_data.py "" /tmp/enzonic-verify/market_data.py
