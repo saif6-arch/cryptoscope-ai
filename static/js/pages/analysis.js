@@ -1482,12 +1482,19 @@ async function refreshTradePlanLivePrice() {
     const priceNode = byId("price");
     if (priceNode) setPriceDisplay(format(price));
     const liveStatus = byId("price-live-status");
-    if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, data);
+    if (liveStatus) {
+      const source = String(data.exchange || exchange).toUpperCase();
+      liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${source}` : `LIVE · ${source}`;
+      liveStatus.dataset.freshness = "live";
+    }
     return true;
   } catch (error) {
     if (error?.name !== "AbortError" && activeTradePlanPriceController === controller) {
       const liveStatus = byId("price-live-status");
-      if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, {connection_status:"reconnecting"});
+      if (liveStatus) {
+        liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
+        liveStatus.dataset.freshness = "error";
+      }
       console.warn("Trade-plan live price refresh unavailable:", error);
     }
     return false;
@@ -2275,7 +2282,7 @@ async function refreshScanner() {
     const failureSummary = Object.entries(failureKinds).map(([kind, count]) => kind.replaceAll("_", " ") + ": " + count).join(", ");
     const failureExamples = initialFailureRows.slice(0, 2).map(item => String(item.symbol || "?") + ": " + String(item.error || item.retry_error || "provider did not return details")).join(" · ");
     const actualExchange = String(data.exchange || exchange).toUpperCase();
-    const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر OKX` : ` · automatic fallback to ${actualExchange} after OKX unavailable`) : "";
+    const fallbackNote = data.source_fallback ? (currentLanguage === "ar" ? ` · تحويل تلقائي إلى ${actualExchange} بعد تعذر Binance` : ` · automatic fallback to ${actualExchange} after Binance unavailable`) : "";
     const failureNote = failed > 0
       ? (currentLanguage === "ar"
         ? " · بقي " + failed + " بعد إعادة المحاولة؛ أسباب الإخفاق الأولي: " + (failureSummary || "سبب غير محدد") + " · " + failureExamples
