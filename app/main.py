@@ -1345,7 +1345,7 @@ async def market_intelligence(
 
     async def usable_breadth_items(venue: str):
         discovered = await market_instruments(market, venue)
-        usable = [item for item in discovered if item.get("tickerAvailable", True) is not False]
+        usable = [item for item in discovered if _market_ticker_is_fresh(item)]
         return discovered, usable
 
     try:
@@ -1659,7 +1659,7 @@ async def calculate_live_trade_risk(request: Request):
         "quantity":quantity,"position_notional":quantity*entry}
 
 
-MARKET_TICKER_MAX_AGE_SECONDS = 300  # Provider ticker timestamps can lag per symbol; allow a 5-minute verification window.
+MARKET_TICKER_MAX_AGE_SECONDS = 90  # All visible live-price cards use the same 90-second freshness bound.
 
 
 @app.get("/api/market-tools/universe", tags=["market intelligence"])
@@ -1877,7 +1877,7 @@ async def opportunity_radar(
     try:
         universe = await market_instruments(market, exchange)
         discovered_universe_size = len(universe)
-        usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
+        usable_universe = [item for item in universe if _market_ticker_is_fresh(item)]
         universe_ticker_failures = len(universe) - len(usable_universe)
         if not usable_universe:
             raise MarketDataError(f"No usable {exchange.upper()} ticker universe")
@@ -1890,7 +1890,7 @@ async def opportunity_radar(
         for fallback_exchange in fallback_order:
             try:
                 candidate_universe = await market_instruments(market, fallback_exchange)
-                usable_candidate = [item for item in candidate_universe if item.get("tickerAvailable", True) is not False]
+                usable_candidate = [item for item in candidate_universe if _market_ticker_is_fresh(item)]
                 if not usable_candidate:
                     raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
                 universe = usable_candidate
