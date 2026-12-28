@@ -365,11 +365,12 @@ def test_okx_rejects_unsupported_interval():
 
 
 def test_market_intelligence_endpoint_calculates_breadth(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange):
         return [
-            {"symbol": "BTCUSDT", "change24h": 2.0, "volume": 100.0},
-            {"symbol": "ETHUSDT", "change24h": -1.0, "volume": 50.0},
-            {"symbol": "SOLUSDT", "change24h": 0.0, "volume": 25.0},
+            {"symbol": "BTCUSDT", "price": 100.0, "change24h": 2.0, "volume": 100.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "price": 50.0, "change24h": -1.0, "volume": 50.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "SOLUSDT", "price": 25.0, "change24h": 0.0, "volume": 25.0, "tickerAsOf": now_ms, "tickerAvailable": True},
         ]
 
     monkeypatch.setattr(main, "market_instruments", fake_universe)
@@ -383,11 +384,12 @@ def test_market_intelligence_endpoint_calculates_breadth(monkeypatch):
 
 def test_market_intelligence_uses_explicit_fallback_only_when_primary_tickers_are_unusable(monkeypatch):
     calls = []
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange):
         calls.append(exchange)
         if exchange == "okx":
             return [{"symbol": "BTCUSDT", "change24h": 0.0, "volume": 0.0, "tickerAvailable": False}]
-        return [{"symbol": "BTCUSDT", "change24h": 1.5, "volume": 500.0, "tickerAvailable": True}]
+        return [{"symbol": "BTCUSDT", "price": 100.0, "change24h": 1.5, "volume": 500.0, "tickerAsOf": now_ms, "tickerAvailable": True}]
 
     monkeypatch.setattr(main, "market_instruments", fake_universe)
     response = client.get("/api/market-intelligence", params={"exchange": "okx"})
@@ -402,10 +404,11 @@ def test_market_intelligence_uses_explicit_fallback_only_when_primary_tickers_ar
 
 
 def test_market_intelligence_keeps_partial_primary_universe_without_fallback(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange):
         return [
-            {"symbol": "BTCUSDT", "change24h": 2.0, "volume": 100.0, "tickerAvailable": True},
-            {"symbol": "ETHUSDT", "change24h": 0.0, "volume": 0.0, "tickerAvailable": False},
+            {"symbol": "BTCUSDT", "price": 100.0, "change24h": 2.0, "volume": 100.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "price": 0.0, "change24h": 0.0, "volume": 0.0, "tickerAvailable": False},
         ]
 
     monkeypatch.setattr(main, "market_instruments", fake_universe)
@@ -667,13 +670,14 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()
 
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange, force_refresh=False):
         if exchange == "okx":
-            return [{"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 0.0, "tickerAvailable": False}]
+            return [{"symbol": "BTCUSDT", "baseAsset": "BTC", "price": 0.0, "change24h": 0.0, "volume": 0.0, "tickerAvailable": False}]
         return [
-            {"symbol": "BTCUSDT", "baseAsset": "BTC", "volume": 2_000_000.0, "tickerAvailable": True},
-            {"symbol": "ETHUSDT", "baseAsset": "ETH", "volume": 1_500_000.0, "tickerAvailable": True},
-            {"symbol": "USDCUSDT", "baseAsset": "USDC", "volume": 9_000_000.0, "tickerAvailable": True},
+            {"symbol": "BTCUSDT", "baseAsset": "BTC", "price": 64000.0, "change24h": 1.0, "volume": 2_000_000.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "baseAsset": "ETH", "price": 3200.0, "change24h": 0.5, "volume": 1_500_000.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "USDCUSDT", "baseAsset": "USDC", "price": 1.0, "change24h": 0.0, "volume": 9_000_000.0, "tickerAsOf": now_ms, "tickerAvailable": True},
         ]
 
     derivatives_calls = []
