@@ -630,7 +630,7 @@ def test_trade_plan_countdown_is_anchored_to_last_successful_update_and_retries_
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert "tradePlanLastUpdatedAt = snapshotAsOf * 1000" in analysis
     assert "return 20000;" in analysis and "tradePlanNextRefreshAt = Date.now() + tradePlanRefreshInterval(interval)" in analysis
-    assert "tradePlanRefreshFailed" in analysis and "Date.now() + 30000" in analysis
+    assert "tradePlanRefreshFailed" in analysis and "Math.min(30000" in analysis and "tradePlanNextRefreshAt = Date.now() + retryDelay" in analysis
     assert '"ERROR · retry in: "' in analysis
     assert '"OUTDATED · retry in: "' in analysis
 
