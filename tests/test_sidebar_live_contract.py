@@ -120,7 +120,7 @@ def test_platform_source_is_locked_to_binance_and_reconnect_badge_is_explicit():
     for page in pages:
         html = (ROOT / "static" / "pages" / f"{page}.html").read_text(encoding="utf-8")
         selectors = re.findall(
-            r'<select\\b[^>]*\\bid=["\\'](?:exchange|scanner-exchange|radar-exchange|opportunity-exchange|alert-exchange|backtest-exchange)["\\'][^>]*>[\\s\\S]*?</select>',
+            r'<select\b[^>]*\bid=["\'](?:exchange|scanner-exchange|radar-exchange|opportunity-exchange|alert-exchange|backtest-exchange)["\'][^>]*>[\s\S]*?</select>',
             html,
             flags=re.IGNORECASE,
         )
