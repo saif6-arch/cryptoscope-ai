@@ -142,7 +142,7 @@ function startLiveEvidenceRefresh(){
 }
 async function loadSignalsPage(){
  if(!byId("unified-intelligence")||!byId("market-confluence-panel"))return;
- const q=new URLSearchParams({symbol:byId("symbol").value.trim().toUpperCase(),interval:byId("interval").value,market:byId("market").value,exchange:"okx"});
+ const q=new URLSearchParams({symbol:byId("symbol").value.trim().toUpperCase(),interval:byId("interval").value,market:byId("market").value,exchange:"binance"});
  try{
   const results=await Promise.allSettled([fetchJson(apiUrl("/api/analyze?"+q)),fetchJson(apiUrl("/api/evidence-intelligence?"+q))]);
   if(results[0].status!=="fulfilled")throw results[0].reason;
@@ -193,7 +193,7 @@ async function loadDashboardMarketPulse() {
   byId("market-pulse").dataset.loaded = "true";
   const ar = currentLanguage === "ar";
   try {
-    const exchange = byId("exchange")?.value || "okx";
+    const exchange = byId("exchange")?.value || "binance";
     const data = await fetchJsonCached(apiUrl(`/api/market-intelligence?market=spot&exchange=${encodeURIComponent(exchange)}`), 20000);
     const advancing = Number(data.advancing || 0);
     const declining = Number(data.declining || 0);
