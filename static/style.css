@@ -2075,7 +2075,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     max-width: 100% !important;
     min-width: 0 !important;
     justify-items: stretch !important;
-    align-items: end !important;
+    align-items: stretch !important;
     gap: 8px !important;
   }
   #asset-analysis-toolbar > .field:has(#symbol) { grid-area: symbol !important; }
