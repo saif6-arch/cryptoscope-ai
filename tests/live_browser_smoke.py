@@ -647,6 +647,7 @@ def main():
                             display: style.display,
                             columns: style.gridTemplateColumns.trim().split(/\\s+/).length,
                             toolbarWidth: node.getBoundingClientRect().width,
+                            toolbarContentWidth: node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
                             symbol: rect(".symbol-field"),
                             search: rect(".pair-search-field"),
                             exchange: rect(".exchange-field"),
@@ -673,8 +674,8 @@ def main():
                     for first, second in (("symbol", "search"), ("exchange", "market"), ("timeframe", "strategy")):
                         if abs(toolbar_grid[first]["top"] - toolbar_grid[second]["top"]) > 2:
                             raise AssertionError(f"Asset analysis fields are not horizontally paired at {width}px ({first}/{second}): {toolbar_grid}")
-                    if toolbar_grid["button"]["width"] < toolbar_grid["toolbarWidth"] - 4:
-                        raise AssertionError(f"Analyze button does not span both columns at {width}px: {toolbar_grid}")
+                    if toolbar_grid["button"]["width"] < toolbar_grid["toolbarContentWidth"] - 4:
+                        raise AssertionError(f"Analyze button does not span both columns inside the toolbar content box at {width}px: {toolbar_grid}")
             page.set_viewport_size({"width": 360, "height": 900})
             if page.evaluate("document.documentElement.dir") != "ltr":
                 page.locator("#language-toggle").click()
