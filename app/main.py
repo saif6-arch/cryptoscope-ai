@@ -912,7 +912,7 @@ async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: 
 @app.get("/api/trade-plan-price", tags=["market data"])
 async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance"):
     exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance", "bybit"}:
+    if exchange not in {"okx", "binance"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, "1h", market, exchange)
     providers = (
