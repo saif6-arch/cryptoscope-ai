@@ -369,12 +369,16 @@ function setDataStatusBadge(node, kind, label) {
   badge.textContent = label;
   node.append(document.createTextNode(" "), badge);
 }
-function setSourceFallbackBadge(node, requested, actual, ar = false) {
+function setSourceFallbackBadge(node, payload = {}, ar = false) {
   if (!node) return;
-  const primary = String(requested || "").toUpperCase();
-  const fallback = String(actual || "").toUpperCase();
-  if (!primary || !fallback || primary === fallback) return;
-  const label = ar ? `احتياطي: ${primary} ← ${fallback}` : `FALLBACK: ${primary} → ${fallback}`;
+  const data = payload && typeof payload === "object" ? payload : {};
+  const primary = String(data.requested_exchange || "binance").toUpperCase();
+  const actual = String(data.exchange || "").toUpperCase();
+  if (!data.source_fallback || !primary || !actual || primary === actual) {
+    setDataStatusBadge(node, "fallback", "");
+    return;
+  }
+  const label = ar ? `احتياطي: ${primary} ← ${actual}` : `FALLBACK: ${primary} → ${actual}`;
   setDataStatusBadge(node, "fallback", label);
 }
 function revalidateApiCache(key) {
@@ -532,10 +536,10 @@ window.CryptoScopeSetMarketFeedStatus = (node, payload = {}, language = document
  if (!node) return;
  const ar = language === "ar";
  const connection = String(payload.connection_status || "").toLowerCase();
+ const source = String(payload.exchange || "binance").toUpperCase();
  const state = payload.stale || connection === "stale" ? "cached"
-   : connection === "reconnecting" || connection === "error" ? "reconnecting"
-   : connection === "fallback" || payload.source_fallback ? "fallback" : "live";
- const source = String(payload.exchange || payload.source || "binance").toUpperCase();
+   : payload.reconnecting === true || connection === "reconnecting" || connection === "error" ? "reconnecting"
+   : connection === "fallback" || Boolean(payload.source_fallback) ? "fallback" : "live";
  const labels = ar
    ? {live:"مباشر · "+source,fallback:"احتياطي · "+source,cached:"آخر سعر محفوظ · BINANCE",reconnecting:"إعادة الاتصال · BINANCE"}
    : {live:"LIVE · "+source,fallback:"FALLBACK · "+source,cached:"CACHED · BINANCE",reconnecting:"RECONNECTING · BINANCE"};

@@ -719,7 +719,7 @@ async def api_analyze(
             except (MarketDataError, asyncio.TimeoutError) as primary_error:
                 raw = None
                 fallback_errors = []
-                for fallback_exchange in ("bybit", "okx"):
+                for fallback_exchange in ("okx",):
                     try:
                         raw = await _analysis_upstream_call(
                             f"fallback_candles:{fallback_exchange}:{market}:{normalized_symbol}:{interval}",
@@ -1510,7 +1510,7 @@ async def live_ticker(
             if requested_exchange != "binance":
                 raise
             data = None
-            for fallback_exchange in ("bybit", "okx"):
+            for fallback_exchange in ("okx",):
                 try:
                     data = await quote_from_bulk_snapshot(fallback_exchange)
                     actual_exchange = fallback_exchange
@@ -1582,7 +1582,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
     normalized = validate_request(symbol, "1m", market, requested_exchange)
     now_ms = int(time.time() * 1000)
     provider_order = (
-        ("binance", "bybit", "okx") if requested_exchange == "binance"
+        ("binance", "okx") if requested_exchange == "binance"
         else (requested_exchange,)
     )
     errors = []
@@ -1633,7 +1633,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
     raise HTTPException(status_code=503, detail={
         "code": "live_data_unavailable", "stale": True, "symbol": normalized,
         "market": market, "requested_exchange": requested_exchange, "timeframe": "1m",
-        "candle_close_time": None, "source": "Binance primary; Bybit/OKX background fallbacks",
+        "candle_close_time": None, "source": "Binance primary; OKX background fallback",
         "ttl_seconds": _MARKET_TOOLS_CACHE_TTL_SECONDS,
         "reason": " | ".join(errors)[:180],
     })
