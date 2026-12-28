@@ -617,33 +617,34 @@ async function refreshTradePlanCrowding() {
     if (!Number.isFinite(funding)) throw new Error("The provider returned no valid funding rate.");
     const provider = String(data.funding.exchange || "okx").toUpperCase();
     const direction = String(data?.direction?.trend || "unavailable").toLowerCase();
+    const directionProvider = String(data?.direction?.exchange || "binance").toUpperCase();
     const timeframe = String(data?.direction?.timeframe || interval);
     const threshold = 0.0005;
     let messageText;
     const rawDirectionReason = String(data?.direction?.reason || "");
     const reasonArabic = /51001|does not exist|instrument not found/i.test(rawDirectionReason)
-      ? "الزوج غير مدرج على OKX في السوق المحدد."
+      ? "الزوج غير مدرج لدى مصدر الشموع المحدد."
       : /insufficient|not enough/i.test(rawDirectionReason)
-        ? "شموع OKX المكتملة غير كافية لحساب المتوسطات."
-        : "تعذر جلب شموع OKX المكتملة.";
+        ? "الشموع المكتملة غير كافية لحساب المتوسطات."
+        : "تعذر جلب الشموع المكتملة.";
     if (direction === "unavailable") {
       messageText = ar
-        ? "اتجاه OKX غير متاح على إطار " + timeframe + "؛ " + reasonArabic
-        : "OKX direction unavailable on " + timeframe + ": " + (rawDirectionReason || "No completed candle data");
+        ? "اتجاه السوق غير متاح على إطار " + timeframe + "؛ " + reasonArabic
+        : "Market direction unavailable on " + timeframe + ": " + (rawDirectionReason || "No completed candle data");
     } else if (direction === "mixed") {
-      messageText = ar ? "اتجاه OKX مختلط؛ لا توجد إشارة ازدحام اتجاهي مؤكدة." : "OKX direction is mixed; no directional crowding signal is confirmed.";
+      messageText = ar ? "اتجاه السوق مختلط؛ لا توجد إشارة ازدحام اتجاهي مؤكدة." : "Market direction is mixed; no directional crowding signal is confirmed.";
     } else if (Math.abs(funding) < threshold) {
       messageText = ar ? "معدل التمويل قريب من الحياد؛ لا يظهر ازدحام واضح." : "Funding is near neutral; no clear crowding signal.";
     } else if (direction === "bullish") {
       messageText = funding > 0
-        ? (ar ? "التمويل موجب ومتوافق مع اتجاه OKX الصاعد؛ احتمال ازدحام مراكز الشراء." : "Positive funding aligns with OKX's bullish direction; long-side crowding is possible.")
-        : (ar ? "التمويل سالب ولا يؤكد ازدحام مراكز الشراء مع اتجاه OKX الصاعد." : "Negative funding does not confirm long-side crowding against OKX's bullish direction.");
+        ? (ar ? "التمويل موجب ومتوافق مع اتجاه السوق الصاعد؛ احتمال ازدحام مراكز الشراء." : "Positive funding aligns with the market's bullish direction; long-side crowding is possible.")
+        : (ar ? "التمويل سالب ولا يؤكد ازدحام مراكز الشراء مع اتجاه السوق الصاعد." : "Negative funding does not confirm long-side crowding against the market's bullish direction.");
     } else if (direction === "bearish") {
       messageText = funding < 0
-        ? (ar ? "التمويل سالب ومتوافق مع اتجاه OKX الهابط؛ احتمال ازدحام مراكز البيع." : "Negative funding aligns with OKX's bearish direction; short-side crowding is possible.")
-        : (ar ? "التمويل موجب ولا يؤكد ازدحام مراكز البيع مع اتجاه OKX الهابط." : "Positive funding does not confirm short-side crowding against OKX's bearish direction.");
+        ? (ar ? "التمويل سالب ومتوافق مع اتجاه السوق الهابط؛ احتمال ازدحام مراكز البيع." : "Negative funding aligns with the market's bearish direction; short-side crowding is possible.")
+        : (ar ? "التمويل موجب ولا يؤكد ازدحام مراكز البيع مع اتجاه السوق الهابط." : "Positive funding does not confirm short-side crowding against the market's bearish direction.");
     } else {
-      messageText = ar ? "اتجاه OKX غير محدد؛ لا يمكن تأكيد ازدحام المراكز." : "OKX direction is undefined; crowding cannot be confirmed.";
+      messageText = ar ? "اتجاه السوق غير محدد؛ لا يمكن تأكيد ازدحام المراكز." : "Market direction is undefined; crowding cannot be confirmed.";
     }
     node.replaceChildren(document.createTextNode(messageText + (ar ? " · المنصة: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
@@ -654,7 +655,7 @@ async function refreshTradePlanCrowding() {
     rateNode.className = "whitespace-nowrap";
     rateNode.textContent = (funding * 100).toFixed(4) + "%";
     node.append(providerNode, document.createTextNode(ar ? " · معدل التمويل: " : " · Funding: "), rateNode);
-    node.append(document.createTextNode(ar ? " · اتجاه OKX: " : " · OKX trend: "));
+    node.append(document.createTextNode(ar ? " · اتجاه السوق: " : " · OKX trend: "));
     const trendNode = document.createElement("bdi");
     trendNode.dir = ar ? "rtl" : "ltr";
     trendNode.textContent = ar
@@ -680,7 +681,7 @@ async function refreshTradePlanCrowding() {
     node.dataset.receivedAt = String(receivedAt);
     node.dataset.source = provider.toLowerCase();
     node.dataset.direction = direction;
-    node.dataset.directionSource = "okx";
+    node.dataset.directionSource = directionProvider.toLowerCase();
     node.dataset.timeframe = timeframe;
     node.dataset.directionReason = rawDirectionReason;
     node.dataset.updatedAt = String(Date.now());
@@ -1601,7 +1602,7 @@ async function refreshTradePlan(force = false) {
       const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === key;
       tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error");
       const selectedExchange = String(byId("exchange")?.value || "binance").trim().toLowerCase();
-      const supportedExchange = ["okx", "binance"].includes(selectedExchange)
+      const supportedExchange = ["okx", "binance", "bybit"].includes(selectedExchange)
         ? selectedExchange.toUpperCase() : "";
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
       if (!hasPreviousPlan) {
