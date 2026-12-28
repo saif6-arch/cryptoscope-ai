@@ -532,8 +532,8 @@ def test_opportunity_radar_has_okx_fallback_swr_and_rtl_guards():
     account = (ROOT / "static" / "js" / "shared" / "account-ui.js").read_text(encoding="utf-8")
     portfolio = (ROOT / "static" / "js" / "pages" / "portfolio.js").read_text(encoding="utf-8")
     assert '@app.get("/api/opportunity", tags=["market intelligence"])' in backend
-    assert 'fallback_exchange = "okx" if exchange != "okx" else "binance"' in backend
-    assert 'analyze_symbol_for_provider(symbol, "okx")' in backend
+    assert 'fallback_order = ("bybit", "okx") if exchange == "binance" else ("binance",)' in backend
+    assert 'analyze_symbol_for_provider(symbol, fallback_exchange)' in backend
     assert 'fetchJson(radarUrl, { ttlMs: 15000 })' in opportunities
     assert "Provider refresh failed" in opportunities
     assert 'cell.dir = "ltr"' in opportunities
@@ -645,11 +645,11 @@ def test_crowding_uses_okx_direction_instead_of_trade_plan_fallback_direction():
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     assert "async def _okx_direction_snapshot" in main
-    assert 'exchange="okx"' in main
+    assert 'for provider in ("binance", "bybit", "okx")' in main
     assert 'interval: str = "1h"' in main
     assert 'data?.direction?.trend' in analysis
     assert 'new URLSearchParams({symbol, market, interval, kind:"funding"})' in analysis
-    assert 'node.dataset.directionSource = "okx"' in analysis
+    assert 'node.dataset.directionSource = directionProvider.toLowerCase()' in analysis
 
 
 def test_analysis_cache_version_tracks_okx_direction_and_trade_geometry():
@@ -883,7 +883,7 @@ def test_platform_instant_swr_contract_is_installed_and_versioned():
     assert "abortApiContextRequests" in core
     assert "Stale market context response discarded" in core
     assert "function prefetchMarketContexts()" in core
-    assert '"okx","binance"' in core
+    assert 'for(const exchange of ["binance"])' in core
     assert '"1h","4h"' in core
     assert "prefetchMarketContexts()" in app
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in app
@@ -935,7 +935,7 @@ def test_shared_market_context_cancels_stale_requests_and_uses_swr_prefetch():
     assert "Stale market context response discarded" in core
     assert "Shared memory + browser-storage SWR cache" in core
     assert "window.localStorage.setItem(storageKey, serialized)" in core
-    assert 'for(const exchange of ["okx","binance"])' in core
+    assert 'for(const exchange of ["binance"])' in core
     assert 'for(const interval of ["1h","4h"])' in core
     assert "scannerRequestController?.abort()" in analysis
     assert "activeTradePlanController?.abort()" in analysis
