@@ -1046,9 +1046,12 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
     stamp.textContent = Number.isFinite(Number(epochSeconds)) && Number(epochSeconds) > 0
       ? formatTradePlanTimestamp(epochSeconds) : "—";
     updated.append(stamp);
+    const stateLabel = ar
+      ? ({delayed:"متأخر",stale:"قديم",error:"تعذر التحديث"}[state] || state.toUpperCase())
+      : state.toUpperCase();
     const suffix = state === "live"
       ? (timestampBasis === "exchange" ? (ar ? " · وقت البورصة" : " · Exchange time") : (ar ? " · وقت استلام البيانات" : " · Response time"))
-      : state === "unknown" ? "" : " · " + state.toUpperCase() + (detail ? " · " + detail : "");
+      : state === "unknown" ? "" : " · " + stateLabel + (detail ? " · " + detail : "");
     updated.append(document.createTextNode(suffix));
     updated.dataset.freshness = state;
     updated.dataset.exchange = tradePlanSourceExchange;
@@ -1386,6 +1389,11 @@ function updateTradePlanCountdown() {
     // They are never presented as fresh or active after every source has failed.
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
       ar ? "تجاوز عمر المنصة 90 ثانية" : "source age exceeds 90s");
+    const status = byId("trade-plan-status");
+    if (status) {
+      status.textContent = ar ? "بيانات قديمة · المستويات السابقة مرجعية فقط" : "Stale data · previous levels are reference-only";
+      status.dataset.state = "stale_data";
+    }
     node.textContent = ar ? "بيانات قديمة · تجاوزت 90 ثانية؛ المستويات مرجعية فقط" : "STALE · older than 90s; levels are reference-only";
     return;
   }
