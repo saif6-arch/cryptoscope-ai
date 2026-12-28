@@ -932,15 +932,18 @@ async function refreshSixAssetWatchlist() {
       window.CryptoScopeNumericPolling?.register(grid);
     }
     const data = await fetchJson(apiUrl(`/api/markets?${query}`));
-    if (data.exchange !== byId("exchange").value || data.market !== byId("market").value) return;
+    if ((data.requested_exchange || data.exchange) !== byId("exchange").value || data.market !== byId("market").value) return;
     const items = Array.isArray(data.items) ? data.items : [];
     renderSixAssetCards(items);
     const unavailableCount = Array.isArray(data.unavailable)
       ? data.unavailable.length
       : Math.max(0, SIX_ASSET_SYMBOLS.length - items.length);
-    if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحديث ${items.length} من 9 أسعار${unavailableCount ? ` · ${unavailableCount} غير متاح` : ""}`
-      : `${items.length} of 9 prices updated${unavailableCount ? ` · ${unavailableCount} unavailable` : ""}`;
+    if (status) {
+      status.textContent = currentLanguage === "ar"
+        ? `تم تحديث ${items.length} من 9 أسعار${unavailableCount ? ` · ${unavailableCount} غير متاح` : ""}`
+        : `${items.length} of 9 prices updated${unavailableCount ? ` · ${unavailableCount} unavailable` : ""}`;
+      window.CryptoScopeSetMarketFeedStatus?.(status, data);
+    }
   } catch (error) {
     if (grid && !grid.children.length) renderSixAssetCards([]);
     if (status) status.textContent = currentLanguage === "ar"
