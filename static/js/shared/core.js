@@ -211,6 +211,47 @@ async function fetchJson(url) {
 }
 
 
+function renderSourceProvenance(payload) {
+  if (!payload || typeof payload !== "object" || typeof payload.source_used !== "string" || !payload.source_used.trim()) return payload;
+  const source = payload.source_used.trim().toUpperCase();
+  const fallback = payload.is_fallback === true;
+  // Keep legacy consumers accurate while making source_used authoritative.
+  payload.exchange = payload.source_used;
+  let badge = document.querySelector("[data-source-provenance]");
+  if (!badge) {
+    const host = document.querySelector(".topbar-right") || document.querySelector(".topbar");
+    if (!host) return payload;
+    badge = document.createElement("span");
+    badge.dataset.sourceProvenance = "true";
+    badge.className = "market-status source-provenance";
+    badge.setAttribute("role", "status");
+    host.append(badge);
+  }
+  badge.replaceChildren(document.createTextNode(source));
+  badge.classList.toggle("is-fallback", fallback);
+  if (fallback) {
+    const note = document.createElement("span");
+    note.className = "source-fallback-label";
+    note.textContent = typeof currentLanguage !== "undefined" && currentLanguage === "ar" ? " · بديل" : " · Fallback";
+    badge.append(note);
+  }
+  badge.title = fallback
+    ? (typeof currentLanguage !== "undefined" && currentLanguage === "ar" ? "تم استخدام مصدر بديل بعد تعذر المصدر الأساسي." : "A fallback source was used after the primary source was unavailable.")
+    : source;
+  return payload;
+}
+
+function enforcePrimaryExchange() {
+  const select = byId("exchange");
+  if (!select) return;
+  const binance = [...select.options].find(option => option.value === "binance");
+  if (!binance) return;
+  select.replaceChildren(binance);
+  select.value = "binance";
+}
+document.addEventListener("DOMContentLoaded", enforcePrimaryExchange);
+enforcePrimaryExchange();
+
 // Share concurrent requests for the same endpoint; failed requests remain retryable.
 const fetchJsonOriginal = fetchJson;
 const fetchJsonInFlight = new Map();
@@ -219,6 +260,6 @@ fetchJson = async function(url) {
   if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
   const pending = fetchJsonOriginal(url);
   fetchJsonInFlight.set(key, pending);
-  try { return await pending; }
+  try { return renderSourceProvenance(await pending); }
   finally { if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key); }
 };
