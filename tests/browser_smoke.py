@@ -6,9 +6,11 @@ separately to validate live exchange feeds and the external chart library.
 """
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -87,6 +89,34 @@ def main() -> None:
     api_failures = []
     api_requests = []
     loaded_modules = []
+    report_path = Path(os.environ.get("CRYPTOSCOPE_BROWSER_REPORT", "test-reports/browser-smoke-report.json"))
+    diagnostic_state = {"report": None, "fatal_error": None}
+
+    def persist_early_diagnostics() -> None:
+        payload = diagnostic_state["report"] or {
+            "status": "failed" if diagnostic_state["fatal_error"] else "incomplete",
+            "routes_viewports_passed": len(results),
+            "console_errors": console_errors,
+            "page_errors": page_errors,
+            "request_failures": api_failures,
+            "api_requests": api_requests,
+            "loaded_modules": loaded_modules,
+            "fatal_error": diagnostic_state["fatal_error"],
+        }
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    atexit.register(persist_early_diagnostics)
+    previous_excepthook = sys.excepthook
+
+    def persist_uncaught_browser_failure(exc_type, exc, traceback) -> None:
+        diagnostic_state["fatal_error"] = {
+            "type": exc_type.__name__, "message": str(exc)[:1600]
+        }
+        persist_early_diagnostics()
+        previous_excepthook(exc_type, exc, traceback)
+
+    sys.excepthook = persist_uncaught_browser_failure
     opportunity_radar_http_500_check = None
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -274,6 +304,9 @@ def main() -> None:
                 if metrics["horizontalOverflow"]:
                     raise AssertionError(f"Horizontal overflow: {slug}/{width}: {metrics}")
                 if width == 980 and toolbar_should_show:
+                    if slug == "dashboard":
+                        page.locator("#six-assets-grid").wait_for(state="attached", timeout=8000)
+                        page.locator("#analysis-live-badge").wait_for(state="attached", timeout=8000)
                     desktop_site_layout = page.evaluate("""() => {
                         const toolbar = document.querySelector('.market-toolbar');
                         const topbar = document.querySelector('.topbar');
@@ -610,6 +643,7 @@ def main() -> None:
         api_failure_summary[endpoint] = api_failure_summary.get(endpoint, 0) + 1
     report = {
         "routes_viewports_passed": len(results),
+        "request_failures": api_failures,
         "viewports": list(WIDTHS),
         "pages": list(PAGES),
         "console_errors": console_errors,
@@ -622,9 +656,8 @@ def main() -> None:
         "chart_library_reason": "The external Lightweight Charts CDN was unavailable in this isolated run.",
         "opportunity_radar_http_500_check": opportunity_radar_http_500_check,
     }
-    report_path = Path(os.environ.get("CRYPTOSCOPE_BROWSER_REPORT", "/tmp/cryptoscope-browser-report.json"))
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    diagnostic_state["report"] = report
+    persist_early_diagnostics()
     print(json.dumps(report, indent=2))
     if page_errors or console_errors:
         raise SystemExit(1)

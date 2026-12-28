@@ -3106,3 +3106,53 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     z-index: 3 !important;
   }
 }
+
+
+/* Desktop-site viewport (761–1100px): keep the dashboard controls and
+   watchlist in a deterministic three-column layout without changing phones. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "symbol pair-search"
+      "timeframe market"
+      "exchange strategy"
+      "analyze analyze" !important;
+    grid-auto-flow: row !important;
+    min-width: 0 !important;
+  }
+  .topbar {
+    display: grid !important;
+    grid-template-columns: 44px minmax(0, 1fr) auto !important;
+    grid-template-rows: minmax(44px, auto) !important;
+    align-items: center !important;
+    min-width: 0 !important;
+  }
+  .topbar > .mobile-nav-toggle { display: inline-flex !important; visibility: visible !important; }
+  .topbar > .topbar-heading { min-width: 0 !important; overflow: hidden !important; }
+  .topbar > .topbar-right {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: nowrap !important;
+  }
+  #six-assets-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    min-width: 0 !important;
+  }
+  #analysis-live-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 18px !important;
+    height: 18px !important;
+    padding: 1px 9px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+  }
+}

@@ -50,7 +50,18 @@ jobs:
           python scripts/build_hashed_assets.py
 
       - name: Run real Chromium responsive and interaction smoke tests
+        env:
+          CRYPTOSCOPE_BROWSER_REPORT: test-reports/browser-smoke-report.json
         run: python tests/browser_smoke.py
+
+      - name: Upload Chromium diagnostics even when the responsive smoke test fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-smoke-diagnostics-${{ github.sha }}
+          path: test-reports/browser-smoke-report.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify Local Copilot on mobile Chromium
         run: python tests/local_copilot_mobile_smoke.py
