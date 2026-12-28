@@ -798,16 +798,21 @@ async def api_analyze(
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
     """Build a plan only from fresh completed candles and a fresh quote from one venue."""
     labels = {"okx": "OKX", "binance": "Binance"}
-    # Never silently mix venues: candles and live quote must come from the same provider.
-    attempts = [(preferred_exchange, labels[preferred_exchange], market)]
+    # Spot trade plans always prefer OKX. Binance public spot is a same-venue
+    # fallback for BOTH ticker and candles; never combine candles from one venue
+    # with a quote from another. Futures retain the explicitly selected venue.
+    provider_order = ["okx", "binance"] if market == "spot" else [preferred_exchange]
     errors = []
-    for provider, label, provider_market in attempts:
+    for provider in provider_order:
+        label = labels[provider]
         try:
-            request = asyncio.gather(
-                klines(symbol, interval, 500, provider_market, exchange=provider),
-                ticker(symbol, provider_market, exchange=provider),
+            raw, live = await asyncio.wait_for(
+                asyncio.gather(
+                    klines(symbol, interval, 500, market, exchange=provider),
+                    ticker(symbol, market, exchange=provider),
+                ),
+                timeout=12.0,
             )
-            raw, live = await asyncio.wait_for(request, timeout=14.0)
             frame = completed_candles_frame(raw, interval, provider)
             candle_freshness = market_data_freshness(frame, interval)
             if candle_freshness["stale"]:
@@ -838,20 +843,22 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                 raise MarketDataError(f"{label} did not provide a valid positive live price")
 
             indicators = calculate(frame)
-            plan = build_trade_plan(indicators, frame, provider_market, interval)
+            plan = build_trade_plan(indicators, frame, market, interval)
             completed_close = float(frame.iloc[-1]["close"])
             plan = apply_live_price_to_trade_plan(plan, live_price, completed_close)
-            market_label = "Spot" if provider_market == "spot" else "Futures"
-            source_label = f"{label} · {market_label}"
+            market_label = "Spot" if market == "spot" else "Futures"
+            source_label = f"{label} · {market_label}" + (" · fallback" if provider != provider_order[0] else "")
             plan["source"] = source_label
             return {
-                "symbol": symbol, "interval": interval, "market": provider_market,
+                "symbol": symbol, "interval": interval, "market": market,
                 "source": source_label, "source_exchange": provider,
+                "requested_exchange": preferred_exchange,
+                "fallback": provider != provider_order[0],
                 "price": live_price, "change24h": float(live.get("priceChangePercent", 0)),
                 "as_of": source_as_of, "timestamp_basis": "exchange",
                 "received_at": received_at, "age_seconds": round(age_seconds, 3),
-                "cache_used": False, "status": "live", "candle_count": len(frame),
-                "ttl_seconds": 75, "max_age_seconds": 90,
+                "cache_used": False, "status": "fresh" if age_seconds < 30 else "delayed",
+                "candle_count": len(frame), "ttl_seconds": 20, "max_age_seconds": 90,
                 "candle_freshness": candle_freshness,
                 "candle_as_of": candle_freshness["as_of"],
                 "candle_close_time": int(frame.iloc[-1]["close_time"]), "plan": plan,
