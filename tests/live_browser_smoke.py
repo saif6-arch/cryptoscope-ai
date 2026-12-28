@@ -1401,7 +1401,7 @@ def main():
         )
         analysis_layout = analysis_page.evaluate("""() => {
             const root=document.getElementById('asset-analysis-toolbar');
-            const selectors=['.symbol-field','.pair-search-field','.exchange-field','.market-field','.timeframe-field','.strategy-field'];
+            const selectors=['.symbol-field','.pair-search-field','.exchange-field','.market-field','.timeframe-field','.strategy-field','#go'];
             const boxes=selectors.map(selector=>{
                 const node=root.querySelector(selector), rect=node.getBoundingClientRect();
                 return {selector,x:rect.x,width:rect.width,right:rect.right};
