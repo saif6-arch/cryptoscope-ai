@@ -810,11 +810,18 @@ function renderSixAssetCards(items = []) {
       if (!button || !item) return;
       const price = button.querySelector(".six-asset-price bdi");
       const change = button.querySelector(".six-asset-change bdi");
-      if (price && item.price !== null && item.price !== undefined && Number.isFinite(Number(item.price))) price.textContent = format(item.price);
+      if (price && item.price !== null && item.price !== undefined && Number.isFinite(Number(item.price)) && Number(item.price) > 0) {
+        price.textContent = format(item.price);
+      }
       if (change && item.change24h !== null && item.change24h !== undefined && Number.isFinite(Number(item.change24h))) {
         const value = Number(item.change24h);
         change.textContent = (value > 0 ? "+" : "") + value.toFixed(2);
         change.parentElement.className = "six-asset-change " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
+        const arrow = button.querySelector(".six-asset-arrow");
+        if (arrow) {
+          arrow.className = "six-asset-arrow " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
+          arrow.textContent = value > 0 ? "↗" : value < 0 ? "↘" : "→";
+        }
       }
       button.setAttribute("aria-label", assetSymbol + ": " + (price?.textContent || "—"));
     });
@@ -858,13 +865,7 @@ function renderSixAssetCards(items = []) {
     labels.append(name, pair);
     identity.append(symbol, labels);
 
-    const changeValueForArrow = Number(item?.change24h);
-    const arrowDirection = !Number.isFinite(changeValueForArrow) || Math.abs(changeValueForArrow) < 0.000001 ? "flat" : changeValueForArrow > 0 ? "positive" : "negative";
-    const arrow = document.createElement("span");
-    arrow.className = "six-asset-arrow " + arrowDirection;
-    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
-    arrow.setAttribute("aria-hidden", "true");
-    heading.append(identity, arrow);
+    heading.append(identity);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
@@ -882,20 +883,22 @@ function renderSixAssetCards(items = []) {
       const changeValue = Number(item.change24h);
       const direction = changeValue > 0 ? "positive" : changeValue < 0 ? "negative" : "flat";
       change.className = "six-asset-change " + direction;
-      change.textContent = (changeValue > 0 ? "+" : "") + changeValue.toFixed(2) + "%";
     } else {
       change.className = "six-asset-change unavailable";
-      change.textContent = currentLanguage === "ar" ? "غير متاح" : "Unavailable";
     }
-    const changeText = change.textContent;
+    const arrowValue = Number(item?.change24h);
+    const arrowDirection = !Number.isFinite(arrowValue) || Math.abs(arrowValue) < 0.000001 ? "flat" : arrowValue > 0 ? "positive" : "negative";
+    const arrow = document.createElement("span");
+    arrow.className = "six-asset-arrow " + arrowDirection;
+    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
+    arrow.setAttribute("aria-hidden", "true");
     const changeValue = document.createElement("bdi");
     changeValue.dir = "ltr";
     changeValue.dataset.pollSymbol = assetSymbol;
     changeValue.dataset.pollField = "change24h";
     changeValue.dataset.suffix = "%";
-    changeValue.textContent = changeText.replace(/%$/, "");
-    change.textContent = "";
-    change.append(changeValue);
+    changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2)) : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
+    change.append(arrow, changeValue);
     const period = document.createElement("span");
     period.className = "six-asset-period";
     period.textContent = currentLanguage === "ar" ? "تغير 24 ساعة" : "24H CHANGE";
@@ -932,8 +935,8 @@ async function refreshSixAssetWatchlist() {
       ? data.unavailable.length
       : Math.max(0, SIX_ASSET_SYMBOLS.length - items.length);
     if (status) status.textContent = currentLanguage === "ar"
-      ? `تم تحميل ${items.length} من 9 أسعار · ${unavailableCount ? `أسعار غير متاحة: ${unavailableCount}` : "كل الأسعار متاحة"} · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`
-      : `${items.length} of 9 prices loaded · ${unavailableCount} unavailable · ${data.exchange.toUpperCase()} · ${data.market.toUpperCase()}`;
+      ? `تم تحديث ${items.length} من 9 أسعار${unavailableCount ? ` · ${unavailableCount} غير متاح` : ""}`
+      : `${items.length} of 9 prices updated${unavailableCount ? ` · ${unavailableCount} unavailable` : ""}`;
   } catch (error) {
     if (grid && !grid.children.length) renderSixAssetCards([]);
     if (status) status.textContent = currentLanguage === "ar"
