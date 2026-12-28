@@ -176,8 +176,10 @@ def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeyp
         return {"lastPrice": "100", "priceChangePercent": "1.5", "quoteVolume": "250000"}
 
     async def fake_market_instruments(market, exchange="binance"):
+        now_ms = int(main.time.time() * 1000)
         return [
-            {"symbol": symbol, "price": 100.0, "change24h": 1.5, "volume": 250000.0}
+            {"symbol": symbol, "price": 100.0, "change24h": 1.5, "volume": 250000.0,
+             "tickerAsOf": now_ms, "tickerAvailable": True}
             for symbol in ("BTCUSDT", "SOLUSDT")
         ]
 
