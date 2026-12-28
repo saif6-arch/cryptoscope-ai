@@ -992,9 +992,11 @@ def test_spot_evidence_intelligence_includes_perpetual_funding(monkeypatch):
 
 
 def test_opportunity_radar_returns_filter_diagnostics_for_discovered_but_illiquid_pairs(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange, force_refresh=False):
         return [
-            {"symbol": f"COIN{index:03d}USDT", "baseAsset": f"COIN{index:03d}", "volume": 25_000.0, "tickerAvailable": True}
+            {"symbol": f"COIN{index:03d}USDT", "baseAsset": f"COIN{index:03d}", "price": 1.0,
+             "change24h": 0.0, "volume": 25_000.0, "tickerAsOf": now_ms, "tickerAvailable": True}
             for index in range(541)
         ]
 
