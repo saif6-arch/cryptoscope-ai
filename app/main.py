@@ -885,22 +885,30 @@ async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", ex
     if exchange not in {"okx", "binance"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, "1h", market, exchange)
-    try:
-        live = await asyncio.wait_for(ticker(normalized, market, exchange=exchange), timeout=5.0)
-        received_at = time.time()
-        raw_timestamp = live.get("as_of") or live.get("closeTime")
-        source_as_of = float(raw_timestamp) / (1000 if float(raw_timestamp) > 10_000_000_000 else 1) if raw_timestamp else None
-        if not source_as_of or not (1_600_000_000 <= source_as_of <= received_at + 60):
-            raise MarketDataError(f"{exchange.upper()} did not provide a valid exchange timestamp")
-        age_seconds = max(0.0, received_at - source_as_of)
-        if age_seconds > 90:
-            raise MarketDataError(f"{exchange.upper()} quote is stale ({age_seconds:.1f}s old; maximum 90s)")
-        return {"symbol": normalized, "price": float(live["lastPrice"]), "source": exchange.upper(),
-                "source_exchange": exchange, "as_of": source_as_of, "received_at": received_at,
-                "age_seconds": round(age_seconds, 3), "timestamp_basis": "exchange",
-                "cache_used": False, "status": "live"}
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Live {exchange.upper()} price unavailable: {str(exc)[:180]}") from exc
+    providers = ["okx", "binance"] if market == "spot" else [exchange]
+    errors = []
+    for provider in providers:
+        try:
+            live = await asyncio.wait_for(ticker(normalized, market, exchange=provider), timeout=5.0)
+            received_at = time.time()
+            raw_timestamp = live.get("as_of") or live.get("closeTime")
+            source_as_of = float(raw_timestamp) / (1000 if float(raw_timestamp) > 10_000_000_000 else 1) if raw_timestamp else None
+            if not source_as_of or not (1_600_000_000 <= source_as_of <= received_at + 60):
+                raise MarketDataError(f"{provider.upper()} did not provide a valid exchange timestamp")
+            age_seconds = max(0.0, received_at - source_as_of)
+            if age_seconds > 90:
+                raise MarketDataError(f"{provider.upper()} quote is stale ({age_seconds:.1f}s old; maximum 90s)")
+            price = float(live["lastPrice"])
+            if not math.isfinite(price) or price <= 0:
+                raise MarketDataError(f"{provider.upper()} did not provide a valid positive price")
+            return {"symbol": normalized, "price": price, "source": provider.upper(),
+                    "source_exchange": provider, "fallback": provider != providers[0],
+                    "as_of": source_as_of, "received_at": received_at,
+                    "age_seconds": round(age_seconds, 3), "timestamp_basis": "exchange",
+                    "cache_used": False, "status": "fresh" if age_seconds < 30 else "delayed"}
+        except Exception as exc:
+            errors.append(provider.upper() + ": " + str(exc)[:160])
+    raise HTTPException(status_code=502, detail="All live ticker sources unavailable: " + " | ".join(errors))
 
 
 
