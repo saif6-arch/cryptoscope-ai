@@ -226,7 +226,8 @@ def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_ar
     assert 'changeValue.dataset.decimals = "2"' in analysis
     assert 'changeValue.dataset.showSign = "true"' in analysis
     assert 'arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→"' in analysis
-    assert "button.append(arrow, heading, price, footer)" in analysis
+    assert "button.append(heading, price, footer)" in analysis
+    assert "change.append(arrow, changeValue)" in analysis
     assert "heading.append(identity, arrow)" in analysis
     assert "change.append(changeValue)" in analysis
     assert "change.append(arrow, changeValue)" not in analysis
