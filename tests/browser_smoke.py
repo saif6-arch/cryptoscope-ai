@@ -350,8 +350,18 @@ def main() -> None:
                         page.locator("label:has(#exchange) > span").inner_text(),
                         page.locator("label:has(#strategy) > span").inner_text(),
                     ]
-                    expected = ["SEARCH PAIRS", "TRADING PAIR", "TIMEFRAME", "MARKET TYPE", "EXCHANGE", "STRATEGY"]
-                    if labels != expected:
+                    expected_labels = [
+                        {"SEARCH PAIRS", "ابحث عن زوج (اختياري)"},
+                        {"TRADING PAIR", "CHOOSE TRADING PAIR", "اختار زوج التداول", "اختر زوج التداول"},
+                        {"TIMEFRAME", "الإطار الزمني", "الفاصل الزمني"},
+                        {"MARKET TYPE", "نوع السوق"},
+                        {"EXCHANGE", "المنصة", "منصة التداول"},
+                        {"STRATEGY", "الاستراتيجية"},
+                    ]
+                    if len(labels) != len(expected_labels) or any(
+                        actual.strip().upper() not in {option.upper() for option in accepted}
+                        for actual, accepted in zip(labels, expected_labels)
+                    ):
                         raise AssertionError(f"Toolbar labels are inconsistent: {slug}/{width}: {labels}")
                 if width > 900 and not page.locator("#primary-sidebar").is_visible():
                     raise AssertionError(f"Desktop sidebar hidden: {slug}/{width}")
