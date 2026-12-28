@@ -638,8 +638,7 @@ def main():
                             const itemStyle = getComputedStyle(element);
                             return {
                                 top: box.top, left: box.left, right: box.right, width: box.width,
-                                gridRowStart: itemStyle.gridRowStart, gridColumnStart: itemStyle.gridColumnStart,
-                                gridColumnEnd: itemStyle.gridColumnEnd
+                                gridRowStart: itemStyle.gridRowStart, gridColumnStart: itemStyle.gridColumnStart
                             };
                         };
                         const style = getComputedStyle(node);
@@ -647,7 +646,8 @@ def main():
                             display: style.display,
                             columns: style.gridTemplateColumns.trim().split(/\\s+/).length,
                             toolbarWidth: node.getBoundingClientRect().width,
-                            toolbarContentWidth: node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+                            documentWidth: document.documentElement.scrollWidth,
+                            viewportWidth: innerWidth,
                             symbol: rect(".symbol-field"),
                             search: rect(".pair-search-field"),
                             exchange: rect(".exchange-field"),
@@ -657,25 +657,18 @@ def main():
                             button: rect("#go")
                         };
                     }""")
-                    if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 2:
-                        raise AssertionError(f"Asset analysis toolbar is not a two-column grid at {width}px: {toolbar_grid}")
-                    expected_placements = {
-                        "symbol": ("1", "1"), "search": ("1", "2"),
-                        "exchange": ("2", "1"), "market": ("2", "2"),
-                        "timeframe": ("3", "1"), "strategy": ("3", "2")
-                    }
-                    for field, (expected_row, expected_column) in expected_placements.items():
-                        actual = toolbar_grid[field]
-                        if (actual["gridRowStart"], actual["gridColumnStart"]) != (expected_row, expected_column):
-                            raise AssertionError(f"Asset analysis field has incorrect grid placement at {width}px ({field}): {toolbar_grid}")
-                    if (toolbar_grid["button"]["gridRowStart"], toolbar_grid["button"]["gridColumnStart"],
-                        toolbar_grid["button"]["gridColumnEnd"]) != ("4", "1", "3"):
-                        raise AssertionError(f"Analyze button does not span the fourth grid row at {width}px: {toolbar_grid}")
-                    for first, second in (("symbol", "search"), ("exchange", "market"), ("timeframe", "strategy")):
-                        if abs(toolbar_grid[first]["top"] - toolbar_grid[second]["top"]) > 2:
-                            raise AssertionError(f"Asset analysis fields are not horizontally paired at {width}px ({first}/{second}): {toolbar_grid}")
-                    if toolbar_grid["button"]["width"] < toolbar_grid["toolbarContentWidth"] - 4:
-                        raise AssertionError(f"Analyze button does not span both columns inside the toolbar content box at {width}px: {toolbar_grid}")
+                    if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 7:
+                        raise AssertionError(f"Asset analysis toolbar is not a seven-column horizontal row at {width}px: {toolbar_grid}")
+                    ordered_fields = ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")
+                    tops = [toolbar_grid[field]["top"] for field in ordered_fields]
+                    if max(tops) - min(tops) > 2:
+                        raise AssertionError(f"Asset analysis controls are vertically stacked at {width}px: {toolbar_grid}")
+                    if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields):
+                        raise AssertionError(f"Asset analysis controls do not share one horizontal grid row at {width}px: {toolbar_grid}")
+                    if any(toolbar_grid[field]["width"] <= 0 for field in ordered_fields):
+                        raise AssertionError(f"Asset analysis control has no visible width at {width}px: {toolbar_grid}")
+                    if toolbar_grid["documentWidth"] > toolbar_grid["viewportWidth"] + 1:
+                        raise AssertionError(f"Asset analysis toolbar causes horizontal overflow at {width}px: {toolbar_grid}")
             page.set_viewport_size({"width": 360, "height": 900})
             if page.evaluate("document.documentElement.dir") != "ltr":
                 page.locator("#language-toggle").click()
