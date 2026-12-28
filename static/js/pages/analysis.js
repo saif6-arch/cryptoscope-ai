@@ -873,7 +873,7 @@ function renderSixAssetCards(items = []) {
     arrow.className = "six-asset-arrow " + arrowDirection;
     arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
     arrow.setAttribute("aria-hidden", "true");
-    heading.append(identity);
+    heading.append(identity, arrow);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
