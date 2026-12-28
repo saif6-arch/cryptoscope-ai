@@ -1817,7 +1817,6 @@ async def markets(
     )
     best_items = {}
     best_exchange = requested_exchange
-    best_count = -1
     provider_errors = []
     for provider in provider_order:
         try:
@@ -1828,16 +1827,14 @@ async def markets(
                 for symbol in requested
                 if symbol in by_symbol and _market_ticker_is_fresh(by_symbol[symbol])
             }
-            if len(fresh_items) > best_count:
+            if fresh_items:
                 best_items = fresh_items
                 best_exchange = provider
-                best_count = len(fresh_items)
-            if len(fresh_items) == len(requested):
                 break
         except MarketDataError as exc:
             provider_errors.append(f"{provider.upper()}: {str(exc)[:100]}")
 
-    if best_count <= 0:
+    if not best_items:
         raise HTTPException(
             status_code=502,
             detail="No fresh verified Binance price snapshot or background fallback is available",
