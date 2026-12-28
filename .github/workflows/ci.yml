@@ -63,6 +63,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload desktop-site responsive evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-site-responsive-evidence-${{ github.sha }}
+          path: test-reports/desktop-site-layout/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Check frontend JavaScript syntax
         run: |
           node --check static/app.js
