@@ -3,6 +3,7 @@ import atexit
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urljoin
@@ -177,6 +178,12 @@ def main():
         diagnostic_report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     # Preserve console/page/network evidence even when a browser assertion aborts early.
     atexit.register(persist_browser_diagnostics)
+    previous_excepthook = sys.excepthook
+    def persist_uncaught_browser_failure(exc_type, exc, traceback):
+        report["fatal_error"] = {"type": exc_type.__name__, "message": str(exc)[:1200]}
+        persist_browser_diagnostics()
+        previous_excepthook(exc_type, exc, traceback)
+    sys.excepthook = persist_uncaught_browser_failure
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})
@@ -970,6 +977,15 @@ def main():
                     report["analysis_trigger"] = "skipped_no_market_universe_available"
             if slug == "analysis":
                 page.set_viewport_size({"width": 1366, "height": 900})
+                # Capture the API response issued by the newly loaded document. This
+                # distinguishes a real provider/source failure from a UI timing race.
+                trade_plan_reload_responses = []
+                def record_trade_plan_reload_response(response):
+                    if "/api/trade-plan" in response.url:
+                        trade_plan_reload_responses.append({
+                            "url": response.url, "status": response.status
+                        })
+                page.on("response", record_trade_plan_reload_response)
                 reload_response, reload_attempts = hard_reload_with_retries(page, timeout=45000)
                 if reload_response is None or reload_response.status >= 400:
                     raise AssertionError(f"Analysis hard reload failed after retries: {reload_attempts}")
@@ -978,7 +994,15 @@ def main():
                 page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
                 page.wait_for_function(
                     "['live','error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '')",
+                    timeout=30000,
+                )
+                page.wait_for_function(
+                    "() => performance.getEntriesByType('resource').some(item => item.name.includes('/api/trade-plan'))",
                     timeout=20000,
+                )
+                page.wait_for_function(
+                    "() => { const source=document.querySelector('#trade-plan-source'); const updated=document.querySelector('#trade-plan-updated'); return !!source && !!updated && source.dataset.freshness === updated.dataset.freshness; }",
+                    timeout=15000,
                 )
                 hard_reload_check = page.evaluate("""() => {
                     const source = document.getElementById("trade-plan-source");
@@ -1036,6 +1060,7 @@ def main():
                         timestampIsolated:!!stamp&&getComputedStyle(stamp).unicodeBidi==="isolate"
                     };
                 }""")
+                hard_reload_check["trade_plan_api_responses_after_reload"] = trade_plan_reload_responses
                 report["analysis_trade_plan_hard_reload_check"] = hard_reload_check
                 if hard_reload_check["status"] != "pass":
                     raise AssertionError(f"Trading Plan failed after production hard reload: {hard_reload_check}")
