@@ -119,7 +119,7 @@ def test_bearish_trade_plan_keeps_entry_band_inside_support_and_resistance():
     length = 140
     x = np.arange(length, dtype=float)
     close = np.linspace(160.0, 100.0, length) + 4.0 * np.sin(x * 0.35)
-    close[-1] = 100.0
+    close[-5:] = [102.0, 100.0, 98.0, 99.0, 100.0]
     frame = pd.DataFrame({
         "open_time": np.arange(length, dtype=np.int64) * 3_600_000,
         "open": close + 0.2,
