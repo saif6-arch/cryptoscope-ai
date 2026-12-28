@@ -371,7 +371,7 @@ async function refreshOpportunityRadar() {
   if (!root || !status) return;
   const ar = currentLanguage === "ar";
   const market = byId("opportunity-market")?.value || "spot";
-  const requestedExchange = byId("opportunity-exchange")?.value || "okx";
+  const requestedExchange = byId("opportunity-exchange")?.value || "binance";
   const interval = byId("opportunity-interval")?.value || "1h";
   status.classList.remove("is-error");
   status.textContent = ar ? "جارٍ جلب الأسعار والسيولة والمؤشرات من المنصة…" : "Loading live prices, liquidity and technical evidence from the venue…";
