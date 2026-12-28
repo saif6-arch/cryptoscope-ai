@@ -1496,51 +1496,66 @@ async def live_ticker(
 
 
 async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, module: str = "live-price") -> dict:
-    """Fetch a fresh candle scope, then use a 5s cache keyed by module/symbol/timeframe/close."""
-    normalized = validate_request(symbol, "1m", market, exchange)
+    """Return a fresh same-venue Binance-first quote/candle snapshot with bounded cache."""
+    requested_exchange = exchange
+    normalized = validate_request(symbol, "1m", market, requested_exchange)
     now_ms = int(time.time() * 1000)
-    try:
-        raw = await klines(normalized, "1m", 80, market, exchange=exchange)
-        frame = completed_candles_frame(raw, "1m", exchange)
-        freshness = market_data_freshness(frame, "1m", now_ms)
-        if freshness.get("stale") or freshness.get("status") != "fresh":
-            raise MarketDataError("Selected venue's latest completed 1m candle is stale.")
-        candle_close_time = int(frame["close_time"].iloc[-1])
-        cache_key = (module, normalized, "1m", candle_close_time, exchange, market)
-        cached = _MARKET_TOOLS_CACHE.get(cache_key)
-        if cached and time.monotonic() - cached[0] < _MARKET_TOOLS_CACHE_TTL_SECONDS:
-            snapshot = dict(cached[1])
-            quote_age = (now_ms - int(snapshot["as_of"])) / 1000.0
-            if -60 <= quote_age <= 90:
-                snapshot.update({"cache_used": True, "received_at": now_ms,
-                                 "age_seconds": round(max(0.0, quote_age), 3)})
-                return snapshot
-        # No cached fallback is used after TTL expiry or on any upstream failure.
-        quote = await ticker(normalized, market, exchange=exchange)
-        price = float(quote.get("lastPrice"))
-        quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
-        if not math.isfinite(price) or price <= 0 or quote_as_of <= 0:
-            raise MarketDataError("Selected venue did not provide a verifiable quote timestamp.")
-        quote_age = (now_ms - quote_as_of) / 1000.0
-        if quote_age < -60 or quote_age > 90:
-            raise MarketDataError("Selected venue quote is stale or has an invalid future timestamp.")
-        snapshot = {"symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
-            "candle_close_time":candle_close_time,"price":price,
-            "source":f"{exchange.upper()} public {market} ticker + completed 1m candles",
-            "as_of":quote_as_of,"received_at":now_ms,"age_seconds":round(max(0.0,quote_age),3),
-            "stale":False,"cache_used":False,"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,"freshness":freshness}
-        if len(_MARKET_TOOLS_CACHE) >= _MARKET_TOOLS_CACHE_MAX_ENTRIES:
-            oldest = min(_MARKET_TOOLS_CACHE, key=lambda key: _MARKET_TOOLS_CACHE[key][0])
-            _MARKET_TOOLS_CACHE.pop(oldest, None)
-        _MARKET_TOOLS_CACHE[cache_key] = (time.monotonic(), snapshot)
-        return snapshot
-    except HTTPException:
-        raise
-    except (MarketDataError,KeyError,TypeError,ValueError,OverflowError) as exc:
-        raise HTTPException(status_code=503,detail={"code":"live_data_unavailable","stale":True,
-            "symbol":normalized,"market":market,"exchange":exchange,"timeframe":"1m",
-            "candle_close_time":None,"source":f"{exchange.upper()} public market feed","ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS,
-            "reason":str(exc)[:180]}) from exc
+    provider_order = (
+        ("binance", "bybit", "okx") if requested_exchange == "binance"
+        else (requested_exchange, "binance", "bybit", "okx")
+    )
+    errors = []
+    for provider in dict.fromkeys(provider_order):
+        try:
+            raw = await klines(normalized, "1m", 80, market, exchange=provider)
+            frame = completed_candles_frame(raw, "1m", provider)
+            freshness = market_data_freshness(frame, "1m", now_ms)
+            if freshness.get("stale") or freshness.get("status") != "fresh":
+                raise MarketDataError(f"{provider.upper()} latest completed 1m candle is stale.")
+            candle_close_time = int(frame["close_time"].iloc[-1])
+            cache_key = (module, normalized, "1m", candle_close_time, provider, market)
+            cached = _MARKET_TOOLS_CACHE.get(cache_key)
+            if cached and time.monotonic() - cached[0] < _MARKET_TOOLS_CACHE_TTL_SECONDS:
+                snapshot = dict(cached[1])
+                quote_age = (now_ms - int(snapshot["as_of"])) / 1000.0
+                if -60 <= quote_age <= 90:
+                    snapshot.update({"cache_used": True, "received_at": now_ms,
+                                     "age_seconds": round(max(0.0, quote_age), 3)})
+                    return snapshot
+            quote = await ticker(normalized, market, exchange=provider)
+            price = float(quote.get("lastPrice"))
+            quote_as_of = int(quote.get("as_of") or quote.get("closeTime") or quote.get("time") or 0)
+            if not math.isfinite(price) or price <= 0 or quote_as_of <= 0:
+                raise MarketDataError(f"{provider.upper()} did not provide a verifiable quote timestamp.")
+            quote_age = (now_ms - quote_as_of) / 1000.0
+            if quote_age < -60 or quote_age > 90:
+                raise MarketDataError(f"{provider.upper()} quote is stale or has an invalid future timestamp.")
+            source_fallback = None if provider == requested_exchange else f"{requested_exchange}_unavailable"
+            snapshot = {
+                "symbol": normalized, "market": market, "exchange": provider,
+                "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+                "connection_status": "live" if source_fallback is None else "fallback",
+                "timeframe": "1m", "candle_close_time": candle_close_time, "price": price,
+                "source": f"{provider.upper()} public {market} ticker + completed 1m candles",
+                "as_of": quote_as_of, "received_at": now_ms,
+                "age_seconds": round(max(0.0, quote_age), 3), "stale": False,
+                "cache_used": False, "ttl_seconds": _MARKET_TOOLS_CACHE_TTL_SECONDS,
+                "freshness": freshness,
+            }
+            if len(_MARKET_TOOLS_CACHE) >= _MARKET_TOOLS_CACHE_MAX_ENTRIES:
+                oldest = min(_MARKET_TOOLS_CACHE, key=lambda key: _MARKET_TOOLS_CACHE[key][0])
+                _MARKET_TOOLS_CACHE.pop(oldest, None)
+            _MARKET_TOOLS_CACHE[cache_key] = (time.monotonic(), snapshot)
+            return snapshot
+        except (MarketDataError, KeyError, TypeError, ValueError, OverflowError) as exc:
+            errors.append(f"{provider.upper()}: {str(exc)[:120]}")
+    raise HTTPException(status_code=503, detail={
+        "code": "live_data_unavailable", "stale": True, "symbol": normalized,
+        "market": market, "requested_exchange": requested_exchange, "timeframe": "1m",
+        "candle_close_time": None, "source": "Binance primary; Bybit/OKX background fallbacks",
+        "ttl_seconds": _MARKET_TOOLS_CACHE_TTL_SECONDS,
+        "reason": " | ".join(errors)[:180],
+    })
 
 @app.get("/api/live-price", tags=["market data"])
 async def strict_live_price(symbol: str="BTCUSDT",market: str="spot",exchange: str="binance"):
