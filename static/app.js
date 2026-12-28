@@ -23,6 +23,11 @@
     });
   } catch {}
   document.querySelectorAll('select[id$="exchange"]').forEach(control => {
+    control.querySelectorAll("option").forEach(option => {
+      const primary = option.value === "binance";
+      option.hidden = !primary;
+      option.disabled = !primary;
+    });
     if ([...control.options].some(option => option.value === "binance")) control.value = "binance";
     control.disabled = true;
     control.setAttribute("aria-label", "Binance is the platform primary market-data source");
