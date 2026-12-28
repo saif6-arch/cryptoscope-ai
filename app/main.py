@@ -1056,6 +1056,7 @@ async def api_multi_timeframe(
     )
     selected_rows = None
     selected_exchange = requested_exchange
+    selected_valid_count = -1
     errors = []
     for provider in dict.fromkeys(provider_order):
         results = await asyncio.gather(
@@ -1063,12 +1064,13 @@ async def api_multi_timeframe(
             return_exceptions=True,
         )
         valid_count = sum(not isinstance(result, Exception) for result in results)
-        if valid_count == 3 or selected_rows is None:
+        if valid_count > selected_valid_count:
             selected_rows = {
                 timeframe: result if not isinstance(result, Exception) else None
                 for timeframe, result in zip(("1h", "4h", "1d"), results)
             }
             selected_exchange = provider
+            selected_valid_count = valid_count
         if valid_count == 3:
             break
         errors.append(f"{provider.upper()}: {3 - valid_count}/3 timeframes unavailable")
