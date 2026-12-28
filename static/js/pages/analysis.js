@@ -1466,7 +1466,7 @@ async function refreshTradePlanLivePrice() {
   activeTradePlanPriceController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase();
   const market = byId("market")?.value || "spot";
-  const exchange = byId("exchange")?.value || "binance";
+  const exchange = String(byId("price-live-status")?.dataset.exchange || byId("exchange")?.value || "binance").toLowerCase();
   const contextKey = [symbol, market, exchange].join("|");
   const timeout = window.setTimeout(() => controller.abort(), 8000);
   try {
@@ -1475,7 +1475,7 @@ async function refreshTradePlanLivePrice() {
     const currentKey = [
       byId("symbol")?.value.trim().toUpperCase(),
       byId("market")?.value || "spot",
-      byId("exchange")?.value || "binance"
+      String(byId("price-live-status")?.dataset.exchange || byId("exchange")?.value || "binance").toLowerCase()
     ].join("|");
     if (controller.signal.aborted || activeTradePlanPriceController !== controller || contextKey !== currentKey) return false;
     const price = Number(data?.price);
@@ -1483,19 +1483,12 @@ async function refreshTradePlanLivePrice() {
     const priceNode = byId("price");
     if (priceNode) setPriceDisplay(format(price));
     const liveStatus = byId("price-live-status");
-    if (liveStatus) {
-      const source = String(data.exchange || exchange).toUpperCase();
-      liveStatus.textContent = currentLanguage === "ar" ? `لحظي · ${source}` : `LIVE · ${source}`;
-      liveStatus.dataset.freshness = "live";
-    }
+    if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, data);
     return true;
   } catch (error) {
     if (error?.name !== "AbortError" && activeTradePlanPriceController === controller) {
       const liveStatus = byId("price-live-status");
-      if (liveStatus) {
-        liveStatus.textContent = currentLanguage === "ar" ? "السعر اللحظي غير متاح الآن" : "Live ticker unavailable";
-        liveStatus.dataset.freshness = "error";
-      }
+      if (liveStatus) window.CryptoScopeSetMarketFeedStatus?.(liveStatus, {connection_status:"reconnecting"});
       console.warn("Trade-plan live price refresh unavailable:", error);
     }
     return false;
