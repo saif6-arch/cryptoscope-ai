@@ -3013,3 +3013,16 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     grid-auto-flow: row !important;
   }
 }
+
+/* Keep the directional marker clear of the coin logo on desktop-site cards. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  #six-assets-grid .six-asset-card .six-asset-arrow {
+    position: absolute !important;
+    top: 12px !important;
+    right: 12px !important;
+    left: auto !important;
+    inset-inline-start: auto !important;
+    inset-inline-end: auto !important;
+    z-index: 2 !important;
+  }
+}
