@@ -1835,7 +1835,7 @@ async function analyzeMarket() {
     const data = analysisResult.value;
     let tickerData = tickerResult.status === "fulfilled" ? tickerResult.value : null;
     const candleSource = String(data.exchange || exchange).toLowerCase();
-    if (tickerData && String(tickerData.exchange || "").toLowerCase() !== candleSource) {
+    if (!tickerData || String(tickerData.exchange || "").toLowerCase() !== candleSource) {
       try {
         const matchingTickerQuery = new URLSearchParams({symbol, market, exchange:candleSource});
         tickerData = await fetchJsonCached(apiUrl(`/api/ticker?${matchingTickerQuery}`), 2500, { signal: requestSignal });
