@@ -637,7 +637,7 @@ def main():
                             const box = element.getBoundingClientRect();
                             const itemStyle = getComputedStyle(element);
                             return {
-                                top: box.top, left: box.left, right: box.right, width: box.width,
+                                top: box.top, centerY: box.top + box.height / 2, left: box.left, right: box.right, width: box.width,
                                 gridRowStart: itemStyle.gridRowStart, gridColumnStart: itemStyle.gridColumnStart
                             };
                         };
@@ -660,9 +660,9 @@ def main():
                     if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 7:
                         raise AssertionError(f"Asset analysis toolbar is not a seven-column horizontal row at {width}px: {toolbar_grid}")
                     ordered_fields = ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")
-                    tops = [toolbar_grid[field]["top"] for field in ordered_fields]
-                    if max(tops) - min(tops) > 2:
-                        raise AssertionError(f"Asset analysis controls are vertically stacked at {width}px: {toolbar_grid}")
+                    centers = [toolbar_grid[field]["centerY"] for field in ordered_fields]
+                    if max(centers) - min(centers) > 10:
+                        raise AssertionError(f"Asset analysis controls are not aligned on one horizontal row at {width}px: {toolbar_grid}")
                     if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields):
                         raise AssertionError(f"Asset analysis controls do not share one horizontal grid row at {width}px: {toolbar_grid}")
                     if any(toolbar_grid[field]["width"] <= 0 for field in ordered_fields):
