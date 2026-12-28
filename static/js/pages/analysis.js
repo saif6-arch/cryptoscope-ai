@@ -1570,7 +1570,7 @@ function startTradePlanAutoRefresh() {
     scheduleTradePlanRefresh();
   };
   void run();
-  tradePlanPriceTimer = window.setInterval(refreshTradePlanLivePrice, 10000);
+  tradePlanPriceTimer = window.CryptoScopeNumericPolling?.schedule("trade-plan-price", refreshTradePlanLivePrice);
   tradePlanCountdownTimer = window.setInterval(updateTradePlanCountdown, 1000);
   ["symbol", "interval", "market", "exchange"].forEach(id => byId(id)?.addEventListener("change", () => {
     activeTradePlanController?.abort();
@@ -2251,7 +2251,7 @@ document.addEventListener("cryptoscope:language-changed", () => {
 });
 if (byId("scanner")) {
   syncScannerLanguage(); refreshScanner();
-  window.setInterval(() => { if (document.visibilityState === "visible") refreshScanner(); }, 60_000);
+  window.CryptoScopeNumericPolling?.schedule("scanner-market", refreshScanner);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshScanner(); });
 }
 

@@ -470,6 +470,6 @@ if (byId("portfolio-holdings")) {
 renderPortfolio();
 loadPortfolioAvailablePairs();
 refreshPortfolioPrices();
-window.setInterval(() => { if (document.visibilityState === "visible") refreshPortfolioPrices(); }, 60_000);
+window.CryptoScopeNumericPolling?.schedule("portfolio-prices", refreshPortfolioPrices);
 
 

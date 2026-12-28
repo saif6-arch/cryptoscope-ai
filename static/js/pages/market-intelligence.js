@@ -331,11 +331,11 @@ byId("derivatives-refresh")?.addEventListener("click", loadDerivativesAndBook);
 if (byId("breadth-status")) {
   loadMarketBreadth();
   ["exchange", "market"].forEach(id => byId(id)?.addEventListener("change", loadMarketBreadth));
-  window.setInterval(() => { if (document.visibilityState === "visible") loadMarketBreadth(); }, 60_000);
+  window.CryptoScopeNumericPolling?.schedule("market-breadth", loadMarketBreadth);
 }
 if (byId("derivatives-status")) {
   loadDerivativesAndBook();
-  window.setInterval(() => { if (document.visibilityState === "visible") loadDerivativesAndBook(); }, 15_000);
+  window.CryptoScopeNumericPolling?.schedule("derivatives-orderbook", loadDerivativesAndBook);
   ["symbol", "exchange", "market"].forEach(id => byId(id)?.addEventListener("change", loadDerivativesAndBook));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { loadMarketBreadth(); loadDerivativesAndBook(); } });
 }

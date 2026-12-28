@@ -75,3 +75,29 @@ def test_shared_numeric_poller_is_non_destructive_and_discards_stale_responses()
         assert "innerHTML" not in POLLER.read_text(encoding="utf-8")
         page.evaluate("window.CryptoScopeNumericPolling.stop(document.getElementById('market-poll'))")
         browser.close()
+
+
+def test_silent_background_tick_restores_status_and_keeps_last_numeric_value():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.set_content("""
+          <main id="market-poll" data-numeric-poll-url="/api/market" data-numeric-key="symbol">
+            <p id="market-status" class="status-message">Live snapshot</p>
+            <bdi id="btc-price" dir="ltr">50,000.25</bdi>
+          </main>
+        """)
+        page.add_script_tag(path=str(POLLER))
+        page.evaluate("""async () => {
+          await window.CryptoScopeNumericPolling.runSilently(async () => {
+            document.getElementById('market-status').textContent = 'Updating…';
+            document.getElementById('btc-price').textContent = '—';
+            if (document.documentElement.dataset.silentPolling !== 'true') throw new Error('silent flag missing');
+          });
+        }""")
+        assert page.locator("#market-status").inner_text() == "Live snapshot"
+        assert page.locator("#btc-price").inner_text() == "50,000.25"
+        assert page.evaluate("window.CryptoScopeNumericPolling.intervalMs") == 5000
+        assert page.evaluate("typeof window.CryptoScopeNumericPolling.schedule") == "function"
+        page.evaluate("window.CryptoScopeNumericPolling.stop(document.getElementById('market-poll'))")
+        browser.close()

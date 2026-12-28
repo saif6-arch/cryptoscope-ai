@@ -70,6 +70,7 @@ function drawFallbackChart() {
 }
 
 function setStatus(message, isError = false) {
+  if (window.CryptoScopeNumericPolling?.isSilent?.()) return;
   const element = byId("error");
   if (!element) return;
   element.textContent = message;
@@ -77,6 +78,7 @@ function setStatus(message, isError = false) {
 }
 
 function setLoading(button, loading, label) {
+  if (window.CryptoScopeNumericPolling?.isSilent?.()) return;
   button.disabled = loading;
   button.textContent = loading ? message(label === "Refreshing…" ? "Refreshing…" : "Loading…") : message(label);
 }

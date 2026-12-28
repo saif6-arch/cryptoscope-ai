@@ -1988,3 +1988,17 @@ bdi { unicode-bidi:isolate; }
  .market-toolbar .field{min-width:0!important}
  .market-toolbar button{width:100%!important}
 }
+
+/* Silent background polling: hide transient refresh UI without collapsing layout. */
+html[data-silent-polling="true"] :is(.status-message,.market-tools-status,.data-status-badge,[data-refresh-indicator],.loading-spinner,.news-skeleton,.strategy-skeleton,#tool-metadata,#price-live-status,#unified-updated-at,#trade-plan-updated,#trade-plan-countdown,#levels-freshness,#pair-picker-status,#portfolio-status,#scanner-status,#global-market-status,#breadth-status,#derivatives-status,#book-status,#alerts-live-status,#alerts-status,#alerts-events-status),
+html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!important}
+.market-status{width:12px;height:12px;min-width:12px;flex:0 0 12px;justify-content:center;padding:0;border:0;background:transparent;font-size:0;box-shadow:none}
+.market-status .status-dot{width:7px;height:7px;flex:0 0 7px;background:#20B987;box-shadow:0 0 0 0 #20B98766;animation:cryptoscope-live-pulse 1.8s ease-out infinite}
+@keyframes cryptoscope-live-pulse{0%{box-shadow:0 0 0 0 #20B98766}70%{box-shadow:0 0 0 6px #20B98700}100%{box-shadow:0 0 0 0 #20B98700}}
+@media(min-width:681px) and (max-width:900px){
+  .topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:9px!important;min-width:0}
+  .topbar-heading{flex:1 1 auto!important;min-width:0}
+  .topbar-right{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;width:auto!important;min-width:0}
+  .topbar-right>*{flex:0 0 auto!important;min-width:0!important;white-space:nowrap!important}
+  .topbar-right .user-mode,#cs-account-trigger{padding:6px 8px!important;font-size:9px!important;letter-spacing:0!important}
+}

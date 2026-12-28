@@ -1263,3 +1263,26 @@ def test_analysis_refresh_events_only_apply_to_the_selected_market_context():
     assert 'params.get("market") === current.market' in bootstrap
     assert 'params.get("exchange") === current.exchange' in bootstrap
     assert '(path !== "/api/analyze" || params.get("interval") === current.interval)' in bootstrap
+
+
+def test_shared_silent_poller_is_loaded_for_all_22_sidebar_routes():
+    nav = (ROOT / "static" / "js" / "shared" / "sidebar-parity.js").read_text(encoding="utf-8")
+    app = APP.read_text(encoding="utf-8")
+    tools_html = (ROOT / "static" / "market-tools.html").read_text(encoding="utf-8")
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    routes = set(re.findall(r'\["(/[^"]+)",', nav))
+    core = {
+        "/dashboard", "/analysis", "/global-market", "/scanner", "/opportunities",
+        "/market-breadth", "/signals", "/derivatives", "/alerts", "/portfolio",
+        "/strategy-lab", "/workspace",
+    }
+    tool_routes = {
+        "/major-coins", "/altcoin-intelligence", "/news-narratives", "/ai-research",
+        "/risk-calculator", "/paper-trading", "/watchlists", "/settings", "/start",
+        "/daily-brief",
+    }
+    assert len(routes) == 22 and routes == core | tool_routes
+    assert '"shared/numeric-polling.js"' in app
+    assert '/static/js/shared/numeric-polling.js' in tools_html
+    assert all(route in main for route in core)
+    assert "html[data-silent-polling=\"true\"]" in CSS.read_text(encoding="utf-8")

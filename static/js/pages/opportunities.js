@@ -125,7 +125,7 @@ const opportunityScanButton = byId("opportunity-scan");
 if (opportunityScanButton) opportunityScanButton.addEventListener("click", scanLiveOpportunities);
 if (byId("opportunity-live-list") && byId("opportunity-history-list")) {
   refreshLiveOpportunities();
-  window.setInterval(refreshLiveOpportunities, 60000);
+  window.CryptoScopeNumericPolling?.schedule("live-opportunities", refreshLiveOpportunities);
 }
 
 

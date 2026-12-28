@@ -173,17 +173,17 @@ function initializePageData() {
     window.setInterval(() => {
       if (document.visibilityState === "visible" && document.querySelector("#market-news")?.dataset.loaded === "true") loadDashboardNews();
     }, 300000);
-    window.setInterval(() => {
-      if (document.visibilityState === "visible" && document.querySelector("#market-pulse")?.dataset.loaded === "true") loadDashboardMarketPulse();
-    }, 60000);
+    window.CryptoScopeNumericPolling?.schedule("dashboard-market-pulse", () => {
+      if (document.querySelector("#market-pulse")?.dataset.loaded === "true") return loadDashboardMarketPulse();
+    });
   }
   if (byId("unified-intelligence")) { loadSignalsPage(); ["symbol","interval","market"].forEach(id=>byId(id)?.addEventListener("change",()=>{loadSignalsPage();})); }
   if (byId("global-market-list")) loadGlobalMarket();
-  if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.setInterval(refreshSixAssetWatchlist, 30000); }
+  if (byId("six-assets-grid")) { refreshSixAssetWatchlist(); if (sixAssetRefreshTimer) window.clearInterval(sixAssetRefreshTimer); sixAssetRefreshTimer = window.CryptoScopeNumericPolling?.schedule("six-asset-watchlist", refreshSixAssetWatchlist); }
   if (byId("scanner")) refreshScanner();
   if (byId("breadth-refresh")) loadMarketBreadth();
-  if (byId("derivatives-refresh")) { loadDerivativesAndBook(); window.setInterval(loadDerivativesAndBook, 30000); }
-  if (byId("alerts-list")) { renderAlerts(); if (byId("alert-type")) updateAlertValueField(); monitorSmartAlerts(); window.setInterval(monitorSmartAlerts, 60000); }
+  if (byId("derivatives-refresh")) { loadDerivativesAndBook(); window.CryptoScopeNumericPolling?.schedule("derivatives-orderbook", loadDerivativesAndBook); }
+  if (byId("alerts-list")) { renderAlerts(); if (byId("alert-type")) updateAlertValueField(); monitorSmartAlerts(); window.CryptoScopeNumericPolling?.schedule("smart-alerts", monitorSmartAlerts); }
 }
 document.addEventListener("cryptoscope:modules-ready", initializePageData, { once: true });
 

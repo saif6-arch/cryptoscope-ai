@@ -602,7 +602,7 @@ function startAlertMonitoring() {
   monitorSmartAlerts();
   if (!alertTimerStarted) {
     alertTimerStarted = true;
-    window.setInterval(() => { if (document.visibilityState === "visible") monitorSmartAlerts(); }, ALERT_POLL_MS);
+    window.CryptoScopeNumericPolling?.schedule("smart-alerts", monitorSmartAlerts);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") monitorSmartAlerts(); });
   }
   window.addEventListener("storage", event => {
