@@ -133,7 +133,7 @@ function currentAlertContext() {
     symbol: normalizeAlertSymbol(byId("alert-symbol")?.value || "BTCUSDT"),
     interval: byId("alert-interval")?.value || "1h",
     market: byId("alert-market")?.value || "spot",
-    exchange: byId("alert-exchange")?.value || "okx"
+    exchange: byId("alert-exchange")?.value || "binance"
   };
 }
 function currentAlertScope() { return byId("alert-scope")?.value || "liquid_radar"; }
