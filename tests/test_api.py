@@ -382,12 +382,12 @@ def test_market_intelligence_endpoint_calculates_breadth(monkeypatch):
     assert data["leaders"][0]["symbol"] == "BTCUSDT"
 
 
-def test_market_intelligence_uses_explicit_fallback_only_when_primary_tickers_are_unusable(monkeypatch):
+def test_market_intelligence_uses_background_fallback_only_when_binance_tickers_are_unusable(monkeypatch):
     calls = []
     now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange):
         calls.append(exchange)
-        if exchange == "okx":
+        if exchange == "binance":
             return [{"symbol": "BTCUSDT", "change24h": 0.0, "volume": 0.0, "tickerAvailable": False}]
         return [{"symbol": "BTCUSDT", "price": 100.0, "change24h": 1.5, "volume": 500.0, "tickerAsOf": now_ms, "tickerAvailable": True}]
 
@@ -395,10 +395,10 @@ def test_market_intelligence_uses_explicit_fallback_only_when_primary_tickers_ar
     response = client.get("/api/market-intelligence", params={"exchange": "okx"})
     assert response.status_code == 200
     data = response.json()
-    assert calls == ["okx", "binance"]
-    assert data["requested_exchange"] == "okx"
-    assert data["exchange"] == "binance"
-    assert data["source_fallback"] == "okx_unavailable_or_without_usable_tickers"
+    assert calls == ["binance", "bybit"]
+    assert data["requested_exchange"] == "binance"
+    assert data["exchange"] == "bybit"
+    assert data["source_fallback"] == "binance_unavailable_or_without_usable_tickers"
     assert data["universeSize"] == 1
     assert data["missingTickerCount"] == 0
 
@@ -741,9 +741,9 @@ def test_opportunity_radar_includes_strategy_readiness(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert data["successful"] == 2
-    assert data["requested_exchange"] == "okx"
+    assert data["requested_exchange"] == "binance"
     assert data["exchange"] == "binance"
-    assert data["source_fallback"] == "okx_unavailable_or_without_usable_tickers"
+    assert data["source_fallback"] is None
     assert {item["symbol"] for item in data["items"]} == {"BTCUSDT", "ETHUSDT"}
     assert derivatives_calls == []
     assert all(item["funding_rate"] is None for item in data["items"])
@@ -770,7 +770,7 @@ def test_free_plan_backtest_candle_limit_is_enforced_before_market_fetch(monkeyp
     assert requested["called"] is False
 
 
-def test_backtest_uses_selected_exchange_and_reports_source(monkeypatch):
+def test_backtest_uses_binance_primary_and_reports_source(monkeypatch):
     requested = {}
 
     async def fake_klines(symbol, interval, limit, market, exchange="binance"):
@@ -783,9 +783,9 @@ def test_backtest_uses_selected_exchange_and_reports_source(monkeypatch):
         params={"symbol": "BTCUSDT", "interval": "1h", "limit": 260, "exchange": "okx"},
     )
     assert response.status_code == 200
-    assert requested["exchange"] == "okx"
-    assert response.json()["exchange"] == "okx"
-    assert response.json()["data_source"] == "Okx public spot klines"
+    assert requested["exchange"] == "binance"
+    assert response.json()["exchange"] == "binance"
+    assert response.json()["data_source"] == "Binance public spot klines"
 
 
 def test_confirmed_non_binance_candles_receive_close_times():
@@ -804,7 +804,7 @@ def test_backtest_rejects_unknown_exchange():
     assert response.status_code == 400
     assert response.json()["detail"] == "Unsupported exchange"
 
-def test_opportunity_scan_uses_selected_exchange(monkeypatch, tmp_path):
+def test_opportunity_scan_uses_binance_primary(monkeypatch, tmp_path):
     requested = {}
 
     async def fake_klines(symbol, interval, limit, market, exchange="binance"):
@@ -818,8 +818,8 @@ def test_opportunity_scan_uses_selected_exchange(monkeypatch, tmp_path):
         params={"symbols": "BTCUSDT", "interval": "1h", "exchange": "okx"},
     )
     assert response.status_code == 200
-    assert requested["exchange"] == "okx"
-    assert response.json()["exchange"] == "okx"
+    assert requested["exchange"] == "binance"
+    assert response.json()["exchange"] == "binance"
     assert response.json()["market"] == "spot"
     assert isinstance(response.json()["failures"], list)
 
