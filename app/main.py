@@ -404,12 +404,16 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
                 errors.append(f"{provider.upper()}: {str(exc)[:120]}")
         if selected is None:
             reason = "Strategy timeframe data unavailable: " + " | ".join(errors)
+            stale_only = any("stale" in error.lower() or "older than the allowed timeframe window" in error.lower() for error in errors)
+            timed_out = any("exceeded the" in error.lower() and "budget" in error.lower() for error in errors)
+            failure_status = "stale_data" if stale_only else "data_unavailable"
+            freshness_status = "stale" if stale_only else ("error" if timed_out else "unavailable")
             return key, {
-                "strategy": key, "name": PROFILES[key]["name"], "status": "data_unavailable", "score": None,
+                "strategy": key, "name": PROFILES[key]["name"], "status": failure_status, "score": None,
                 "direction": "Unknown", "timeframe": timeframe,
                 "timeframe_fit": True, "components": {},
                 "blockers": [reason],
-                "freshness": {"status": "unavailable", "stale": True, "reason": reason},
+                "freshness": {"status": freshness_status, "stale": True, "reason": reason},
                 "data_source": f"{exchange.upper()} primary; Bybit/OKX background fallback",
                 "candle_count": 0, "as_of": None,
             }
