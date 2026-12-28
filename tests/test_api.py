@@ -204,6 +204,53 @@ def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
     assert "unavailable" in response.json()["detail"].lower()
 
 
+
+def test_live_ticker_falls_back_from_binance_to_bybit_using_one_bulk_snapshot(monkeypatch):
+    calls = []
+    now_ms = int(main.time.time() * 1000)
+    async def fake_market_instruments(market, exchange):
+        calls.append(exchange)
+        if exchange == "binance":
+            raise market_data.MarketDataError("Binance unavailable")
+        return [{"symbol":"BTCUSDT","price":64000.0,"change24h":-0.5,
+                 "tickerAsOf":now_ms,"tickerAvailable":True}]
+    main._BINANCE_LAST_PRICE_CACHE.clear()
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    response = client.get("/api/ticker", params={"symbol":"BTCUSDT"})
+    assert response.status_code == 200
+    data = response.json()
+    assert calls == ["binance", "bybit"]
+    assert data["requested_exchange"] == "binance"
+    assert data["exchange"] == "bybit"
+    assert data["source_fallback"] == "binance_unavailable"
+    assert data["connection_status"] == "fallback"
+    assert data["price"] == 64000.0
+
+
+def test_live_ticker_uses_last_verified_binance_price_when_all_feeds_fail(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
+    main._BINANCE_LAST_PRICE_CACHE.clear()
+    main._BINANCE_LAST_PRICE_CACHE[("spot", "BTCUSDT")] = (
+        main.time.monotonic(),
+        {"symbol":"BTCUSDT","price":65000.0,"change24h":0.8,"exchange":"binance",
+         "requested_exchange":"binance","market":"spot","source":"BINANCE public spot ticker",
+         "asOf":(now_ms-30000)/1000,"as_of_ms":now_ms-30000,"received_at":now_ms-30000,
+         "age_seconds":30.0,"connection_status":"live","stale":False,"cache_used":False,
+         "source_fallback":None},
+    )
+    async def fail_market_instruments(*args, **kwargs):
+        raise market_data.MarketDataError("all providers unavailable")
+    monkeypatch.setattr(main, "market_instruments", fail_market_instruments)
+    response = client.get("/api/ticker", params={"symbol":"BTCUSDT"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["price"] == 65000.0
+    assert data["exchange"] == "binance"
+    assert data["connection_status"] == "stale"
+    assert data["stale"] is True and data["cache_used"] is True
+    assert 30 <= data["age_seconds"] < 40
+    main._BINANCE_LAST_PRICE_CACHE.clear()
+
 def test_invalid_symbol_is_rejected_before_provider_call():
     response = client.get("/api/analyze", params={"symbol": "BTC/USDT"})
     assert response.status_code == 400
