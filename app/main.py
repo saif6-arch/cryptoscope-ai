@@ -1704,12 +1704,12 @@ async def live_watchlist_quotes(
     requested_exchange = exchange
     source_fallback = None
     try:
-        universe = await market_instruments("spot", exchange, force_refresh=True)
+        universe = await market_instruments("spot", exchange)
     except MarketDataError as primary_error:
         universe = None
         for fallback_exchange in (("bybit", "okx") if exchange == "binance" else ("binance",)):
             try:
-                universe = await market_instruments("spot", fallback_exchange, force_refresh=True)
+                universe = await market_instruments("spot", fallback_exchange)
                 exchange = fallback_exchange
                 source_fallback = f"{requested_exchange}_unavailable"
                 break
@@ -1831,7 +1831,7 @@ async def opportunity_radar(
     discovered_universe_size = 0
     ticker_as_of = None
     try:
-        universe = await market_instruments(market, exchange, force_refresh=True)
+        universe = await market_instruments(market, exchange)
         discovered_universe_size = len(universe)
         usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
         universe_ticker_failures = len(universe) - len(usable_universe)
@@ -1845,7 +1845,7 @@ async def opportunity_radar(
         universe = None
         for fallback_exchange in fallback_order:
             try:
-                candidate_universe = await market_instruments(market, fallback_exchange, force_refresh=True)
+                candidate_universe = await market_instruments(market, fallback_exchange)
                 usable_candidate = [item for item in candidate_universe if item.get("tickerAvailable", True) is not False]
                 if not usable_candidate:
                     raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
