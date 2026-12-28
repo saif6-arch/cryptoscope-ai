@@ -95,9 +95,9 @@ _MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
 # If a deployment skipped the asset build, rewrite missing hashed references
 # to the canonical source files so the browser can still load the application.
 HASHED_ASSET_REFERENCE = re.compile(
-    rb'(?P<prefix>(?:src|href)=(?P<quote>["\\']))'
-    rb'/static/assets/(?P<relative>[A-Za-z0-9_./-]+?)\\.(?P<digest>[a-f0-9]{16})(?P<ext>\\.js|\\.css)'
-    rb'(?P<query>\\?[^"\\']*)?(?P<suffix>(?P=quote))'
+    rb"""(?P<prefix>(?:src|href)=(?P<quote>["']))"""
+    rb"""/static/assets/(?P<relative>[A-Za-z0-9_./-]+?)\.(?P<digest>[a-f0-9]{16})(?P<ext>\.js|\.css)"""
+    rb"""(?P<query>\?[^"']*)?(?P<suffix>(?P=quote))"""
 )
 
 

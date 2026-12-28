@@ -14,8 +14,8 @@ from starlette.responses import Response
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts" / "build_hashed_assets.py"
-HASHED = re.compile(r"/static/assets/[A-Za-z0-9_./-]+\\.[a-f0-9]{16}\\.(?:js|css)")
-GZIP_MAGIC = b"\\x1f\\x8b"
+HASHED = re.compile(r"/static/assets/[A-Za-z0-9_./-]+\.[a-f0-9]{16}\.(?:js|css)")
+GZIP_MAGIC = b"\x1f\x8b"
 
 
 def _build(static_root: Path) -> dict:
@@ -108,7 +108,7 @@ def test_query_string_survives_hashing_and_rebuild(tmp_path):
 
     _build(static)
     first = page.read_text(encoding="utf-8")
-    assert re.search(r"/static/assets/app\\.[a-f0-9]{16}\\.js\\?v=7", first)
+    assert re.search(r"/static/assets/app\.[a-f0-9]{16}\.js\?v=7", first)
     _build(static)
     assert page.read_text(encoding="utf-8") == first
 
