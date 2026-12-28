@@ -890,7 +890,7 @@ function renderSixAssetCards(items = []) {
     const arrowDirection = !Number.isFinite(arrowValue) || Math.abs(arrowValue) < 0.000001 ? "flat" : arrowValue > 0 ? "positive" : "negative";
     const arrow = document.createElement("span");
     arrow.className = "six-asset-arrow " + arrowDirection;
-    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
+    arrow.textContent = arrowDirection === "positive" ? "↑" : arrowDirection === "negative" ? "↓" : "→";
     arrow.setAttribute("aria-hidden", "true");
     const changeValue = document.createElement("bdi");
     changeValue.dir = "ltr";
