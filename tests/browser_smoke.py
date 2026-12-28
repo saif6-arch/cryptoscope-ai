@@ -502,6 +502,9 @@ def main() -> None:
             else:
                 route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": "not found"}))
         plan_page.route("https://cryptoscope.test/api/**", account_api)
+        # Keep this language-switch test independent from earlier pages in the shared browser context.
+        # Earlier responsive page checks toggle Arabic and English and persist the choice in localStorage.
+        plan_page.add_init_script("localStorage.setItem('cryptoscope-language', 'en')")
         plan_page.set_viewport_size({"width": 360, "height": 900})
         plan_page.set_content(build_document("dashboard"), wait_until="domcontentloaded", timeout=30000)
         plan_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
