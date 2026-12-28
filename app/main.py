@@ -379,54 +379,47 @@ STRATEGY_PROFILE_INTERVALS = {
 async def load_strategy_assessment(symbol, chart_interval, market, exchange):
     """Evaluate each strategy on its own canonical timeframe using fresh venue candles."""
     async def evaluate_one(key, timeframe):
-        try:
-            if exchange == "binance":
-                request = klines(symbol, timeframe, 300, market)
-            else:
-                request = klines(symbol, timeframe, 300, market, exchange=exchange)
-            raw = await _analysis_upstream_call(
-                f"strategy_candles:{exchange}:{market}:{symbol}:{timeframe}",
-                request,
-                ANALYSIS_STRATEGY_TIMEOUT_SECONDS,
-            )
-            frame = completed_candles_frame(raw, timeframe, exchange)
-            freshness = market_data_freshness(frame, timeframe)
-            if freshness["stale"]:
-                return key, {
-                    "strategy": key, "name": PROFILES[key]["name"], "status": "stale_data", "score": None,
-                    "direction": "Unknown", "timeframe": timeframe,
-                    "timeframe_fit": True, "components": {},
-                    "blockers": [freshness["reason"] or "Market data is stale."],
-                    "freshness": freshness, "data_source": f"{exchange.upper()} public {market} completed candles",
-                    "candle_count": len(frame),
-                    "as_of": int(frame["close_time"].iloc[-1]),
-                }
-            item = evaluate_strategies(calculate(frame), frame, timeframe, market)["strategies"][key]
-            item.update({
-                "timeframe": timeframe,
-                "timeframe_fit": True,
-                "freshness": freshness,
-                "data_source": f"{exchange.upper()} public {market} completed candles",
-                "candle_count": len(frame),
-                "as_of": int(frame["close_time"].iloc[-1]),
-            })
-            return key, item
-        except Exception as exc:
-            timed_out = isinstance(exc, asyncio.TimeoutError)
-            reason = (
-                f"{exchange.upper()} {market} {timeframe} candles exceeded the "
-                f"{ANALYSIS_STRATEGY_TIMEOUT_SECONDS:g}s strategy upstream budget."
-                if timed_out else f"Strategy timeframe data unavailable: {str(exc)[:120]}"
-            )
+        provider_order = (exchange, "bybit", "okx") if exchange == "binance" else (exchange,)
+        selected = None
+        errors = []
+        for provider in provider_order:
+            try:
+                raw = await _analysis_upstream_call(
+                    f"strategy_candles:{provider}:{market}:{symbol}:{timeframe}",
+                    klines(symbol, timeframe, 300, market, exchange=provider),
+                    ANALYSIS_STRATEGY_TIMEOUT_SECONDS,
+                )
+                frame = completed_candles_frame(raw, timeframe, provider)
+                freshness = market_data_freshness(frame, timeframe)
+                if freshness["stale"]:
+                    raise MarketDataError(freshness["reason"] or f"{provider.upper()} strategy candles are stale.")
+                selected = (provider, frame, freshness)
+                break
+            except Exception as exc:
+                errors.append(f"{provider.upper()}: {str(exc)[:120]}")
+        if selected is None:
+            reason = "Strategy timeframe data unavailable: " + " | ".join(errors)
             return key, {
-                "strategy": key, "name": PROFILES[key]["name"], "status": "timeout" if timed_out else "data_unavailable", "score": None,
+                "strategy": key, "name": PROFILES[key]["name"], "status": "data_unavailable", "score": None,
                 "direction": "Unknown", "timeframe": timeframe,
                 "timeframe_fit": True, "components": {},
                 "blockers": [reason],
-                "freshness": {"status": "error" if timed_out else "unavailable", "stale": True, "reason": reason},
-                "data_source": f"{exchange.upper()} public {market} completed candles",
+                "freshness": {"status": "unavailable", "stale": True, "reason": reason},
+                "data_source": f"{exchange.upper()} primary; Bybit/OKX background fallback",
                 "candle_count": 0, "as_of": None,
             }
+        provider, frame, freshness = selected
+        item = evaluate_strategies(calculate(frame), frame, timeframe, market)["strategies"][key]
+        item.update({
+            "timeframe": timeframe,
+            "timeframe_fit": True,
+            "freshness": freshness,
+            "data_source": f"{provider.upper()} public {market} completed candles",
+            "source_fallback": None if provider == exchange else f"{exchange}_unavailable",
+            "candle_count": len(frame),
+            "as_of": int(frame["close_time"].iloc[-1]),
+        })
+        return key, item
 
     pairs = await asyncio.gather(*(
         evaluate_one(key, timeframe)
