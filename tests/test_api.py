@@ -214,9 +214,9 @@ def test_markets_uses_one_bybit_fallback_snapshot_for_all_requested_cards(monkey
     })
     assert response.status_code == 200
     data = response.json()
-    assert calls == ["binance", "bybit"]
+    assert calls == ["binance", "okx"]
     assert data["requested_exchange"] == "binance"
-    assert data["exchange"] == "bybit"
+    assert data["exchange"] == "okx"
     assert data["source_fallback"] == "binance_unavailable"
     assert data["connection_status"] == "fallback"
     assert data["as_of"] == now_ms
@@ -234,7 +234,7 @@ def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
 
 
 
-def test_live_ticker_falls_back_from_binance_to_bybit_using_one_bulk_snapshot(monkeypatch):
+def test_live_ticker_falls_back_from_binance_to_okx_using_one_bulk_snapshot(monkeypatch):
     calls = []
     now_ms = int(main.time.time() * 1000)
     async def fake_market_instruments(market, exchange):
@@ -1409,7 +1409,7 @@ def test_strict_live_price_tries_binance_then_background_fallbacks(monkeypatch):
     calls=[]
     async def fail_market_instruments(market,exchange):
         calls.append(exchange)
-        raise main.MarketDataError("Bybit bulk ticker unavailable")
+        raise main.MarketDataError("OKX bulk ticker unavailable")
     async def fake_klines(*args,**kwargs):
         return []
     monkeypatch.setattr(main,"market_instruments",fail_market_instruments)
@@ -1417,7 +1417,7 @@ def test_strict_live_price_tries_binance_then_background_fallbacks(monkeypatch):
     monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[int(main.time.time()*1000)-1000]}))
     monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
     response=client.get("/api/live-price",params={"symbol":"BTCUSDT","market":"spot","exchange":"bybit"})
-    assert response.status_code==503 and calls==["binance", "bybit", "okx"]
+    assert response.status_code==503 and calls==["binance", "okx"]
     detail=response.json()["detail"]
     assert detail["stale"] is True and detail["requested_exchange"]=="binance"
     assert detail["candle_close_time"] is None
