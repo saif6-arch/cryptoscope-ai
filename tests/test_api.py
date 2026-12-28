@@ -1007,19 +1007,22 @@ def test_opportunity_radar_returns_filter_diagnostics_for_discovered_but_illiqui
     assert data["items"] == [] and data["failures"] == []
 
 
-def test_live_evidence_keeps_funding_and_reports_precise_okx_direction_gap(monkeypatch):
+def test_live_evidence_keeps_okx_funding_and_reports_primary_candle_gap(monkeypatch):
+    calls = []
     async def fake_funding(symbol):
         return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
-    async def unavailable_okx_klines(*args, **kwargs):
-        raise main.MarketDataError("OKX API error: Instrument ID does not exist")
+    async def unavailable_candle_klines(*args, **kwargs):
+        calls.append(kwargs.get("exchange", "binance"))
+        raise main.MarketDataError("Instrument ID does not exist")
     monkeypatch.setattr(main, "funding_snapshot", fake_funding)
-    monkeypatch.setattr(main, "klines", unavailable_okx_klines)
+    monkeypatch.setattr(main, "klines", unavailable_candle_klines)
     response = client.get("/api/live-evidence", params={"symbol": "ABCUSDT", "market": "spot", "kind": "funding"})
     assert response.status_code == 200
     payload = response.json()
     assert payload["funding"]["exchange"] == "okx"
-    assert payload["direction"]["exchange"] == "okx"
+    assert payload["direction"]["exchange"] == "binance"
     assert payload["direction"]["trend"] == "unavailable"
+    assert calls == ["binance", "bybit", "okx"]
     assert "Instrument ID does not exist" in payload["direction"]["reason"]
 
 
