@@ -2525,3 +2525,166 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   #six-assets-grid .six-asset-price,
   #six-assets-grid .six-asset-price bdi { font-size: 15px !important; }
 }
+
+
+/* Dashboard reference correction — scoped to the nine-asset dashboard only. */
+body:has(.page-content[data-page="dashboard"]) .topbar-right > .market-status {
+  display: none !important;
+}
+
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar {
+  display: grid !important;
+  grid-template-columns: minmax(175px, 1.25fr) minmax(175px, 1.25fr) repeat(4, minmax(105px, .8fr)) !important;
+  grid-template-areas:
+    "symbol pair-search timeframe market exchange strategy"
+    "analyze analyze analyze analyze analyze analyze" !important;
+  align-items: end !important;
+  gap: 10px !important;
+  padding: 12px !important;
+  border: 1px solid #343944 !important;
+  background: linear-gradient(145deg, #171a20 0%, #11141a 100%) !important;
+}
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .symbol-field { grid-area: symbol !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .pair-search-field { grid-area: pair-search !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(3) { grid-area: timeframe !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(4) { grid-area: market !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(5) { grid-area: exchange !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(6) { grid-area: strategy !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > #go { grid-area: analyze !important; }
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field {
+  min-width: 0 !important;
+  gap: 5px !important;
+}
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field > span {
+  color: #b9c0cb !important;
+  font-size: 9px !important;
+  letter-spacing: .45px !important;
+}
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar input,
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar select,
+body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar .coin-picker-trigger {
+  min-height: 40px !important;
+  border: 1px solid #3a414d !important;
+  background: #1b2028 !important;
+  color: #f8fafc !important;
+  font-size: 11px !important;
+}
+
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 11px !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-content: start !important;
+  gap: 9px !important;
+  min-width: 0 !important;
+  min-height: 132px !important;
+  padding: 13px 14px 11px !important;
+  overflow: hidden !important;
+  border: 1px solid #343b47 !important;
+  border-radius: 12px !important;
+  background: linear-gradient(150deg, #1c222b 0%, #151a22 58%, #11161d 100%) !important;
+  box-shadow: 0 5px 16px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.045) !important;
+  color: #f8fafc !important;
+  text-align: start !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-heading {
+  min-width: 0 !important;
+  min-height: 32px !important;
+  padding-inline-end: 27px !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-arrow {
+  position: absolute !important;
+  inset-block-start: 12px !important;
+  inset-inline-end: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 25px !important;
+  height: 25px !important;
+  margin: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-price,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-price bdi {
+  display: block !important;
+  margin: 2px 0 0 !important;
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  font-size: clamp(15px, 1.25vw, 19px) !important;
+  font-weight: 850 !important;
+  line-height: 1.35 !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-feature-settings: "tnum" 1, "lnum" 1 !important;
+  letter-spacing: -.25px !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid rgba(190,200,215,.12) !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change bdi {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+  font-feature-settings: "tnum" 1 !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.positive,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.positive bdi,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-arrow.positive {
+  color: #20c987 !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.negative,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.negative bdi,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-arrow.negative {
+  color: #f05b68 !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.flat,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-change.flat bdi,
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-arrow.flat {
+  color: #c2c8d1 !important;
+}
+body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-period {
+  color: #aab2bf !important;
+  font-size: 9px !important;
+}
+@media (max-width: 900px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "symbol pair-search"
+      "timeframe market"
+      "exchange strategy"
+      "analyze analyze" !important;
+    gap: 9px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) #six-assets-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card {
+    min-height: 124px !important;
+    padding: 10px 9px !important;
+  }
+}
+@media (max-width: 380px) {
+  body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card {
+    min-height: 116px !important;
+    padding: 9px 7px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-price,
+  body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-card .six-asset-price bdi {
+    font-size: 14px !important;
+  }
+}
