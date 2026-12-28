@@ -118,3 +118,18 @@ def test_invalid_primary_geometry_is_rejected_before_okx_fallback(monkeypatch):
     result = asyncio.run(main._trade_plan_provider_snapshot("BTCUSDT", "1h", "spot", "binance"))
     assert result["source_exchange"] == "okx"
     assert result["fallback"] is True
+
+
+
+def test_binance_http_451_prefers_bybit_before_okx_when_bybit_is_available(monkeypatch):
+    calls = _install_trade_plan_fakes(
+        monkeypatch, fail_okx=False, fail_bybit=False, binance_451=True
+    )
+    result = asyncio.run(main._trade_plan_provider_snapshot("BTCUSDT", "1h", "spot", "binance"))
+    assert result["source_exchange"] == "bybit"
+    assert result["requested_exchange"] == "binance"
+    assert result["fallback"] is True
+    assert calls == [
+        ("candles", "binance"), ("ticker", "binance"),
+        ("candles", "bybit"), ("ticker", "bybit"),
+    ]
