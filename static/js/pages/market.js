@@ -513,12 +513,12 @@ async function loadGlobalMarket() {
     updateGlobalMarketMoreButton();
 
     const actualSource = String(data.exchange || byId("exchange").value).toUpperCase();
-    const fallbackLabel = data.source_fallback ? (ar ? " · مصدر احتياطي" : " · FALLBACK") : "";
+    const fallbackLabel = data.source_fallback ? (ar ? " · مصدر احتياطي" : " · FALLBACK") : data.partial ? (ar ? " · بيانات جزئية" : " · PARTIAL") : "";
     status.textContent = ar
       ? `عدد الأزواج: ${Number(data.total || 0).toLocaleString("en-US")} · ${actualSource}${fallbackLabel} · ${byId("market").value === "spot" ? "فوري" : "عقود آجلة"}`
       : `${Number(data.total || 0).toLocaleString()} pairs · ${actualSource}${fallbackLabel} · ${byId("market").value.toUpperCase()}`;
     const cacheInfo = getApiCacheInfo(requestUrl);
-    setDataStatusBadge(status, cacheInfo.stale ? "cached" : data.source_fallback ? "fallback" : "live", cacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : data.source_fallback ? "FALLBACK" : "LIVE");
+    setDataStatusBadge(status, cacheInfo.stale ? "cached" : data.partial ? "partial" : data.source_fallback ? "fallback" : "live", cacheInfo.stale ? (ar ? "لقطة محفوظة" : "CACHED") : data.partial ? "PARTIAL" : data.source_fallback ? "FALLBACK" : "LIVE");
 
     byId("global-market-page").textContent = ar
       ? `صفحة ${globalMarketPage} من ${globalMarketPages}`
