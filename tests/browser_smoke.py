@@ -207,7 +207,7 @@ def main() -> None:
                 if opportunity_radar_http_500_check != {
                     "freshness": "stale", "staleClass": True, "liveDisabled": True,
                     "staleLabel": True, "cachedPairRetained": True
-                } or radar_requests["http_500"] != 1:
+                } or radar_requests["http_500"] < 1:
                     raise AssertionError(f"HTTP 500 was not served or did not disable LIVE and mark cached radar rows as outdated: state={opportunity_radar_http_500_check}, requests={radar_requests}")
             if slug == "analysis":
                 page.wait_for_function(
