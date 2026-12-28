@@ -410,8 +410,8 @@ async function refreshPortfolioPrices() {
       stamp.style.unicodeBidi = "isolate";
       stamp.textContent = updatedAt;
       status.replaceChildren(document.createTextNode(before), stamp, document.createTextNode(ar
-        ? ` · TTL 60 ثانية${data.source_fallback ? " · مصدر احتياطي بعد تعذر OKX" : ""}.`
-        : ` · 60s TTL${data.source_fallback ? " · fallback after OKX unavailable" : ""}.`));
+        ? ` · TTL 60 ثانية${data.source_fallback ? " · مصدر احتياطي بعد تعذر Binance" : ""}.`
+        : ` · 60s TTL${data.source_fallback ? " · fallback after Binance unavailable" : ""}.`));
       status.classList.remove("is-error");
     }
   } catch (error) {
