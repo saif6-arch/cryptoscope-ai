@@ -2228,3 +2228,54 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   opacity: 1 !important;
   filter: none !important;
 }
+
+
+/* Reference-image ordering and high-contrast nine-coin watchlist finish. */
+#asset-analysis-toolbar > .pair-search-field {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+}
+#asset-analysis-toolbar > .symbol-field {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+#six-assets-grid .six-asset-card {
+  color: #f8fafc !important;
+  border: 1px solid rgba(214,168,75,.26) !important;
+  background: linear-gradient(145deg, #171717 0%, #101010 58%, #0c0c0c 100%) !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+#six-assets-grid .six-asset-arrow {
+  top: 10px !important;
+  left: 10px !important;
+  width: 25px !important;
+  height: 25px !important;
+  border-radius: 7px !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+#six-assets-grid .six-asset-arrow.positive { color: #20b987 !important; }
+#six-assets-grid .six-asset-arrow.negative { color: #e34d59 !important; }
+#six-assets-grid .six-asset-arrow.flat { color: #a6a19a !important; }
+#six-assets-grid .six-asset-price,
+#six-assets-grid .six-asset-price bdi {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  font-feature-settings: "tnum" 1, "lnum" 1 !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+#six-assets-grid .six-asset-change,
+#six-assets-grid .six-asset-change bdi {
+  font-weight: 800 !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+@media (max-width: 1280px) {
+  #asset-analysis-toolbar > .pair-search-field { grid-column: 2 !important; grid-row: 1 !important; }
+  #asset-analysis-toolbar > .symbol-field { grid-column: 1 !important; grid-row: 1 !important; }
+}
