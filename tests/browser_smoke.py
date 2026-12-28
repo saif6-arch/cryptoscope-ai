@@ -545,7 +545,8 @@ def main() -> None:
                 "Arabic plan comparison must retain all three plans; "
                 f"lang={plan_page.evaluate('document.documentElement.lang')}; "
                 f"cards={arabic_plan_cards}; api_calls={plan_api_calls}; "
-                f"body={plan_page.locator('#cs-account-body').inner_text()!r}"
+                f"body={plan_page.locator('#cs-account-body').inner_text()!r}; "
+                f"grid_tags={plan_page.locator('#cs-account-body .cs-plan-catalog-grid').evaluate('el => [...el.children].map(node => node.tagName)') if plan_page.locator('#cs-account-body .cs-plan-catalog-grid').count() else None}"
             )
         plan_page.close()
 
