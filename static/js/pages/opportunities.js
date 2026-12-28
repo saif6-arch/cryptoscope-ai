@@ -442,7 +442,7 @@ async function refreshOpportunityRadar() {
     status.classList.remove("is-live", "live", "is-success");
     status.classList.add("is-error"); status.dataset.freshness = "error";
     status.textContent = ar ? "بيانات الفرص غير متاحة حاليًا؛ أعد المحاولة لاحقًا." : "Opportunity data is temporarily unavailable. Please try again later.";
-    console.error("Live opportunity radar request failed:", error);
+    console.warn("Live opportunity radar refresh failed; automatic retry remains active:", error);
   }
 }
 ["opportunity-market","opportunity-exchange","opportunity-interval"].forEach(id=>byId(id)?.addEventListener("change",refreshOpportunityRadar));refreshOpportunityRadar();
