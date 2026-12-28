@@ -384,9 +384,14 @@ async def load_strategy_assessment(symbol, chart_interval, market, exchange):
         errors = []
         for provider in provider_order:
             try:
+                candle_request = (
+                    klines(symbol, timeframe, 300, market)
+                    if provider == "binance"
+                    else klines(symbol, timeframe, 300, market, exchange=provider)
+                )
                 raw = await _analysis_upstream_call(
                     f"strategy_candles:{provider}:{market}:{symbol}:{timeframe}",
-                    klines(symbol, timeframe, 300, market, exchange=provider),
+                    candle_request,
                     ANALYSIS_STRATEGY_TIMEOUT_SECONDS,
                 )
                 frame = completed_candles_frame(raw, timeframe, provider)
