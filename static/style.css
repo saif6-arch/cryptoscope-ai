@@ -3163,3 +3163,19 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     white-space: nowrap !important;
   }
 }
+
+/* Keep optional pair search directly opposite the trading-pair selector. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    grid-auto-rows: minmax(0, auto) !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .pair-search-field,
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .symbol-field {
+    grid-row: 1 !important;
+    align-self: stretch !important;
+    min-width: 0 !important;
+  }
+}
