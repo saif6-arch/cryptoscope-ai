@@ -1604,7 +1604,7 @@ async function refreshTradePlan(force = false) {
       const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === key;
       tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error");
       const selectedExchange = String(byId("exchange")?.value || "binance").trim().toLowerCase();
-      const supportedExchange = ["okx", "binance", "bybit"].includes(selectedExchange)
+      const supportedExchange = ["okx", "binance"].includes(selectedExchange)
         ? selectedExchange.toUpperCase() : "";
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
       if (!hasPreviousPlan) {
