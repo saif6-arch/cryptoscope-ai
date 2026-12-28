@@ -866,7 +866,8 @@ def main():
                     available_pair = next((item for item in pair_checks if item["status"] == "success"), None)
                 report["trade_plan_test_venue"] = available_pair["exchange"] if available_pair else "unavailable"
                 if available_pair:
-                    page.locator("#exchange").select_option(available_pair["exchange"])
+                    if page.locator("#exchange").input_value() != "binance" or not page.locator("#exchange").is_disabled():
+                        raise AssertionError("Live Trade Plan verification requires the locked Binance primary source")
                     page.locator("#market").select_option(available_pair["market"])
                     # Venue changes invalidate in-flight market-context requests. Wait for
                     # the analysis controller's finally block to release the primary action
