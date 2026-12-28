@@ -1709,12 +1709,12 @@ async def live_watchlist_quotes(
     requested_exchange = exchange
     source_fallback = None
     try:
-        universe = await market_instruments("spot", exchange)
+        universe = await market_instruments("spot", exchange, force_refresh=True)
     except MarketDataError as primary_error:
         universe = None
         for fallback_exchange in (("bybit", "okx") if exchange == "binance" else ("binance",)):
             try:
-                universe = await market_instruments("spot", fallback_exchange)
+                universe = await market_instruments("spot", fallback_exchange, force_refresh=True)
                 exchange = fallback_exchange
                 source_fallback = f"{requested_exchange}_unavailable"
                 break
