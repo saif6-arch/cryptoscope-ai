@@ -1435,9 +1435,12 @@ async def _bulk_market_quote(symbol: str, market: str, exchange: str) -> dict:
     item = next((row for row in universe if row.get("symbol") == symbol), None)
     if not item or item.get("tickerAvailable", True) is False:
         raise MarketDataError(f"{exchange.upper()} bulk snapshot has no usable quote for {symbol}.")
-    stamp = int(item.get("tickerAsOf") or 0)
-    price = float(item.get("price"))
-    change = float(item.get("change24h"))
+    try:
+        stamp = int(item.get("tickerAsOf") or 0)
+        price = float(item.get("price"))
+        change = float(item.get("change24h"))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise MarketDataError(f"{exchange.upper()} bulk quote values are invalid.") from exc
     age = (int(time.time() * 1000) - stamp) / 1000.0
     if stamp <= 0 or age < -60 or age > 90:
         raise MarketDataError(f"{exchange.upper()} bulk quote timestamp is stale or invalid.")
