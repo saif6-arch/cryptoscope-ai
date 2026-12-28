@@ -14,7 +14,12 @@
     Object.entries(marketPreferenceKeys).forEach(([id, key]) => {
       const control = document.getElementById(id);
       const saved = localStorage.getItem(key);
-      if (control && saved && [...control.options].some(option => option.value === saved)) control.value = saved;
+      if (control && (id === "exchange" || id === "scanner-exchange")) {
+        control.value = "binance";
+        control.disabled = true;
+        control.setAttribute("aria-label", "Binance primary market data source");
+        try { localStorage.setItem(key, "binance"); } catch {}
+      } else if (control && saved && [...control.options].some(option => option.value === saved)) control.value = saved;
     });
   } catch {}
   document.addEventListener("change", event => {
@@ -100,7 +105,7 @@
       const prefetchedData = new Set();
       const currentValue = (id, fallback) => document.getElementById(id)?.value || fallback;
       const routeDataUrls = (path) => {
-        const exchange = currentValue("exchange", "okx");
+        const exchange = currentValue("exchange", "binance");
         const market = currentValue("market", "spot");
         const symbol = currentValue("symbol", "BTCUSDT").trim().toUpperCase();
         const interval = currentValue("interval", "1h");
