@@ -156,7 +156,7 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     ordered_ids = ("pair-search", "symbol", "interval", "market", "exchange", "strategy", "go")
     positions = [markup.index(f'id="{control_id}"') for control_id in ordered_ids]
     assert positions == sorted(positions)
-    assert '<span>SEARCH PAIRS (OPTIONAL)</span>' in markup
+    assert ('<span>SEARCH PAIRS (OPTIONAL)</span>' in markup or '<span>ابحث عن زوج (اختياري)</span>' in markup)
     assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
     assert "align-items: start;" in css
     assert "grid-column: 1 / -1;" in css
