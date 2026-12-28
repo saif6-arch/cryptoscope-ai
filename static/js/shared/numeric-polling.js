@@ -55,13 +55,25 @@
       const multiplier = Number(node.dataset.multiplier);
       const scaled = Number(value) * (Number.isFinite(multiplier) ? multiplier : 1);
       if (!Number.isFinite(scaled)) return;
-      node.textContent = (node.dataset.prefix || "") + formatValue(scaled, node) + (node.dataset.suffix || "");
+      const decimals = node.dataset.decimals === "2" ? 2 : undefined;
+      const renderedValue = decimals === 2
+        ? (scaled > 0 && node.dataset.showSign === "true" ? "+" : "") + scaled.toFixed(2)
+        : formatValue(scaled, node);
+      node.textContent = (node.dataset.prefix || "") + renderedValue + (node.dataset.suffix || "");
       const signTarget = node.closest(".six-asset-change,.radar-change,.market-tools-sign,#funding-rate,#breadth-average");
       if (signTarget) {
         const sign = scaled > 0 ? "positive" : scaled < 0 ? "negative" : "flat";
         ["positive","negative","flat","neutral"].forEach(name => signTarget.classList.remove(name));
         signTarget.classList.add(sign);
         if (signTarget.classList.contains("market-tools-sign")) signTarget.dataset.sign = sign;
+        if (signTarget.classList.contains("six-asset-change")) {
+          const arrow = signTarget.querySelector(".six-asset-arrow");
+          if (arrow) {
+            arrow.className = "six-asset-arrow " + sign;
+            arrow.textContent = sign === "positive" ? "↑" : sign === "negative" ? "↓" : "→";
+            arrow.setAttribute("aria-label", sign === "positive" ? "Up" : sign === "negative" ? "Down" : "Flat");
+          }
+        }
       }
       updated++;
     });
