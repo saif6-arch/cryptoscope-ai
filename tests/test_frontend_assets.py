@@ -225,12 +225,14 @@ def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_ar
     assert 'Number(item.change24h).toFixed(2)' in analysis
     assert 'changeValue.dataset.decimals = "2"' in analysis
     assert 'changeValue.dataset.showSign = "true"' in analysis
-    assert 'arrow.textContent = arrowDirection === "positive" ? "↑" : arrowDirection === "negative" ? "↓" : "→"' in analysis
+    assert 'arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→"' in analysis
+    assert "button.append(arrow, heading, price, footer)" in analysis
     assert "heading.append(identity, arrow)" in analysis
     assert "change.append(changeValue)" in analysis
     assert "change.append(arrow, changeValue)" not in analysis
     assert "scaled.toFixed(2)" in polling
-    assert 'arrow.textContent = sign === "positive" ? "↑" : sign === "negative" ? "↓" : "→"' in polling
+    assert "Reference watchlist finish" in CSS.read_text(encoding="utf-8")
+    assert 'arrow.textContent = sign === "positive" ? "↗" : sign === "negative" ? "↘" : "→"' in polling
 
 def test_platform_semantic_colors_and_equal_column_portfolio_form():
     css = CSS.read_text(encoding="utf-8")
