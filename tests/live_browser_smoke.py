@@ -813,48 +813,55 @@ def main():
                 })
                 page.wait_for_function("() => !!document.querySelector('#chart canvas, #chart svg')", timeout=20000)
                 pair_checks = []
-                for exchange in ("binance", "bybit", "okx"):
-                    for market in ("spot", "futures"):
-                        page.locator("#exchange").select_option(exchange)
-                        page.locator("#market").select_option(market)
-                        result = page.evaluate("""async () => {
-                            await loadTradingPairs();
-                            const status = document.querySelector("#pair-picker-status");
-                            return {
-                                state: status?.dataset.state || "",
-                                actualExchange: status?.dataset.exchange || "",
-                                actualMarket: status?.dataset.market || "",
-                                error: status?.dataset.errorMessage || "",
-                                text: status?.textContent || "",
-                                options: document.querySelectorAll("#symbol option").length,
-                                selectedExchange: document.querySelector("#exchange")?.value || "",
-                                selectedMarket: document.querySelector("#market")?.value || ""
-                            };
-                        }""")
-                        if result["selectedExchange"] != exchange or result["selectedMarket"] != market:
-                            raise AssertionError(f"Selected venue/market changed unexpectedly: {exchange}/{market}: {result}")
-                        if exchange == "bybit" and market == "spot":
-                            page.wait_for_function("['error','stale'].includes(document.querySelector('#trade-plan-source')?.dataset.freshness || '') && document.querySelector('#trade-plan-source')?.dataset.exchange !== 'bybit'",timeout=15000)
-                            bybit_state=page.evaluate("""() => {const s=document.getElementById("trade-plan-source"),u=document.getElementById("trade-plan-updated"),c=document.getElementById("trade-plan-countdown");const blocked=["plan-stop","plan-target-1","plan-target-2"].every(id=>{const n=document.getElementById(id);return !!n&&n.closest("div")?.hidden===true&&!n.textContent.trim();});return {freshness:s?.dataset.freshness||"",exchange:s?.dataset.exchange||"",updatedExchange:u?.dataset.exchange||"",source:s?.textContent||"",updated:u?.textContent||"",countdown:c?.textContent||"",blocked};}""")
-                            bybit_response=page.request.get(f"{BASE}/api/trade-plan?symbol=BTCUSDT&interval=1h&market=spot&exchange=bybit")
-                            bybit_payload=bybit_response.json()
-                            bybit_ok=bybit_response.status==400 and bybit_payload.get("detail")=="Unsupported trade-plan exchange" and "key_levels" not in bybit_payload and "source" not in bybit_payload and bybit_state["freshness"] in ("error","stale") and not bybit_state["exchange"] and not bybit_state["updatedExchange"] and "bybit" not in (bybit_state["source"]+" "+bybit_state["updated"]).lower() and bybit_state["blocked"] and any(x in bybit_state["countdown"] for x in ("ERROR","STALE"))
-                            bybit_state["api_status"]=bybit_response.status
-                            bybit_state["api_detail"]=bybit_payload.get("detail","")
-                            report["analysis_bybit_trade_plan_error_check"]={"status":"pass" if bybit_ok else "fail",**bybit_state}
-                            if not bybit_ok: raise AssertionError(f"Bybit must be blocked and excluded from stale/error Trade Plan source fields: {bybit_state}")
-                        if result["state"] == "success":
-                            if result["options"] < 2:
-                                raise AssertionError(f"No selectable pairs for {exchange}/{market}: {result}")
-                            pair_checks.append({"exchange": exchange, "market": market, "status": "success", "options": result["options"], "actual_exchange": result["actualExchange"]})
-                        elif result["state"] == "error":
-                            pair_unavailable = {"exchange": exchange, "market": market, "error": result["error"] or result["text"]}
-                            report["pair_universe_unavailable"].append(pair_unavailable)
-                            pair_checks.append({"exchange": exchange, "market": market, "status": "unavailable", "error": pair_unavailable["error"]})
-                        else:
-                            raise AssertionError(f"Pair picker did not settle for {exchange}/{market}: {result}")
+                exchange_control = page.locator("#exchange")
+                pinned_exchange = {
+                    "value": exchange_control.input_value(),
+                    "disabled": exchange_control.is_disabled(),
+                }
+                if pinned_exchange != {"value": "binance", "disabled": True}:
+                    raise AssertionError(f"Binance must remain the locked primary UI source: {pinned_exchange}")
+                for market in ("spot", "futures"):
+                    page.locator("#market").select_option(market)
+                    result = page.evaluate("""async () => {
+                        await loadTradingPairs();
+                        const status = document.querySelector("#pair-picker-status");
+                        return {
+                            state: status?.dataset.state || "",
+                            actualExchange: status?.dataset.exchange || "",
+                            actualMarket: status?.dataset.market || "",
+                            error: status?.dataset.errorMessage || "",
+                            text: status?.textContent || "",
+                            options: document.querySelectorAll("#symbol option").length,
+                            selectedExchange: document.querySelector("#exchange")?.value || "",
+                            exchangeDisabled: document.querySelector("#exchange")?.disabled ?? false,
+                            selectedMarket: document.querySelector("#market")?.value || ""
+                        };
+                    }""")
+                    if result["selectedExchange"] != "binance" or not result["exchangeDisabled"] or result["selectedMarket"] != market:
+                        raise AssertionError(f"Primary Binance/market selection changed unexpectedly: {market}: {result}")
+                    if result["state"] == "success":
+                        if result["options"] < 2:
+                            raise AssertionError(f"No selectable Binance pairs for {market}: {result}")
+                        pair_checks.append({"exchange": "binance", "market": market, "status": "success", "options": result["options"], "actual_exchange": result["actualExchange"]})
+                    elif result["state"] == "error":
+                        pair_unavailable = {"exchange": "binance", "market": market, "error": result["error"] or result["text"]}
+                        report["pair_universe_unavailable"].append(pair_unavailable)
+                        pair_checks.append({"exchange": "binance", "market": market, "status": "unavailable", "error": pair_unavailable["error"]})
+                    else:
+                        raise AssertionError(f"Binance pair picker did not settle for {market}: {result}")
+                bybit_response = page.request.get(f"{BASE}/api/trade-plan?symbol=BTCUSDT&interval=1h&market=spot&exchange=bybit")
+                bybit_payload = bybit_response.json()
+                bybit_ok = bybit_response.status == 400 and bybit_payload.get("detail") == "Unsupported trade-plan exchange" and "key_levels" not in bybit_payload and "source" not in bybit_payload
+                report["analysis_bybit_trade_plan_error_check"] = {
+                    "status": "pass" if bybit_ok else "fail",
+                    "api_status": bybit_response.status,
+                    "api_detail": bybit_payload.get("detail", ""),
+                    "ui_exchange_remains_binance": exchange_control.input_value() == "binance" and exchange_control.is_disabled(),
+                }
+                if not bybit_ok:
+                    raise AssertionError(f"Unsupported Bybit Trade Plan API response was not safely rejected: {bybit_payload}")
                 report["pair_universe_ui_checks"] = pair_checks
-                available_pair = next((item for item in pair_checks if item["exchange"] == "okx" and item["market"] == "spot" and item["status"] == "success"), None)
+                available_pair = next((item for item in pair_checks if item["exchange"] == "binance" and item["market"] == "spot" and item["status"] == "success"), None)
                 if available_pair is None:
                     available_pair = next((item for item in pair_checks if item["status"] == "success"), None)
                 report["trade_plan_test_venue"] = available_pair["exchange"] if available_pair else "unavailable"
