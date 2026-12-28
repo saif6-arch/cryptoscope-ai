@@ -193,6 +193,33 @@ def test_markets_endpoint_keeps_successful_symbols_when_one_ticker_fails(monkeyp
     assert data["unavailable"] == ["ETHUSDT"]
 
 
+
+def test_markets_uses_one_bybit_fallback_snapshot_for_all_requested_cards(monkeypatch):
+    calls = []
+    now_ms = int(main.time.time() * 1000)
+    async def fake_market_instruments(market, exchange):
+        calls.append(exchange)
+        if exchange == "binance":
+            raise market_data.MarketDataError("Binance unavailable")
+        return [
+            {"symbol":symbol,"price":price,"change24h":change,"volume":1000.0,
+             "tickerAsOf":now_ms,"tickerAvailable":True}
+            for symbol,price,change in (("BTCUSDT",64000.0,1.0),("ETHUSDT",3200.0,-0.5))
+        ]
+    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    response = client.get("/api/markets", params={
+        "symbols":"BTCUSDT,ETHUSDT","market":"spot","exchange":"binance",
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert calls == ["binance", "bybit"]
+    assert data["requested_exchange"] == "binance"
+    assert data["exchange"] == "bybit"
+    assert data["source_fallback"] == "binance_unavailable"
+    assert data["connection_status"] == "fallback"
+    assert data["as_of"] == now_ms
+    assert [item["price"] for item in data["items"]] == [64000.0, 3200.0]
+
 def test_live_ticker_endpoint_rejects_provider_failure(monkeypatch):
     async def failing_market_instruments(*args, **kwargs):
         raise market_data.MarketDataError("provider unavailable")
