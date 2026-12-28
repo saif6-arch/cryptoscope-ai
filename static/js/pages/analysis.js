@@ -897,6 +897,8 @@ function renderSixAssetCards(items = []) {
     changeValue.dataset.pollSymbol = assetSymbol;
     changeValue.dataset.pollField = "change24h";
     changeValue.dataset.suffix = "%";
+    changeValue.dataset.decimals = "2";
+    changeValue.dataset.showSign = "true";
     changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2)) : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
     change.append(arrow, changeValue);
     const period = document.createElement("span");
