@@ -192,7 +192,7 @@ def test_sidebar_selection_closes_drawer_and_pair_status_does_not_expand_toolbar
     assert 'sidebar.addEventListener("click"' in nav
     assert 'event.target.closest(\'button, [role="tab"], [data-sidebar-action]\')' in nav
     assert 'window.matchMedia("(max-width: 1100px)")' in nav
-    assert ".market-toolbar .pair-picker-status {\n  position: absolute;" in css
+    assert ".market-toolbar .pair-picker-status {position:absolute;" in css
 
 
 
