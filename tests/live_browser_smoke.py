@@ -1383,6 +1383,17 @@ def main():
         if analysis_response is None or analysis_response.status >= 400:
             raise AssertionError("Analysis route failed in touchscreen desktop-site mode")
         analysis_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'", timeout=20000)
+        service_worker_state = analysis_page.evaluate("""async () => ({
+            controller: !!navigator.serviceWorker?.controller,
+            registrations: navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).map(reg => ({
+                scope: reg.scope,
+                active: reg.active?.scriptURL || null,
+                waiting: reg.waiting?.scriptURL || null
+            })) : []
+        })""")
+        if service_worker_state["controller"] or service_worker_state["registrations"]:
+            raise AssertionError(f"Unexpected service worker may be serving stale frontend assets: {service_worker_state}")
+        report["service_worker_state"] = service_worker_state
         analysis_page.wait_for_function("document.querySelectorAll('#six-assets-grid button[data-symbol]').length === 9", timeout=15000)
         analysis_page.wait_for_function(
             "document.querySelector('#six-assets-grid .six-asset-change bdi')?.textContent === '+1.09'",
