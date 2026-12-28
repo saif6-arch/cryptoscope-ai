@@ -2935,3 +2935,33 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   .main-content > .market-toolbar #analysis-live-badge {grid-column:1/-1 !important;justify-self:center !important;width:max-content !important;min-width:0 !important;max-width:100% !important;min-height:18px !important;height:18px !important;margin:0 auto !important;padding:1px 9px !important;border-radius:20px !important;font-size:9px !important;line-height:1.2 !important;}
   #six-assets-grid {grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:10px !important;}
 }
+
+
+/* Nine-asset watchlist: desktop-site readability and directional arrows. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  #six-assets-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
+  #six-assets-grid .six-asset-card {
+    min-width: 0 !important; min-height: 116px !important; padding: 12px !important;
+    border: 1px solid rgba(214,168,75,.42) !important;
+    background: linear-gradient(145deg,#202020 0%,#151515 58%,#0c0c0c 100%) !important;
+    box-shadow: 0 5px 15px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.055) !important;
+  }
+  #six-assets-grid .six-asset-name { color: #fff !important; font-size: 14px !important; font-weight: 850 !important; }
+  #six-assets-grid .six-asset-pair { color: #c7c7c7 !important; font-size: 10px !important; }
+  #six-assets-grid .six-asset-price { color: #fff !important; font-size: clamp(15px,1.7vw,19px) !important; font-weight: 850 !important; }
+  #six-assets-grid .six-asset-change { font-size: 14px !important; font-weight: 900 !important; opacity: 1 !important; }
+  #six-assets-grid .six-asset-period { color: #c2c2c2 !important; font-size: 9px !important; }
+  #six-assets-grid .six-asset-arrow {
+    display: inline-grid !important; place-items: center !important;
+    width: 27px !important; height: 27px !important; flex: 0 0 27px !important;
+    border: 1px solid currentColor !important; border-radius: 50% !important;
+    font-size: 17px !important; font-weight: 900 !important; line-height: 1 !important;
+  }
+  #six-assets-grid .six-asset-arrow.positive { color: #35e0a0 !important; background: rgba(53,224,160,.10) !important; }
+  #six-assets-grid .six-asset-arrow.negative { color: #ff6570 !important; background: rgba(255,101,112,.10) !important; }
+  #six-assets-grid .six-asset-arrow.flat { color: #d0d0d0 !important; background: rgba(208,208,208,.08) !important; }
+  #six-assets-grid .six-asset-change.positive { color: #35e0a0 !important; }
+  #six-assets-grid .six-asset-change.negative { color: #ff6570 !important; }
+  #six-assets-grid .six-asset-change.flat,
+  #six-assets-grid .six-asset-change.unavailable { color: #d0d0d0 !important; }
+}
