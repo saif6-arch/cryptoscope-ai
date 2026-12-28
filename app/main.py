@@ -1476,18 +1476,20 @@ async def live_ticker(
                 cached = _BINANCE_LAST_PRICE_CACHE.get(cache_key)
                 if cached and time.monotonic() - cached[0] <= _BINANCE_PRICE_CACHE_TTL_SECONDS:
                     snapshot = dict(cached[1])
-                    age = max(0.0, time.monotonic() - cached[0])
-                    snapshot.update({
-                        "requested_exchange": "binance",
-                        "exchange": "binance",
-                        "source": "BINANCE cached last verified quote",
-                        "connection_status": "stale",
-                        "stale": True,
-                        "cache_used": True,
-                        "age_seconds": round(age, 3),
-                        "source_fallback": None,
-                    })
-                    return snapshot
+                    cache_now_ms = int(time.time() * 1000)
+                    age = max(0.0, (cache_now_ms - int(snapshot.get("as_of_ms") or 0)) / 1000.0)
+                    if 0 < age <= _BINANCE_PRICE_CACHE_TTL_SECONDS:
+                        snapshot.update({
+                            "requested_exchange": "binance",
+                            "exchange": "binance",
+                            "source": "BINANCE cached last verified quote",
+                            "connection_status": "stale",
+                            "stale": True,
+                            "cache_used": True,
+                            "age_seconds": round(age, 3),
+                            "source_fallback": None,
+                        })
+                        return snapshot
                 raise primary_error
         price = float(data["lastPrice"])
         change = float(data.get("priceChangePercent", 0))
