@@ -5,7 +5,9 @@ from app.analysis_engine import analyze, build_trade_plan, invalidate_trade_plan
 
 
 def sample_frame(length=140):
-    close = np.linspace(100.0, 160.0, length)
+    x = np.arange(length, dtype=float)
+    close = np.linspace(100.0, 160.0, length) + 4.0 * np.sin(x * 0.35)
+    close[-1] = 160.0
     return pd.DataFrame({
         "open_time": np.arange(length, dtype=np.int64) * 3_600_000,
         "open": close - 0.2,
@@ -115,7 +117,9 @@ def test_analysis_rsi_explanation_matches_trade_plan_activation_bands():
 
 def test_bearish_trade_plan_keeps_entry_band_inside_support_and_resistance():
     length = 140
-    close = np.linspace(160.0, 100.0, length)
+    x = np.arange(length, dtype=float)
+    close = np.linspace(160.0, 100.0, length) + 4.0 * np.sin(x * 0.35)
+    close[-1] = 100.0
     frame = pd.DataFrame({
         "open_time": np.arange(length, dtype=np.int64) * 3_600_000,
         "open": close + 0.2,
