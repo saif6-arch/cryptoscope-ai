@@ -18,7 +18,7 @@ def fetch(url, accept="*/*"):
         "User-Agent": "CryptoScope-deploy-verifier/2.0",
     })
     with urllib.request.urlopen(request, timeout=25) as response:
-        return response.read(), dict(response.headers.items()), response.status
+        return response.read(), {key.lower(): value for key, value in response.headers.items()}, response.status
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
             "version": payload.get("version"),
             "pages_available": payload.get("pages_available"),
             "pages_expected": payload.get("pages_expected"),
-            "version_cache_control": version_headers.get("Cache-Control", ""),
+            "version_cache_control": version_headers.get("cache-control", ""),
             "version_http_status": status,
         })
         manifest_raw, manifest_headers, manifest_status = fetch(
@@ -48,7 +48,7 @@ def main():
         assets = manifest.get("assets", {})
         evidence["manifest"] = {
             "http_status": manifest_status,
-            "cache_control": manifest_headers.get("Cache-Control", ""),
+            "cache_control": manifest_headers.get("cache-control", ""),
             "asset_count": len(assets),
         }
         problems = []
@@ -71,7 +71,7 @@ def main():
             expected_style = assets.get("style.css", {}).get("url")
             page_record = {
                 "http_status": html_status,
-                "cache_control": html_headers.get("Cache-Control", ""),
+                "cache_control": html_headers.get("cache-control", ""),
                 "script_src": scripts,
                 "app_script_src": app_src,
                 "stylesheet_href": style_src,
@@ -97,7 +97,7 @@ def main():
             digest = hashlib.sha256(asset_raw).hexdigest()
             if asset_status != 200 or digest != entry.get("sha256"):
                 problems.append(f"served asset hash mismatch for {logical}")
-            if "immutable" not in asset_headers.get("Cache-Control", "").lower():
+            if "immutable" not in asset_headers.get("cache-control", "").lower():
                 problems.append(f"hashed asset {logical} is not immutable-cacheable")
         evidence["service_worker"] = {
             "note": "Registration/control status is checked in the live Chromium browser smoke test."
