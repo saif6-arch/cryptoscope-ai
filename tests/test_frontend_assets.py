@@ -1303,3 +1303,11 @@ def test_analysis_toolbar_order_and_reference_watchlist_contrast():
     assert "#six-assets-grid .six-asset-arrow.positive { color: #20b987 !important; }" in css
     assert "#six-assets-grid .six-asset-arrow.negative { color: #e34d59 !important; }" in css
     assert "#six-assets-grid .six-asset-arrow.flat { color: #a6a19a !important; }" in css
+
+def test_trade_plan_distinguishes_normal_no_setup_from_invalid_geometry():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    reason_block = analysis.split('set("trade-plan-reason"', 1)[1].split('const labelsByLanguage', 1)[0]
+    assert '["no_setup", "insufficient_data"].includes(displayStatus)' in reason_block
+    assert "لا توجد فرصة مؤكدة حاليًا" in reason_block
+    assert "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب" in reason_block
+    assert "Price and EMA20/EMA50/EMA200 are not aligned" in analysis
