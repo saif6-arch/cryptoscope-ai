@@ -1459,7 +1459,7 @@ async function refreshTradePlan(force = false) {
   if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return false;
   // Deduplicate scheduled/visibility refreshes. A manual force refresh may
   // replace the in-flight request; pair/timeframe changes abort it below.
-  if (activeTradePlanController && !force) return false;
+  if (activeTradePlanController && !force && !activeTradePlanController.signal?.aborted) return false;
   if (force) activeTradePlanController?.abort();
   const controller = new AbortController(); activeTradePlanController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
