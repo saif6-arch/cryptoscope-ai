@@ -1176,9 +1176,8 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
     async def fake_klines(*args, **kwargs):
         return raw_klines()
 
-    async def fake_market_instruments(market, exchange):
-        return [{"symbol":"BTCUSDT","price":110.0,"change24h":0.0,
-                 "tickerAsOf":int(main.time.time()*1000),"tickerAvailable":True}]
+    async def fake_ticker(*args, **kwargs):
+        return {"lastPrice": 110.0, "as_of": main.time.time(), "priceChangePercent": 0.0}
 
     def fake_freshness(frame, interval):
         return {"status": "fresh", "stale": False, "reason": None,
@@ -1195,7 +1194,7 @@ def test_trade_plan_endpoint_uses_live_quote_for_entry_zone_status(monkeypatch):
         }
 
     monkeypatch.setattr(main, "klines", fake_klines)
-    monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
+    monkeypatch.setattr(main, "ticker", fake_ticker)
     monkeypatch.setattr(main, "market_data_freshness", fake_freshness)
     monkeypatch.setattr(main, "build_trade_plan", fake_plan)
     response = client.get(
