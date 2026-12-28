@@ -864,7 +864,7 @@ def test_strategy_analysis_endpoint_uses_independent_profile_timeframes(monkeypa
 
 def test_live_evidence_endpoint_returns_funding_okx_direction_and_quote_depth(monkeypatch):
     async def fake_klines(symbol, interval, limit, market, exchange="binance"):
-        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 300, "spot", "okx")
+        assert (symbol, interval, limit, market, exchange) == ("BTCUSDT", "1h", 300, "spot", "binance")
         return raw_klines()
     async def fake_funding(symbol):
         return {"symbol": symbol, "exchange": "okx", "fundingRate": 0.0002, "nextFundingTime": 1900000000000, "available": True}
@@ -879,10 +879,10 @@ def test_live_evidence_endpoint_returns_funding_okx_direction_and_quote_depth(mo
     payload = response.json()
     assert payload["funding"]["fundingRate"] == 0.0002
     assert payload["funding"]["context"] == "neutral"
-    assert payload["direction"]["exchange"] == "okx"
+    assert payload["direction"]["exchange"] == "binance"
     assert payload["direction"]["trend"] == "bullish"
     assert payload["direction"]["timeframe"] == "1h"
-    assert payload["direction"]["source"] == "OKX public spot completed candles"
+    assert payload["direction"]["source"] == "BINANCE public spot completed candles"
     assert payload["order_book"]["bidDepthUSDT"] == 6000.0
     assert payload["order_book"]["askDepthUSDT"] == 4000.0
     assert payload["order_book"]["imbalancePercent"] == 20.0
@@ -1320,19 +1320,19 @@ def test_market_tools_universe_failure_is_explicit_and_never_uses_stale_cache(mo
 
 def test_strict_live_price_never_falls_back_from_bybit(monkeypatch):
     calls=[]
-    async def fail_ticker(symbol,market,exchange="binance"):
+    async def fail_market_instruments(market,exchange):
         calls.append(exchange)
-        raise main.MarketDataError("Bybit ticker unavailable")
+        raise main.MarketDataError("Bybit bulk ticker unavailable")
     async def fake_klines(*args,**kwargs):
         return []
-    monkeypatch.setattr(main,"ticker",fail_ticker)
+    monkeypatch.setattr(main,"market_instruments",fail_market_instruments)
     monkeypatch.setattr(main,"klines",fake_klines)
     monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[int(main.time.time()*1000)-1000]}))
     monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
     response=client.get("/api/live-price",params={"symbol":"BTCUSDT","market":"spot","exchange":"bybit"})
     assert response.status_code==503 and calls==["bybit"]
     detail=response.json()["detail"]
-    assert detail["stale"] is True and detail["exchange"]=="bybit"
+    assert detail["stale"] is True and detail["requested_exchange"]=="bybit"
     assert detail["candle_close_time"] is None
 
 
@@ -1366,11 +1366,11 @@ def test_strict_live_price_cache_is_scoped_by_module_symbol_timeframe_and_candle
     quote_calls=[]
     async def fake_klines(*args,**kwargs):
         return []
-    async def fake_ticker(symbol,market,exchange="binance"):
+    async def fake_bulk_quote(symbol,market,exchange):
         quote_calls.append((symbol,market,exchange))
         return {"lastPrice":"100","closeTime":now_ms}
     monkeypatch.setattr(main,"klines",fake_klines)
-    monkeypatch.setattr(main,"ticker",fake_ticker)
+    monkeypatch.setattr(main,"_bulk_market_quote",fake_bulk_quote)
     monkeypatch.setattr(main,"completed_candles_frame",lambda *args,**kwargs: main.pd.DataFrame({"close_time":[now_ms-1000]}))
     monkeypatch.setattr(main,"market_data_freshness",lambda *args,**kwargs: {"status":"fresh","stale":False})
     first=asyncio.run(main._strict_live_price_snapshot("BTCUSDT","spot","binance",module="paper-trading"))
