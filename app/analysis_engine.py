@@ -56,8 +56,11 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
             lows.append(low)
         if high >= float(recent.iloc[i-1].high) and high >= float(recent.iloc[i-2].high) and high > float(recent.iloc[i+1].high) and high > float(recent.iloc[i+2].high) and high > price:
             highs.append(high)
-    support = max(lows) if lows else float(recent["low"].min())
-    resistance = min(highs) if highs else float(recent["high"].max())
+# Only classify confirmed pivots on the correct side of the reference close.
+    # Never promote an arbitrary window extreme into support/resistance when
+    # no confirmed pivot exists; absence of evidence must remain unavailable.
+    support = max(lows) if lows else None
+    resistance = min(highs) if highs else None
     last = recent.iloc[-1]
     previous = recent.iloc[-2]
     candle_bull = float(last.close) > float(last.open) and float(last.close) >= float(previous.close)
