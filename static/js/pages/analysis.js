@@ -815,7 +815,7 @@ function renderSixAssetCards(items = []) {
       }
       if (change && item.change24h !== null && item.change24h !== undefined && Number.isFinite(Number(item.change24h))) {
         const value = Number(item.change24h);
-        change.textContent = (value > 0 ? "+" : "") + value.toFixed(2);
+        change.textContent = (value > 0 ? "+" : "") + value.toFixed(2) + "%";
         change.parentElement.className = "six-asset-change " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
         const arrow = button.querySelector(".six-asset-arrow");
         if (arrow) {
@@ -899,7 +899,7 @@ function renderSixAssetCards(items = []) {
     changeValue.dataset.suffix = "%";
     changeValue.dataset.decimals = "2";
     changeValue.dataset.showSign = "true";
-    changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2)) : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
+    changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2) + "%") : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
     change.append(arrow, changeValue);
     const period = document.createElement("span");
     period.className = "six-asset-period";
