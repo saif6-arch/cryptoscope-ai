@@ -94,7 +94,7 @@ def main() -> None:
             executable_path=os.environ.get("CHROMIUM_PATH"),
             args=["--no-sandbox", "--disable-dev-shm-usage"],
         )
-        context = browser.new_context(viewport={"width": 360, "height": 900}, device_scale_factor=1)
+        context = browser.new_context(viewport={"width": 360, "height": 900}, device_scale_factor=1, color_scheme="dark")
         for slug in PAGES:
             page = context.new_page()
             page.route("https://cryptoscope.test/static/**", serve_static)
