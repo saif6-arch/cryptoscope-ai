@@ -3428,3 +3428,74 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 #six-assets-grid .six-asset-arrow.flat{color:#D1D5DB!important;background:#FFFFFF0A!important}
 @media(max-width:680px){#six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}#six-assets-grid .six-asset-card{padding:12px!important;gap:9px!important}#six-assets-grid .six-asset-symbol{width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;max-height:36px!important;flex-basis:36px!important}#six-assets-grid .six-asset-symbol img{width:29px!important;height:29px!important;min-width:29px!important;max-width:29px!important;min-height:29px!important;max-height:29px!important}#six-assets-grid .six-asset-name{font-size:13px!important}#six-assets-grid .six-asset-pair{font-size:10px!important}#six-assets-grid .six-asset-price{font-size:clamp(17px,4.4vw,21px)!important}#six-assets-grid .six-asset-change{font-size:12px!important}#six-assets-grid .six-asset-arrow{width:25px!important;height:25px!important;flex-basis:25px!important;font-size:16px!important}}
 @media(max-width:360px){#six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}#six-assets-grid .six-asset-card{padding:9px!important}#six-assets-grid .six-asset-name{font-size:12px!important}#six-assets-grid .six-asset-price{font-size:16px!important}}
+
+
+/* Restore the Dec 14 nine-asset watchlist presentation only.
+   Scoped to the watchlist; market data, page structure and other sections stay untouched. */
+#six-asset-watchlist .six-assets-grid{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  align-items:stretch;gap:13px!important;margin-top:0;width:100%;min-width:0
+}
+#six-asset-watchlist #six-assets-grid .six-asset-card{
+  position:relative;display:flex!important;flex-direction:column;align-items:stretch;
+  gap:15px!important;min-height:142px!important;padding:16px 17px!important;
+  text-align:start;background:linear-gradient(145deg,rgba(25,40,59,.88),rgba(14,25,39,.96))!important;
+  border:1px solid rgba(104,133,164,.20)!important;border-radius:13px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025);overflow:hidden
+}
+#six-asset-watchlist #six-assets-grid .six-asset-card::after{
+  position:absolute;inset-inline-end:0;top:15px;bottom:15px;width:2px;content:"";
+  border-radius:3px;background:linear-gradient(180deg,transparent,rgba(67,224,174,.55),transparent);opacity:.65
+}
+#six-asset-watchlist #six-assets-grid .six-asset-card:hover{
+  border-color:rgba(67,224,174,.48)!important;
+  background:linear-gradient(145deg,rgba(28,49,66,.96),rgba(15,29,43,.98))!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.18),0 0 0 1px rgba(67,224,174,.06);
+  transform:translateY(-3px)
+}
+#six-asset-watchlist #six-assets-grid .six-asset-heading,
+#six-asset-watchlist #six-assets-grid .six-asset-identity,
+#six-asset-watchlist #six-assets-grid .six-asset-labels,
+#six-asset-watchlist #six-assets-grid .six-asset-footer{display:flex!important;align-items:center}
+#six-asset-watchlist #six-assets-grid .six-asset-heading,
+#six-asset-watchlist #six-assets-grid .six-asset-footer{justify-content:space-between;gap:10px}
+#six-asset-watchlist #six-assets-grid .six-asset-identity{gap:10px;min-width:0}
+#six-asset-watchlist #six-assets-grid .six-asset-symbol{
+  display:grid!important;place-items:center;width:36px!important;height:36px!important;
+  min-width:36px!important;min-height:36px!important;flex:0 0 36px!important;
+  border:1px solid rgba(67,224,174,.24);border-radius:11px;color:#8ce9c9;
+  background:linear-gradient(145deg,rgba(67,224,174,.16),rgba(84,168,255,.08));
+  font-size:15px;font-weight:850
+}
+#six-asset-watchlist #six-assets-grid .six-asset-symbol img{width:28px;height:28px;object-fit:contain}
+#six-asset-watchlist #six-assets-grid .six-asset-labels{align-items:flex-start;flex-direction:column;gap:3px;min-width:0}
+#six-asset-watchlist #six-assets-grid .six-asset-name{color:#eaf2fa;font-size:13px;font-weight:850;line-height:1.2}
+#six-asset-watchlist #six-assets-grid .six-asset-pair{color:var(--muted);font-size:9px}
+#six-asset-watchlist #six-assets-grid .six-asset-arrow{color:#71879c;font-size:16px;transition:color .18s,transform .18s}
+#six-asset-watchlist #six-assets-grid .six-asset-card:hover .six-asset-arrow{color:var(--accent);transform:translate(2px,-2px)}
+#six-asset-watchlist #six-assets-grid .six-asset-price{
+  display:block;color:#f3f7fc!important;font-size:clamp(17px,1.6vw,21px)!important;
+  font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.45px;line-height:1.15;
+  overflow-wrap:anywhere
+}
+#six-asset-watchlist #six-assets-grid .six-asset-footer{justify-content:flex-start;gap:9px;flex-wrap:wrap}
+#six-asset-watchlist #six-assets-grid .six-asset-change{
+  display:inline-flex;align-items:center;min-height:23px;padding:3px 8px;border-radius:6px;
+  background:rgba(148,163,184,.08);font-size:12px!important;font-weight:850;
+  font-variant-numeric:tabular-nums
+}
+#six-asset-watchlist #six-assets-grid .six-asset-change.positive{color:#58e0b0!important;background:rgba(67,224,174,.10)}
+#six-asset-watchlist #six-assets-grid .six-asset-change.negative{color:#ff8295!important;background:rgba(255,113,133,.10)}
+#six-asset-watchlist #six-assets-grid .six-asset-change.flat{color:#b4c1ce!important}
+#six-asset-watchlist #six-assets-grid .six-asset-period{color:#8295aa;font-size:9px}
+#six-asset-watchlist .six-assets-note{margin:15px 0 0;padding-top:12px;border-top:1px solid rgba(104,133,164,.14);font-size:10px;line-height:1.7}
+html[dir="rtl"] #six-asset-watchlist #six-assets-grid .six-asset-arrow{transform:scaleX(-1)}
+@media(max-width:1050px){#six-asset-watchlist .six-assets-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:760px){#six-asset-watchlist .six-assets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:480px){
+  #six-asset-watchlist .six-assets-grid{grid-template-columns:1fr!important;gap:9px!important}
+  #six-asset-watchlist #six-assets-grid .six-asset-card{min-height:124px!important;padding:14px 15px!important;gap:12px!important}
+  #six-asset-watchlist #six-assets-grid .six-asset-price{font-size:19px!important}
+  #six-asset-watchlist .section-heading{align-items:flex-start}
+  #six-asset-watchlist .section-heading .secondary-button{min-height:38px;white-space:nowrap}
+}
