@@ -535,8 +535,8 @@ window.CryptoScopeSetMarketFeedStatus = (node, payload = {}, language = document
    : payload.connection_status === "fallback" || payload.source_fallback ? "fallback" : "live";
  const source = String(payload.exchange || payload.source || "binance").toUpperCase();
  const labels = ar
-   ? {live:"مباشر · BINANCE",fallback:"احتياطي · "+source,cached:"آخر سعر محفوظ · BINANCE",reconnecting:"إعادة الاتصال · BINANCE"}
-   : {live:"LIVE · BINANCE",fallback:"FALLBACK · "+source,cached:"CACHED · BINANCE",reconnecting:"RECONNECTING · BINANCE"};
+   ? {live:"مباشر · "+source,fallback:"احتياطي · "+source,cached:"آخر سعر محفوظ · BINANCE",reconnecting:"إعادة الاتصال · BINANCE"}
+   : {live:"LIVE · "+source,fallback:"FALLBACK · "+source,cached:"CACHED · BINANCE",reconnecting:"RECONNECTING · BINANCE"};
  node.textContent = labels[state] || labels.live;
  node.dataset.freshness = state;
  node.dataset.exchange = source;
