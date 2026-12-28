@@ -819,8 +819,10 @@ function renderSixAssetCards(items = []) {
         change.parentElement.className = "six-asset-change " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
         const arrow = button.querySelector(".six-asset-arrow");
         if (arrow) {
-          arrow.className = "six-asset-arrow " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
-          arrow.textContent = value > 0 ? "↗" : value < 0 ? "↘" : "→";
+          const direction = value > 0 ? "positive" : value < 0 ? "negative" : "flat";
+          arrow.className = "six-asset-arrow " + direction;
+          arrow.textContent = value > 0 ? "↑" : value < 0 ? "↓" : "→";
+          arrow.setAttribute("aria-label", direction === "positive" ? "Up" : direction === "negative" ? "Down" : "Flat");
         }
       }
       button.setAttribute("aria-label", assetSymbol + ": " + (price?.textContent || "—"));
@@ -865,7 +867,13 @@ function renderSixAssetCards(items = []) {
     labels.append(name, pair);
     identity.append(symbol, labels);
 
-    heading.append(identity);
+    const arrowValue = Number(item?.change24h);
+    const arrowDirection = !Number.isFinite(arrowValue) ? "flat" : arrowValue > 0 ? "positive" : arrowValue < 0 ? "negative" : "flat";
+    const arrow = document.createElement("span");
+    arrow.className = "six-asset-arrow " + arrowDirection;
+    arrow.textContent = arrowDirection === "positive" ? "↑" : arrowDirection === "negative" ? "↓" : "→";
+    arrow.setAttribute("aria-hidden", "true");
+    heading.append(identity, arrow);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
@@ -886,12 +894,6 @@ function renderSixAssetCards(items = []) {
     } else {
       change.className = "six-asset-change unavailable";
     }
-    const arrowValue = Number(item?.change24h);
-    const arrowDirection = !Number.isFinite(arrowValue) || Math.abs(arrowValue) < 0.000001 ? "flat" : arrowValue > 0 ? "positive" : "negative";
-    const arrow = document.createElement("span");
-    arrow.className = "six-asset-arrow " + arrowDirection;
-    arrow.textContent = arrowDirection === "positive" ? "↑" : arrowDirection === "negative" ? "↓" : "→";
-    arrow.setAttribute("aria-hidden", "true");
     const changeValue = document.createElement("bdi");
     changeValue.dir = "ltr";
     changeValue.dataset.pollSymbol = assetSymbol;
@@ -900,7 +902,7 @@ function renderSixAssetCards(items = []) {
     changeValue.dataset.decimals = "2";
     changeValue.dataset.showSign = "true";
     changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2) + "%") : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
-    change.append(arrow, changeValue);
+    change.append(changeValue);
     const period = document.createElement("span");
     period.className = "six-asset-period";
     period.textContent = currentLanguage === "ar" ? "تغير 24 ساعة" : "24H CHANGE";
