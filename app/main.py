@@ -1872,7 +1872,7 @@ async def opportunity_radar(
     The endpoint uses active USDT instruments, technical candles, derivatives context,
     and quote-normalized order-book depth. Missing optional sources remain visible.
     """
-    exchange = exchange.strip().lower()
+    exchange = "binance"  # Opportunity candle/quote evidence uses the Binance primary feed.
     requested_exchange = exchange
     source_fallback = None
     validate_request("BTCUSDT", interval, market, exchange)
@@ -2169,7 +2169,7 @@ async def scan_live_spot_opportunities(
     exchange: str = "binance",
 ):
     """Create immutable candidate records from completed Spot candles on one venue."""
-    exchange = exchange.strip().lower()
+    exchange = "binance"  # Live opportunity scans use Binance candles with background fallback.
     validate_request("BTCUSDT", interval, "spot", exchange)
     requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if not requested or len(requested) > 10:
@@ -2317,7 +2317,7 @@ async def scan(
     limit: int = Query(default=10, ge=1, le=20),
     exchange: str = "binance",
 ):
-    exchange = exchange.strip().lower()
+    exchange = "binance"  # Scanner universe and analysis are Binance-primary.
     validate_request("BTCUSDT", interval, market, exchange)
     # Build the scan universe from live venue tickers, ranked by 24h quote volume.
     try:
