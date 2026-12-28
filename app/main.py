@@ -93,7 +93,7 @@ _MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
 
 # Keep the user-facing analysis request bounded independently of the global
 # exchange retry policy (which is intentionally more patient for background feeds).
-ANALYSIS_CANDLE_TIMEOUT_SECONDS = max(1.0, float(os.getenv("ANALYSIS_CANDLE_TIMEOUT_SECONDS", "6")))
+ANALYSIS_CANDLE_TIMEOUT_SECONDS = max(1.0, float(os.getenv("ANALYSIS_CANDLE_TIMEOUT_SECONDS", "15")))
 ANALYSIS_STRATEGY_TIMEOUT_SECONDS = max(0.5, float(os.getenv("ANALYSIS_STRATEGY_TIMEOUT_SECONDS", "3")))
 ANALYSIS_CONTEXT_TIMEOUT_SECONDS = max(0.5, float(os.getenv("ANALYSIS_CONTEXT_TIMEOUT_SECONDS", "2")))
 ANALYSIS_REQUEST_BUDGET_SECONDS = 12.0

@@ -59,7 +59,7 @@ jobs:
 
       - name: Validate required secrets
         env:
-          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
+          SFTP_HOST: lon-two.enzonic.com
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
@@ -71,11 +71,15 @@ jobs:
               exit 1
             fi
           done
-          if [ "$SFTP_HOST" != "cryptoscope-ai-test.enzonic.dev" ]; then
-            echo "::error::SFTP_HOST must be cryptoscope-ai-test.enzonic.dev; refusing deployment to any other host."
+          if [ "$SFTP_HOST" != "lon-two.enzonic.com" ]; then
+            echo "::error::SFTP_HOST must be lon-two.enzonic.com; refusing deployment to any other host."
             exit 1
           fi
-          echo "Verified SFTP destination host: $SFTP_HOST"
+          if [ "$SFTP_PORT" != "2022" ]; then
+            echo "::error::SFTP_PORT must be 2022 for the approved Enzonic server."
+            exit 1
+          fi
+          echo "Verified SFTP destination: $SFTP_HOST:$SFTP_PORT"
 
       - name: Stamp exact source commit for runtime diagnostics
         run: |
@@ -84,7 +88,7 @@ jobs:
 
       - name: Upload application and static assets to the new server
         env:
-          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
+          SFTP_HOST: lon-two.enzonic.com
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
@@ -132,7 +136,7 @@ jobs:
 
       - name: Verify uploaded application entry point
         env:
-          SFTP_HOST: cryptoscope-ai-test.enzonic.dev
+          SFTP_HOST: lon-two.enzonic.com
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SSHPASS: ${{ secrets.SFTP_PASSWORD }}
@@ -191,7 +195,7 @@ jobs:
 
       - name: Verify live HTTP manifest, market-tools asset bytes, and runtime fingerprint
         env:
-          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
+          CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
         run: |
           set -euo pipefail
           python scripts/verify_live_assets.py --base-url "$CRYPTOSCOPE_BASE_URL" --expected-commit "$GITHUB_SHA"
