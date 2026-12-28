@@ -4205,3 +4205,23 @@ body:has(#six-asset-watchlist) .secondary-button {
     gap: 6px !important;
   }
 }
+
+
+/* Bound the dashboard's primary content viewport on narrow screens.
+   Clip only inside the dashboard main container; keep the nine asset cards and data logic unchanged. */
+@media (max-width: 900px) {
+  body:has(.page-content[data-page="dashboard"]) > .app-shell > .main-content {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: clip !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) > .app-shell > .main-content > .topbar,
+  body:has(.page-content[data-page="dashboard"]) > .app-shell > .main-content > .page-content {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+}
