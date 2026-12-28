@@ -105,9 +105,19 @@
       const updated = patchRoot(root, payload);
       if (!updated) { root.dataset.numericPollState = "stale"; return; }
       state.lastSuccessAt = Date.now();
-      root.dataset.numericPollState = "live";
+      root.dataset.numericPollState = payload.stale ? "stale" : (payload.connection_status || "live");
+      const feedStatus = document.getElementById("price-live-status");
+      if (feedStatus && (root.id === "price" || root.contains(document.querySelector("#price")))) {
+        window.CryptoScopeSetMarketFeedStatus?.(feedStatus, payload);
+      }
     } catch (error) {
-      if (sequence === state.sequence && error?.name !== "AbortError") root.dataset.numericPollState = "stale";
+      if (sequence === state.sequence && error?.name !== "AbortError") {
+        root.dataset.numericPollState = "reconnecting";
+        const feedStatus = document.getElementById("price-live-status");
+        if (feedStatus && (root.id === "price" || root.contains(document.querySelector("#price")))) {
+          window.CryptoScopeSetMarketFeedStatus?.(feedStatus, {connection_status:"reconnecting"});
+        }
+      }
       // Never clear or replace a numeric node on timeout, invalid payload, or feed error.
     } finally {
       window.clearTimeout(timeout);
