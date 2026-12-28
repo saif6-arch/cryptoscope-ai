@@ -315,6 +315,63 @@ function renderSnapshotMetadata(metadata) {
   });
 }
 
+
+function renderUnifiedDataState(payload) {
+  const ar = typeof currentLanguage !== "undefined" && currentLanguage === "ar";
+  const host = document.querySelector(".topbar-right") || document.querySelector(".topbar");
+  if (!host) return;
+  let state = document.querySelector("[data-unified-data-state]");
+  if (!state) {
+    state = document.createElement("span");
+    state.dataset.unifiedDataState = "true";
+    state.className = "market-status unified-data-state";
+    state.setAttribute("role", "status");
+    host.append(state);
+  }
+  const partialFlag = payload?.is_partial === true || payload?.partial === true ||
+    payload?.data_quality?.is_partial === true || payload?.quality?.is_partial === true;
+  const timestampFiltered = [
+    payload?.timestamp_filtered,
+    payload?.timestamp_filtered_count,
+    payload?.filtered_by_timestamp,
+    payload?.excluded_by_timestamp,
+    payload?.data_quality?.timestamp_filtered,
+    payload?.data_quality?.timestamp_filtered_count,
+    payload?.quality?.timestamp_filtered
+  ].some(value => value === true || (typeof value === "number" && value > 0));
+  const partial = partialFlag || timestampFiltered;
+  state.hidden = !partial;
+  state.textContent = partial
+    ? (ar ? "بيانات جزئية · رموز مستبعدة بسبب الطابع الزمني" : "PARTIAL · timestamp-filtered symbols")
+    : "";
+  state.classList.toggle("is-partial", partial);
+  state.title = partial
+    ? (ar ? "قد لا تشمل النتائج كل الرموز؛ تم استبعاد رموز بسبب قيود أو عدم اتساق الطوابع الزمنية." : "Results may exclude symbols filtered because of timestamp constraints or inconsistency.")
+    : "";
+}
+
+function setUnifiedConnectionState(reconnecting) {
+  const host = document.querySelector(".topbar-right") || document.querySelector(".topbar");
+  if (!host) return;
+  let state = document.querySelector("[data-unified-connection-state]");
+  if (!state) {
+    state = document.createElement("span");
+    state.dataset.unifiedConnectionState = "true";
+    state.className = "market-status connection-state";
+    state.setAttribute("role", "status");
+    host.append(state);
+  }
+  state.hidden = !reconnecting;
+  state.textContent = reconnecting
+    ? (typeof currentLanguage !== "undefined" && currentLanguage === "ar" ? "جارٍ إعادة الاتصال…" : "Reconnecting…")
+    : "";
+  state.classList.toggle("is-reconnecting", reconnecting);
+}
+
+window.addEventListener("offline", () => setUnifiedConnectionState(true));
+window.addEventListener("online", () => setUnifiedConnectionState(false));
+if (typeof navigator !== "undefined" && navigator.onLine === false) setUnifiedConnectionState(true);
+
 // Share concurrent requests for the same endpoint; failed requests remain retryable.
 const fetchJsonOriginal = fetchJson;
 const fetchJsonInFlight = new Map();
@@ -323,6 +380,16 @@ fetchJson = async function(url) {
   if (fetchJsonInFlight.has(key)) return fetchJsonInFlight.get(key);
   const pending = fetchJsonOriginal(url);
   fetchJsonInFlight.set(key, pending);
-  try { const payload = renderSourceProvenance(await pending); buildSnapshotMetadata(payload, key); return payload; }
-  finally { if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key); }
+  try {
+    const payload = renderSourceProvenance(await pending);
+    buildSnapshotMetadata(payload, key);
+    renderUnifiedDataState(payload);
+    setUnifiedConnectionState(false);
+    return payload;
+  } catch (error) {
+    if (error instanceof TypeError || (typeof navigator !== "undefined" && navigator.onLine === false)) setUnifiedConnectionState(true);
+    throw error;
+  } finally {
+    if (fetchJsonInFlight.get(key) === pending) fetchJsonInFlight.delete(key);
+  }
 };
