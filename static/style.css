@@ -3216,7 +3216,7 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 }
 
 /* Asset Intelligence desktop-site viewport: preserve all seven controls on one row. */
-@media (min-width: 681px) and (max-width: 980px) {
+@media (min-width: 681px) and (max-width: 800px) {
   html body .main-content > #asset-analysis-toolbar:not([hidden]) {
     display: grid !important;
     grid-template-columns: minmax(100px,1.3fr) minmax(100px,1.3fr) repeat(4,minmax(70px,.8fr)) minmax(90px,1fr) !important;
