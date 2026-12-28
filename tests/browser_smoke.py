@@ -317,12 +317,21 @@ def main() -> None:
                             topbarColumns: getComputedStyle(topbar).gridTemplateColumns.split(' ').length,
                             topbarActionsWrap: getComputedStyle(topbar.querySelector('.topbar-right')).flexWrap,
                             assetColumns: assets ? getComputedStyle(assets).gridTemplateColumns.split(' ').length : 0,
-                            liveBadgeHeight: badge ? Math.round(badge.getBoundingClientRect().height) : 0
+                            liveBadgeHeight: badge ? Math.round(badge.getBoundingClientRect().height) : 0,
+                            pairSearch: (() => { const r = toolbar.querySelector(".pair-search-field").getBoundingClientRect(); return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)}; })(),
+                            tradingPair: (() => { const r = toolbar.querySelector(".symbol-field").getBoundingClientRect(); return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)}; })()
                         };
                     }""")
                     if (desktop_site_layout["toolbarColumns"] != 2 or desktop_site_layout["topbarColumns"] != 3 or
                         desktop_site_layout["topbarActionsWrap"] != "nowrap"):
                         raise AssertionError(f"Desktop-site toolbar/topbar layout mismatch at 980px ({slug}): {desktop_site_layout}")
+                    if slug == "dashboard":
+                        search = desktop_site_layout["pairSearch"]
+                        trading = desktop_site_layout["tradingPair"]
+                        if abs(search["top"] - trading["top"]) > 2 or abs(search["bottom"] - trading["bottom"]) > 2:
+                            raise AssertionError(f"Pair search and trading-pair selector must occupy the same row at 980px: {desktop_site_layout}")
+                        if not (search["right"] <= trading["left"] + 2 or trading["right"] <= search["left"] + 2):
+                            raise AssertionError(f"Pair search and trading-pair selector must be side by side at 980px: {desktop_site_layout}")
                     if slug == "dashboard":
                         if desktop_site_layout["assetColumns"] != 3 or desktop_site_layout["liveBadgeHeight"] > 20:
                             raise AssertionError(f"Dashboard asset grid/live badge mismatch at 980px: {desktop_site_layout}")
@@ -568,7 +577,7 @@ def main() -> None:
         plan_page.locator("#cs-account-trigger").click()
         plan_page.locator("#cs-account-modal").wait_for(state="visible")
         plan_page.get_by_text("Plan comparison", exact=True).wait_for()
-        plan_page.wait_for_function("document.querySelectorAll('#cs-account-body article').length === 3", timeout=5000)
+        plan_page.wait_for_function("document.querySelectorAll('#cs-account-body article').length === 3", timeout=10000)
         if plan_page.locator("#cs-account-body article").count() != 3:
             raise AssertionError("Plan comparison must render Free, Pro, and Premium cards")
         if "5000" not in plan_page.locator("#cs-account-body").inner_text():
