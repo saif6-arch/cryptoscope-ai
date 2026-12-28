@@ -19,7 +19,7 @@ def pair(symbol="BTCUSDT", ticker_available=True):
     }
 
 
-def test_market_universe_keeps_requested_exchange_when_available(monkeypatch):
+def test_market_universe_always_starts_with_binance(monkeypatch):
     calls = []
 
     async def fake_market_instruments(market, exchange):
@@ -30,20 +30,20 @@ def test_market_universe_keeps_requested_exchange_when_available(monkeypatch):
     response = client.get("/api/market-universe", params={"exchange": "bybit"})
 
     assert response.status_code == 200
-    assert calls == ["bybit"]
+    assert calls == ["binance"]
     payload = response.json()
-    assert payload["exchange"] == "bybit"
-    assert payload["requested_exchange"] == "bybit"
+    assert payload["exchange"] == "binance"
+    assert payload["requested_exchange"] == "binance"
     assert payload["source_fallback"] is None
 
 
-def test_market_universe_falls_back_and_reports_actual_source(monkeypatch):
+def test_market_universe_falls_back_from_binance_and_reports_actual_source(monkeypatch):
     calls = []
 
     async def fake_market_instruments(market, exchange):
         calls.append(exchange)
-        if exchange == "bybit":
-            raise market_data.MarketDataError("Bybit instruments endpoint unavailable")
+        if exchange in {"binance", "bybit"}:
+            raise market_data.MarketDataError(f"{exchange} instruments endpoint unavailable")
         return [pair("ETHUSDT")]
 
     monkeypatch.setattr(main, "market_instruments", fake_market_instruments)
@@ -51,19 +51,19 @@ def test_market_universe_falls_back_and_reports_actual_source(monkeypatch):
 
     assert response.status_code == 200
     payload = response.json()
-    assert calls == ["bybit", "okx"]
+    assert calls == ["binance", "bybit", "okx"]
     assert payload["exchange"] == "okx"
-    assert payload["requested_exchange"] == "bybit"
-    assert payload["source_fallback"] == "bybit_unavailable"
+    assert payload["requested_exchange"] == "binance"
+    assert payload["source_fallback"] == "binance_unavailable"
     assert payload["items"][0]["symbol"] == "ETHUSDT"
 
 
-def test_market_universe_treats_empty_provider_universe_as_failure(monkeypatch):
+def test_market_universe_treats_empty_binance_universe_as_failure(monkeypatch):
     calls = []
 
     async def fake_market_instruments(market, exchange):
         calls.append(exchange)
-        if exchange == "bybit":
+        if exchange in {"binance", "bybit"}:
             return []
         return [pair("ETHUSDT")]
 
@@ -72,10 +72,10 @@ def test_market_universe_treats_empty_provider_universe_as_failure(monkeypatch):
 
     assert response.status_code == 200
     payload = response.json()
-    assert calls == ["bybit", "okx"]
+    assert calls == ["binance", "bybit", "okx"]
     assert payload["exchange"] == "okx"
-    assert payload["requested_exchange"] == "bybit"
-    assert payload["source_fallback"] == "bybit_unavailable"
+    assert payload["requested_exchange"] == "binance"
+    assert payload["source_fallback"] == "binance_unavailable"
     assert payload["items"][0]["symbol"] == "ETHUSDT"
 
 def test_market_universe_returns_502_with_request_id_when_all_sources_fail(monkeypatch):
