@@ -214,9 +214,9 @@ def test_markets_uses_one_bybit_fallback_snapshot_for_all_requested_cards(monkey
     })
     assert response.status_code == 200
     data = response.json()
-    assert calls == ["binance", "okx"]
+    assert calls == ["binance", "bybit"]
     assert data["requested_exchange"] == "binance"
-    assert data["exchange"] == "okx"
+    assert data["exchange"] == "bybit"
     assert data["source_fallback"] == "binance_unavailable"
     assert data["connection_status"] == "fallback"
     assert data["as_of"] == now_ms
@@ -248,9 +248,9 @@ def test_live_ticker_falls_back_from_binance_to_okx_using_one_bulk_snapshot(monk
     response = client.get("/api/ticker", params={"symbol":"BTCUSDT"})
     assert response.status_code == 200
     data = response.json()
-    assert calls == ["binance", "bybit"]
+    assert calls == ["binance", "okx"]
     assert data["requested_exchange"] == "binance"
-    assert data["exchange"] == "bybit"
+    assert data["exchange"] == "okx"
     assert data["source_fallback"] == "binance_unavailable"
     assert data["connection_status"] == "fallback"
     assert data["price"] == 64000.0
