@@ -139,3 +139,13 @@ def test_okx_market_get_retries_transient_rate_limit(monkeypatch):
     result = asyncio.run(market_data._get("/api/v5/market/tickers", {"instType":"SPOT"}, "spot", exchange="okx", force_refresh=True))
     assert result is not None
     assert RetryClient.calls == 3
+
+
+def test_24h_percentage_is_calculated_from_current_and_reference_prices():
+    assert market_data._change_percent_from_prices(110, 100) == 10
+    assert market_data._change_percent_from_prices(90, 100) == -10
+
+
+def test_24h_percentage_rejects_invalid_reference_price():
+    with pytest.raises(ValueError, match="Invalid current or 24h reference price"):
+        market_data._change_percent_from_prices(100, 0)
