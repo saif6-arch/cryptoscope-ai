@@ -41,7 +41,7 @@ def test_sidebar_market_tools_expose_unavailable_reasons_and_non_overlapping_ref
     assert 'quoteBusy' in module
     assert '/api/market-tools/watchlist-quotes' in module
     assert '},30000)' in module
-    assert 'const venueOptions=[["binance","Binance"],["bybit","Bybit"],["okx","OKX"]]' in module
+    assert 'const venueOptions=[["binance","Binance"]]' in module
     assert 'exchange:selectedMarketExchange' in module
     assert 'exchange:selectedWatchlistExchange' in module
     assert 'if(tool==="ai-research"){line.hidden=true;}' in module
