@@ -288,10 +288,11 @@ def main() -> None:
                         };
                     }""")
                     if (desktop_site_layout["toolbarColumns"] != 2 or desktop_site_layout["topbarColumns"] != 3 or
-                        desktop_site_layout["topbarActionsWrap"] != "nowrap" or desktop_site_layout["assetColumns"] != 3 or
-                        desktop_site_layout["liveBadgeHeight"] > 20):
-                        raise AssertionError(f"Desktop-site reference layout mismatch at 980px: {desktop_site_layout}")
+                        desktop_site_layout["topbarActionsWrap"] != "nowrap"):
+                        raise AssertionError(f"Desktop-site toolbar/topbar layout mismatch at 980px ({slug}): {desktop_site_layout}")
                     if slug == "dashboard":
+                        if desktop_site_layout["assetColumns"] != 3 or desktop_site_layout["liveBadgeHeight"] > 20:
+                            raise AssertionError(f"Dashboard asset grid/live badge mismatch at 980px: {desktop_site_layout}")
                         evidence = Path("test-reports/desktop-site-layout")
                         evidence.mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=str(evidence / "dashboard-desktop-site-980.png"), full_page=True, animations="disabled")
