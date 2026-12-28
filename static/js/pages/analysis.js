@@ -906,7 +906,7 @@ function renderSixAssetCards(items = []) {
     arrow.className = "six-asset-arrow " + arrowDirection;
     arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
     arrow.setAttribute("aria-hidden", "true");
-    heading.append(identity, arrow);
+    heading.append(identity);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
@@ -935,7 +935,7 @@ function renderSixAssetCards(items = []) {
     changeValue.dataset.decimals = "2";
     changeValue.dataset.showSign = "true";
     changeValue.textContent = item && Number.isFinite(Number(item.change24h)) ? ((Number(item.change24h) > 0 ? "+" : "") + Number(item.change24h).toFixed(2) + "%") : (currentLanguage === "ar" ? "غير متاح" : "Unavailable");
-    change.append(changeValue);
+    change.append(arrow, changeValue);
     const period = document.createElement("span");
     period.className = "six-asset-period";
     period.textContent = currentLanguage === "ar" ? "تغير 24 ساعة" : "24H CHANGE";
