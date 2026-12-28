@@ -849,11 +849,11 @@ async def api_analyze(
 async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "binance"):
     """Build a plan only from fresh completed candles and a fresh quote from one venue."""
     labels = {"binance": "Binance", "bybit": "Bybit", "okx": "OKX"}
-    # Keep the quote and candle history on one venue. Binance is primary;
-    # Bybit and OKX are background fallbacks in that order.
+    # Keep candles and quote on one venue. Binance is primary and OKX is
+    # the only background fallback; never mix venues within a plan snapshot.
     provider_order = (
-        ["binance", "bybit", "okx"] if preferred_exchange == "binance"
-        else [preferred_exchange] + [venue for venue in ("binance", "bybit", "okx") if venue != preferred_exchange]
+        ["binance", "okx"] if preferred_exchange == "binance"
+        else [preferred_exchange] + [venue for venue in ("binance", "okx") if venue != preferred_exchange]
     )
     errors = []
     for provider in provider_order:
@@ -899,6 +899,10 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
             plan = build_trade_plan(indicators, frame, market, interval)
             completed_close = float(frame.iloc[-1]["close"])
             plan = apply_live_price_to_trade_plan(plan, live_price, completed_close)
+            if str(plan.get("status", "")).strip().lower() in {"invalid_data", "invalid plan"}:
+                raise MarketDataError(
+                    f"{label} produced invalid trade-plan geometry; trying the next verified source"
+                )
             market_label = "Spot" if market == "spot" else "Futures"
             source_label = f"{label} · {market_label}" + (" · fallback" if provider != provider_order[0] else "")
             plan["source"] = source_label

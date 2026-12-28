@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from app import main
 
 
-def _install_trade_plan_fakes(monkeypatch, *, fail_okx=True, quote_age=1):
+def _install_trade_plan_fakes(monkeypatch, *, fail_okx=True, quote_age=1, binance_451=False):
     calls = []
     frame = pd.DataFrame([{
         "open_time": int(time.time() * 1000) - 3_600_000,
@@ -19,12 +19,16 @@ def _install_trade_plan_fakes(monkeypatch, *, fail_okx=True, quote_age=1):
 
     async def fake_klines(symbol, interval, limit, market, exchange="binance"):
         calls.append(("candles", exchange))
+        if exchange == "binance" and binance_451:
+            raise main.MarketDataError("Binance klines HTTP 451: provider access restricted")
         if exchange == "okx" and fail_okx:
             raise main.MarketDataError("OKX timeout")
         return [["valid"]]
 
     async def fake_ticker(symbol, market, exchange="binance"):
         calls.append(("ticker", exchange))
+        if exchange == "binance" and binance_451:
+            raise main.MarketDataError("Binance ticker HTTP 451: provider access restricted")
         if exchange == "okx" and fail_okx:
             raise main.MarketDataError("OKX ticker timeout")
         stamp = (time.time() - quote_age) * 1000
@@ -86,3 +90,27 @@ def test_spot_trade_plan_rejects_quote_older_than_90_seconds_after_failover(monk
 
     assert error.value.status_code == 502
     assert "All trade-plan data sources are unavailable" in str(error.value.detail)
+
+
+@pytest.mark.parametrize("interval", ["1h", "4h"])
+def test_binance_http_451_uses_okx_for_a_single_explicit_fallback_snapshot(monkeypatch, interval):
+    calls = _install_trade_plan_fakes(monkeypatch, fail_okx=False, binance_451=True)
+    result = asyncio.run(main._trade_plan_provider_snapshot("BTCUSDT", interval, "spot", "binance"))
+    assert result["source_exchange"] == "okx"
+    assert result["requested_exchange"] == "binance"
+    assert result["fallback"] is True
+    assert "fallback" in result["source"].lower()
+    assert result["status"] == "fresh"
+    assert calls == [("candles", "binance"), ("ticker", "binance"), ("candles", "okx"), ("ticker", "okx")]
+
+
+def test_invalid_primary_geometry_is_rejected_before_okx_fallback(monkeypatch):
+    calls = _install_trade_plan_fakes(monkeypatch, fail_okx=False)
+    def invalid_binance_then_valid_okx(indicators, frame, market, interval):
+        if calls and calls[-1][1] == "binance":
+            return {"status": "invalid_data", "direction": "Unknown"}
+        return {"status": "watchlist_candidate", "direction": "Bullish"}
+    monkeypatch.setattr(main, "build_trade_plan", invalid_binance_then_valid_okx)
+    result = asyncio.run(main._trade_plan_provider_snapshot("BTCUSDT", "1h", "spot", "binance"))
+    assert result["source_exchange"] == "okx"
+    assert result["fallback"] is True

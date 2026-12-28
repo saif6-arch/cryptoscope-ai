@@ -1,4 +1,5 @@
 """Real-browser smoke test against a running FastAPI origin (no API interception)."""
+import atexit
 import json
 import os
 import re
@@ -170,6 +171,12 @@ def main():
               "local_copilot_ui_check": None, "asset_intelligence_mobile_screenshot": None,
               "portfolio_reload_check": None, "analysis_trade_plan_hard_reload_check": None, "analysis_trade_plan_stale_check": None, "analysis_bybit_trade_plan_error_check": None, "analysis_trade_plan_screenshots": [],
               "polling_persistence_checks": []}
+    diagnostic_report_path = Path(os.getenv("CRYPTOSCOPE_LIVE_BROWSER_REPORT", "test-reports/live-browser-report.json"))
+    def persist_browser_diagnostics():
+        diagnostic_report_path.parent.mkdir(parents=True, exist_ok=True)
+        diagnostic_report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    # Preserve console/page/network evidence even when a browser assertion aborts early.
+    atexit.register(persist_browser_diagnostics)
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(viewport={"width": 360, "height": 900})

@@ -2975,3 +2975,19 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     grid-auto-flow: row !important;
   }
 }
+
+
+/* Deterministic paired-row alignment for Asset Intelligence at narrow phone widths. */
+@media (max-width: 680px) {
+  #asset-analysis-toolbar { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-template-areas:"symbol pair-search" "timeframe market" "exchange strategy" "analyze analyze" !important; grid-auto-flow:row !important; align-items:stretch !important; }
+  #asset-analysis-toolbar > .symbol-field { grid-area:symbol !important; grid-row:1 !important; grid-column:1 !important; }
+  #asset-analysis-toolbar > .pair-search-field { grid-area:pair-search !important; grid-row:1 !important; grid-column:2 !important; }
+  #asset-analysis-toolbar > .timeframe-field { grid-area:timeframe !important; grid-row:2 !important; grid-column:1 !important; }
+  #asset-analysis-toolbar > .market-field { grid-area:market !important; grid-row:2 !important; grid-column:2 !important; }
+  #asset-analysis-toolbar > .exchange-field { grid-area:exchange !important; grid-row:3 !important; grid-column:1 !important; }
+  #asset-analysis-toolbar > .strategy-field { grid-area:strategy !important; grid-row:3 !important; grid-column:2 !important; }
+  #asset-analysis-toolbar > .field { display:grid !important; grid-template-rows:12px 42px !important; align-content:stretch !important; align-self:stretch !important; min-width:0 !important; height:59px !important; box-sizing:border-box !important; }
+  #asset-analysis-toolbar > .field > span { height:12px !important; min-height:12px !important; line-height:12px !important; }
+  #asset-analysis-toolbar > .field input,#asset-analysis-toolbar > .field select,#asset-analysis-toolbar > .field .coin-picker,#asset-analysis-toolbar > .field .coin-picker-trigger { height:42px !important; min-height:42px !important; max-height:42px !important; align-self:start !important; box-sizing:border-box !important; }
+  #asset-analysis-toolbar > #go { grid-area:analyze !important; grid-row:4 !important; grid-column:1 / 3 !important; }
+}
