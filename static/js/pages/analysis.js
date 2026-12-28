@@ -1106,6 +1106,30 @@ function syncTradePlanLivebarLanguage() {
   updateTradePlanCountdown();
 }
 function renderTradePlan(plan) {
+  // Never display a support at/above the reference close or resistance at/below it.
+  // This independent UI guard also applies to no-setup responses, where execution
+  // geometry is intentionally absent and the full geometry validator cannot run.
+  if (plan && typeof plan === "object") {
+    const referenceClose = Number(plan.last_close);
+    if (Number.isFinite(referenceClose) && referenceClose > 0) {
+      const safeReference = { ...plan };
+      let changed = false;
+      if (plan.support != null && (!Number.isFinite(Number(plan.support)) || Number(plan.support) >= referenceClose)) {
+        safeReference.support = null;
+        safeReference.swing_low = null;
+        changed = true;
+      }
+      if (plan.resistance != null && (!Number.isFinite(Number(plan.resistance)) || Number(plan.resistance) <= referenceClose)) {
+        safeReference.resistance = null;
+        safeReference.swing_high = null;
+        changed = true;
+      }
+      if (changed) {
+        safeReference.reference_levels_validation = "invalid_side_of_reference_close";
+        plan = safeReference;
+      }
+    }
+  }
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
   const geometry = validateTradePlanGeometry(plan);
   const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
