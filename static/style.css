@@ -3280,6 +3280,14 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   #asset-analysis-toolbar > .field:has(#exchange) { grid-area: 1 / 5 / 2 / 6 !important; }
   #asset-analysis-toolbar > .field:has(#strategy) { grid-area: 1 / 6 / 2 / 7 !important; }
   #asset-analysis-toolbar > #go { grid-area: 1 / 7 / 2 / 8 !important; }
+  /* Override the earlier button#go two-column placement with the seventh cell. */
+  html body #asset-analysis-toolbar > button#go {
+    grid-area: 1 / 7 / 2 / 8 !important;
+    grid-row: 1 !important;
+    grid-column: 7 !important;
+    align-self: end !important;
+    margin: 0 !important;
+  }
   #asset-analysis-toolbar > .field {
     display: grid !important;
     grid-template-rows: minmax(14px, auto) 42px !important;

@@ -180,7 +180,7 @@ def main():
     atexit.register(persist_browser_diagnostics)
     previous_excepthook = sys.excepthook
     def persist_uncaught_browser_failure(exc_type, exc, traceback):
-        report["fatal_error"] = {"type": exc_type.__name__, "message": str(exc)[:1200]}
+        report["fatal_error"] = {"type": exc_type.__name__, "message": str(exc)[:5000]}
         persist_browser_diagnostics()
         previous_excepthook(exc_type, exc, traceback)
     sys.excepthook = persist_uncaught_browser_failure
