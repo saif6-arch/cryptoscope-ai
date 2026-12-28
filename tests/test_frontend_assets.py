@@ -153,7 +153,7 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     )
     assert toolbar
     markup = toolbar.group(1)
-    ordered_ids = ("symbol", "pair-search", "interval", "market", "exchange", "strategy", "go")
+    ordered_ids = ("pair-search", "symbol", "interval", "market", "exchange", "strategy", "go")
     positions = [markup.index(f'id="{control_id}"') for control_id in ordered_ids]
     assert positions == sorted(positions)
     assert '<span>SEARCH PAIRS (OPTIONAL)</span>' in markup
