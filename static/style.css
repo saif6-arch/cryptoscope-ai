@@ -2803,3 +2803,6 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   #six-assets-grid .six-asset-card { padding: 6px !important; }
   #six-assets-grid .six-asset-name { font-size: 8px !important; }
 }
+
+/* Keep the live market indicator visually quiet in the shared top bar. */
+.topbar-right .market-status{font-weight:400}
