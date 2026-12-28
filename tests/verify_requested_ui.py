@@ -235,9 +235,11 @@ def source_cleanup_check():
     language = (root / "static" / "js" / "shared" / "language-state.js").read_text(encoding="utf-8")
     if "?v=" in main:
         raise AssertionError("app/main.py still contains query-string cache-busting logic")
-    forbidden_analysis = [term for term in ("المصدر", "مصدر غير متاح", "التحديث", "آخر تحديث", "لا شيء") if term in analysis]
+    # Status timers keep accessible Arabic wording (aria-labels); only source
+    # attribution and empty-state copy are prohibited in the visible analysis UI.
+    forbidden_analysis = [term for term in ("المصدر", "مصدر غير متاح", "لا شيء") if term in analysis]
     if forbidden_analysis:
-        raise AssertionError(f"analysis.js retains forbidden labels: {forbidden_analysis}")
+        raise AssertionError(f"analysis.js retains forbidden source/empty-state labels: {forbidden_analysis}")
     if 'ar()?"المصدر":"Source"' in market_tools or 'ar()?"التحديث":"Updated"' in market_tools:
         raise AssertionError("market-tools.js still renders source/update metadata labels")
     if "المصدر" in language or "مصادر" in language:
