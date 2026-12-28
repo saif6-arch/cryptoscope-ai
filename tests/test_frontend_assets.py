@@ -1311,3 +1311,11 @@ def test_trade_plan_distinguishes_normal_no_setup_from_invalid_geometry():
     assert "لا توجد فرصة مؤكدة حاليًا" in reason_block
     assert "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب" in reason_block
     assert "Price and EMA20/EMA50/EMA200 are not aligned" in analysis
+
+
+
+def test_trade_plan_validates_swing_points_independently_when_support_is_missing():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    assert 'if (plan.swing_low != null && (!Number.isFinite(Number(plan.swing_low)) || Number(plan.swing_low) >= referenceClose))' in analysis
+    assert 'if (plan.swing_high != null && (!Number.isFinite(Number(plan.swing_high)) || Number(plan.swing_high) <= referenceClose))' in analysis
+    assert '// No-setup payloads may omit support while still carrying a stale/invalid swing_low.' in analysis
