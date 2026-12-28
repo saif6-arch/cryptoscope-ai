@@ -1435,6 +1435,24 @@ async def api_order_book(
             raise HTTPException(status_code=502, detail="OKX and Binance order books are unavailable") from fallback_exc
 
 
+def _market_ticker_is_fresh(item: dict, now_ms: int | None = None, max_age_seconds: float = 90.0) -> bool:
+    """Validate a bulk ticker row before it is shown as live market data."""
+    if not isinstance(item, dict) or item.get("tickerAvailable", True) is False:
+        return False
+    try:
+        stamp = int(item.get("tickerAsOf") or 0)
+        price = float(item.get("price"))
+        change = float(item.get("change24h"))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    current_ms = now_ms if now_ms is not None else int(time.time() * 1000)
+    age = (current_ms - stamp) / 1000.0
+    return (
+        stamp > 0 and -60 <= age <= max_age_seconds
+        and math.isfinite(price) and price > 0 and math.isfinite(change)
+    )
+
+
 async def _bulk_market_quote(symbol: str, market: str, exchange: str) -> dict:
     """Read a symbol quote from the shared bulk ticker snapshot used by all market cards."""
     universe = await market_instruments(market, exchange)
@@ -1779,44 +1797,58 @@ async def markets(
         raise HTTPException(status_code=400, detail="Provide between 1 and 20 symbols")
 
     requested_exchange = exchange
-    source_fallback = None
-    try:
-        # One bulk venue response is the canonical snapshot for every requested card.
-        universe = await market_instruments(market, exchange)
-    except MarketDataError as primary_error:
-        fallback_order = ("bybit", "okx") if exchange == "binance" else (("binance",) if exchange == "okx" else ())
-        universe = None
-        for fallback_exchange in fallback_order:
-            try:
-                universe = await market_instruments(market, fallback_exchange)
-                exchange = fallback_exchange
-                source_fallback = f"{requested_exchange}_unavailable"
+    provider_order = (
+        ("binance", "bybit", "okx") if requested_exchange == "binance"
+        else (requested_exchange,)
+    )
+    best_items = {}
+    best_exchange = requested_exchange
+    best_count = -1
+    provider_errors = []
+    for provider in provider_order:
+        try:
+            universe = await market_instruments(market, provider)
+            by_symbol = {item.get("symbol"): item for item in universe if isinstance(item, dict)}
+            fresh_items = {
+                symbol: by_symbol[symbol]
+                for symbol in requested
+                if symbol in by_symbol and _market_ticker_is_fresh(by_symbol[symbol])
+            }
+            if len(fresh_items) > best_count:
+                best_items = fresh_items
+                best_exchange = provider
+                best_count = len(fresh_items)
+            if len(fresh_items) == len(requested):
                 break
-            except MarketDataError:
-                continue
-        if universe is None:
-            raise HTTPException(status_code=502, detail="Binance and background fallback market feeds are temporarily unavailable") from primary_error
+        except MarketDataError as exc:
+            provider_errors.append(f"{provider.upper()}: {str(exc)[:100]}")
 
-    by_symbol = {item["symbol"]: item for item in universe}
-    items = [by_symbol[symbol] for symbol in requested if symbol in by_symbol]
-    unavailable = [symbol for symbol in requested if symbol not in by_symbol]
-    item_timestamps = [int(item.get("tickerAsOf") or 0) for item in items if int(item.get("tickerAsOf") or 0) > 0]
+    if best_count <= 0:
+        raise HTTPException(
+            status_code=502,
+            detail="No fresh verified Binance price snapshot or background fallback is available",
+        )
+    items = [best_items[symbol] for symbol in requested if symbol in best_items]
+    unavailable = [symbol for symbol in requested if symbol not in best_items]
+    item_timestamps = [int(item.get("tickerAsOf") or 0) for item in items]
+    source_fallback = None if best_exchange == requested_exchange else f"{requested_exchange}_unavailable"
+    connection_status = "partial" if unavailable else ("fallback" if source_fallback else "live")
     return {
         "market": market,
-        "exchange": exchange,
+        "exchange": best_exchange,
         "requested_exchange": requested_exchange,
         "source_fallback": source_fallback,
-        "connection_status": "fallback" if source_fallback else "live",
+        "connection_status": connection_status,
         "as_of": min(item_timestamps) if item_timestamps else None,
         "received_at": int(time.time() * 1000),
-        "source": f"{exchange.upper()} public {market} bulk 24h ticker snapshot",
-        "stale": bool(unavailable),
+        "source": f"{best_exchange.upper()} public {market} bulk 24h ticker snapshot",
+        "stale": False,
         "partial": bool(unavailable),
+        "provider_errors": provider_errors,
         "items": items,
         "unavailable": unavailable,
         "requested": len(requested),
     }
-
 
 @app.get("/api/opportunity", tags=["market intelligence"])
 @app.get("/api/opportunity-radar", tags=["market intelligence"])
