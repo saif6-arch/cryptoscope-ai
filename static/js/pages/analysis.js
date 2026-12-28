@@ -1165,6 +1165,8 @@ function renderTradePlan(plan) {
   const arReasons = {
     "Not enough valid price or volatility data to build a trade plan.":"بيانات السعر أو التذبذب غير كافية لحساب الخطة.",
     "Directional trend is not sufficiently aligned for this market type.":"الاتجاه غير متوافق بما يكفي لإعداد صفقة في نوع السوق الحالي.",
+    "Price and EMA20/EMA50/EMA200 are not aligned; wait for a confirmed directional setup.":"السوق عرضي حاليًا؛ انتظر توافق السعر مع EMA20 وEMA50 وتأكيد الاتجاه قبل حساب مستويات التنفيذ.",
+    "Spot trading does not support short execution; bearish EMA alignment blocks long levels.":"الاتجاه هابط حاليًا؛ تداول Spot لا يتيح فتح صفقة بيع، لذلك انتظر عودة توافق الاتجاه قبل حساب مستويات الشراء.",
     "A valid risk distance could not be calculated.":"تعذر حساب مسافة مخاطرة صالحة.",
     "Price is near the calculated entry area and volume confirmation is present.":"السعر قريب من منطقة الدخول المحسوبة ويوجد تأكيد من حجم التداول.",
     "Wait for price to approach the entry area and confirm with volume; do not chase price.":"انتظر اقتراب السعر من منطقة الدخول وتأكيد حجم التداول؛ لا تطارد السعر.",
@@ -1176,11 +1178,13 @@ function renderTradePlan(plan) {
     ? (ar ? "السعر خارج منطقة الدخول الحالية؛ انتظر عودته إليها ثم أعد تقييم الشروط. لا تطارد السعر." : "Live price is outside the entry area; wait for it to return and reassess the conditions. Do not chase price.")
     : displayStatus === "expired_setup"
     ? (ar ? "أغلقت شمعة مكتملة بعد مستوى وقف الخسارة؛ انتهى الإعداد مع الاحتفاظ بجميع المستويات المرجعية." : "A completed candle closed beyond the stop-loss; the setup expired while all reference levels remain visible.")
-    : noClearSetup
-      ? (hasLevels
-        ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
-        : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "Invalid plan: no valid ordered levels are available; execution levels are withheld."))
-      : (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : cleanAnalysisText(plan.reason)));
+    : ["no_setup", "insufficient_data"].includes(displayStatus)
+      ? (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "لا توجد فرصة مؤكدة حاليًا؛ انتظر تحقق شروط الاتجاه والبيانات." : "—")) : cleanAnalysisText(plan.reason))
+      : noClearSetup
+        ? (hasLevels
+          ? (ar ? "المستويات الفنية متاحة كإعداد للمراقبة؛ شروط التفعيل الصارمة لم تكتمل بعد." : "Technical levels are available as a watchlist setup; strict activation conditions are not all met yet.")
+          : (ar ? "خطة غير صالحة: لا توجد مجموعة مستويات مستوفية للترتيب المطلوب؛ تم حجب جميع مستويات التنفيذ." : "Invalid plan: no valid ordered levels are available; execution levels are withheld."))
+        : (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "الإعداد غير مكتمل؛ راجع شروط التفعيل والبيانات المتاحة." : "—")) : cleanAnalysisText(plan.reason)));
   const labelsByLanguage = ar
     ? {direction:"الاتجاه",lastClose:"آخر إغلاق",swingLow:"قاع التأرجح",swingHigh:"قمة التأرجح",atr:"ATR · سياق التذبذب",entryZone:"منطقة الدخول",support:"الدعم",resistance:"المقاومة",stop:"وقف الخسارة",tp1:"الهدف الأول",tp2:"الهدف الثاني",rr:"العائد إلى المخاطرة",confidence:"ثقة الإعداد"}
     : {direction:"Trend",lastClose:"Last close",swingLow:"Swing low",swingHigh:"Swing high",atr:"ATR · Volatility context",entryZone:"Entry area",support:"Support",resistance:"Resistance",stop:"Stop loss",tp1:"Target 1",tp2:"Target 2",rr:"Risk / reward",confidence:"Setup confidence"};
