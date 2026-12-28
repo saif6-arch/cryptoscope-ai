@@ -1570,6 +1570,18 @@ async function refreshTradePlan(force = false) {
       }
       if (!hasPreviousPlan) {
         renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
+      } else {
+        tradePlanUsingPreviousData = true;
+        const badge = byId("trade-plan-stale-badge");
+        if (badge) {
+          badge.hidden = false;
+          badge.textContent = currentLanguage === "ar" ? "مستويات آخر لقطة موثوقة · تحديث متأخر" : "Last validated levels · refresh delayed";
+        }
+        const status = byId("trade-plan-status");
+        if (status) {
+          status.textContent = currentLanguage === "ar" ? "تحديث متأخر · المستويات السابقة مؤقتة" : "Delayed refresh · previous levels are temporary";
+          status.dataset.state = "delayed";
+        }
       }
       // Exponential retry backoff is bounded to 30 seconds.
       const retryDelay = Math.min(30000, Math.max(5000, 5000 * (2 ** Math.min(Number(window.__tradePlanRetryCount || 0), 3))));
