@@ -2117,3 +2117,90 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 .six-asset-heading .six-asset-arrow.positive { color: #20b987 !important; background: #20b9871c !important; }
 .six-asset-heading .six-asset-arrow.negative { color: #e34d59 !important; background: #e34d591c !important; }
 .six-asset-heading .six-asset-arrow.flat { color: #9ca3af !important; background: #9ca3af1c !important; }
+
+
+/* Reference watchlist finish: elevated compact cards, corner trend marker, aligned values. */
+#six-assets-grid { gap: 10px !important; align-items: stretch !important; }
+#six-assets-grid .six-asset-card {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) !important;
+  align-content: start !important;
+  gap: 8px !important;
+  min-height: 106px !important;
+  padding: 12px 13px !important;
+  border: 1px solid rgba(214,168,75,.22) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(145deg,rgba(25,25,25,.98),rgba(13,13,13,.98)) !important;
+  box-shadow: 0 3px 10px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.025) !important;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+}
+#six-assets-grid .six-asset-card:hover {
+  border-color: rgba(214,168,75,.42) !important;
+  box-shadow: 0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+#six-assets-grid .six-asset-heading {
+  grid-column: 1 !important;
+  justify-content: flex-start !important;
+  min-height: 34px !important;
+  padding-inline-end: 31px !important;
+  margin-bottom: 1px !important;
+}
+#six-assets-grid .six-asset-identity { gap: 8px !important; }
+#six-assets-grid .six-asset-symbol {
+  width: 32px !important; height: 32px !important;
+  min-width: 32px !important; min-height: 32px !important;
+  flex: 0 0 32px !important;
+  border: 1px solid rgba(214,168,75,.24) !important;
+  background: linear-gradient(145deg,#171717,#0b0b0b) !important;
+}
+#six-assets-grid .six-asset-symbol img { width: 27px !important; height: 27px !important; }
+#six-assets-grid .six-asset-arrow {
+  position: absolute !important;
+  top: 11px !important; left: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important; justify-content: center !important;
+  width: 25px !important; height: 25px !important;
+  border: 1px solid currentColor !important;
+  border-color: color-mix(in srgb,currentColor 18%,transparent) !important;
+  border-radius: 7px !important;
+  background: color-mix(in srgb,currentColor 10%,transparent) !important;
+  font-size: 14px !important; font-weight: 900 !important;
+  line-height: 1 !important;
+}
+#six-assets-grid .six-asset-arrow.positive { color: #20b987 !important; }
+#six-assets-grid .six-asset-arrow.negative { color: #e34d59 !important; }
+#six-assets-grid .six-asset-arrow.flat { color: #a6a19a !important; }
+#six-assets-grid .six-asset-price {
+  grid-column: 1 !important;
+  margin-top: 0 !important;
+  color: #f5f3ee !important;
+  font-size: clamp(15px,1.7vw,18px) !important;
+  font-weight: 750 !important;
+  line-height: 1.25 !important;
+  letter-spacing: .01em !important;
+}
+#six-assets-grid .six-asset-footer {
+  grid-column: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding-top: 5px !important;
+  border-top: 1px solid rgba(255,255,255,.045) !important;
+}
+#six-assets-grid .six-asset-change { font-size: 10px !important; font-weight: 800 !important; }
+#six-assets-grid .six-asset-change.positive { color: #20b987 !important; }
+#six-assets-grid .six-asset-change.negative { color: #e34d59 !important; }
+#six-assets-grid .six-asset-change.flat { color: #a6a19a !important; }
+#six-assets-grid .six-asset-period { color: #88847d !important; font-size: 8px !important; }
+@media(max-width:680px) {
+  #six-assets-grid { gap: 8px !important; }
+  #six-assets-grid .six-asset-card { min-height: 104px !important; padding: 10px !important; gap: 7px !important; }
+  #six-assets-grid .six-asset-arrow { top: 9px !important; left: 9px !important; width: 23px !important; height: 23px !important; }
+  #six-assets-grid .six-asset-heading { min-height: 30px !important; padding-inline-end: 27px !important; }
+  #six-assets-grid .six-asset-symbol { width: 28px !important; height: 28px !important; min-width: 28px !important; min-height: 28px !important; flex-basis: 28px !important; }
+  #six-assets-grid .six-asset-symbol img { width: 24px !important; height: 24px !important; }
+  #six-assets-grid .six-asset-price { font-size: 14px !important; }
+  #six-assets-grid .six-asset-footer { padding-top: 4px !important; }
+}
