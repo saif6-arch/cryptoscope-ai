@@ -942,7 +942,9 @@ async function refreshSixAssetWatchlist() {
       status.textContent = currentLanguage === "ar"
         ? `تم تحديث ${items.length} من 9 أسعار${unavailableCount ? ` · ${unavailableCount} غير متاح` : ""}`
         : `${items.length} of 9 prices updated${unavailableCount ? ` · ${unavailableCount} unavailable` : ""}`;
-      window.CryptoScopeSetMarketFeedStatus?.(status, data);
+      status.dataset.freshness = data.connection_status || (data.source_fallback ? "fallback" : "live");
+      status.dataset.exchange = data.exchange || "binance";
+      if (data.source_fallback) status.title = "Fallback source: " + String(data.exchange || "").toUpperCase();
     }
   } catch (error) {
     if (grid && !grid.children.length) renderSixAssetCards([]);
