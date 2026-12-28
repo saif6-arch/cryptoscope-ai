@@ -232,6 +232,10 @@ def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_ar
     assert "change.append(arrow, changeValue)" not in analysis
     assert "scaled.toFixed(2)" in polling
     assert "Reference watchlist finish" in CSS.read_text(encoding="utf-8")
+    assert "#six-assets-grid .six-asset-price bdi" in CSS.read_text(encoding="utf-8")
+    assert "color: #f8fafc !important" in CSS.read_text(encoding="utf-8")
+    assert "font-weight: 750 !important" in CSS.read_text(encoding="utf-8")
+    assert "font-variant-numeric: tabular-nums lining-nums !important" in CSS.read_text(encoding="utf-8")
     assert 'arrow.textContent = sign === "positive" ? "↗" : sign === "negative" ? "↘" : "→"' in polling
 
 def test_platform_semantic_colors_and_equal_column_portfolio_form():
