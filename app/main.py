@@ -823,13 +823,15 @@ async def api_analyze(
         )
 
 
-async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "okx"):
+async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str, preferred_exchange: str = "binance"):
     """Build a plan only from fresh completed candles and a fresh quote from one venue."""
-    labels = {"okx": "OKX", "binance": "Binance"}
-    # Spot trade plans always prefer OKX. Binance public spot is a same-venue
-    # fallback for BOTH ticker and candles; never combine candles from one venue
-    # with a quote from another. Futures retain the explicitly selected venue.
-    provider_order = ["okx", "binance"] if market == "spot" else [preferred_exchange]
+    labels = {"binance": "Binance", "bybit": "Bybit", "okx": "OKX"}
+    # Keep the quote and candle history on one venue. Binance is primary;
+    # Bybit and OKX are background fallbacks in that order.
+    provider_order = (
+        ["binance", "bybit", "okx"] if preferred_exchange == "binance"
+        else [preferred_exchange] + [venue for venue in ("binance", "bybit", "okx") if venue != preferred_exchange]
+    )
     errors = []
     for provider in provider_order:
         label = labels[provider]
@@ -897,9 +899,9 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
 
 
 @app.get("/api/trade-plan", tags=["analysis"])
-async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "okx"):
+async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
     exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance"}:
+    if exchange not in {"okx", "binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
@@ -908,12 +910,15 @@ async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: 
 
 
 @app.get("/api/trade-plan-price", tags=["market data"])
-async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "okx"):
+async def api_trade_plan_price(symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance"):
     exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance"}:
+    if exchange not in {"okx", "binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, "1h", market, exchange)
-    providers = ["okx", "binance"] if market == "spot" else [exchange]
+    providers = (
+        ["binance", "bybit", "okx"] if exchange == "binance"
+        else [exchange] + [venue for venue in ("binance", "bybit", "okx") if venue != exchange]
+    )
     errors = []
     for provider in providers:
         try:
@@ -952,10 +957,29 @@ async def api_candle_history(
     """Load a bounded page of older completed candles for chart scroll-back."""
     exchange = exchange.strip().lower()
     normalized_symbol = validate_request(symbol, interval, market, exchange)
+    requested_exchange = exchange
+    source_fallback = None
     try:
-        raw = await klines_before(normalized_symbol, interval, limit, market, exchange, before)
+        try:
+            raw = await klines_before(normalized_symbol, interval, limit, market, exchange, before)
+        except MarketDataError as primary_error:
+            if exchange != "binance":
+                raise
+            raw = None
+            for fallback_exchange in ("bybit", "okx"):
+                try:
+                    raw = await klines_before(normalized_symbol, interval, limit, market, fallback_exchange, before)
+                    exchange = fallback_exchange
+                    source_fallback = "binance_unavailable"
+                    break
+                except MarketDataError:
+                    continue
+            if raw is None:
+                raise primary_error
         if not isinstance(raw, list) or len(raw) < 50:
-            return {"symbol": normalized_symbol, "interval": interval, "exchange": exchange, "candles": [], "has_more": False}
+            return {"symbol": normalized_symbol, "interval": interval, "exchange": exchange,
+                    "requested_exchange": requested_exchange, "source_fallback": source_fallback,
+                    "candles": [], "has_more": False}
         frame = completed_candles_frame(raw, interval, exchange)
         candles = [
             {"time": int(row.open_time // 1000), "open": float(row.open), "high": float(row.high),
@@ -963,6 +987,7 @@ async def api_candle_history(
             for row in frame.itertuples(index=False) if int(row.open_time) < before
         ]
         return {"symbol": normalized_symbol, "interval": interval, "exchange": exchange,
+                "requested_exchange": requested_exchange, "source_fallback": source_fallback,
                 "candles": candles, "has_more": len(candles) >= limit}
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -1082,14 +1107,23 @@ async def api_backtest(
             raw = await klines(normalized, interval, limit, market, exchange=exchange)
             if not raw:
                 raise MarketDataError("Selected exchange returned no candles")
-        except MarketDataError:
-            if exchange != "okx":
-                raise
-            raw = await klines(normalized, interval, limit, market, exchange="binance")
-            if not raw:
-                raise MarketDataError("OKX and Binance returned no candles")
-            exchange = "binance"
-            source_fallback = "okx_unavailable"
+        except MarketDataError as primary_error:
+            fallback_order = ("bybit", "okx") if exchange == "binance" else ("binance",)
+            fallback_error = primary_error
+            raw = None
+            for fallback_exchange in fallback_order:
+                try:
+                    candidate = await klines(normalized, interval, limit, market, exchange=fallback_exchange)
+                    if not candidate:
+                        raise MarketDataError(f"{fallback_exchange.upper()} returned no candles")
+                    raw = candidate
+                    exchange = fallback_exchange
+                    source_fallback = f"{requested_exchange}_unavailable"
+                    break
+                except MarketDataError as fallback_exc:
+                    fallback_error = fallback_exc
+            if raw is None:
+                raise fallback_error
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
         now_ms = int(__import__("time").time() * 1000)
@@ -1124,8 +1158,25 @@ async def unified_intelligence(
     _require_feature(cs_session, "advanced_signal_context")
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, market, exchange)
+    requested_exchange = exchange
+    source_fallback = None
     try:
-        raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
+        try:
+            raw = await klines(normalized, interval, 300, market, exchange=exchange)
+        except MarketDataError as primary_error:
+            if exchange != "binance":
+                raise
+            raw = None
+            for fallback_exchange in ("bybit", "okx"):
+                try:
+                    raw = await klines(normalized, interval, 300, market, exchange=fallback_exchange)
+                    exchange = fallback_exchange
+                    source_fallback = "binance_unavailable"
+                    break
+                except MarketDataError:
+                    continue
+            if raw is None:
+                raise primary_error
         frame = completed_candles_frame(raw, interval, exchange)
         technical = analyze(calculate(frame), frame, normalized, interval, market)
         technical["exchange"] = exchange
@@ -1146,6 +1197,8 @@ async def unified_intelligence(
     result = build_unified_intelligence(technical, derivatives_result, book_result)
     result["interval"] = interval
     result["market"] = market
+    result["requested_exchange"] = requested_exchange
+    result["source_fallback"] = source_fallback
     result["source_status"] = {
         "technical": "available",
         "derivatives": "available" if derivatives_result else "unavailable",
@@ -2411,8 +2464,25 @@ async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", m
     """Public evidence snapshot built from the selected venue's current candles."""
     exchange = exchange.strip().lower()
     normalized = validate_request(symbol, interval, market, exchange)
+    requested_exchange = exchange
+    source_fallback = None
     try:
-        raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
+        try:
+            raw = await klines(normalized, interval, 300, market, exchange=exchange)
+        except MarketDataError as primary_error:
+            if exchange != "binance":
+                raise
+            raw = None
+            for fallback_exchange in ("bybit", "okx"):
+                try:
+                    raw = await klines(normalized, interval, 300, market, exchange=fallback_exchange)
+                    exchange = fallback_exchange
+                    source_fallback = "binance_unavailable"
+                    break
+                except MarketDataError:
+                    continue
+            if raw is None:
+                raise primary_error
         frame = candles_to_frame(raw)
         indicators = calculate(frame)
         technical = analyze(indicators, frame, normalized, interval, market)
@@ -2433,7 +2503,7 @@ async def evidence_intelligence(symbol: str = "BTCUSDT", interval: str = "1h", m
         derivatives_data = await optional(funding_snapshot(normalized))
     unified = build_unified_intelligence(technical, derivatives_data, book_data)
     return {
-        "symbol": normalized, "exchange": exchange, "market": market, "interval": interval,
+        "symbol": normalized, "exchange": exchange, "requested_exchange": requested_exchange, "source_fallback": source_fallback, "market": market, "interval": interval,
         "as_of": int(time.time() * 1000), "source": f"{exchange.title()} public {market} candles",
         "indicators": {key: indicators.get(key) for key in ("price", "ema20", "ema50", "ema200", "rsi14", "volume", "volume_ratio")},
         "confluence": build_confluence(technical, derivatives_data, book_data), "unified": unified,
