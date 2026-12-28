@@ -901,7 +901,7 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
 @app.get("/api/trade-plan", tags=["analysis"])
 async def api_trade_plan(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
     exchange = exchange.strip().lower()
-    if exchange not in {"okx", "binance", "bybit"}:
+    if exchange not in {"okx", "binance"}:
         raise HTTPException(status_code=400, detail="Unsupported trade-plan exchange")
     normalized = validate_request(symbol, interval, market, exchange)
     if interval not in {"15m", "1h", "4h", "1d"}:
@@ -1542,7 +1542,7 @@ async def _strict_live_price_snapshot(symbol: str, market: str, exchange: str, m
     now_ms = int(time.time() * 1000)
     provider_order = (
         ("binance", "bybit", "okx") if requested_exchange == "binance"
-        else (requested_exchange, "binance", "bybit", "okx")
+        else (requested_exchange,)
     )
     errors = []
     for provider in dict.fromkeys(provider_order):
