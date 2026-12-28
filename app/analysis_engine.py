@@ -70,14 +70,15 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         is_long = True
     elif trend_down:
         if market == "spot":
-            plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.")
+            plan = empty_plan("no_setup", direction, "Spot trading does not support short execution; bearish EMA alignment blocks long levels.", support, resistance)
             plan["activation_conditions"] = ["Wait for EMA20 to move above EMA50 and for a completed bullish candle."]
             return plan
         is_long = False
     else:
         plan = empty_plan(
             "no_setup", direction,
-            "Price and EMA20/EMA50/EMA200 are not aligned; wait for a confirmed directional setup."
+            "Price and EMA20/EMA50/EMA200 are not aligned; wait for a confirmed directional setup.",
+            support, resistance
         )
         plan["activation_conditions"] = [
             "Wait for price, EMA20 and EMA50 to align, with price on the confirming side of EMA200 when available."
