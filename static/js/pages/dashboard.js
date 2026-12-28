@@ -76,7 +76,7 @@ async function loadDashboardSnapshot() {
     const chartState = byId("chart-state");
     if (chartState) chartState.textContent = currentLanguage === "ar" ? `إغلاق آخر شمعة مكتملة · ${data.interval || byId("interval")?.value || "1h"}` : `Last completed candle close · ${data.interval || byId("interval")?.value || "1h"}`;
     try {
-      const tickerQuery = new URLSearchParams({symbol, market: byId("market").value, exchange: byId("exchange").value, _ts: String(Date.now())});
+      const tickerQuery = new URLSearchParams({symbol, market: byId("market").value, exchange: data.exchange || byId("exchange").value, _ts: String(Date.now())});
       const tickerData = await fetchJson(apiUrl(`/api/ticker?${tickerQuery}`));
       const livePrice = Number(tickerData.price);
       if (Number.isFinite(livePrice) && livePrice > 0) liveTickerPrice = livePrice;
