@@ -248,7 +248,7 @@ async def _okx_klines(
     return rows[-target:]
 
 
-async def klines(
+async def _klines_from_exchange(
     symbol: str,
     interval: str,
     limit: int,
@@ -298,7 +298,7 @@ async def klines(
     return [rows_by_time[key] for key in sorted(rows_by_time)][-safe_limit:]
 
 
-async def ticker(
+async def _ticker_from_exchange(
     symbol: str,
     market: str,
     exchange: str = "binance",
@@ -368,7 +368,7 @@ async def ticker(
     return await _get(path, {"symbol": symbol}, market)
 
 
-async def market_instruments(
+async def _market_instruments_from_exchange(
     market: str,
     exchange: str = "binance",
 ) -> list[dict[str, Any]]:
@@ -549,7 +549,7 @@ async def market_instruments(
     return results
 
 
-async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[str, Any]:
+async def _derivatives_snapshot_from_exchange(symbol: str, exchange: str = "binance") -> dict[str, Any]:
     """Return public perpetual-swap positioning metrics where the venue exposes them."""
     if exchange == "binance":
         premium, interest = await asyncio.gather(
@@ -639,7 +639,7 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
     raise MarketDataError(f"Unsupported exchange: {exchange}")
 
 
-async def order_book(symbol: str, market: str, exchange: str = "binance", limit: int = 20) -> dict[str, Any]:
+async def _order_book_from_exchange(symbol: str, market: str, exchange: str = "binance", limit: int = 20) -> dict[str, Any]:
     """Return normalized public L2 order book; quantities remain in venue-native units."""
     limit = min(100, max(5, int(limit)))
     if exchange == "binance":
@@ -737,3 +737,161 @@ async def order_book(symbol: str, market: str, exchange: str = "binance", limit:
         }
     except (TypeError, ValueError, IndexError) as exc:
         raise MarketDataError("Invalid normalized order book data") from exc
+
+
+
+class MarketDataRows(list):
+    """List-compatible market payload carrying provenance without changing row shape."""
+
+    def __init__(self, rows, source_used: str, is_fallback: bool, fetched_at: float):
+        super().__init__(rows)
+        self.source_used = source_used
+        self.is_fallback = is_fallback
+        self.fetched_at = fetched_at
+
+
+def source_metadata(value: Any) -> dict[str, Any]:
+    """Return explicit provider provenance for dictionaries and list-compatible results."""
+    if isinstance(value, dict):
+        source_used = value.get("source_used") or value.get("exchange") or "binance"
+        return {
+            "source_used": source_used,
+            "is_fallback": bool(value.get("is_fallback", source_used == "okx_fallback")),
+            "fetched_at": value.get("fetched_at", time.time()),
+        }
+    source_used = getattr(value, "source_used", "binance")
+    return {
+        "source_used": source_used,
+        "is_fallback": bool(getattr(value, "is_fallback", source_used == "okx_fallback")),
+        "fetched_at": getattr(value, "fetched_at", time.time()),
+    }
+
+
+def _tag_dict_result(data: dict[str, Any], source: str, fallback: bool) -> dict[str, Any]:
+    fetched_at = time.time()
+    source_used = "okx_fallback" if fallback else source
+    tagged = dict(data)
+    tagged.update({
+        "exchange": source_used,
+        "source_used": source_used,
+        "is_fallback": fallback,
+        "fetched_at": fetched_at,
+    })
+    return tagged
+
+
+def _tag_rows_result(rows: list, source: str, fallback: bool) -> MarketDataRows:
+    return MarketDataRows(
+        rows,
+        "okx_fallback" if fallback else source,
+        fallback,
+        time.time(),
+    )
+
+
+async def _binance_primary_with_okx_fallback(operation, *args, **kwargs):
+    """Use Binance first; consult OKX only after a Binance market-data failure."""
+    try:
+        result = await operation(*args, exchange="binance", **kwargs)
+        return result, False
+    except MarketDataError as binance_error:
+        try:
+            result = await operation(*args, exchange="okx", **kwargs)
+            return result, True
+        except MarketDataError:
+            raise binance_error
+
+
+async def klines(
+    symbol: str,
+    interval: str,
+    limit: int,
+    market: str,
+    exchange: str = "binance",
+) -> Any:
+    if exchange == "okx":
+        exchange = "binance"
+    if exchange != "binance":
+        rows = await _klines_from_exchange(symbol, interval, limit, market, exchange=exchange)
+        return _tag_rows_result(rows, exchange, False)
+    async def fetch_candles(*args, exchange):
+        rows = await _klines_from_exchange(*args, exchange=exchange)
+        if not isinstance(rows, list) or len(rows) < 50:
+            raise MarketDataError(f"Insufficient {exchange} candle data")
+        return rows
+
+    rows, fallback = await _binance_primary_with_okx_fallback(
+        fetch_candles, symbol, interval, limit, market
+    )
+    return _tag_rows_result(rows, "binance", fallback)
+
+
+async def ticker(symbol: str, market: str, exchange: str = "binance") -> Any:
+    if exchange == "okx":
+        exchange = "binance"
+    if exchange != "binance":
+        data = await _ticker_from_exchange(symbol, market, exchange=exchange)
+        return _tag_dict_result(data, exchange, False)
+    async def fetch_ticker(*args, exchange):
+        data = await _ticker_from_exchange(*args, exchange=exchange)
+        if not isinstance(data, dict) or not data.get("lastPrice"):
+            raise MarketDataError(f"Invalid {exchange} ticker snapshot")
+        return data
+
+    data, fallback = await _binance_primary_with_okx_fallback(
+        fetch_ticker, symbol, market
+    )
+    return _tag_dict_result(data, "binance", fallback)
+
+
+async def market_instruments(market: str, exchange: str = "binance") -> list[dict[str, Any]]:
+    if exchange == "okx":
+        exchange = "binance"
+    if exchange != "binance":
+        rows = await _market_instruments_from_exchange(market, exchange=exchange)
+        return _tag_rows_result(rows, exchange, False)
+    async def fetch_universe(*args, exchange):
+        rows = await _market_instruments_from_exchange(*args, exchange=exchange)
+        if not rows:
+            raise MarketDataError(f"Empty {exchange} market universe")
+        return rows
+
+    rows, fallback = await _binance_primary_with_okx_fallback(
+        fetch_universe, market
+    )
+    return _tag_rows_result(rows, "binance", fallback)
+
+
+async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[str, Any]:
+    if exchange == "okx":
+        exchange = "binance"
+    if exchange != "binance":
+        data = await _derivatives_snapshot_from_exchange(symbol, exchange=exchange)
+        return _tag_dict_result(data, exchange, False)
+    data, fallback = await _binance_primary_with_okx_fallback(
+        _derivatives_snapshot_from_exchange, symbol
+    )
+    return _tag_dict_result(data, "binance", fallback)
+
+
+async def order_book(
+    symbol: str,
+    market: str,
+    exchange: str = "binance",
+    limit: int = 20,
+) -> dict[str, Any]:
+    if exchange == "okx":
+        exchange = "binance"
+    if exchange != "binance":
+        data = await _order_book_from_exchange(symbol, market, exchange=exchange, limit=limit)
+        return _tag_dict_result(data, exchange, False)
+    async def fetch_book(*args, exchange, limit):
+        data = await _order_book_from_exchange(*args, exchange=exchange, limit=limit)
+        if not data.get("bids") or not data.get("asks"):
+            raise MarketDataError(f"Empty {exchange} order book")
+        return data
+
+    data, fallback = await _binance_primary_with_okx_fallback(
+        fetch_book, symbol, market, limit=limit
+    )
+    return _tag_dict_result(data, "binance", fallback)

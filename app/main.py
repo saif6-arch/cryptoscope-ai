@@ -25,7 +25,7 @@ from .analysis_engine import analyze
 from .strategy_engine import evaluate_strategies
 from .backtest_engine import run_ema_backtest
 from .indicators import calculate
-from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book
+from .market_data import MarketDataError, klines, ticker, market_instruments, derivatives_snapshot, order_book, source_metadata
 from .confluence import build_unified_intelligence, build_confluence
 from .auth import router as auth_router
 from .account_data import router as account_data_router
@@ -49,7 +49,7 @@ SCAN_SYMBOLS = [
 app = FastAPI(
     title="CryptoScope AI",
     version="0.2.0",
-    description="Explainable cryptocurrency market analysis using public Binance, Bybit, and OKX data.",
+    description="Explainable cryptocurrency market analysis using Binance as primary source with resilient provider fallback.",
 )
 app.add_middleware(
     SessionMiddleware,
@@ -82,6 +82,12 @@ app.include_router(exchange_connections_router)
 app.include_router(google_auth_router)
 
 
+def normalize_exchange(exchange: str) -> str:
+    """Treat legacy OKX selections as Binance-primary requests; OKX is fallback-only."""
+    normalized = (exchange or "binance").strip().lower()
+    return "binance" if normalized == "okx" else normalized
+
+
 def validate_request(symbol: str, interval: str, market: str, exchange: str = "binance") -> str:
     normalized = symbol.strip().upper()
     if not normalized or not normalized.isalnum() or len(normalized) > 20:
@@ -90,17 +96,17 @@ def validate_request(symbol: str, interval: str, market: str, exchange: str = "b
         raise HTTPException(status_code=400, detail="Unsupported interval")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
-    if exchange not in {"binance", "bybit", "okx"}:
+    if exchange not in {"binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if exchange == "bybit" and interval in {"8h", "3d"}:
         raise HTTPException(status_code=400, detail="Unsupported Bybit interval")
-    if exchange == "okx" and interval == "8h":
-        raise HTTPException(status_code=400, detail="Unsupported OKX interval")
     return normalized
 
 
 def _with_confirmed_candle_close_times(raw: list, interval: str, exchange: str) -> list:
-    """Add close timestamps for confirmed Bybit/OKX candles that omit them."""
+    """Add close timestamps for fallback or alternate-venue candles that omit them."""
+    if getattr(raw, "is_fallback", False):
+        exchange = "okx"
     if exchange == "binance":
         return raw
     fixed_ms = {
@@ -293,17 +299,19 @@ async def api_analyze(
     strategy: str = Query(default="all", pattern="^(all|scalping|intraday|swing)$"),
     include_context: bool = Query(default=False),
 ):
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     normalized_symbol = validate_request(symbol, interval, market, exchange)
     try:
         if exchange == "binance":
             raw = await klines(normalized_symbol, interval, limit, market)
         else:
             raw = await klines(normalized_symbol, interval, limit, market, exchange=exchange)
+        candle_source = source_metadata(raw)
         frame = completed_candles_frame(raw, interval, exchange)
         indicators = calculate(frame)
         result = analyze(indicators, frame, normalized_symbol, interval, market)
-        result["exchange"] = exchange
+        result.update(candle_source)
+        result["exchange"] = candle_source["source_used"]
 
         strategy_result = evaluate_strategies(indicators, frame, interval, market)
         strategy_result["symbol"] = normalized_symbol
@@ -364,12 +372,13 @@ async def api_backtest(
     slippage_rate: float = Query(default=0.0005, ge=0, le=0.05),
 ):
     """Backtest a transparent long-only spot EMA crossover on completed venue candles."""
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     normalized = validate_request(symbol, interval, "spot", exchange)
     if fast_period >= slow_period:
         raise HTTPException(status_code=400, detail="fast_period must be lower than slow_period")
     try:
         raw = await klines(normalized, interval, limit, "spot", exchange=exchange)
+        candle_source = source_metadata(raw)
         raw = _with_confirmed_candle_close_times(raw, interval, exchange)
         frame = candles_to_frame(raw)
         # Exclude the still-forming candle so it cannot create a premature signal.
@@ -388,7 +397,8 @@ async def api_backtest(
         )
         result.update({
             "symbol": normalized,
-            "exchange": exchange,
+            "exchange": candle_source["source_used"],
+            **candle_source,
             "market": "spot",
             "interval": interval,
             "candle_count": len(frame),
@@ -410,13 +420,15 @@ async def unified_intelligence(
     exchange: str = "binance", limit: int = Query(default=20, ge=5, le=100),
 ):
     """Combine technical analysis with optional derivatives and verified order-book context."""
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     normalized = validate_request(symbol, interval, market, exchange)
     try:
         raw = await klines(normalized, interval, 300, market) if exchange == "binance" else await klines(normalized, interval, 300, market, exchange=exchange)
+        candle_source = source_metadata(raw)
         frame = completed_candles_frame(raw, interval, exchange)
         technical = analyze(calculate(frame), frame, normalized, interval, market)
-        technical["exchange"] = exchange
+        technical.update(candle_source)
+        technical["exchange"] = candle_source["source_used"]
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -433,6 +445,12 @@ async def unified_intelligence(
     result = build_unified_intelligence(technical, derivatives_result, book_result)
     result["interval"] = interval
     result["market"] = market
+    result.update(candle_source)
+    result["source_provenance"] = {
+        "technical": candle_source,
+        "derivatives": source_metadata(derivatives_result) if derivatives_result else None,
+        "order_book": source_metadata(book_result) if book_result else None,
+    }
     result["source_status"] = {
         "technical": "available",
         "derivatives": "available" if derivatives_result else "unavailable",
@@ -451,8 +469,8 @@ async def market_universe(
     sort: str = "volume",
     order: str = "desc",
 ):
-    exchange = exchange.strip().lower()
-    if exchange not in {"binance", "bybit", "okx"}:
+    exchange = normalize_exchange(exchange)
+    if exchange not in {"binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
@@ -463,6 +481,7 @@ async def market_universe(
 
     try:
         items = await market_instruments(market, exchange)
+        universe_source = source_metadata(items)
     except MarketDataError as exc:
         raise HTTPException(
             status_code=502,
@@ -502,13 +521,14 @@ async def market_intelligence(
     exchange: str = "binance",
 ):
     """Market breadth and leaders/laggards calculated from live 24h venue tickers."""
-    exchange = exchange.strip().lower()
-    if exchange not in {"binance", "bybit", "okx"}:
+    exchange = normalize_exchange(exchange)
+    if exchange not in {"binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
     try:
         items = await market_instruments(market, exchange)
+        universe_source = source_metadata(items)
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail="Unable to load market breadth") from exc
     if not items:
@@ -519,21 +539,21 @@ async def market_intelligence(
     total_volume = sum(max(0.0, float(item["volume"])) for item in items)
     average_change = sum(float(item["change24h"]) for item in items) / len(items)
     return {
-        "exchange": exchange, "market": market, "asOf": __import__("time").time(),
+        "exchange": universe_source["source_used"], **universe_source, "market": market, "asOf": __import__("time").time(),
         "universeSize": len(items), "advancing": advancing, "declining": declining,
         "unchanged": unchanged, "advanceDeclineRatio": round(advancing / declining, 3) if declining else None,
         "averageChange24h": round(average_change, 4), "totalQuoteVolume24h": total_volume,
         "leaders": sorted(items, key=lambda item: item["change24h"], reverse=True)[:5],
         "laggards": sorted(items, key=lambda item: item["change24h"])[:5],
-        "source": exchange, "method": "Equal-weight average of listed active USDT pairs; volume is summed from venue 24h tickers.",
+        "source": universe_source["source_used"], "method": "Equal-weight average of listed active USDT pairs; volume is summed from venue 24h tickers.",
     }
 
 
 @app.get("/api/derivatives", tags=["derivatives"])
 async def api_derivatives(symbol: str = "BTCUSDT", exchange: str = "binance"):
-    normalized = validate_request(symbol, "1h", "futures", exchange.strip().lower())
+    normalized = validate_request(symbol, "1h", "futures", normalize_exchange(exchange))
     try:
-        return await derivatives_snapshot(normalized, exchange.strip().lower())
+        return await derivatives_snapshot(normalized, normalize_exchange(exchange))
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -543,9 +563,9 @@ async def api_order_book(
     symbol: str = "BTCUSDT", market: str = "spot", exchange: str = "binance",
     limit: int = Query(default=20, ge=5, le=100),
 ):
-    normalized = validate_request(symbol, "1h", market, exchange.strip().lower())
+    normalized = validate_request(symbol, "1h", market, normalize_exchange(exchange))
     try:
-        return await order_book(normalized, market, exchange.strip().lower(), limit)
+        return await order_book(normalized, market, normalize_exchange(exchange), limit)
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -557,7 +577,7 @@ async def live_ticker(
     exchange: str = "binance",
 ):
     """Return a fresh public venue ticker with an explicit server timestamp."""
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     normalized = validate_request(symbol, "1h", market, exchange)
     try:
         data = await ticker(normalized, market, exchange=exchange)
@@ -571,9 +591,12 @@ async def live_ticker(
         "symbol": normalized,
         "price": price,
         "change24h": change,
-        "exchange": exchange,
+        "exchange": data["source_used"],
+        "source": data["source_used"],
+        "source_used": data["source_used"],
+        "is_fallback": data["is_fallback"],
+        "fetched_at": data["fetched_at"],
         "market": market,
-        "source": exchange,
         "asOf": __import__("time").time(),
     }
 
@@ -584,7 +607,8 @@ async def markets(
     market: str = "spot",
     exchange: str = "binance",
 ):
-    if exchange not in {"binance", "bybit", "okx"}:
+    exchange = normalize_exchange(exchange)
+    if exchange not in {"binance", "bybit"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange")
     if market not in {"spot", "futures"}:
         raise HTTPException(status_code=400, detail="Market must be spot or futures")
@@ -597,6 +621,7 @@ async def markets(
     try:
         # Use the venue's bulk 24h ticker feed instead of issuing one request per asset.
         universe = await market_instruments(market, exchange)
+        universe_source = source_metadata(universe)
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail="Live market prices are temporarily unavailable") from exc
 
@@ -605,7 +630,8 @@ async def markets(
     unavailable = [symbol for symbol in requested if symbol not in by_symbol]
     return {
         "market": market,
-        "exchange": exchange,
+        "exchange": universe_source["source_used"],
+        **universe_source,
         "items": items,
         "unavailable": unavailable,
         "requested": len(requested),
@@ -625,7 +651,7 @@ async def opportunity_radar(
     The endpoint uses active USDT instruments, technical candles, derivatives context,
     and quote-normalized order-book depth. Missing optional sources remain visible.
     """
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     validate_request("BTCUSDT", interval, market, exchange)
     try:
         universe = await market_instruments(market, exchange)
@@ -659,10 +685,12 @@ async def opportunity_radar(
                     optional(derivatives_snapshot(symbol, exchange)),
                     optional(order_book(symbol, market, exchange, 20)),
                 )
+                candle_source = source_metadata(raw)
                 frame = completed_candles_frame(raw, interval, exchange)
                 indicators = calculate(frame)
                 technical = analyze(indicators, frame, symbol, interval, market)
-                technical["exchange"] = exchange
+                technical.update(candle_source)
+                technical["exchange"] = candle_source["source_used"]
                 intelligence = build_unified_intelligence(technical, derivatives_data, book_data)
                 strategy_analysis = evaluate_strategies(indicators, frame, interval, market)
                 profiles = list(strategy_analysis["strategies"].values())
@@ -747,7 +775,7 @@ async def scan_live_spot_opportunities(
     exchange: str = "binance",
 ):
     """Create immutable candidate records from completed Spot candles on one venue."""
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     validate_request("BTCUSDT", interval, "spot", exchange)
     requested = list(dict.fromkeys(item.strip().upper() for item in symbols.split(",") if item.strip()))
     if not requested or len(requested) > 10:
@@ -895,7 +923,7 @@ async def scan(
     limit: int = Query(default=10, ge=1, le=20),
     exchange: str = "binance",
 ):
-    exchange = exchange.strip().lower()
+    exchange = normalize_exchange(exchange)
     validate_request("BTCUSDT", interval, market, exchange)
     # Build the scan universe from live venue tickers, ranked by 24h quote volume.
     try:
