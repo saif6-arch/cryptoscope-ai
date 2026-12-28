@@ -294,19 +294,7 @@ def main() -> None:
                     toggleExists: !!document.querySelector('#mobile-nav-toggle'),
                     navLinks: document.querySelectorAll('#primary-sidebar .nav-link').length,
                     activeLinks: document.querySelectorAll('#primary-sidebar nav .nav-link[aria-current="page"]').length,
-                    sidebar: (() => { const n=document.querySelector('#primary-sidebar'), r=n?.getBoundingClientRect(), s=n&&getComputedStyle(n); return n?{left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),position:s.position,transform:s.transform,direction:s.direction,visibility:s.visibility,display:s.display,overflowX:s.overflowX}:null; })(),
-                    shell: (() => { const n=document.querySelector('.app-shell'),r=n?.getBoundingClientRect(),s=n&&getComputedStyle(n);return n?{left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scrollWidth:n.scrollWidth,overflowX:s.overflowX}:null; })(),
-                    rootChildren: [...document.body.children].map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);return {tag:n.tagName,id:n.id||'',className:typeof n.className==='string'?n.className:'',left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),position:s.position,transform:s.transform,overflowX:s.overflowX};}),
-                    horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
-                    overflowNodes: [...document.body.querySelectorAll("*")]
-                      .map(node => { const r = node.getBoundingClientRect(); return {
-                        tag: node.tagName.toLowerCase(), id: node.id || "", className: typeof node.className === "string" ? node.className.slice(0,100) : "",
-                        left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width),
-                        scrollWidth: node.scrollWidth, clientWidth: node.clientWidth,
-                        overflowX: getComputedStyle(node).overflowX
-                      }; })
-                      .filter(node => node.right > innerWidth + 1 && node.width > 0)
-                      .sort((a,b) => b.right - a.right).slice(0,15)
+                    horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1
                 })""")
                 if metrics["page"] != slug or not metrics["modulesReady"]:
                     raise AssertionError(f"Modules did not initialize: {slug}/{width}: {metrics}")
