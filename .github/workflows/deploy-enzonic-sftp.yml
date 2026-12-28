@@ -110,6 +110,8 @@ jobs:
           # The post-upload SHA/manifest checks below verify the final bytes.
           rm static/style.css
           put static/style.css static/style.css
+          rm static/pages/analysis.html
+          put static/pages/analysis.html static/pages/analysis.html
           rm static/config.js
           put static/config.js static/config.js
           rm static/js/shared/language-state.js
