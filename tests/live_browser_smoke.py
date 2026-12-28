@@ -700,8 +700,13 @@ def main():
                         centers = [toolbar_grid[field]["centerY"] for field in ordered_fields]
                         if max(centers) - min(centers) > 10:
                             raise AssertionError(f"Asset analysis controls are not aligned on one horizontal row at {width}px: {toolbar_grid}")
-                        if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields):
-                            raise AssertionError(f"Asset analysis controls do not share one horizontal grid row at {width}px: {toolbar_grid}")
+                        # Named grid areas can expose their area name (for example
+                        # "analyze") as gridRowStart even when the button occupies row 1.
+                        # The geometric center check above is authoritative for alignment.
+                        if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields[:-1]):
+                            raise AssertionError(f"Asset analysis fields do not share one horizontal grid row at {width}px: {toolbar_grid}")
+                        if toolbar_grid["button"]["gridRowStart"] not in {"1", "analyze"}:
+                            raise AssertionError(f"Asset analysis action is not placed in the first grid row at {width}px: {toolbar_grid}")
                     if any(toolbar_grid[field]["width"] <= 0 for field in ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")):
                         raise AssertionError(f"Asset analysis control has no visible width at {width}px: {toolbar_grid}")
                     if toolbar_grid["documentWidth"] > toolbar_grid["viewportWidth"] + 1:
