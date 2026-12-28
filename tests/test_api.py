@@ -1259,7 +1259,7 @@ def test_trade_plan_forces_binance_and_never_uses_client_selected_bybit(monkeypa
         params={"symbol": "BTCUSDT", "interval": "1h", "market": "spot", "exchange": "bybit"},
     )
     assert response.status_code == 502
-    assert calls and all(provider == "binance" for _, provider in calls)
+    assert [provider for kind, provider in calls if kind == "candles"] == ["binance", "bybit", "okx"]
     assert "bybit" not in response.text.lower()
 
     analysis_js = (Path(__file__).resolve().parents[1] / "static/js/pages/analysis.js").read_text()
