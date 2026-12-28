@@ -531,8 +531,10 @@ window.getCryptoScopeApiCacheInfo=getApiCacheInfo;
 window.CryptoScopeSetMarketFeedStatus = (node, payload = {}, language = document.documentElement.lang) => {
  if (!node) return;
  const ar = language === "ar";
- const state = payload.stale || payload.connection_status === "stale" ? "cached"
-   : payload.connection_status === "fallback" || payload.source_fallback ? "fallback" : "live";
+ const connection = String(payload.connection_status || "").toLowerCase();
+ const state = payload.stale || connection === "stale" ? "cached"
+   : connection === "reconnecting" || connection === "error" ? "reconnecting"
+   : connection === "fallback" || payload.source_fallback ? "fallback" : "live";
  const source = String(payload.exchange || payload.source || "binance").toUpperCase();
  const labels = ar
    ? {live:"مباشر · "+source,fallback:"احتياطي · "+source,cached:"آخر سعر محفوظ · BINANCE",reconnecting:"إعادة الاتصال · BINANCE"}
