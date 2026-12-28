@@ -1178,7 +1178,7 @@ async def market_universe(
     source_fallback = None
     # Try the selected venue first, then the remaining supported public venues.
     # Only provider/data failures trigger fallback; request validation above remains 400.
-    fallback_order = ("okx", "binance", "bybit")
+    fallback_order = ("bybit", "okx", "binance")
     candidates = (requested_exchange,) + tuple(
         venue for venue in fallback_order if venue != requested_exchange
     )
@@ -1277,19 +1277,23 @@ async def market_intelligence(
         missing_ticker_count = discovered_universe_size - len(items)
         if not items:
             raise MarketDataError(f"No usable {exchange.upper()} 24h tickers")
-    except MarketDataError as exc:
-        if exchange != "okx":
-            raise HTTPException(status_code=502, detail="Unable to load usable market breadth from the selected venue") from exc
-        try:
-            exchange = "binance"
-            discovered, items = await usable_breadth_items(exchange)
-            discovered_universe_size = len(discovered)
-            missing_ticker_count = discovered_universe_size - len(items)
-            if not items:
-                raise MarketDataError("No usable Binance 24h tickers")
-            source_fallback = "okx_unavailable_or_without_usable_tickers"
-        except MarketDataError as fallback_exc:
-            raise HTTPException(status_code=502, detail="OKX and Binance market breadth are unavailable") from fallback_exc
+    except MarketDataError as primary_error:
+        fallback_order = ("bybit", "okx") if exchange == "binance" else ("binance",)
+        fallback_error = primary_error
+        for fallback_exchange in fallback_order:
+            try:
+                discovered, items = await usable_breadth_items(fallback_exchange)
+                if not items:
+                    raise MarketDataError(f"No usable {fallback_exchange.upper()} 24h tickers")
+                exchange = fallback_exchange
+                discovered_universe_size = len(discovered)
+                missing_ticker_count = discovered_universe_size - len(items)
+                source_fallback = f"{requested_exchange}_unavailable_or_without_usable_tickers"
+                break
+            except MarketDataError as exc:
+                fallback_error = exc
+        else:
+            raise HTTPException(status_code=502, detail="Binance and background fallback market breadth are unavailable") from fallback_error
     advancing = sum(1 for item in items if item["change24h"] > 0)
     declining = sum(1 for item in items if item["change24h"] < 0)
     unchanged = len(items) - advancing - declining
@@ -1702,21 +1706,26 @@ async def opportunity_radar(
         universe = usable_universe
         ticker_as_of = time.time()
     except Exception as primary_exc:
-        # OKX is the first public-data fallback; Binance is reciprocal for OKX.
-        fallback_exchange = "okx" if exchange != "okx" else "binance"
-        try:
-            universe = await market_instruments(market, fallback_exchange, force_refresh=True)
-            discovered_universe_size = len(universe)
-            usable_universe = [item for item in universe if item.get("tickerAvailable", True) is not False]
-            universe_ticker_failures = len(universe) - len(usable_universe)
-            if not usable_universe:
-                raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
-            universe = usable_universe
-            ticker_as_of = time.time()
-            exchange = fallback_exchange
-            source_fallback = ("okx_unavailable_or_without_usable_tickers" if requested_exchange == "okx" else f"{requested_exchange}_unavailable")
-        except Exception as fallback_exc:
-            raise HTTPException(status_code=502, detail=f"{requested_exchange.upper()} and {fallback_exchange.upper()} opportunity universes are unavailable") from fallback_exc
+        fallback_order = ("bybit", "okx") if exchange == "binance" else ("binance",)
+        fallback_error = primary_exc
+        universe = None
+        for fallback_exchange in fallback_order:
+            try:
+                candidate_universe = await market_instruments(market, fallback_exchange, force_refresh=True)
+                usable_candidate = [item for item in candidate_universe if item.get("tickerAvailable", True) is not False]
+                if not usable_candidate:
+                    raise MarketDataError(f"No usable {fallback_exchange.upper()} ticker universe")
+                universe = usable_candidate
+                discovered_universe_size = len(candidate_universe)
+                universe_ticker_failures = len(candidate_universe) - len(usable_candidate)
+                ticker_as_of = time.time()
+                exchange = fallback_exchange
+                source_fallback = f"{requested_exchange}_unavailable_or_without_usable_tickers"
+                break
+            except Exception as fallback_exc:
+                fallback_error = fallback_exc
+        if universe is None:
+            raise HTTPException(status_code=502, detail=f"{requested_exchange.upper()} and background fallback opportunity universes are unavailable") from fallback_error
 
     stablecoin_bases = {
         "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDE",
@@ -1901,10 +1910,13 @@ async def opportunity_radar(
 
     async def analyze_symbol(symbol: str):
         result = await analyze_symbol_for_provider(symbol, exchange)
-        if result.get("status") == "failed" and exchange != "okx":
-            fallback = await analyze_symbol_for_provider(symbol, "okx")
+        if result.get("status") != "failed":
+            return result
+        fallback_order = ("bybit", "okx") if exchange == "binance" else (("binance",) if exchange == "okx" else ("okx",))
+        for fallback_exchange in fallback_order:
+            fallback = await analyze_symbol_for_provider(symbol, fallback_exchange)
             if fallback.get("status") != "failed":
-                fallback["source_fallback"] = "okx"
+                fallback["source_fallback"] = f"{exchange}_unavailable"
                 return fallback
         return result
 
