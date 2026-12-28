@@ -70,10 +70,11 @@ def test_unified_intelligence_survives_optional_source_failure(monkeypatch):
 
 
 def test_opportunity_radar_returns_explainable_ranked_items(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange, force_refresh=False):
         return [
-            {"symbol": "BTCUSDT", "volume": 50_000_000, "change24h": 2.0},
-            {"symbol": "ETHUSDT", "volume": 25_000_000, "change24h": 1.0},
+            {"symbol": "BTCUSDT", "price": 64000.0, "volume": 50_000_000, "change24h": 2.0, "tickerAsOf": now_ms, "tickerAvailable": True},
+            {"symbol": "ETHUSDT", "price": 3200.0, "volume": 25_000_000, "change24h": 1.0, "tickerAsOf": now_ms, "tickerAvailable": True},
         ]
 
     async def fake_klines(*args, **kwargs):
@@ -100,8 +101,9 @@ def test_opportunity_radar_returns_explainable_ranked_items(monkeypatch):
 
 
 def test_opportunity_radar_keeps_optional_source_failures_visible(monkeypatch):
+    now_ms = int(main.time.time() * 1000)
     async def fake_universe(market, exchange, force_refresh=False):
-        return [{"symbol": "BTCUSDT", "volume": 50_000_000, "change24h": 2.0}]
+        return [{"symbol": "BTCUSDT", "price": 64000.0, "volume": 50_000_000, "change24h": 2.0, "tickerAsOf": now_ms, "tickerAvailable": True}]
 
     async def fake_klines(*args, **kwargs):
         return raw_klines()
