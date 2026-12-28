@@ -1482,8 +1482,8 @@ async def live_ticker(
                 if cached and time.monotonic() - cached[0] <= _BINANCE_PRICE_CACHE_TTL_SECONDS:
                     snapshot = dict(cached[1])
                     cache_now_ms = int(time.time() * 1000)
-                    age = max(0.0, (cache_now_ms - int(snapshot.get("as_of_ms") or 0)) / 1000.0)
-                    if 0 < age <= _BINANCE_PRICE_CACHE_TTL_SECONDS:
+                    age = (cache_now_ms - int(snapshot.get("as_of_ms") or 0)) / 1000.0
+                    if 0 <= age <= _BINANCE_PRICE_CACHE_TTL_SECONDS:
                         snapshot.update({
                             "requested_exchange": "binance",
                             "exchange": "binance",
