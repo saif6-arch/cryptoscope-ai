@@ -657,15 +657,31 @@ def main():
                             button: rect("#go")
                         };
                     }""")
-                    if toolbar_grid["display"] != "grid" or toolbar_grid["columns"] != 7:
-                        raise AssertionError(f"Asset analysis toolbar is not a seven-column horizontal row at {width}px: {toolbar_grid}")
-                    ordered_fields = ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")
-                    centers = [toolbar_grid[field]["centerY"] for field in ordered_fields]
-                    if max(centers) - min(centers) > 10:
-                        raise AssertionError(f"Asset analysis controls are not aligned on one horizontal row at {width}px: {toolbar_grid}")
-                    if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields):
-                        raise AssertionError(f"Asset analysis controls do not share one horizontal grid row at {width}px: {toolbar_grid}")
-                    if any(toolbar_grid[field]["width"] <= 0 for field in ordered_fields):
+                    if toolbar_grid["display"] != "grid":
+                        raise AssertionError(f"Asset analysis toolbar is not using its responsive grid at {width}px: {toolbar_grid}")
+                    if width <= 680:
+                        if toolbar_grid["columns"] != 2:
+                            raise AssertionError(f"Asset analysis mobile toolbar must use two columns at {width}px: {toolbar_grid}")
+                        paired_rows = (("search", "symbol"), ("timeframe", "market"), ("exchange", "strategy"))
+                        for first, second in paired_rows:
+                            a, b = toolbar_grid[first], toolbar_grid[second]
+                            if a["gridRowStart"] != b["gridRowStart"] or abs(a["centerY"] - b["centerY"]) > 10:
+                                raise AssertionError(
+                                    f"Asset analysis mobile controls are not aligned in paired rows at {width}px: {toolbar_grid}"
+                                )
+                        paired_width = max(toolbar_grid[name]["width"] for pair in paired_rows for name in pair)
+                        if toolbar_grid["button"]["width"] < paired_width * 1.8:
+                            raise AssertionError(f"Asset analysis mobile action does not span both columns at {width}px: {toolbar_grid}")
+                    else:
+                        if toolbar_grid["columns"] != 7:
+                            raise AssertionError(f"Asset analysis desktop toolbar is not a seven-column row at {width}px: {toolbar_grid}")
+                        ordered_fields = ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")
+                        centers = [toolbar_grid[field]["centerY"] for field in ordered_fields]
+                        if max(centers) - min(centers) > 10:
+                            raise AssertionError(f"Asset analysis controls are not aligned on one horizontal row at {width}px: {toolbar_grid}")
+                        if any(toolbar_grid[field]["gridRowStart"] != "1" for field in ordered_fields):
+                            raise AssertionError(f"Asset analysis controls do not share one horizontal grid row at {width}px: {toolbar_grid}")
+                    if any(toolbar_grid[field]["width"] <= 0 for field in ("search", "symbol", "timeframe", "market", "exchange", "strategy", "button")):
                         raise AssertionError(f"Asset analysis control has no visible width at {width}px: {toolbar_grid}")
                     if toolbar_grid["documentWidth"] > toolbar_grid["viewportWidth"] + 1:
                         raise AssertionError(f"Asset analysis toolbar causes horizontal overflow at {width}px: {toolbar_grid}")
