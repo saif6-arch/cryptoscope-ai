@@ -1424,16 +1424,31 @@ async def live_ticker(
     source_fallback = None
     stale = False
     cache_key = (market, normalized)
+    async def quote_from_bulk_snapshot(venue: str) -> dict:
+        universe = await market_instruments(market, venue)
+        item = next((row for row in universe if row.get("symbol") == normalized), None)
+        if not item or item.get("tickerAvailable", True) is False:
+            raise MarketDataError(f"{venue.upper()} bulk snapshot has no usable quote for {normalized}.")
+        stamp = int(item.get("tickerAsOf") or 0)
+        quote_price = float(item.get("price"))
+        quote_change = float(item.get("change24h"))
+        quote_age = (int(time.time() * 1000) - stamp) / 1000.0
+        if stamp <= 0 or quote_age < -60 or quote_age > MARKET_TICKER_MAX_AGE_SECONDS:
+            raise MarketDataError(f"{venue.upper()} bulk quote timestamp is stale or invalid.")
+        if not math.isfinite(quote_price) or quote_price <= 0 or not math.isfinite(quote_change):
+            raise MarketDataError(f"{venue.upper()} bulk quote values are invalid.")
+        return {"lastPrice": quote_price, "priceChangePercent": quote_change, "closeTime": stamp}
+
     try:
         try:
-            data = await ticker(normalized, market, exchange=requested_exchange)
+            data = await quote_from_bulk_snapshot(requested_exchange)
         except MarketDataError as primary_error:
             if requested_exchange != "binance":
                 raise
             data = None
             for fallback_exchange in ("bybit", "okx"):
                 try:
-                    data = await ticker(normalized, market, exchange=fallback_exchange)
+                    data = await quote_from_bulk_snapshot(fallback_exchange)
                     actual_exchange = fallback_exchange
                     source_fallback = "binance_unavailable"
                     break
