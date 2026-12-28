@@ -3323,3 +3323,14 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
     box-sizing: border-box !important;
   }
 }
+
+
+/* Force the tablet action control into the seventh numeric grid track;
+   legacy named-area rules must not move it out of the shared row. */
+@media (min-width: 681px) and (max-width: 900px) {
+  #asset-analysis-toolbar#asset-analysis-toolbar > #go#go {
+    grid-area: 1 / 7 / 2 / 8 !important;
+    grid-row: 1 / 2 !important;
+    grid-column: 7 / 8 !important;
+  }
+}
