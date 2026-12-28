@@ -1244,6 +1244,7 @@ function renderTradePlan(plan) {
       "If EMA200 is available, price must also remain above EMA200.": "إذا توفر EMA200، يجب أن يظل السعر أعلى منه أيضًا.",
       "Wait for a completed candle and volume confirmation.": "انتظر شمعة مكتملة وتأكيدًا من حجم التداول.",
       "Wait for EMA20/EMA50 alignment in one direction.": "انتظر توافق EMA20 وEMA50 في اتجاه واحد.",
+      "Wait for price, EMA20 and EMA50 to align, with price on the confirming side of EMA200 when available.": "انتظر توافق السعر مع EMA20 وEMA50 في اتجاه واحد، وأن يكون السعر في الجانب المؤكد من EMA200 إذا كان متاحًا.",
       "If EMA200 is available, price must confirm the same direction.": "إذا توفر EMA200، يجب أن يؤكد السعر الاتجاه نفسه.",
       "Price must enter the calculated entry area.": "يجب أن يصل السعر إلى منطقة الدخول المحسوبة.",
       "Volume ratio must be at least 0.8.": "يجب ألا تقل نسبة حجم التداول عن 0.8.",
@@ -1356,7 +1357,10 @@ async function loadOlderChartCandles() {
 
 
 function tradePlanRefreshInterval(interval) {
-  return interval === "15m" ? 120000 : interval === "1h" ? 300000 : (interval === "4h" || interval === "1d") ? 900000 : 300000;
+  // Refresh the quote/candle snapshot every 20 seconds regardless of candle size.
+  // Only completed candles can change the technical levels; the quote still
+  // updates freshness and entry-zone status between candle closes.
+  return 20000;
 }
 function clearTradePlanExecutionLevels() {
   const ids = ["plan-last-close","plan-swing-low","plan-swing-high","plan-atr","plan-support","plan-resistance","plan-entry","plan-stop","plan-target-1","plan-target-2","plan-risk-reward","plan-confidence"];
@@ -1378,7 +1382,8 @@ function updateTradePlanCountdown() {
   const ageMs = tradePlanLastUpdatedAt ? Date.now() - tradePlanLastUpdatedAt : Infinity;
   if (tradePlanLastUpdatedAt && ageMs > 90000) {
     tradePlanRefreshFailed = true; tradePlanFreshnessState = "stale"; tradePlanNextRefreshAt = 0;
-    clearTradePlanExecutionLevels();
+    // Keep the last validated levels visible as explicitly stale references.
+    // They are never presented as fresh or active after every source has failed.
     setTradePlanHeader("stale", tradePlanSourceLabel, tradePlanLastUpdatedAt / 1000, tradePlanTimestampBasis,
       ar ? "تجاوز عمر المنصة 90 ثانية" : "source age exceeds 90s");
     node.textContent = ar ? "بيانات غير محدثة · تجاوزت 90 ثانية؛ المستويات محجوبة" : "OUTDATED · older than 90s; levels are blocked";
@@ -1450,9 +1455,12 @@ async function refreshTradePlanLivePrice() {
     if (activeTradePlanPriceController === controller) activeTradePlanPriceController = null;
   }
 }
-async function refreshTradePlan() {
+async function refreshTradePlan(force = false) {
   if (!byId("trade-plan") || !byId("symbol") || !byId("interval")) return false;
-  activeTradePlanController?.abort();
+  // Deduplicate scheduled/visibility refreshes. A manual force refresh may
+  // replace the in-flight request; pair/timeframe changes abort it below.
+  if (activeTradePlanController && !force) return false;
+  if (force) activeTradePlanController?.abort();
   const controller = new AbortController(); activeTradePlanController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
   const exchange = byId("exchange")?.value || "okx";
@@ -1508,17 +1516,17 @@ async function refreshTradePlan() {
     tradePlanLastUpdatedAt = snapshotAsOf * 1000;
     const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase());
     tradePlanRefreshFailed = !incomingValid && !confirmedExpired && !safeNoSetup;
-    tradePlanFreshnessState = incomingValid || confirmedExpired || safeNoSetup ? "live" : "error";
-    tradePlanNextRefreshAt = tradePlanRefreshFailed
-      ? Date.now() + 30000
-      : tradePlanLastUpdatedAt + Math.min(tradePlanRefreshInterval(interval), 75000);
+    tradePlanFreshnessState = incomingValid || confirmedExpired || safeNoSetup
+      ? (data.status === "delayed" || Number(data.age_seconds) >= 30 ? "delayed" : "live")
+      : "error";
+    tradePlanNextRefreshAt = Date.now() + tradePlanRefreshInterval(interval);
     renderTradePlan(incoming);
     syncTradePlanTools(latestTradePlan || incoming);
     void refreshTradePlanCrowding();
     if (!incomingValid && !confirmedExpired && hasTradePlanLevels(latestTradePlan)) {
       console.warn("Trade-plan response was incomplete or temporary; retaining the last valid levels.");
     }
-    setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? "live" : "error",
+    setTradePlanHeader(incomingValid || confirmedExpired || safeNoSetup ? tradePlanFreshnessState : "error",
       tradePlanSourceLabel, snapshotAsOf, tradePlanTimestampBasis,
       tradePlanRefreshFailed ? "invalid plan geometry; levels blocked" : "");
     updateTradePlanCountdown();
@@ -1527,12 +1535,12 @@ async function refreshTradePlan() {
   } catch (error) {
     if (requestTimedOut || error?.name !== "AbortError") {
       tradePlanRefreshFailed = true;
-      console.warn("Trade plan refresh failed; blocking levels:", error);
-      latestTradePlan = null;
+      console.warn("Trade plan refresh failed; retaining the last validated snapshot when available:", error);
       const message = String(error?.message || "");
-      const staleFailure = /stale|older than 90|maximum 90s|90 seconds/i.test(message) ||
-        (tradePlanLastUpdatedAt > 0 && Date.now() - tradePlanLastUpdatedAt > 90000);
-      tradePlanFreshnessState = staleFailure ? "stale" : "error";
+      const snapshotAge = tradePlanLastUpdatedAt > 0 ? Date.now() - tradePlanLastUpdatedAt : Infinity;
+      const staleFailure = snapshotAge > 90000;
+      const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === [symbol, interval, market].join("|");
+      tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error");
       const selectedExchange = String(byId("exchange")?.value || "okx").trim().toLowerCase();
       const supportedExchange = ["okx", "binance"].includes(selectedExchange)
         ? selectedExchange.toUpperCase() : "";
@@ -1540,8 +1548,13 @@ async function refreshTradePlan() {
       tradePlanSourceLabel = supportedExchange
         ? supportedExchange + " · " + selectedMarket
         : (currentLanguage === "ar" ? "المنصة غير متاحة" : "Venue unavailable");
-      renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
-      tradePlanNextRefreshAt = Date.now() + 30000;
+      if (!hasPreviousPlan) {
+        renderTradePlan({status: staleFailure ? "stale_data" : "error",direction:"Unknown",activation_conditions:[]});
+      }
+      // Exponential retry backoff is bounded to 30 seconds.
+      const retryDelay = Math.min(30000, Math.max(5000, 5000 * (2 ** Math.min(Number(window.__tradePlanRetryCount || 0), 3))));
+      window.__tradePlanRetryCount = Math.min(4, Number(window.__tradePlanRetryCount || 0) + 1);
+      tradePlanNextRefreshAt = Date.now() + retryDelay;
       setTradePlanHeader(tradePlanFreshnessState, tradePlanSourceLabel,
         tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt / 1000 : null, tradePlanTimestampBasis,
         staleFailure ? (currentLanguage === "ar" ? "المنصة أقدم من 90 ثانية" : "source older than 90s") :
@@ -1556,15 +1569,15 @@ async function refreshTradePlan() {
 }
 function scheduleTradePlanRefresh(delay = null) {
   if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
-  const interval = Math.min(delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h"), 75000);
+  const interval = Math.min(delay ?? tradePlanRefreshInterval(byId("interval")?.value || "1h"), 30000);
   tradePlanNextRefreshAt = tradePlanRefreshFailed
-    ? Date.now() + 30000
-    : (tradePlanLastUpdatedAt ? tradePlanLastUpdatedAt + interval : Date.now() + interval);
+    ? Math.max(tradePlanNextRefreshAt || 0, Date.now() + 5000)
+    : Date.now() + interval;
   if (tradePlanNextRefreshAt <= Date.now()) tradePlanNextRefreshAt = Date.now() + 1000;
   updateTradePlanCountdown();
   const waitMs = Math.max(1000, tradePlanNextRefreshAt - Date.now());
   tradePlanRefreshTimer = window.setTimeout(async () => {
-    await refreshTradePlan();
+    if (!document.hidden) await refreshTradePlan();
     scheduleTradePlanRefresh();
   }, waitMs);
 }
@@ -1619,9 +1632,10 @@ function startTradePlanAutoRefresh() {
     updateTradePlanCountdown();
     void run();
   }));
-  byId("trade-plan-refresh")?.addEventListener("click", () => {
+  byId("trade-plan-refresh")?.addEventListener("click", async () => {
     if (tradePlanRefreshTimer) clearTimeout(tradePlanRefreshTimer);
-    void run();
+    await refreshTradePlan(true);
+    scheduleTradePlanRefresh(20000);
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
