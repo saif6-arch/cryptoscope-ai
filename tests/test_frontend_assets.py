@@ -192,7 +192,6 @@ def test_sidebar_selection_closes_drawer_and_pair_status_does_not_expand_toolbar
     assert 'sidebar.addEventListener("click"' in nav
     assert 'event.target.closest(\'button, [role="tab"], [data-sidebar-action]\')' in nav
     assert 'window.matchMedia("(max-width: 1100px)")' in nav
-    assert ".market-toolbar > .symbol-field { position: relative; grid-row: 1; grid-column: 1; }" in css
     assert ".market-toolbar .pair-picker-status {\n  position: absolute;" in css
 
 
@@ -210,31 +209,28 @@ def test_market_toolbar_is_only_visible_on_overview_and_asset_analysis():
             assert "hidden" in toolbar.group(1), page.name
 
 
-def test_market_toolbar_has_one_clean_two_column_grid_without_legacy_overrides():
+def test_market_toolbar_is_a_single_horizontal_row_in_desktop_mode_viewports():
     css = CSS.read_text(encoding="utf-8")
-    assert css.count(".market-toolbar {") == 1
-    toolbar_start = css.rfind("/* Market toolbar: page-scoped")
-    toolbar_end = css.find("/* Final layout corrections", toolbar_start)
-    toolbar_rules = css[toolbar_start:toolbar_end if toolbar_end >= 0 else None]
-    for required in (
-        "display: grid;",
-        "grid-template-columns: repeat(2, minmax(0, 1fr));",
-        "align-items: start;",
-        "gap: 12px;",
-        ".market-toolbar > .symbol-field { position: relative; grid-row: 1; grid-column: 1; }",
-        ".market-toolbar > .pair-search-field { grid-row: 1; grid-column: 2; }",
-        ".market-toolbar > .field:has(#exchange) { grid-row: 2; grid-column: 1; }",
-        ".market-toolbar > .field:has(#market) { grid-row: 2; grid-column: 2; }",
-        ".market-toolbar > .field:has(#interval) { grid-row: 3; grid-column: 1; }",
-        ".market-toolbar > .field:has(#strategy) { grid-row: 3; grid-column: 2; }",
-        "grid-column: 1 / -1;",
-    ):
-        assert required in toolbar_rules, required
-    assert "align-items: end" not in css
-    assert not re.search(r"^\s*order\s*:", toolbar_rules, re.M)
-    assert "height: auto;" in toolbar_rules
-    assert "grid-template-columns: minmax(0, 1fr);" not in toolbar_rules
+    canonical = css[css.index("/* Canonical compact desktop-mode layout"):]
+    assert "grid-template-columns:repeat(7,minmax(0,1fr))!important" in canonical
+    assert "grid-auto-flow:column!important" in canonical
+    assert "grid-template-rows:auto!important" in canonical
+    assert "grid-row:1!important" in canonical
+    assert "grid-column:auto!important" in canonical
+    assert '.page-content[data-page="dashboard"]>.market-toolbar' in canonical
+    assert '.page-content[data-page="analysis"]>#asset-analysis-toolbar' in canonical
+    assert "grid-template-columns:minmax(0,1fr)!important" not in canonical
 
+
+def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_arrows():
+    analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
+    polling = (ROOT / "static" / "js" / "shared" / "numeric-polling.js").read_text(encoding="utf-8")
+    assert 'Number(item.change24h).toFixed(2)' in analysis
+    assert 'changeValue.dataset.decimals = "2"' in analysis
+    assert 'changeValue.dataset.showSign = "true"' in analysis
+    assert 'arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→"' in analysis
+    assert "scaled.toFixed(2)" in polling
+    assert 'arrow.textContent = sign === "positive" ? "↑" : sign === "negative" ? "↓" : "→"' in polling
 
 def test_platform_semantic_colors_and_equal_column_portfolio_form():
     css = CSS.read_text(encoding="utf-8")
