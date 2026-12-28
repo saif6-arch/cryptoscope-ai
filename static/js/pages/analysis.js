@@ -1469,7 +1469,7 @@ async function refreshTradePlanLivePrice() {
     const currentKey = [
       byId("symbol")?.value.trim().toUpperCase(),
       byId("market")?.value || "spot",
-      byId("exchange")?.value || "okx"
+      byId("exchange")?.value || "binance"
     ].join("|");
     if (controller.signal.aborted || activeTradePlanPriceController !== controller || contextKey !== currentKey) return false;
     const price = Number(data?.price);
@@ -1499,15 +1499,15 @@ async function refreshTradePlan(force = false) {
   if (force) activeTradePlanController?.abort();
   const controller = new AbortController(); activeTradePlanController = controller;
   const symbol = byId("symbol").value.trim().toUpperCase(), interval = byId("interval").value, market = byId("market")?.value || "spot";
-  const exchange = byId("exchange")?.value || "okx";
+  const exchange = byId("exchange")?.value || "binance";
   const key = [symbol, interval, market, exchange].join("|");
   let requestTimedOut = false;
   const timeout = window.setTimeout(() => { requestTimedOut = true; controller.abort(); }, 18000);
   try {
-    const exchange = byId("exchange")?.value || "okx";
+    const exchange = byId("exchange")?.value || "binance";
     const query = new URLSearchParams({symbol, interval, market, exchange});
     const data = await fetchJson(apiUrl("/api/trade-plan?" + query), {signal:controller.signal});
-    const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot", byId("exchange")?.value || "okx"].join("|");
+    const current = [byId("symbol").value.trim().toUpperCase(), byId("interval").value, byId("market")?.value || "spot", byId("exchange")?.value || "binance"].join("|");
     if (controller.signal.aborted || activeTradePlanController !== controller || key !== current) return false;
     if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.");
 
@@ -1588,7 +1588,7 @@ async function refreshTradePlan(force = false) {
       const staleFailure = snapshotAge > 90000;
       const hasPreviousPlan = hasTradePlanLevels(latestTradePlan) && tradePlanContextKey === key;
       tradePlanFreshnessState = staleFailure ? "stale" : (hasPreviousPlan ? "delayed" : "error");
-      const selectedExchange = String(byId("exchange")?.value || "okx").trim().toLowerCase();
+      const selectedExchange = String(byId("exchange")?.value || "binance").trim().toLowerCase();
       const supportedExchange = ["okx", "binance"].includes(selectedExchange)
         ? selectedExchange.toUpperCase() : "";
       const selectedMarket = (byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures";
@@ -1665,7 +1665,7 @@ function startTradePlanAutoRefresh() {
     tradePlanRefreshFailed = false;
     tradePlanFreshnessState = "unknown"; tradePlanSourceLabel = "—"; tradePlanTimestampBasis = "exchange";
     const sourceNode = byId("trade-plan-source");
-    const selectedSource = String(byId("exchange")?.value || "okx").toUpperCase() + " · " +
+    const selectedSource = String(byId("exchange")?.value || "binance").toUpperCase() + " · " +
       ((byId("market")?.value || "spot") === "spot" ? "Spot" : "Futures");
     tradePlanSourceLabel = selectedSource;
     if (sourceNode) {
@@ -1674,7 +1674,7 @@ function startTradePlanAutoRefresh() {
       sourceValue.dir = "ltr"; sourceValue.style.unicodeBidi = "isolate";
       sourceValue.textContent = selectedSource; sourceNode.append(sourceValue);
       sourceNode.dataset.freshness = "error";
-      sourceNode.dataset.exchange = String(byId("exchange")?.value || "okx").toLowerCase();
+      sourceNode.dataset.exchange = String(byId("exchange")?.value || "binance").toLowerCase();
       sourceNode.dataset.timestampBasis = "exchange";
     }
     const updatedNode = byId("trade-plan-updated");
@@ -1685,7 +1685,7 @@ function startTradePlanAutoRefresh() {
       waiting.textContent = currentLanguage === "ar" ? "بانتظار لقطة جديدة" : "Awaiting fresh snapshot";
       updatedNode.append(waiting, document.createTextNode(" · ERROR"));
       updatedNode.dataset.freshness = "error";
-      updatedNode.dataset.exchange = String(byId("exchange")?.value || "okx").toLowerCase();
+      updatedNode.dataset.exchange = String(byId("exchange")?.value || "binance").toLowerCase();
       updatedNode.dataset.timestampBasis = "exchange";
     }
     renderTradePlan({status:"error", direction:"Unknown", activation_conditions:["Wait for a fresh snapshot from the selected exchange."]});
@@ -1742,7 +1742,7 @@ function loadMarketCompatibility(context = null) {
     symbol: byId("symbol")?.value?.trim().toUpperCase() || "BTCUSDT",
     interval: byId("interval")?.value || "1h",
     market: byId("market")?.value || "spot",
-    exchange: byId("exchange")?.value || "okx"
+    exchange: byId("exchange")?.value || "binance"
   };
   const key = [selected.symbol, selected.interval, selected.market, selected.exchange].join("|");
   marketCompatibilityContext = key;
@@ -1776,7 +1776,7 @@ async function analyzeMarket() {
     symbol,
     byId("interval")?.value || "1h",
     byId("market")?.value || "spot",
-    byId("exchange")?.value || "okx",
+    byId("exchange")?.value || "binance",
     byId("strategy")?.value || "all"
   ].join("|");
   // A periodic refresh must never cancel an identical request and leave its
@@ -2088,7 +2088,7 @@ function syncScannerLanguage() {
   document.querySelectorAll(".scanner-view").forEach(button => {
     button.textContent = ar ? (button.dataset.view === "table" ? "جدول" : "بطاقات") : (button.dataset.view === "table" ? "Table" : "Cards");
   });
-  const exchange = (byId("scanner-exchange")?.value || "okx").toUpperCase();
+  const exchange = (byId("scanner-exchange")?.value || "binance").toUpperCase();
   const marketSelect = byId("scanner-market");
   if (marketSelect) { marketSelect.options[0].textContent = ar ? "فوري" : "Spot"; marketSelect.options[1].textContent = ar ? "عقود دائمة" : "Perpetual futures"; }
   const limitSelect = byId("scanner-limit");
@@ -2205,7 +2205,7 @@ async function refreshScanner() {
   const controller = new AbortController(); scannerRequestController = controller;
   const requestId = ++scannerRequestSequence;
   const market = byId("scanner-market")?.value || "spot";
-  const exchange = byId("scanner-exchange")?.value || "okx";
+  const exchange = byId("scanner-exchange")?.value || "binance";
   const interval = byId("scanner-interval")?.value || "4h";
   const limit = byId("scanner-limit")?.value || "10";
   const snapshotIdentity = scannerSnapshotIdentity(exchange, market, interval);
