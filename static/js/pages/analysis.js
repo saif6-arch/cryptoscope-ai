@@ -1114,13 +1114,21 @@ function renderTradePlan(plan) {
     if (Number.isFinite(referenceClose) && referenceClose > 0) {
       const safeReference = { ...plan };
       let changed = false;
+      // Validate the displayed swing points independently from support/resistance.
+      // No-setup payloads may omit support while still carrying a stale/invalid swing_low.
       if (plan.support != null && (!Number.isFinite(Number(plan.support)) || Number(plan.support) >= referenceClose)) {
         safeReference.support = null;
+        changed = true;
+      }
+      if (plan.swing_low != null && (!Number.isFinite(Number(plan.swing_low)) || Number(plan.swing_low) >= referenceClose)) {
         safeReference.swing_low = null;
         changed = true;
       }
       if (plan.resistance != null && (!Number.isFinite(Number(plan.resistance)) || Number(plan.resistance) <= referenceClose)) {
         safeReference.resistance = null;
+        changed = true;
+      }
+      if (plan.swing_high != null && (!Number.isFinite(Number(plan.swing_high)) || Number(plan.swing_high) <= referenceClose)) {
         safeReference.swing_high = null;
         changed = true;
       }
