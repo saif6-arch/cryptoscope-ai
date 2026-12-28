@@ -10,7 +10,7 @@ def test_sidebar_live_market_contracts_have_provider_timestamps_and_ttl():
     assert '@app.get("/api/market-tools/watchlist-quotes"' in backend
     assert 'force_refresh=True' in backend
     assert '"ttl_seconds":90' in backend
-    assert '"ttl_seconds":_MARKET_TOOLS_CACHE_TTL_SECONDS' in backend
+    assert '"ttl_seconds": _MARKET_TOOLS_CACHE_TTL_SECONDS' in backend
     assert 'age>MARKET_TICKER_MAX_AGE_SECONDS' in backend
     assert 'MARKET_TICKER_MAX_AGE_SECONDS = 300' in backend
     assert '"stale": bool(unavailable)' in backend
