@@ -1288,3 +1288,18 @@ def test_shared_silent_poller_is_loaded_for_all_22_sidebar_routes():
     assert '/static/js/shared/numeric-polling.js' in tools_html
     assert all(route in main for route in core)
     assert "html[data-silent-polling=\"true\"]" in CSS.read_text(encoding="utf-8")
+
+
+def test_analysis_toolbar_order_and_reference_watchlist_contrast():
+    analysis_html = (ROOT / "static" / "pages" / "analysis.html").read_text(encoding="utf-8")
+    toolbar = analysis_html.split('id="asset-analysis-toolbar"', 1)[1].split("</section>", 1)[0]
+    assert toolbar.index('class="field pair-search-field"') < toolbar.index('class="field symbol-field"')
+    css = CSS.read_text(encoding="utf-8")
+    assert "#asset-analysis-toolbar > .pair-search-field" in css
+    assert "#asset-analysis-toolbar > .symbol-field" in css
+    assert "grid-column: 2 !important" in css and "grid-column: 1 !important" in css
+    assert "#six-assets-grid .six-asset-price bdi" in css
+    assert "-webkit-text-fill-color: #f8fafc !important" in css
+    assert "#six-assets-grid .six-asset-arrow.positive { color: #20b987 !important; }" in css
+    assert "#six-assets-grid .six-asset-arrow.negative { color: #e34d59 !important; }" in css
+    assert "#six-assets-grid .six-asset-arrow.flat { color: #a6a19a !important; }" in css
