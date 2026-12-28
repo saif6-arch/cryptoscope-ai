@@ -1433,7 +1433,7 @@ async def live_ticker(
         quote_price = float(item.get("price"))
         quote_change = float(item.get("change24h"))
         quote_age = (int(time.time() * 1000) - stamp) / 1000.0
-        if stamp <= 0 or quote_age < -60 or quote_age > MARKET_TICKER_MAX_AGE_SECONDS:
+        if stamp <= 0 or quote_age < -60 or quote_age > 90:
             raise MarketDataError(f"{venue.upper()} bulk quote timestamp is stale or invalid.")
         if not math.isfinite(quote_price) or quote_price <= 0 or not math.isfinite(quote_change):
             raise MarketDataError(f"{venue.upper()} bulk quote values are invalid.")
