@@ -84,7 +84,7 @@ function renderConfluence(data) {
     const caption = document.createElement("span");
     const strong = document.createElement("strong");
     caption.textContent = label;
-    const numeric = /^-?byId("exchange") || "binance"d+(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?%?$/.test(String(value));
+    const numeric = /^-?\d+(?:\.\d+)?%?$/.test(String(value));
     if (numeric) {
       const isolated = document.createElement("bdi");
       isolated.dir = "ltr"; isolated.style.unicodeBidi = "isolate";
@@ -120,17 +120,17 @@ function translateAnalysisReason(value) {
     "No indicator signals were available for this candle set.": "لا تتوفر إشارات من المؤشرات لمجموعة الشموع الحالية."
   };
   if (exact[text]) return exact[text];
-  let match = text.match(/^RSIbyId("exchange") || "binance"(14byId("exchange") || "binance") is ([byId("exchange") || "binance"d.]+); trade-plan activation bands are 48–68 bullish and 32–52 bearishbyId("exchange") || "binance".$/);
+  let match = text.match(/^RSI\(14\) is ([\d.]+); trade-plan activation bands are 48–68 bullish and 32–52 bearish\.$/);
   if (match) return `قراءة RSI(14) هي ${match[1]}؛ نطاق تفعيل الخطة الصاعدة 48–68 والهابطة 32–52.`;
-  match = text.match(/^ADXbyId("exchange") || "binance"(14byId("exchange") || "binance") is ([byId("exchange") || "binance"d.]+); trend strength is (strong|weak or developing)byId("exchange") || "binance".$/);
+  match = text.match(/^ADX\(14\) is ([\d.]+); trend strength is (strong|weak or developing)\.$/);
   if (match) return `مؤشر ADX(14) عند ${match[1]}؛ قوة الاتجاه ${match[2] === "strong" ? "قوي" : "ضعيف أو في طور التكوّن"}.`;
-  match = text.match(/^Volume is ([byId("exchange") || "binance"d.]+)x its 20-candle averagebyId("exchange") || "binance".$/);
+  match = text.match(/^Volume is ([\d.]+)x its 20-candle average\.$/);
   if (match) return `حجم التداول يعادل ${match[1]} مرة متوسط آخر 20 شمعة.`;
-  match = text.match(/^Price is ([byId("exchange") || "binance"d.]+)% through the recent 50-candle rangebyId("exchange") || "binance".$/);
+  match = text.match(/^Price is ([\d.]+)% through the recent 50-candle range\.$/);
   if (match) return `السعر عند ${match[1]}٪ من نطاق آخر 50 شمعة.`;
-  match = text.match(/^ATR volatility is ([byId("exchange") || "binance"d.]+)% of pricebyId("exchange") || "binance".$/);
+  match = text.match(/^ATR volatility is ([\d.]+)% of price\.$/);
   if (match) return `تذبذب ATR يعادل ${match[1]}٪ من السعر.`;
-  if (/^Short-term trend is mixed around EMA20byId("exchange") || "binance"/EMA50byId("exchange") || "binance".$/.test(text)) return "الاتجاه قصير الأجل متذبذب حول المتوسطين EMA20 وEMA50.";
+  if (/^Short-term trend is mixed around EMA20\/EMA50\.$/.test(text)) return "الاتجاه قصير الأجل متذبذب حول المتوسطين EMA20 وEMA50.";
   return text;
 }
 function translateConfluenceTerm(value) {
@@ -223,7 +223,7 @@ function renderMarketConfluence(data) {
     const node = byId(id); if (!node) return;
     const text = cleanAnalysisText(value, ar ? "جارٍ التحقق…" : "Checking…");
     node.replaceChildren();
-    const match = text.match(/^([+−-]?byId("exchange") || "binance"d[byId("exchange") || "binance"d,.]*(?:byId("exchange") || "binance"/byId("exchange") || "binance"d+)?%?)(.*)$/);
+    const match = text.match(/^([+−-]?\d[\d,.]*(?:\/\d+)?%?)(.*)$/);
     if (match) { const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = match[1]; node.append(numeric, document.createTextNode(match[2])); }
     else node.textContent = text;
   };
@@ -255,11 +255,11 @@ function renderMarketConfluence(data) {
       if(item.imbalance!=null&&Number.isFinite(Number(item.imbalance)))bits.push(`${ar?"اختلال":"Imbalance"} ${(Number(item.imbalance)*100).toFixed(1)}%`);
       if(item.funding_rate!=null)bits.push(`${ar?"تمويل":"Funding"} ${(Number(item.funding_rate)*100).toFixed(4)}%`);
       if(item.crowding)bits.push(`${ar?"ازدحام المراكز":"Positioning"}: ${translateConfluenceTerm(item.crowding)}`);
-      if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USDbyId("exchange") || "binance"s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
-      if(item.depth_unit&&!/^USDbyId("exchange") || "binance"s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
+      if(item.open_interest!=null&&Number.isFinite(Number(item.open_interest))){const unit=/^USD\s+notional$/i.test(String(item.open_interest_unit||""))?"":String(item.open_interest_unit||"");bits.push(`${ar?"فائدة مفتوحة":"OI"} ${new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(item.open_interest))} ${unit}`.trim());}
+      if(item.depth_unit&&!/^USD\s+notional$/i.test(String(item.depth_unit)))bits.push(`${ar?"وحدة العمق":"Depth"}: ${item.depth_unit}`);
       const detailText = bits.join(" · ");
-      detailText.split(/([+−-]?byId("exchange") || "binance"d[byId("exchange") || "binance"d,]*(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?%?)/g).forEach(part => {
-        if (/^[+−-]?byId("exchange") || "binance"d[byId("exchange") || "binance"d,]*(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
+      detailText.split(/([+−-]?\d[\d,]*(?:\.\d+)?%?)/g).forEach(part => {
+        if (/^[+−-]?\d[\d,]*(?:\.\d+)?%?$/.test(part)) { const value=document.createElement("bdi"); value.dir="ltr"; value.className="whitespace-nowrap"; value.textContent=part; detail.append(value); }
         else detail.append(document.createTextNode(part));
       });
       row.append(title,detail);evidenceRoot.append(row);
@@ -458,7 +458,7 @@ function renderStrategyAnalysis(analysis) {
         const value = document.createElement("bdi");
         value.dir = "ltr";
         value.style.unicodeBidi = "isolate";
-        value.textContent = `${Math.max(0, Math.min(100, score)).toFixed(2).replace(/byId("exchange") || "binance".00$/, "")}/100`;
+        value.textContent = `${Math.max(0, Math.min(100, score)).toFixed(2).replace(/\.00$/, "")}/100`;
         li.append(label, value);
         ul.append(li);
       }
@@ -490,7 +490,7 @@ function renderStrategyAnalysis(analysis) {
         "Price is below the recent range midpoint.": "السعر أدنى منتصف النطاق السعري الأخير."
       };
       if (exact[String(value)]) return exact[String(value)];
-      const directional = String(value).match(/^Directional evidence is incomplete: (.+)byId("exchange") || "binance".$/);
+      const directional = String(value).match(/^Directional evidence is incomplete: (.+)\.$/);
       if (directional) {
         const names = {trend:"الاتجاه", momentum:"الزخم", structure:"هيكل السعر"};
         const missing = directional[1].split(", ").map(name => names[name] || name);
@@ -517,9 +517,9 @@ function renderStrategyAnalysis(analysis) {
         if (!safeValue) return;
         const li = document.createElement("li");
         const translated = translateStrategyReason(safeValue);
-        const parts = String(translated).split(/(-?byId("exchange") || "binance"d+(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?%?)/g);
+        const parts = String(translated).split(/(-?\d+(?:\.\d+)?%?)/g);
         parts.forEach(part => {
-          if (/^-?byId("exchange") || "binance"d+(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?%?$/.test(part)) {
+          if (/^-?\d+(?:\.\d+)?%?$/.test(part)) {
             const isolated = document.createElement("bdi");
             isolated.dir = "ltr"; isolated.style.unicodeBidi = "isolate";
             isolated.textContent = part;
@@ -686,7 +686,7 @@ async function refreshTradePlanCrowding() {
     node.dataset.updatedAt = String(Date.now());
   } catch (error) {
     if (error?.name === "AbortError" || controller.signal.aborted) return;
-    const detail = String(error?.message || "Funding provider unavailable").replace(/^HTTP 502:byId("exchange") || "binance"s*/i, "");
+    const detail = String(error?.message || "Funding provider unavailable").replace(/^HTTP 502:\s*/i, "");
     node.dir = document.documentElement.dir === "rtl" ? "rtl" : "ltr";
     node.style.unicodeBidi = "plaintext";
     node.textContent = ar
@@ -720,7 +720,7 @@ function copyTradePlanSummary() {
     "Venue: "+(byId("trade-plan-source")?.textContent||"—")
   ];
   const status=byId("plan-copy-status");
-  navigator.clipboard.writeText(lines.join("byId("exchange") || "binance"n")).then(()=>{if(status)status.textContent=currentLanguage==="ar"?"تم نسخ ملخص الخطة":"Plan summary copied";}).catch(()=>{if(status)status.textContent=currentLanguage==="ar"?"تعذر النسخ من المتصفح":"Clipboard unavailable";});
+  navigator.clipboard.writeText(lines.join("\n")).then(()=>{if(status)status.textContent=currentLanguage==="ar"?"تم نسخ ملخص الخطة":"Plan summary copied";}).catch(()=>{if(status)status.textContent=currentLanguage==="ar"?"تعذر النسخ من المتصفح":"Clipboard unavailable";});
 }
 function syncFavoriteQuickbar() {
   const root=byId("favorite-quickbar"),button=byId("favorite-last-pair");
@@ -790,7 +790,7 @@ document.addEventListener("visibilitychange", () => {
 function setPriceDisplay(value) {
   const node = byId("price");
   if (!node) return;
-  const numeric = node.querySelector("bdi[data-poll-field=byId("exchange") || "binance""pricebyId("exchange") || "binance""]");
+  const numeric = node.querySelector("bdi[data-poll-field=\"price\"]");
   if (numeric) numeric.textContent = String(value);
   else node.textContent = String(value);
 }
@@ -1031,7 +1031,7 @@ function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeco
   tradePlanSourceLabel = String(sourceLabel || "—");
   tradePlanTimestampBasis = timestampBasis || "exchange";
   const ar = currentLanguage === "ar";
-  const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)byId("exchange") || "binance"b/i)?.[1] || "").toLowerCase();
+  const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE)\b/i)?.[1] || "").toLowerCase();
   const source = byId("trade-plan-source");
   if (source) {
     source.replaceChildren();
@@ -1557,7 +1557,7 @@ async function refreshTradePlan(force = false) {
     const confirmedExpired = incoming?.status === "expired_setup" && incoming.stop_loss_broken_on_close === true;
     const requestedExchange = String(data.source_exchange || byId("exchange")?.value || "").trim().toUpperCase();
     const rawSource = String(data.source || requestedExchange || "—").trim();
-    const sourceParts = rawSource.split(/byId("exchange") || "binance"s*[byId("exchange") || "binance"/]byId("exchange") || "binance"s*/).filter(Boolean);
+    const sourceParts = rawSource.split(/\s*[\/]\s*/).filter(Boolean);
     const uniqueSourceParts = [...new Set(sourceParts.map(part => part.toUpperCase()))];
     tradePlanSourceLabel = uniqueSourceParts.length > 1 && uniqueSourceParts.every(part => part === requestedExchange)
       ? requestedExchange
@@ -1940,8 +1940,8 @@ async function analyzeMarket() {
       item.dir = currentLanguage === "ar" ? "rtl" : "ltr";
       item.style.unicodeBidi = "plaintext";
       if (currentLanguage === "ar") {
-        translatedReason.split(/(RSIbyId("exchange") || "binance"(14byId("exchange") || "binance")|EMAbyId("exchange") || "binance"d+|ADXbyId("exchange") || "binance"(14byId("exchange") || "binance")|byId("exchange") || "binance"d+(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?(?:[–-]byId("exchange") || "binance"d+(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?)?%?)/g).forEach(part => {
-          if (/^(?:RSIbyId("exchange") || "binance"(14byId("exchange") || "binance")|EMAbyId("exchange") || "binance"d+|ADXbyId("exchange") || "binance"(14byId("exchange") || "binance")|byId("exchange") || "binance"d)/.test(part)) {
+        translatedReason.split(/(RSI\(14\)|EMA\d+|ADX\(14\)|\d+(?:\.\d+)?(?:[–-]\d+(?:\.\d+)?)?%?)/g).forEach(part => {
+          if (/^(?:RSI\(14\)|EMA\d+|ADX\(14\)|\d)/.test(part)) {
             const isolated = document.createElement("bdi");
             isolated.dir = "ltr";
             isolated.textContent = part;
@@ -2110,9 +2110,9 @@ function scannerMakeCell(row, label, value, className) {
   const td = document.createElement("td");
   td.dataset.label = label;
   const text = value == null || value === "" ? "—" : String(value);
-  const parts = text.split(/([+byId("exchange") || "binance"-−]?byId("exchange") || "binance"d[byId("exchange") || "binance"d,]*(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?(?:byId("exchange") || "binance"/byId("exchange") || "binance"d+)?(?:%|byId("exchange") || "binance"s?(?:USDT|USD|BTC|ETH))?)/g);
+  const parts = text.split(/([+\-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?)/g);
   parts.forEach(part => {
-    if (/^[+byId("exchange") || "binance"-−]?byId("exchange") || "binance"d[byId("exchange") || "binance"d,]*(?:byId("exchange") || "binance".byId("exchange") || "binance"d+)?(?:byId("exchange") || "binance"/byId("exchange") || "binance"d+)?(?:%|byId("exchange") || "binance"s?(?:USDT|USD|BTC|ETH))?$/.test(part)) {
+    if (/^[+\-−]?\d[\d,]*(?:\.\d+)?(?:\/\d+)?(?:%|\s?(?:USDT|USD|BTC|ETH))?$/.test(part)) {
       const numeric = document.createElement("bdi"); numeric.dir = "ltr"; numeric.className = "whitespace-nowrap"; numeric.textContent = part; td.append(numeric);
     } else td.append(document.createTextNode(part));
   });
