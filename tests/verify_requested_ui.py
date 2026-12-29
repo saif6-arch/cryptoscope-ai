@@ -292,8 +292,8 @@ def dashboard_toolbar_watchlist_check(page):
         return {symbol:card.dataset.symbol,value,arrow:arrow?.textContent||'',hasArrow:!!arrow,
             validPercent:/^[+-]?\\d+\\.\\d{2}%$/.test(value)};
     })""")
-    if len(cards) != 9 or any(not c["hasArrow"] or not c["validPercent"] for c in cards):
-        raise AssertionError(f"Nine-asset watchlist is not consistently rounded with directional arrows: {cards}")
+    if len(cards) != 9 or any(c["hasArrow"] or not c["validPercent"] for c in cards):
+        raise AssertionError(f"Nine-asset watchlist must show nine clean two-decimal percentage cards without decorative arrows: {cards}")
     results["watchlist"] = {"status":"PASS","cards":cards}
     return {"status":"PASS","viewport":980,"dashboard":results["dashboard"],"analysis":results["analysis"],"watchlist":results["watchlist"]}
 
