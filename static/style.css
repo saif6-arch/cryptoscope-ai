@@ -46,9 +46,9 @@ html[dir=rtl] .sidebar{inset:0 0 0 auto;border-right:0;border-left:1px solid var
   --accent:#D6A84B;--mint:#D6A84B;--red:#F0444F;--yellow:#D6A84B;
   --shadow:0 12px 32px rgba(0,0,0,.42);
 }
-html,body{background:#08090C;color:var(--text)}
-body{background:radial-gradient(ellipse at 76% -12%,rgba(214,168,75,.07),transparent 38%),#08090C}
-.sidebar{background:#111319;border-color:#30343E}
+html,body{background:#050505;color:var(--text)}
+body{background:radial-gradient(ellipse at 76% -12%,rgba(214,168,75,.055),transparent 38%),#050505}
+.sidebar{background:#0A0A0A;border-color:#3A3020}
 .brand strong,.nav-link.active>span,.workspace-quick-nav a span{color:#D6A84B}
 .brand-mark,.primary-button,.strategy-lab-page button{background:linear-gradient(135deg,#E2B957,#9B7026);color:#090909}
 .nav-link{color:#D0CCC4}
