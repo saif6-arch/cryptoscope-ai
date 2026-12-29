@@ -3175,11 +3175,12 @@ section.panel.market-toolbar > *,
 }
 
 
-/* Responsive correction for phones using browser "Desktop site" mode:
-   that mode commonly reports a ~980px CSS viewport on a narrow handset. */
-@media (max-width: 1024px) {
+/* Match the reference screenshot: Desktop-site mode around 980px keeps
+   the original three-column nine-asset watchlist. Only true phone widths
+   collapse to two columns. */
+@media (min-width: 681px) and (max-width: 1024px) {
   .six-asset-watchlist .six-assets-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 420px) {
