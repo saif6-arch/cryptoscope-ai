@@ -850,13 +850,6 @@ function renderSixAssetCards(items = []) {
         const value = Number(item.change24h);
         change.textContent = (value > 0 ? "+" : "") + value.toFixed(2) + "%";
         change.parentElement.className = "six-asset-change " + (value > 0 ? "positive" : value < 0 ? "negative" : "flat");
-        const arrow = button.querySelector(".six-asset-arrow");
-        if (arrow) {
-          const direction = value > 0 ? "positive" : value < 0 ? "negative" : "flat";
-          arrow.className = "six-asset-arrow " + direction;
-          arrow.textContent = value > 0 ? "↗" : value < 0 ? "↘" : "→";
-          arrow.setAttribute("aria-label", direction === "positive" ? "Up" : direction === "negative" ? "Down" : "Flat");
-        }
       }
       button.setAttribute("aria-label", assetSymbol + ": " + (price?.textContent || "—"));
     });
@@ -900,13 +893,7 @@ function renderSixAssetCards(items = []) {
     labels.append(name, pair);
     identity.append(symbol, labels);
 
-    const arrowValue = Number(item?.change24h);
-    const arrowDirection = !Number.isFinite(arrowValue) ? "flat" : arrowValue > 0 ? "positive" : arrowValue < 0 ? "negative" : "flat";
-    const arrow = document.createElement("span");
-    arrow.className = "six-asset-arrow " + arrowDirection;
-    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
-    arrow.setAttribute("aria-hidden", "true");
-    heading.append(identity, arrow);
+    heading.append(identity);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
