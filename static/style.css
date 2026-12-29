@@ -2533,10 +2533,12 @@ body:has(.page-content[data-page="dashboard"]) .topbar-right > .market-status {
 
 body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar {
   display: grid !important;
-  grid-template-columns: minmax(175px, 1.25fr) minmax(175px, 1.25fr) repeat(4, minmax(105px, .8fr)) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   grid-template-areas:
-    "symbol pair-search timeframe market exchange strategy"
-    "analyze analyze analyze analyze analyze analyze" !important;
+    "symbol pair-search"
+    "timeframe market"
+    "exchange strategy"
+    "analyze analyze" !important;
   align-items: end !important;
   gap: 10px !important;
   padding: 12px !important;
@@ -2718,10 +2720,11 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   justify-self: center;
-  min-height: 25px;
-  padding: 3px 9px;
+  min-height: 18px;
+  max-height: 20px;
+  padding: 2px 8px;
   border: 1px solid rgba(32,185,135,.28);
   border-radius: 999px;
   background: rgba(32,185,135,.07);
