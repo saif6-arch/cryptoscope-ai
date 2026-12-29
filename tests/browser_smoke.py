@@ -314,7 +314,7 @@ def main() -> None:
                         const badge = document.querySelector('#analysis-live-badge');
                         return {
                             toolbarColumns: getComputedStyle(toolbar).gridTemplateColumns.split(' ').length,
-                            topbarColumns: getComputedStyle(topbar).gridTemplateColumns.split(' ').length,
+                            topbarDisplay: getComputedStyle(topbar).display,
                             topbarActionsWrap: getComputedStyle(topbar.querySelector('.topbar-right')).flexWrap,
                             assetColumns: assets ? getComputedStyle(assets).gridTemplateColumns.split(' ').length : 0,
                             liveBadgeHeight: badge ? Math.round(badge.getBoundingClientRect().height) : 0,
@@ -322,7 +322,7 @@ def main() -> None:
                             tradingPair: (() => { const r = toolbar.querySelector(".symbol-field").getBoundingClientRect(); return {top:Math.round(r.top),bottom:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right)}; })()
                         };
                     }""")
-                    if (desktop_site_layout["toolbarColumns"] != 2 or desktop_site_layout["topbarColumns"] != 3 or
+                    if (desktop_site_layout["toolbarColumns"] != 2 or desktop_site_layout["topbarDisplay"] != "flex" or
                         desktop_site_layout["topbarActionsWrap"] != "nowrap"):
                         raise AssertionError(f"Desktop-site toolbar/topbar layout mismatch at 980px ({slug}): {desktop_site_layout}")
                     if slug == "dashboard":
