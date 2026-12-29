@@ -2530,10 +2530,27 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 
 /* Dashboard reference — single authoritative layout matching the approved black/gold screenshot. */
 body:has(.page-content[data-page="dashboard"]) .topbar {
-  display: grid !important;
-  grid-template-columns: 44px minmax(0,1fr) auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
   align-items: center !important;
+  justify-content: space-between !important;
   gap: 10px !important;
+  min-width: 0 !important;
+}
+body:has(.page-content[data-page="dashboard"]) .topbar > .mobile-nav-toggle {
+  flex: 0 0 44px !important;
+  width: 44px !important;
+  min-width: 44px !important;
+}
+body:has(.page-content[data-page="dashboard"]) .topbar > .topbar-heading {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+body:has(.page-content[data-page="dashboard"]) .topbar > .topbar-right {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-wrap: nowrap !important;
   min-width: 0 !important;
 }
 body:has(.page-content[data-page="dashboard"]) .topbar-right {
