@@ -2853,13 +2853,100 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
   }
 }
 
-/* Reference UI */
-.market-toolbar,.market-toolbar *{min-width:0;box-sizing:border-box}
-.market-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;overflow-x:clip}
-.six-assets-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:10px}
-.six-asset-card{background:linear-gradient(160deg,#1b1e26,#12141a);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px;min-width:0}
-.six-asset-price{color:#f3f5f8;font-weight:700}
-.six-asset-change.positive{color:#22c55e}.six-asset-change.negative{color:#ef4444}.six-asset-change.flat,.six-asset-change.unavailable{color:#9ca3af}
-@media(max-width:480px){#cs-account-trigger{min-width:0!important;max-width:150px;padding:0 8px!important;font-size:9px!important;overflow:hidden;text-overflow:ellipsis}}
+/* === Final Reference Parity (feat/multipage-architecture) === */
+section.panel.market-toolbar,
+.market-toolbar.panel {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px 14px !important;
+  align-items: end !important;
+  overflow-x: clip !important;
+}
+section.panel.market-toolbar > *,
+.market-toolbar.panel > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+@media (max-width: 720px) {
+  section.panel.market-toolbar,
+  .market-toolbar.panel {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
 
-.market-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:end}.market-toolbar>*{min-width:0!important;width:100
+#six-asset-watchlist .six-assets-grid,
+.page-content[data-page="dashboard"] .six-assets-grid,
+.six-assets-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+#six-asset-watchlist .six-asset-card,
+.six-assets-grid .six-asset-card {
+  background: linear-gradient(180deg, #17191f 0%, #0d0f13 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+  padding: 13px 14px !important;
+  min-width: 0 !important;
+}
+
+#six-asset-watchlist .six-asset-name,
+.six-asset-card .six-asset-name {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #f4f6f8 !important;
+}
+
+#six-asset-watchlist .six-asset-symbol,
+.six-asset-card .six-asset-symbol {
+  font-size: 11px !important;
+  color: #9aa1ae !important;
+}
+
+#six-asset-watchlist .six-asset-price,
+.price-card h3 .six-asset-price,
+.six-asset-card .six-asset-price {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.25 !important;
+}
+
+#six-asset-watchlist .six-asset-change,
+.six-asset-card .six-asset-change {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+#six-asset-watchlist .six-asset-change.positive,
+.six-asset-card .six-asset-change.positive { color: #22c55e !important; }
+#six-asset-watchlist .six-asset-change.negative,
+.six-asset-card .six-asset-change.negative { color: #ef4444 !important; }
+#six-asset-watchlist .six-asset-change.flat,
+#six-asset-watchlist .six-asset-change.unavailable,
+.six-asset-card .six-asset-change.flat,
+.six-asset-card .six-asset-change.unavailable { color: #9ca3af !important; }
+
+#six-asset-watchlist .six-asset-arrow,
+.six-asset-card .six-asset-arrow {
+  font-size: 13px !important;
+}
+
+@media (max-width: 680px) {
+  #six-asset-watchlist .six-assets-grid,
+  .six-assets-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  #six-asset-watchlist .six-asset-card,
+  .six-asset-card {
+    padding: 10px 9px !important;
+  }
+  #six-asset-watchlist .six-asset-price,
+  .six-asset-card .six-asset-price {
+    font-size: 16px !important;
+  }
+}
