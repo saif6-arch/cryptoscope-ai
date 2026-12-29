@@ -160,7 +160,7 @@ def test_dashboard_analysis_toolbar_uses_two_ordered_columns_at_all_breakpoints(
     dashboard = (ROOT / "static" / "pages" / "dashboard.html").read_text(encoding="utf-8")
     css = CSS.read_text(encoding="utf-8")
     toolbar = re.search(
-        r'<section class="market-toolbar panel"[^>]*>(.*?)</section>',
+        r'<section\b(?=[^>]*\bclass="market-toolbar panel")[^>]*>(.*?)</section>',
         dashboard,
         re.S,
     )
