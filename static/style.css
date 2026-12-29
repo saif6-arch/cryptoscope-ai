@@ -2950,3 +2950,24 @@ section.panel.market-toolbar > *,
     font-size: 16px !important;
   }
 }
+
+/* Final toolbar parity override */
+.market-toolbar.panel {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px;
+  align-items: end;
+}
+.market-toolbar.panel .field {
+  min-width: 0;
+}
+.market-toolbar.panel select,
+.market-toolbar.panel input {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .market-toolbar.panel {
+    grid-template-columns: 1fr !important;
+  }
+}
