@@ -851,11 +851,7 @@ function renderSixAssetCards(items = []) {
         change.textContent = (value > 0 ? "+" : "") + value.toFixed(2) + "%";
         const direction = value > 0 ? "positive" : value < 0 ? "negative" : "flat";
         change.parentElement.className = "six-asset-change " + direction;
-        const arrow = button.querySelector(".six-asset-arrow");
-        if (arrow) {
-          arrow.className = "six-asset-arrow " + direction;
-          arrow.textContent = direction === "positive" ? "↗" : direction === "negative" ? "↘" : "→";
-        }
+        button.dataset.direction = direction;
       }
       button.setAttribute("aria-label", assetSymbol + ": " + (price?.textContent || "—"));
     });
@@ -902,11 +898,8 @@ function renderSixAssetCards(items = []) {
     const changeValueForArrow = Number(item?.change24h);
     const arrowDirection = !Number.isFinite(changeValueForArrow) || Math.abs(changeValueForArrow) < 0.000001
       ? "flat" : changeValueForArrow > 0 ? "positive" : "negative";
-    const arrow = document.createElement("span");
-    arrow.className = "six-asset-arrow " + arrowDirection;
-    arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→";
-    arrow.setAttribute("aria-hidden", "true");
-    heading.append(identity, arrow);
+    button.dataset.direction = arrowDirection;
+    heading.append(identity);
 
     const price = document.createElement("strong");
     price.className = "six-asset-price";
