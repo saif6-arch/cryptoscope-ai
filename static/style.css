@@ -41,10 +41,10 @@ html[dir=rtl] .sidebar{inset:0 0 0 auto;border-right:0;border-left:1px solid var
 
 /* CryptoScope AI unified black / gold / red visual system. */
 :root{
-  --bg:#08090C;--surface:#17191F;--surface2:#20232B;--line:#30343E;
-  --text:#E6E8ED;--strong:#FFFFFF;--muted:#9AA1AD;
-  --accent:#D6A84B;--mint:#20B987;--red:#E34D59;--yellow:#D6A84B;
-  --shadow:0 12px 32px rgba(0,0,0,.28);
+  --bg:#050505;--surface:#101010;--surface2:#191919;--line:#34302A;
+  --text:#E8E5DE;--strong:#FFFFFF;--muted:#A6A19A;
+  --accent:#D6A84B;--mint:#D6A84B;--red:#F0444F;--yellow:#D6A84B;
+  --shadow:0 12px 32px rgba(0,0,0,.42);
 }
 html,body{background:#08090C;color:var(--text)}
 body{background:radial-gradient(ellipse at 76% -12%,rgba(214,168,75,.07),transparent 38%),#08090C}
