@@ -2284,6 +2284,9 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 /* Dashboard reference match: restore the taller, evenly spaced two-column
    filter controls shown in the approved mobile screenshot. */
 @media (max-width: 1280px) {
+  .market-toolbar .pair-picker-status {
+    display: none !important;
+  }
   .main-content > .market-toolbar:not([hidden]) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-auto-flow: row !important;
