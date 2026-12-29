@@ -2529,6 +2529,13 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 
 
 /* Dashboard reference — single authoritative layout matching the approved black/gold screenshot. */
+body:has(.page-content[data-page="dashboard"]) .topbar {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0,1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
 body:has(.page-content[data-page="dashboard"]) .topbar-right {
   display: flex;
   flex-wrap: nowrap;
@@ -2561,7 +2568,14 @@ body:has(.page-content[data-page="dashboard"]) .market-toolbar > .field:nth-of-t
 body:has(.page-content[data-page="dashboard"]) .market-toolbar > .field:nth-of-type(5) { grid-area: exchange !important; }
 body:has(.page-content[data-page="dashboard"]) .market-toolbar > .field:nth-of-type(6) { grid-area: strategy !important; }
 body:has(.page-content[data-page="dashboard"]) .market-toolbar > #go { grid-area: analyze !important; width: 100% !important; }
-body:has(.page-content[data-page="dashboard"]) .market-toolbar > #analysis-live-badge { grid-area: sync !important; justify-self: stretch !important; }
+body:has(.page-content[data-page="dashboard"]) .market-toolbar > #analysis-live-badge {
+  grid-area: sync !important;
+  justify-self: stretch !important;
+  min-height: 18px !important;
+  padding: 2px 8px !important;
+  font-size: 8px !important;
+  line-height: 1 !important;
+}
 body:has(.page-content[data-page="dashboard"]) .market-toolbar > .field {
   display: flex !important;
   flex-direction: column !important;
@@ -2769,6 +2783,10 @@ body:has(.page-content[data-page="dashboard"]) .market-regime-metrics strong { c
   }
 }
 @media (max-width: 680px) {
+  body:has(.page-content[data-page="dashboard"]) .topbar {
+    grid-template-columns: 34px minmax(0,1fr) auto !important;
+    gap: 6px !important;
+  }
   body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar {
     grid-template-columns: repeat(2,minmax(0,1fr)) !important;
     gap: 8px !important;
@@ -2794,6 +2812,12 @@ body:has(.page-content[data-page="dashboard"]) .market-regime-metrics strong { c
   body:has(.page-content[data-page="dashboard"]) #six-assets-grid .six-asset-name { font-size: 11px !important; }
   body:has(.page-content[data-page="dashboard"]) #six-assets-grid .six-asset-price,
   body:has(.page-content[data-page="dashboard"]) #six-assets-grid .six-asset-price bdi { font-size: 16px !important; }
+}
+@media (max-width: 460px) {
+  body:has(.page-content[data-page="dashboard"]) .topbar {
+    display: flex !important;
+    gap: 4px !important;
+  }
 }
 @media (max-width: 380px) {
   body:has(.page-content[data-page="dashboard"]) #six-assets-grid {
