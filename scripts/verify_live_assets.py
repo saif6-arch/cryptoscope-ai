@@ -121,7 +121,7 @@ def main():
     entries = {name: require_asset(manifest, name) for name in logical_assets}
 
     pages = {}
-    page_specs = (("/ai-research", "Smart Analyst"), ("/analysis", "Asset Intelligence"))
+    page_specs = (("/dashboard", "Dashboard"), ("/ai-research", "Smart Analyst"), ("/analysis", "Asset Intelligence"))
     for route, label in page_specs:
         status, body, _ = get(args.base_url, f"{route}?verify={nonce}")
         if status != 200:
@@ -130,9 +130,13 @@ def main():
         parsed.feed(body.decode("utf-8"))
         pages[route] = parsed
 
+    dashboard_status, dashboard_body, _ = get(args.base_url, f"/dashboard?verify={nonce}")
+    if dashboard_status != 200 or b'id="six-assets-grid"' not in dashboard_body:
+        raise SystemExit("Dashboard does not expose the nine-asset watchlist container")
+
     required_html_refs = {
         "app.js": ("/analysis",),
-        "style.css": ("/analysis", "/ai-research"),
+        "style.css": ("/dashboard", "/analysis", "/ai-research"),
         "js/shared/theme.js": ("/ai-research",),
         "js/pages/market-tools.js": ("/ai-research",),
         "js/copilot/controller.js": ("/ai-research",),
@@ -164,6 +168,7 @@ def main():
         "commit": commit,
         "manifest_http_status": 200,
         "manifest_asset_count": len(manifest_assets),
+        "dashboard_html_http_status": dashboard_status,
         "analysis_html_http_status": 200,
         "ai_research_html_http_status": 200,
         "hashed_html_injections": {
