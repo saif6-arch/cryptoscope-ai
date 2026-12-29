@@ -110,10 +110,39 @@ jobs:
           # The post-upload SHA/manifest checks below verify the final bytes.
           rm static/style.css
           put static/style.css static/style.css
-          rm static/pages/analysis.html
-          put static/pages/analysis.html static/pages/analysis.html
+          # Re-upload every HTML entry point after removing the remote copy. The
+          # hashed-asset build rewrites these files; recursive SFTP alone has left
+          # stale, unhashed HTML on the live host in prior deployments.
+          rm static/index.html
+          put static/index.html static/index.html
+          rm static/strategy-lab.html
+          put static/strategy-lab.html static/strategy-lab.html
           rm static/market-tools.html
           put static/market-tools.html static/market-tools.html
+          rm static/pages/alerts.html
+          put static/pages/alerts.html static/pages/alerts.html
+          rm static/pages/analysis.html
+          put static/pages/analysis.html static/pages/analysis.html
+          rm static/pages/dashboard.html
+          put static/pages/dashboard.html static/pages/dashboard.html
+          rm static/pages/derivatives.html
+          put static/pages/derivatives.html static/pages/derivatives.html
+          rm static/pages/global-market.html
+          put static/pages/global-market.html static/pages/global-market.html
+          rm static/pages/market-breadth.html
+          put static/pages/market-breadth.html static/pages/market-breadth.html
+          rm static/pages/opportunities.html
+          put static/pages/opportunities.html static/pages/opportunities.html
+          rm static/pages/portfolio.html
+          put static/pages/portfolio.html static/pages/portfolio.html
+          rm static/pages/scanner.html
+          put static/pages/scanner.html static/pages/scanner.html
+          rm static/pages/signals.html
+          put static/pages/signals.html static/pages/signals.html
+          rm static/pages/strategy-lab.html
+          put static/pages/strategy-lab.html static/pages/strategy-lab.html
+          rm static/pages/workspace.html
+          put static/pages/workspace.html static/pages/workspace.html
           rm static/config.js
           put static/config.js static/config.js
           rm static/js/shared/language-state.js
@@ -149,6 +178,7 @@ jobs:
           get app/main.py /tmp/enzonic-verify/main.py
           get app/build_commit.txt /tmp/enzonic-verify/build_commit.txt
           get static/asset-manifest.json /tmp/enzonic-verify/asset-manifest.json
+          get static/pages/dashboard.html /tmp/enzonic-verify/dashboard.html
           get static/pages/analysis.html /tmp/enzonic-verify/analysis.html
           # The active analysis module is the immutable hashed asset; its exact bytes are verified via asset-manifest.json.
           get static/market-tools.html /tmp/enzonic-verify/market-tools.html
@@ -176,7 +206,8 @@ jobs:
             diff -u "$built" "$remote" | head -100 || true
             return 1
           }
-          verify_remote_file "static/pages/analysis.html" static/pages/analysis.html /tmp/enzonic-source/static/pages/analysis.html /tmp/enzonic-verify/analysis.html
+          verify_remote_file "static/pages/dashboard.html" static/pages/dashboard.html "" /tmp/enzonic-verify/dashboard.html
+          verify_remote_file "static/pages/analysis.html" static/pages/analysis.html "" /tmp/enzonic-verify/analysis.html
           verify_remote_file "static/market-tools.html" static/market-tools.html "" /tmp/enzonic-verify/market-tools.html
           verify_remote_file "static/js/pages/market-tools.js" static/js/pages/market-tools.js /tmp/enzonic-source/static/js/pages/market-tools.js /tmp/enzonic-verify/market-tools.js
           verify_remote_file "app/analysis_engine.py" app/analysis_engine.py "" /tmp/enzonic-verify/analysis_engine.py
