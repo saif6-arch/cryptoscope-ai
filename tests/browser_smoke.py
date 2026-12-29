@@ -328,8 +328,10 @@ def main() -> None:
                     if slug == "dashboard":
                         search = desktop_site_layout["pairSearch"]
                         trading = desktop_site_layout["tradingPair"]
-                        if abs(search["top"] - trading["top"]) > 2 or abs(search["bottom"] - trading["bottom"]) > 2:
-                            raise AssertionError(f"Pair search and trading-pair selector must occupy the same row at 980px: {desktop_site_layout}")
+                        # The trading-pair control intentionally includes its live status
+                        # line below the selector; row alignment is defined by the top edge.
+                        if abs(search["top"] - trading["top"]) > 2:
+                            raise AssertionError(f"Pair search and trading-pair selector must start on the same row at 980px: {desktop_site_layout}")
                         if not (search["right"] <= trading["left"] + 2 or trading["right"] <= search["left"] + 2):
                             raise AssertionError(f"Pair search and trading-pair selector must be side by side at 980px: {desktop_site_layout}")
                     if slug == "dashboard":
