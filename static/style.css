@@ -1891,3 +1891,37 @@ bdi { unicode-bidi:isolate; }
 /* Light theme: keep watchlist and headline prices readable over white cards. */
 :root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }
 :root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }
+
+
+/* Reference restoration: vivid black/gold watchlist cards and directional markers. */
+#six-assets-grid .six-asset-card {
+  background: linear-gradient(145deg, #171717 0%, #0d0d0d 100%) !important;
+  border-color: #3b3427 !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.48), inset 0 1px 0 rgba(240,209,140,.045) !important;
+}
+#six-assets-grid .six-asset-card:hover,
+#six-assets-grid .six-asset-card:focus-visible {
+  border-color: #b58a3a !important;
+}
+#six-assets-grid .six-asset-name { color: #fff8e8 !important; }
+#six-assets-grid .six-asset-pair,
+#six-assets-grid .six-asset-period { color: #b7ad99 !important; }
+#six-assets-grid .six-asset-price { color: #f5e6c5 !important; }
+#six-assets-grid .six-asset-change.positive { color: #25d486 !important; }
+#six-assets-grid .six-asset-change.negative { color: #ff5361 !important; }
+#six-assets-grid .six-asset-arrow {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1;
+}
+#six-assets-grid .six-asset-arrow.positive { color: #25d486 !important; background: rgba(37,212,134,.13) !important; }
+#six-assets-grid .six-asset-arrow.negative { color: #ff5361 !important; background: rgba(255,83,97,.13) !important; }
+#six-assets-grid .six-asset-arrow.flat { color: #a7a7a7 !important; background: rgba(167,167,167,.10) !important; }
