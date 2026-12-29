@@ -3173,3 +3173,19 @@ section.panel.market-toolbar > *,
   .six-asset-watchlist .six-asset-price { font-size: clamp(17px, 5vw, 21px); }
   .six-asset-watchlist .six-asset-change { font-size: 12px; }
 }
+
+
+/* Responsive correction for phones using browser "Desktop site" mode:
+   that mode commonly reports a ~980px CSS viewport on a narrow handset. */
+@media (max-width: 1024px) {
+  .six-asset-watchlist .six-assets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .six-asset-watchlist .six-assets-grid { gap: 9px; }
+  .six-asset-watchlist .six-assets-grid > * {
+    min-width: 0;
+    padding: 11px 9px;
+  }
+}
