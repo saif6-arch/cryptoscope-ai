@@ -3037,3 +3037,78 @@ section.panel.market-toolbar > *,
     padding: 12px !important;
   }
 }
+
+
+/* Nine-asset watchlist — high-contrast black cards, desktop + mobile */
+.six-asset-watchlist .six-assets-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+.six-asset-watchlist .six-assets-grid > * {
+  min-width: 0;
+  min-height: 148px;
+  padding: 16px;
+  border: 1px solid #292d35;
+  border-radius: 14px;
+  background: #050607;
+  box-shadow: 0 8px 22px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.025);
+  color: #f4f6fa;
+  overflow: hidden;
+}
+.six-asset-watchlist .six-assets-grid > * :is(h3,h4,strong,b) {
+  color: #f7f8fb;
+  font-weight: 800;
+}
+.six-asset-watchlist .six-assets-grid > * :is(small,.muted) {
+  color: #aeb5c0;
+}
+.six-asset-watchlist .six-assets-grid > * img {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+.six-asset-watchlist .six-assets-grid > * :is(span,p,small,strong) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.six-asset-watchlist .six-assets-grid > * [class*="price"],
+.six-asset-watchlist .six-assets-grid > * [data-price] {
+  color: #f5f7fb;
+  font-size: 21px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.six-asset-watchlist .six-assets-grid > * [class*="change"],
+.six-asset-watchlist .six-assets-grid > * [class*="percent"] {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) {
+  .six-asset-watchlist .section-panel { padding: 14px; }
+  .six-asset-watchlist .six-assets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .six-asset-watchlist .six-assets-grid > * {
+    min-height: 150px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+  .six-asset-watchlist .six-assets-grid > * img {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  .six-asset-watchlist .six-assets-grid > * :is(h3,h4) { font-size: 15px; }
+  .six-asset-watchlist .six-assets-grid > * [class*="price"],
+  .six-asset-watchlist .six-assets-grid > * [data-price] { font-size: 19px; }
+}
+@media (max-width: 360px) {
+  .six-asset-watchlist .six-assets-grid { gap: 8px; }
+  .six-asset-watchlist .six-assets-grid > * { padding: 10px; }
+}
