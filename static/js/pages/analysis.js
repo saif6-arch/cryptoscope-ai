@@ -828,7 +828,7 @@ function setPriceDisplay(value) {
   else node.textContent = String(value);
 }
 
-const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "ADAUSDT", "XRPUSDT", "SOLUSDT", "LINKUSDT", "DOGEUSDT", "LTCUSDT"];
+const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT", "DOGEUSDT", "LINKUSDT"];
 let sixAssetRefreshTimer = null;
 let sixAssetRefreshInFlight = false;
 
