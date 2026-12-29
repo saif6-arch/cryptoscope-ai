@@ -2835,3 +2835,15 @@ body:has(.page-content[data-page="dashboard"]) .market-regime-metrics strong { c
   grid-row: 1 !important;
   grid-column: 1 !important;
 }
+
+/* Dashboard pair selector: the native select is accessibility-hidden and must
+   not consume layout space beside the visible custom coin picker. Match the
+   search input height to the visible picker so both controls share a row. */
+@media (max-width: 1280px) {
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar > .symbol-field > .native-pair-select {
+    display: none !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .market-toolbar > .pair-search-field > input {
+    min-height: 50px !important;
+  }
+}
