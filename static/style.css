@@ -3004,3 +3004,36 @@ section.panel.market-toolbar > *,
   background: linear-gradient(180deg, rgba(239, 68, 68, 0.14) 0%, rgba(239, 68, 68, 0.04) 100%) !important;
   border-color: rgba(239, 68, 68, 0.42) !important;
 }
+
+/* === Fix Desktop Toolbar + Mobile 9-Coin Card Readability === */
+@media (min-width: 900px) {
+  section.panel.market-toolbar,
+  .market-toolbar.panel {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px 14px !important;
+  }
+}
+
+/* منع قص أسماء العملات داخل الكروت على الهاتف */
+.six-asset-card .asset-name,
+.six-asset-card .coin-name,
+.six-asset-card .symbol,
+.six-asset-card [class*="name"],
+.six-asset-card [class*="title"] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* إبقاء الكارت متوازن في الطول والعرض على الموبايل */
+@media (max-width: 720px) {
+  .six-assets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .six-asset-card {
+    min-height: 112px;
+    padding: 12px !important;
+  }
+}
