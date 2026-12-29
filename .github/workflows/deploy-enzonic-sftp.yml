@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cryptoscope-enzonic-sftp-deploy
+  group: cryptoscope-enzonic-sftp-deploy-production-v2
   cancel-in-progress: false
 
 jobs:
