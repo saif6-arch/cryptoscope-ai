@@ -219,23 +219,21 @@ def test_market_toolbar_matches_reference_two_column_layout_in_desktop_mode():
     assert ".main-content > #asset-analysis-toolbar" in canonical
 
 
-def test_watchlist_renderer_and_live_polling_force_two_decimals_and_direction_arrows():
+def test_watchlist_renderer_and_live_polling_keep_clean_two_decimal_cards_without_arrows():
     analysis = (ROOT / "static" / "js" / "pages" / "analysis.js").read_text(encoding="utf-8")
     polling = (ROOT / "static" / "js" / "shared" / "numeric-polling.js").read_text(encoding="utf-8")
+    css = CSS.read_text(encoding="utf-8")
     assert 'Number(item.change24h).toFixed(2)' in analysis
     assert 'changeValue.dataset.decimals = "2"' in analysis
     assert 'changeValue.dataset.showSign = "true"' in analysis
-    assert 'arrow.textContent = arrowDirection === "positive" ? "↗" : arrowDirection === "negative" ? "↘" : "→"' in analysis
+    assert "six-asset-arrow" not in analysis
+    assert "six-asset-arrow" not in polling
     assert "button.append(heading, price, footer)" in analysis
-    assert "heading.append(identity, arrow)" in analysis
+    assert "heading.append(identity)" in analysis
     assert "change.append(changeValue)" in analysis
     assert "scaled.toFixed(2)" in polling
-    assert "Reference watchlist finish" in CSS.read_text(encoding="utf-8")
-    assert "#six-assets-grid .six-asset-price bdi" in CSS.read_text(encoding="utf-8")
-    assert "color: #f8fafc !important" in CSS.read_text(encoding="utf-8")
-    assert "font-weight: 750 !important" in CSS.read_text(encoding="utf-8")
-    assert "font-variant-numeric: tabular-nums lining-nums !important" in CSS.read_text(encoding="utf-8")
-    assert 'arrow.textContent = sign === "positive" ? "↗" : sign === "negative" ? "↘" : "→"' in polling
+    assert "#six-assets-grid .six-asset-price bdi" in css
+    assert "font-variant-numeric: tabular-nums lining-nums !important" in css
 
 def test_platform_semantic_colors_and_equal_column_portfolio_form():
     css = CSS.read_text(encoding="utf-8")
