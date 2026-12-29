@@ -2375,8 +2375,8 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
 }
 
 
-/* Reference-aligned mobile toolbar and nine-asset watchlist — authoritative overrides. */
-@media (max-width: 680px) {
+/* Reference-aligned compact toolbar and nine-asset watchlist. */
+@media (max-width: 900px) {
   /* RTL grid: first track is the right-hand column. Keep paired controls aligned. */
   #asset-analysis-toolbar {
     display: grid !important;
@@ -2455,13 +2455,13 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   #six-assets-grid .six-asset-card {
     box-sizing: border-box !important;
     min-width: 0 !important;
-    min-height: 124px !important;
+    min-height: 96px !important;
     padding: 10px 9px !important;
     gap: 8px !important;
-    border: 1px solid rgba(214,168,75,.34) !important;
+    border: 1px solid rgba(255,255,255,.11) !important;
     border-radius: 11px !important;
-    background: linear-gradient(145deg,#1b1b1b 0%,#121212 62%,#0b0b0b 100%) !important;
-    box-shadow: 0 3px 12px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.055) !important;
+    background: linear-gradient(145deg,#121212 0%,#101010 62%,#0c0c0c 100%) !important;
+    box-shadow: 0 3px 12px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.025) !important;
     color: #fff !important;
   }
   #six-assets-grid .six-asset-heading { min-width: 0 !important; gap: 5px !important; }
