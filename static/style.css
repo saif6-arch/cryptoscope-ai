@@ -2526,66 +2526,169 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   #six-assets-grid .six-asset-price bdi { font-size: 15px !important; }
 }
 
-
-/* Nine-asset watchlist: reference-matched card surface and clearer typography.
-   Intentionally scoped to the watchlist only; toolbar and market data are untouched. */
-#six-asset-watchlist > .section-panel,
-.six-asset-watchlist > .section-panel {
-  background: linear-gradient(145deg,#111314 0%,#101112 58%,#0d0e0f 100%) !important;
-  border-color: rgba(148,155,163,.16) !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.018) !important;
+/* Nine-asset watchlist cards — isolated visual treatment. */
+#six-assets-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  width: 100% !important;
 }
 #six-assets-grid .six-asset-card {
+  position: relative !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-content: start !important;
+  gap: 9px !important;
+  box-sizing: border-box !important;
   min-width: 0 !important;
-  border-color: rgba(148,155,163,.19) !important;
-  background: linear-gradient(145deg,#141617 0%,#111314 62%,#0e1011 100%) !important;
-  box-shadow: 0 3px 10px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.025) !important;
+  min-height: 112px !important;
+  padding: 12px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(160, 169, 178, .18) !important;
+  border-radius: 11px !important;
+  background: #111314 !important;
+  box-shadow: none !important;
+  color: #f3f5f6 !important;
+}
+#six-assets-grid .six-asset-heading,
+#six-assets-grid .six-asset-identity {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  gap: 8px !important;
+}
+#six-assets-grid .six-asset-heading {
+  justify-content: space-between !important;
+  width: 100% !important;
+  padding-inline-end: 34px !important;
+}
+#six-assets-grid .six-asset-symbol {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 34px !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(160, 169, 178, .18) !important;
+  border-radius: 50% !important;
+  background: #191c1e !important;
+}
+#six-assets-grid .six-asset-symbol img {
+  display: block !important;
+  width: 27px !important;
+  height: 27px !important;
+  object-fit: contain !important;
+}
+#six-assets-grid .six-asset-labels {
+  display: grid !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 #six-assets-grid .six-asset-name {
+  display: block !important;
+  overflow: hidden !important;
   color: #f4f5f6 !important;
-  font-size: 11px !important;
+  font-size: 13px !important;
   font-weight: 800 !important;
-  line-height: 1.35 !important;
+  line-height: 1.3 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 #six-assets-grid .six-asset-pair {
-  color: #aeb4ba !important;
-  font-size: 9px !important;
+  display: block !important;
+  overflow: hidden !important;
+  color: #aeb5bb !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
   line-height: 1.3 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
-#six-assets-grid .six-asset-price,
-#six-assets-grid .six-asset-price bdi {
+#six-assets-grid .six-asset-arrow {
+  position: absolute !important;
+  inset-block-start: 11px !important;
+  inset-inline-end: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 27px !important;
+  width: 27px !important;
+  height: 27px !important;
+  border: 1px solid rgba(160, 169, 178, .15) !important;
+  border-radius: 8px !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  opacity: 1 !important;
+}
+#six-assets-grid .six-asset-arrow.positive {
+  color: #22c783 !important;
+  background: rgba(34, 199, 131, .10) !important;
+}
+#six-assets-grid .six-asset-arrow.negative {
+  color: #f05b67 !important;
+  background: rgba(240, 91, 103, .10) !important;
+}
+#six-assets-grid .six-asset-arrow.flat {
+  color: #aeb5bb !important;
+  background: rgba(174, 181, 187, .08) !important;
+}
+#six-assets-grid .six-asset-price {
+  display: block !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
   color: #f5f6f7 !important;
   -webkit-text-fill-color: #f5f6f7 !important;
-  font-size: clamp(16px,1.9vw,18px) !important;
+  font-size: clamp(16px, 1.8vw, 19px) !important;
   font-weight: 850 !important;
-  line-height: 1.3 !important;
+  line-height: 1.35 !important;
   font-variant-numeric: tabular-nums lining-nums !important;
+}
+#six-assets-grid .six-asset-price bdi {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  font: inherit !important;
+}
+#six-assets-grid .six-asset-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 5px 8px !important;
+  min-width: 0 !important;
+  padding-top: 7px !important;
+  border-top: 1px solid rgba(160, 169, 178, .12) !important;
 }
 #six-assets-grid .six-asset-change,
 #six-assets-grid .six-asset-change bdi {
-  font-size: 11px !important;
+  font-size: 12px !important;
   font-weight: 850 !important;
-  line-height: 1.3 !important;
+  line-height: 1.35 !important;
+  font-variant-numeric: tabular-nums !important;
 }
+#six-assets-grid .six-asset-change.positive,
+#six-assets-grid .six-asset-change.positive bdi { color: #22c783 !important; }
+#six-assets-grid .six-asset-change.negative,
+#six-assets-grid .six-asset-change.negative bdi { color: #f05b67 !important; }
+#six-assets-grid .six-asset-change.flat,
+#six-assets-grid .six-asset-change.flat bdi { color: #aeb5bb !important; }
 #six-assets-grid .six-asset-period {
-  color: #92989e !important;
+  color: #929ba2 !important;
   font-size: 9px !important;
+  line-height: 1.35 !important;
 }
-#six-assets-grid .six-asset-arrow {
-  width: 26px !important;
-  height: 26px !important;
-  font-size: 16px !important;
-  font-weight: 900 !important;
+@media (max-width: 680px) {
+  #six-assets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 9px !important; }
+  #six-assets-grid .six-asset-card { min-height: 108px !important; padding: 10px !important; }
+  #six-assets-grid .six-asset-name { font-size: 12px !important; }
+  #six-assets-grid .six-asset-price { font-size: clamp(15px, 3.5vw, 17px) !important; }
 }
-@media (max-width: 900px) {
-  #six-assets-grid .six-asset-card {
-    min-height: 104px !important;
-    padding: 10px 9px !important;
-  }
-  #six-assets-grid .six-asset-name { font-size: 11px !important; }
-  #six-assets-grid .six-asset-price,
-  #six-assets-grid .six-asset-price bdi { font-size: clamp(15px,2.1vw,17px) !important; }
-  #six-assets-grid .six-asset-change,
-  #six-assets-grid .six-asset-change bdi { font-size: 10px !important; }
-  #six-assets-grid .six-asset-arrow { width: 25px !important; height: 25px !important; }
+@media (max-width: 390px) {
+  #six-assets-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
