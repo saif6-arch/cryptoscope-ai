@@ -610,16 +610,28 @@ def main() -> None:
             }""")
             if overflow["overflow"]:
                 raise AssertionError(f"Plan comparison causes horizontal overflow at {width}px: {json.dumps(overflow)}")
-        # The account dialog is modal; close it before using the page-level language toggle.
-        plan_page.locator("#cs-account-modal .cs-account-close").click()
-        plan_page.locator("#language-toggle").click()
-        plan_page.locator("#cs-account-trigger").click()
-        plan_page.locator("#cs-account-modal").wait_for(state="visible")
-        plan_page.get_by_text("مقارنة الخطط", exact=True).wait_for()
-        plan_page.wait_for_function("document.querySelectorAll('#cs-account-body article').length === 3", timeout=5000)
-        if plan_page.locator("#cs-account-body article").count() != 3:
-            raise AssertionError("Arabic plan comparison must retain all three plans")
         plan_page.close()
+
+        # Use a fresh page for the Arabic pass so an unfinished async account refresh
+        # from the English modal cannot race the language-switch assertion.
+        arabic_plan_page = context.new_page()
+        arabic_plan_page.route("https://cryptoscope.test/static/**", serve_static)
+        arabic_plan_page.route("https://cryptoscope.test/api/**", account_api)
+        arabic_plan_page.set_viewport_size({"width": 360, "height": 900})
+        arabic_plan_page.set_content(build_document("dashboard"), wait_until="domcontentloaded", timeout=30000)
+        arabic_plan_page.wait_for_function("document.documentElement.dataset.modulesReady === 'true'")
+        arabic_plan_page.locator("#language-toggle").click()
+        arabic_plan_page.wait_for_function("document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl'")
+        arabic_plan_page.locator("#cs-account-trigger").click()
+        arabic_plan_page.locator("#cs-account-modal").wait_for(state="visible")
+        arabic_plan_page.get_by_text("مقارنة الخطط", exact=True).wait_for()
+        arabic_plan_page.wait_for_function(
+            "document.querySelectorAll('#cs-account-body .cs-plan-catalog-grid > article').length === 3",
+            timeout=10000,
+        )
+        if arabic_plan_page.locator("#cs-account-body .cs-plan-catalog-grid > article").count() != 3:
+            raise AssertionError("Arabic plan comparison must retain Free, Pro, and Premium")
+        arabic_plan_page.close()
 
         expected_by_page = {
             slug: {*SHARED, *PAGE_MODULES[slug], "shared/bootstrap.js", "shared/mobile-nav.js"}
