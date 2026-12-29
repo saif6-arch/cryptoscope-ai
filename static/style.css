@@ -3190,3 +3190,45 @@ section.panel.market-toolbar > *,
     padding: 11px 9px;
   }
 }
+
+
+/* Desktop-site viewport correction: match the reference toolbar geometry. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  body:has(.page-content[data-page="dashboard"]) .topbar {
+    display: grid !important;
+    grid-template-columns: 40px minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .topbar > .mobile-nav-toggle {
+    display: inline-flex !important;
+    grid-column: 1 !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .topbar > .topbar-heading {
+    grid-column: 2 !important;
+    min-width: 0 !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .topbar > .topbar-right {
+    grid-column: 3 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "symbol pair-search"
+      "timeframe market"
+      "exchange strategy"
+      "analyze analyze" !important;
+    gap: 8px !important;
+  }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .symbol-field { grid-area: symbol !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .pair-search-field { grid-area: pair-search !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(3) { grid-area: timeframe !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(4) { grid-area: market !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(5) { grid-area: exchange !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > .field:nth-of-type(6) { grid-area: strategy !important; }
+  body:has(.page-content[data-page="dashboard"]) .main-content > .market-toolbar > #go { grid-area: analyze !important; }
+}
