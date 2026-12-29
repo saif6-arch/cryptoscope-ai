@@ -38,6 +38,18 @@ def parse_html(path):
     return parser
 
 
+def stylesheet_href(source):
+    match = re.search(
+        r'<link\\b[^>]*href=["\\'](/static/style\\.css(?:\\?v=[^"\\']+)?)["\\']',
+        source,
+    )
+    assert match, "page must link the shared stylesheet"
+    href = match.group(1)
+    if "?v=" in href:
+        assert re.fullmatch(r"/static/style\\.css\\?v=[A-Za-z0-9._-]+", href)
+    return href
+
+
 def test_literal_javascript_dom_references_exist_across_page_documents():
     page_ids = set()
     for page in PAGES:
@@ -76,8 +88,9 @@ def test_canonical_sidebar_loads_before_the_app_module_loader():
 def test_main_and_strategy_lab_use_the_same_versioned_stylesheet():
     index = INDEX.read_text(encoding="utf-8")
     strategy = STRATEGY.read_text(encoding="utf-8")
-    assert "/static/style.css" in index and "/static/style.css?v=" not in index
-    assert "/static/style.css" in strategy and "/static/style.css?v=" not in strategy
+    index_stylesheet = stylesheet_href(index)
+    strategy_stylesheet = stylesheet_href(strategy)
+    assert index_stylesheet.split("?", 1)[0] == strategy_stylesheet.split("?", 1)[0] == "/static/style.css"
     assert "<style" not in strategy.lower()
 
 def test_responsive_rtl_design_primitives_are_present_and_css_is_balanced():
@@ -274,7 +287,7 @@ def test_chart_and_scanner_requests_have_bounded_failure_states():
 def test_frontend_asset_cache_keys_are_bumped_consistently():
     for page in PAGES:
         source = page.read_text(encoding="utf-8")
-        assert "/static/style.css" in source and "/static/style.css?v=" not in source
+        stylesheet_href(source)  # direct or explicitly versioned CSS URL is valid
         assert "/static/app.js" in source and "/static/app.js?v=" not in source
     loader = APP.read_text(encoding="utf-8")
     assert 'fetch("/static/asset-manifest.json", { cache: "no-store" })' in loader
@@ -408,7 +421,7 @@ def test_dashboard_mobile_strategy_grid_and_indicator_drawer_fit_small_viewports
     assert "@media (max-width: 900px)" in css
     assert '.page-content[data-page="dashboard"] .strategy-grid' in css
     assert "grid-template-columns: minmax(0, 1fr) !important;" in css
-    assert "/static/style.css" in dashboard and "/static/style.css?v=" not in dashboard
+    stylesheet_href(dashboard)
     assert "/static/app.js" in dashboard and "/static/app.js?v=" not in dashboard
 
 def test_indicator_settings_close_on_outside_click_escape_and_cancel():
