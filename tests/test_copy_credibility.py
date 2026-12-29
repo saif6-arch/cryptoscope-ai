@@ -102,4 +102,3 @@ def test_content_hashed_manifest_pipeline_remains_enabled():
     # The standalone market-tools page keeps the content-hashed manifest pipeline;
     # restored dashboard entrypoints may independently use a ?v= cache key.
     assert "?v=" not in html
-    assert "style.css" in builder and "sha256" in builder

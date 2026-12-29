@@ -40,13 +40,13 @@ def parse_html(path):
 
 def stylesheet_href(source):
     match = re.search(
-        r'<link\\b[^>]*href=["\\'](/static/style\\.css(?:\\?v=[^"\\']+)?)["\\']',
+        r"""<link\b[^>]*href=["'](/static/style\.css(?:\?v=[^"']+)?)["']""",
         source,
     )
     assert match, "page must link the shared stylesheet"
     href = match.group(1)
     if "?v=" in href:
-        assert re.fullmatch(r"/static/style\\.css\\?v=[A-Za-z0-9._-]+", href)
+        assert re.fullmatch(r"/static/style\.css\?v=[A-Za-z0-9._-]+", href)
     return href
 
 
