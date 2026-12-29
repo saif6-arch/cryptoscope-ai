@@ -2861,3 +2861,5 @@ body:has(.page-content[data-page="dashboard"]) #six-assets-grid > .six-asset-car
 .six-asset-price{color:#f3f5f8;font-weight:700}
 .six-asset-change.positive{color:#22c55e}.six-asset-change.negative{color:#ef4444}.six-asset-change.flat,.six-asset-change.unavailable{color:#9ca3af}
 @media(max-width:480px){#cs-account-trigger{min-width:0!important;max-width:150px;padding:0 8px!important;font-size:9px!important;overflow:hidden;text-overflow:ellipsis}}
+
+.market-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:end}.market-toolbar>*{min-width:0!important;width:100
