@@ -2971,3 +2971,36 @@ section.panel.market-toolbar > *,
     grid-template-columns: 1fr !important;
   }
 }
+
+/* === CryptoScope UI Parity Polish (Toolbar + 9-Coins Tint) === */
+.market-toolbar.panel .field,
+.market-toolbar.panel .pair-search-field,
+.market-toolbar.panel .symbol-field {
+  min-width: 0;
+  max-width: 100%;
+}
+.market-toolbar.panel select,
+.market-toolbar.panel input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* تظليل أوضح لكروت الـ 9 عملات على غرار الصورة الثانية مع الحفاظ على شبكة 3x3 */
+.six-assets-grid .six-asset-card,
+.six-asset-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.six-asset-card:is(.is-up, .up, .positive, [data-trend="up"], [data-change="up"]),
+.six-asset-card:has(.change.up, .delta.up, .pos, .text-up, .positive) {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.04) 100%) !important;
+  border-color: rgba(16, 185, 129, 0.42) !important;
+}
+.six-asset-card:is(.is-down, .down, .negative, [data-trend="down"], [data-change="down"]),
+.six-asset-card:has(.change.down, .delta.down, .neg, .text-down, .negative) {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.14) 0%, rgba(239, 68, 68, 0.04) 100%) !important;
+  border-color: rgba(239, 68, 68, 0.42) !important;
+}
