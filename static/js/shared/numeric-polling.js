@@ -66,14 +66,6 @@
         ["positive","negative","flat","neutral"].forEach(name => signTarget.classList.remove(name));
         signTarget.classList.add(sign);
         if (signTarget.classList.contains("market-tools-sign")) signTarget.dataset.sign = sign;
-        if (signTarget.classList.contains("six-asset-change")) {
-          const arrow = signTarget.closest(".six-asset-card")?.querySelector(".six-asset-arrow");
-          if (arrow) {
-            arrow.className = "six-asset-arrow " + sign;
-            arrow.textContent = sign === "positive" ? "↗" : sign === "negative" ? "↘" : "→";
-            arrow.setAttribute("aria-label", sign === "positive" ? "Up" : sign === "negative" ? "Down" : "Flat");
-          }
-        }
       }
       updated++;
     });
