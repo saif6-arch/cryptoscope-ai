@@ -2824,3 +2824,14 @@ body:has(.page-content[data-page="dashboard"]) .market-regime-metrics strong { c
     grid-template-columns: 1fr !important;
   }
 }
+
+/* Dashboard toolbar: keep pair search and pair selector aligned in the first row. */
+
+.market-toolbar > .pair-search-field {
+  grid-row: 1 !important;
+  grid-column: 2 !important;
+}
+.market-toolbar > .symbol-field {
+  grid-row: 1 !important;
+  grid-column: 1 !important;
+}
