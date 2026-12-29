@@ -1994,7 +1994,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     grid-template-rows:auto!important;
     grid-auto-flow:row!important;
     grid-auto-columns:auto!important;
-    align-items:end!important;
+    align-items:start!important;
     justify-items:stretch!important;
     gap:5px!important;
     width:100%!important; max-width:100%!important; min-width:0!important;
@@ -2005,7 +2005,7 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   .page-content[data-page="analysis"]>#asset-analysis-toolbar>.field,
   .page-content[data-page="analysis"]>#asset-analysis-toolbar>#go {
     display:grid!important; grid-row:auto!important; grid-column:auto!important;
-    grid-area:auto!important; align-self:end!important; justify-self:stretch!important;
+    grid-area:auto!important; align-self:start!important; justify-self:stretch!important;
     width:100%!important; min-width:0!important; max-width:100%!important;
     box-sizing:border-box!important; flex:none!important;
   }
