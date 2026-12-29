@@ -3112,3 +3112,64 @@ section.panel.market-toolbar > *,
   .six-asset-watchlist .six-assets-grid { gap: 8px; }
   .six-asset-watchlist .six-assets-grid > * { padding: 10px; }
 }
+
+
+/* Precise typography and layout for the nine live asset cards */
+.six-asset-watchlist .six-assets-grid .six-asset-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  gap: 13px 10px;
+  background: #050607;
+  border-color: #292d35;
+  color: #f5f7fb;
+}
+.six-asset-watchlist .six-asset-heading { gap: 8px; }
+.six-asset-watchlist .six-asset-identity { flex: 1 1 auto; gap: 11px; }
+.six-asset-watchlist .six-asset-symbol {
+  width: 40px; height: 40px; flex-basis: 40px;
+  border-color: #30343d; background: #101216;
+}
+.six-asset-watchlist .six-asset-labels { flex: 1 1 auto; }
+.six-asset-watchlist .six-asset-name {
+  display: block;
+  overflow: visible;
+  color: #f5f7fb;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.six-asset-watchlist .six-asset-pair {
+  color: #aeb6c2;
+  font-size: 10px;
+  font-weight: 650;
+}
+.six-asset-watchlist .six-asset-price {
+  color: #ffffff;
+  font-size: clamp(19px, 2.1vw, 24px);
+  font-weight: 850;
+  letter-spacing: .1px;
+  line-height: 1.3;
+}
+.six-asset-watchlist .six-asset-change.positive { color: #20c997; }
+.six-asset-watchlist .six-asset-change.negative { color: #ff6474; }
+.six-asset-watchlist .six-asset-change.flat,
+.six-asset-watchlist .six-asset-change.unavailable { color: #aeb6c2; }
+.six-asset-watchlist .six-asset-period { color: #9aa3af; }
+@media (max-width: 680px) {
+  .six-asset-watchlist .six-assets-grid .six-asset-card {
+    min-height: 158px;
+    gap: 11px 7px;
+    padding: 12px 10px;
+  }
+  .six-asset-watchlist .six-asset-symbol {
+    width: 34px; height: 34px; flex-basis: 34px;
+  }
+  .six-asset-watchlist .six-asset-name { font-size: 14px; }
+  .six-asset-watchlist .six-asset-pair { font-size: 9px; }
+  .six-asset-watchlist .six-asset-price { font-size: clamp(17px, 5vw, 21px); }
+  .six-asset-watchlist .six-asset-change { font-size: 12px; }
+}
