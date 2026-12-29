@@ -2292,6 +2292,9 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
     padding: 12px !important;
     border-radius: 13px !important;
   }
+  .main-content > .market-toolbar:not([hidden]) .pair-picker-status {
+    display: none !important;
+  }
   .main-content > .market-toolbar:not([hidden]) > .field {
     gap: 5px !important;
   }
