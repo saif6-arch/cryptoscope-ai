@@ -2848,6 +2848,11 @@ body:has(.page-content[data-page="dashboard"]) .market-regime-metrics strong { c
   }
 }
 
+/* Shared analysis toolbars: align the pair-search label with the pair selector. */
+.market-toolbar > .pair-search-field {
+  align-self: start !important;
+}
+
 /* Dashboard toolbar row alignment: stretch both first-row fields to the same grid track. */
 @media (max-width: 1100px) {
   body:has(.page-content[data-page="dashboard"]) .market-toolbar > .pair-search-field,
