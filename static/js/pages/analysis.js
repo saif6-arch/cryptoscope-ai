@@ -630,6 +630,7 @@ function populateRiskScenarios(plan=latestTradePlan){
   const mode=byId("risk-mode")?.value;
   const scenarioMode=mode==="scenario";
   select.closest(".risk-scenario-field")?.toggleAttribute("hidden",!scenarioMode);
+  byId("risk-manual-fields")?.toggleAttribute("hidden",mode!=="manual");
   if(scenarioMode&&!available.length&&byId("risk-mode"))byId("risk-mode").value="active";
 }
 let activeCrowdingController = null;
@@ -652,7 +653,7 @@ async function refreshTradePlanCrowding() {
   activeCrowdingController = controller;
   node.dir = ar ? "rtl" : "ltr";
   node.style.unicodeBidi = "plaintext";
-  node.textContent = ar ? "جارٍ جلب معدل التمويل المباشر من OKX…" : "Loading live OKX funding…";
+  node.textContent = ar ? "جارٍ جلب معدل التمويل من مصدر البيانات…" : "Loading funding from the configured provider…";
   try {
     const query = new URLSearchParams({symbol, market, interval, kind:"funding"});
     const data = await fetchJson(apiUrl("/api/live-evidence?" + query), {signal:controller.signal});
@@ -700,13 +701,13 @@ async function refreshTradePlanCrowding() {
     rateNode.className = "whitespace-nowrap";
     rateNode.textContent = (funding * 100).toFixed(4) + "%";
     node.append(providerNode, document.createTextNode(ar ? " · معدل التمويل: " : " · Funding: "), rateNode);
-    node.append(document.createTextNode(ar ? " · اتجاه السوق: " : " · OKX trend: "));
+    node.append(document.createTextNode(ar ? " · اتجاه السوق (المصدر: " : " · Market direction (source: "));
     const trendNode = document.createElement("bdi");
     trendNode.dir = ar ? "rtl" : "ltr";
     trendNode.textContent = ar
       ? (direction === "bullish" ? "صاعد" : direction === "bearish" ? "هابط" : direction === "mixed" ? "مختلط" : "غير متاح")
       : direction.toUpperCase();
-    node.append(trendNode, document.createTextNode(ar ? " · الإطار: " : " · Timeframe: "));
+    node.append(trendNode, document.createTextNode(" · " + directionProvider + (ar ? ") · الإطار: " : ") · Timeframe: ")));
     const timeframeNode = document.createElement("bdi");
     timeframeNode.dir = "ltr";
     timeframeNode.textContent = timeframe;
