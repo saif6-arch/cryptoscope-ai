@@ -3,12 +3,15 @@
   if (window.__CRYPTOSCOPE_NUMERIC_TONES__) return;
   window.__CRYPTOSCOPE_NUMERIC_TONES__ = true;
 
-  const numericText = /^[\\s+\\-−$€£¥%₿(),.\\d:]+(?:\\s*(?:USDT|USD|BTC|ETH|pp|%))?\\s*$/i;
-  const downWords = /drawdown|max(?:imum)?\\s*dd|أقصى\\s*تراجع|التراجع|تراجع|خسار|خاسر|هبوط|انخفاض|سلبي|negative|loss|losing|declin|downside|bearish|stop.?loss|funding.*negative/i;
+  const numericText = /^[\s+\-−$€£¥%₿(),.\d:]+(?:\s*(?:USDT|USD|BTC|ETH|pp|%))?\s*$/i;
+  const downWords = /drawdown|max(?:imum)?\s*dd|أقصى\s*تراجع|التراجع|تراجع|خسار|خاسر|هبوط|انخفاض|سلبي|negative|loss|losing|declin|downside|bearish|stop.?loss|funding.*negative/i;
   const upWords = /net return|return|profit|ربح|رابح|صافي العائد|العائد|مكسب|صعود|ارتفاع|إيجابي|positive|winning|win rate|outperform|تفوق|bullish|advancing|gain/i;
   const neutralWords = /price|السعر|سعر|capital|رأس المال|equity|قيمة المحفظة|period|فترة|شمعة|candles|count|عدد|quantity|كمية|entry|الدخول|support|الدعم|resistance|المقاومة|target|الهدف|benchmark|reference|مرجع|allocation|توزيع|volume|حجم|score|التوافق|sharpe|factor|معدل الفوز/i;
 
   function labelFor(node) {
+    const value = node.textContent.trim().replaceAll(",", "");
+    if (/^[−-]/.test(value)) return "down";
+    if (/^\+/.test(value)) return "up";
     if (node.dataset.tone) return node.dataset.tone;
     const explicit = node.closest("[data-tone]");
     if (explicit) return explicit.dataset.tone;
@@ -36,16 +39,13 @@
       node.parentElement?.textContent?.slice(0, 100)].filter(Boolean).join(" ");
     if (downWords.test(context)) return "down";
     if (upWords.test(context)) return "up";
-    const value = node.textContent.trim().replaceAll(",", "");
-    if (/^[−-]/.test(value)) return "down";
-    if (/^\\+/.test(value)) return "up";
     return "neutral";
   }
 
   function apply(node) {
     if (!(node instanceof Element) || node.closest(".topbar,.sidebar,.brand,.nav-link,button,input,select,textarea,svg,canvas")) return;
     const value = node.textContent?.trim();
-    if (!value || !numericText.test(value) || !/\\d/.test(value)) return;
+    if (!value || !numericText.test(value) || !/\d/.test(value)) return;
     const tone = labelFor(node);
     node.classList.remove("tone-up", "tone-down", "tone-neutral");
     node.classList.add("tone-" + (tone === "up" || tone === "down" ? tone : "neutral"));
