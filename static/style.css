@@ -2284,3 +2284,8 @@ td.tone-up, td.tone-down, td.tone-neutral,
 .risk-calculator-status[data-state="estimated"]{color:#e8d9b4}
 .risk-calculator-status[data-state="valid"]{color:#35e09a}
 @media(max-width:700px){.risk-manual-fields{grid-template-columns:1fr}.risk-presets button{flex:1 1 auto}}
+
+/* Final semantic contrast and explicit conditional-risk availability state. */
+#plan-atr,.trade-plan-grid #plan-atr,.trade-plan-grid #plan-atr bdi{color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF!important}
+.risk-scenario-status{margin:7px 0 0;color:#D8D8D8;font-size:11px;line-height:1.55}
+.risk-scenario-status[hidden]{display:none!important}
