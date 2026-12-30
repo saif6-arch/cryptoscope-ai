@@ -99,7 +99,11 @@ def test_binance_http_451_uses_okx_for_a_single_explicit_fallback_snapshot(monke
     assert result["source_exchange"] == "okx"
     assert result["requested_exchange"] == "binance"
     assert result["fallback"] is True
-    assert "fallback" in result["source"].lower()
+    assert "external fallback reference" in result["source"].lower()
+    assert result["source_role"] == "external_fallback_reference"
+    assert "Binance" in result["fallback_reason"]
+    assert result["data_age_seconds"] <= 90
+    assert result["candle_close_utc"].endswith("+00:00")
     assert result["status"] == "fresh"
     assert calls == [("candles", "binance"), ("ticker", "binance"), ("candles", "okx"), ("ticker", "okx")]
 
