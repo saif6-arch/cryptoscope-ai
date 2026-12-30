@@ -1891,3 +1891,66 @@ bdi { unicode-bidi:isolate; }
 /* Light theme: keep watchlist and headline prices readable over white cards. */
 :root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }
 :root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }
+
+/* Focused premium finish for the nine-asset watchlist only. */
+#six-assets-grid .six-asset-card {
+  border: 1px solid rgba(214,168,75,.30);
+  background: linear-gradient(145deg,#1b1a17 0%,#111216 58%,#090a0d 100%);
+  box-shadow: 0 8px 22px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,230,175,.035);
+}
+#six-assets-grid .six-asset-symbol img {
+  filter: saturate(1.22) contrast(1.06) brightness(1.03);
+}
+#six-assets-grid .six-asset-name {
+  color: #FFFFFF;
+  font-size: clamp(11px,1.05vw,13px);
+  font-weight: 800;
+  letter-spacing: .1px;
+}
+#six-assets-grid .six-asset-pair {
+  color: #C5B99F;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .2px;
+}
+#six-assets-grid .six-asset-price {
+  color: #FFFFFF !important;
+  font-size: clamp(15px,1.65vw,20px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -.2px;
+}
+#six-assets-grid .six-asset-change {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+#six-assets-grid .six-asset-change.positive { color: #35C58A; }
+#six-assets-grid .six-asset-change.negative { color: #F06470; }
+#six-assets-grid .six-asset-change.flat,
+#six-assets-grid .six-asset-change.unavailable { color: #A6A19A; }
+#six-assets-grid .six-asset-arrow {
+  color: #E2BD70;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Preserve the light theme while retaining the watchlist's subtle gold edge. */
+:root[data-theme="light"] #six-assets-grid .six-asset-card {
+  border-color: rgba(166,124,45,.38) !important;
+  background: linear-gradient(145deg,#FFFFFF 0%,#F5F2EB 100%) !important;
+  box-shadow: 0 7px 18px rgba(31,41,55,.10), inset 0 1px 0 rgba(255,255,255,.9) !important;
+  color: #172033;
+}
+:root[data-theme="light"] #six-assets-grid .six-asset-name,
+:root[data-theme="light"] #six-assets-grid .six-asset-price { color: #172033 !important; }
+:root[data-theme="light"] #six-assets-grid .six-asset-pair { color: #596579; }
+:root[data-theme="light"] #six-assets-grid .six-asset-change.positive { color: #087B52; }
+:root[data-theme="light"] #six-assets-grid .six-asset-change.negative { color: #B42332; }
+
+@media (max-width:680px) {
+  #six-assets-grid .six-asset-name { font-size: 11.5px; }
+  #six-assets-grid .six-asset-pair { font-size: 9.5px; }
+  #six-assets-grid .six-asset-price { font-size: 15px; }
+  #six-assets-grid .six-asset-change { font-size: 10.5px; }
+}
