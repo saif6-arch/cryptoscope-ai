@@ -161,8 +161,11 @@ function initializePageData() {
     initIndicatorControls();
     attachChartHistoryLoader?.();
     byId("chart-fit")?.addEventListener("click", () => chart?.timeScale().fitContent());
-    analyzeMarket();
-    startLiveMarketRefresh();
+    // Defer candle and indicator requests until the chart approaches the viewport.
+    deferDashboardSection("#dashboard-chart", () => {
+      analyzeMarket();
+      startLiveMarketRefresh();
+    });
   }
   if (byId("trade-plan") && !byId("chart")) startTradePlanAutoRefresh?.();
   // Main analysis also updates the overview; avoid a duplicate large-candle request.

@@ -278,6 +278,7 @@ function apiCacheTtl(url, override) {
   let path = "";
   try { path = new URL(String(url), location.href).pathname; } catch {}
   if (path.includes("/api/order-book")) return 1800;
+  if (path.includes("/api/news")) return 60000;
   if (path.includes("/api/ticker") || path.includes("/api/live-evidence")) return 3500;
   if (path.includes("/api/derivatives") || path.includes("/api/market-intelligence")) return 12000;
   if (path.includes("/api/market-universe")) return 45000;
