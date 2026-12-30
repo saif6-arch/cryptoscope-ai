@@ -2592,7 +2592,6 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", inter
     payload = {"symbol": normalized, "market": market, "interval": interval, "as_of": int(time.time() * 1000)}
     if kind in {"all", "funding"}:
         try:
-            try:
             funding = await funding_snapshot(normalized)
         except MarketDataError as exc:
             funding = {
