@@ -2207,3 +2207,33 @@ bdi { unicode-bidi:isolate; }
   #six-assets-grid .six-asset-card .six-asset-name { font-size: 12px !important; }
   #six-assets-grid .six-asset-card .six-asset-price { font-size: 17px !important; }
 }
+
+
+/* Platform-wide semantic numeric palette. Gold remains reserved for brand/UI chrome. */
+:root {
+  --numeric-up: #35E09A;
+  --numeric-down: #FF6674;
+  --numeric-neutral: #FFFFFF;
+}
+.tone-up,
+.tone-up *,
+[data-numeric-tone="up"] {
+  color: var(--numeric-up) !important;
+  -webkit-text-fill-color: var(--numeric-up) !important;
+}
+.tone-down,
+.tone-down *,
+[data-numeric-tone="down"] {
+  color: var(--numeric-down) !important;
+  -webkit-text-fill-color: var(--numeric-down) !important;
+}
+.tone-neutral,
+.tone-neutral *,
+[data-numeric-tone="neutral"] {
+  color: var(--numeric-neutral) !important;
+  -webkit-text-fill-color: var(--numeric-neutral) !important;
+}
+td.tone-up, td.tone-down, td.tone-neutral,
+.metric-card h3.tone-up, .metric-card h3.tone-down, .metric-card h3.tone-neutral {
+  font-variant-numeric: tabular-nums lining-nums;
+}
