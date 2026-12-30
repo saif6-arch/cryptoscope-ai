@@ -2806,3 +2806,42 @@ html[data-silent-polling="true"] .trade-plan-livebar>span{visibility:hidden!impo
   background:rgba(203,213,225,.08)!important;
   border-color:rgba(203,213,225,.18)!important;
 }
+
+
+/* Focused readability refinement for the nine-asset cards only. */
+#six-assets-grid .six-asset-name{
+  font-size:14px!important;
+  font-weight:750!important;
+  color:#FFFFFF!important;
+  text-shadow:0 0 10px rgba(255,255,255,.12);
+}
+#six-assets-grid .six-asset-symbol img{
+  filter:brightness(1.28) saturate(1.55) contrast(1.12)!important;
+}
+#six-assets-grid .six-asset-price,
+#six-assets-grid .six-asset-price bdi{
+  color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;
+  text-shadow:0 0 12px rgba(255,255,255,.12);
+  font-weight:850!important;
+}
+#six-assets-grid .six-asset-change.positive,
+#six-assets-grid .six-asset-change.positive bdi,
+#six-assets-grid .six-asset-arrow.positive{
+  color:#00F080!important;
+  filter:brightness(1.12) saturate(1.25);
+}
+#six-assets-grid .six-asset-change.negative,
+#six-assets-grid .six-asset-change.negative bdi,
+#six-assets-grid .six-asset-arrow.negative{
+  color:#FF454F!important;
+  filter:brightness(1.12) saturate(1.25);
+}
+#six-assets-grid .six-asset-change.positive::before,
+#six-assets-grid .six-asset-change.negative::before{
+  color:currentColor!important;
+  filter:brightness(1.15);
+}
+@media(max-width:680px){
+  #six-assets-grid .six-asset-name{font-size:11px!important}
+}
