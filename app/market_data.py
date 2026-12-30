@@ -932,45 +932,21 @@ async def derivatives_snapshot(symbol: str, exchange: str = "binance") -> dict[s
 
 
 async def funding_snapshot(symbol: str) -> dict[str, Any]:
-    """Fetch live OKX perpetual funding, with an explicit Binance Futures fallback."""
-    inst_id = symbol.replace("USDT", "-USDT") + "-SWAP"
-    okx_error = ""
-    okx_missing = False
-    try:
-        data = await _get("/api/v5/public/funding-rate", {"instId": inst_id}, "futures", exchange="okx", force_refresh=True, stale_if_error=False)
-        if not isinstance(data, dict) or data.get("code") != "0" or not data.get("data"):
-            code = str(data.get("code", "")) if isinstance(data, dict) else ""
-            message = str(data.get("msg", "")) if isinstance(data, dict) else ""
-            okx_missing = code == "51001" or "does not exist" in message.lower() or "instrument not found" in message.lower()
-            raise MarketDataError(f"OKX perpetual {inst_id} unavailable ({code or 'empty response'}): {message or 'no funding record'}")
-        item = data["data"][0]
-        rate = float(item["fundingRate"])
-        next_time = int(item.get("nextFundingTime") or 0)
-        if not math.isfinite(rate) or next_time <= 0:
-            raise ValueError("Invalid OKX funding values")
-        return {"exchange": "okx", "symbol": symbol, "fundingRate": rate, "nextFundingTime": next_time, "available": True}
-    except (MarketDataError, KeyError, IndexError, TypeError, ValueError, httpx.HTTPError) as exc:
-        okx_error = str(exc)
-        lowered = okx_error.lower()
-        okx_missing = okx_missing or any(token in lowered for token in ("51001", "does not exist", "instrument not found"))
-
+    """Fetch Binance Futures funding as a secondary reference; Spot has no funding rate."""
     try:
         data = await _get("/fapi/v1/premiumIndex", {"symbol": symbol}, "futures", force_refresh=True, stale_if_error=False)
         rate = float(data["lastFundingRate"])
         next_time = int(data["nextFundingTime"])
         if not math.isfinite(rate) or next_time <= 0:
-            raise ValueError("Invalid Binance funding values")
-        return {"exchange": "binance", "symbol": symbol, "fundingRate": rate, "nextFundingTime": next_time, "available": True, "fallback": True}
+            raise ValueError("Invalid Binance Futures funding values")
+        return {
+            "exchange": "binance", "symbol": symbol, "fundingRate": rate,
+            "nextFundingTime": next_time, "available": True, "market": "futures",
+            "source_role": "secondary_external_reference", "primary": False,
+            "spot_available": False,
+        }
     except (MarketDataError, KeyError, TypeError, ValueError, httpx.HTTPError) as exc:
-        binance_error = str(exc)
-        lowered = binance_error.lower()
-        binance_missing = any(token in lowered for token in ("-1121", "invalid symbol", "unknown symbol", "symbol not found"))
-        if okx_missing and binance_missing:
-            raise MarketDataError(f"No listed USDT perpetual contract was found for {symbol} on OKX or Binance Futures.") from exc
-        if okx_missing:
-            raise MarketDataError(f"OKX has no listed USDT perpetual contract for {symbol}; Binance Futures funding fallback failed: {binance_error[:140]}") from exc
-        raise MarketDataError(f"Perpetual funding is temporarily unavailable; OKX: {okx_error[:140] or 'no response'}; Binance: {binance_error[:140]}") from exc
-
+        raise MarketDataError(f"Binance Futures secondary funding reference unavailable: {str(exc)[:160]}") from exc
 
 
 async def order_book(symbol: str, market: str, exchange: str = "binance", limit: int = 20) -> dict[str, Any]:
