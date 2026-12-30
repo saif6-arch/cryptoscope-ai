@@ -1954,3 +1954,24 @@ bdi { unicode-bidi:isolate; }
   #six-assets-grid .six-asset-price { font-size: 15px; }
   #six-assets-grid .six-asset-change { font-size: 10.5px; }
 }
+
+/* High-visibility watchlist verification: beat the later mobile sizing rules. */
+#six-assets-grid.six-assets-grid .six-asset-symbol img {
+  filter: saturate(1.8) contrast(1.18) brightness(1.06) !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-name {
+  font-size: 14px !important;
+  font-weight: 850 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-pair {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-price {
+  font-size: clamp(18px,2vw,23px) !important;
+  font-weight: 850 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-change {
+  font-size: 13px !important;
+  font-weight: 850 !important;
+}
