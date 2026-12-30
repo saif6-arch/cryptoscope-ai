@@ -622,7 +622,8 @@ function populateRiskScenarios(plan=latestTradePlan){
   const select=byId("risk-scenario");if(!select)return;
   const ar=currentLanguage==="ar",scenarios=plan?.status==="no_trade_zone"?plan.conditional_scenarios||{}:{};
   const choices=[["bullish_breakout",ar?"اختراق صاعد مشروط":"Conditional bullish breakout"],["bearish_breakdown",ar?"كسر هابط مشروط":"Conditional bearish breakdown"]];
-  const available=choices.filter(([key])=>scenarios[key]&&Number.isFinite(Number(scenarios[key].activation))&&Number.isFinite(Number(scenarios[key].invalidation))&&Number.isFinite(Number(scenarios[key].take_profit_1)));
+  const validLevel=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>0;
+  const available=choices.filter(([key])=>{const item=scenarios[key];return item&&validLevel(item.activation)&&validLevel(item.invalidation)&&validLevel(item.take_profit_1);});
   const previous=select.value;select.replaceChildren();
   available.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.add(option);});
   select.disabled=!available.length;
@@ -631,7 +632,17 @@ function populateRiskScenarios(plan=latestTradePlan){
   const scenarioMode=mode==="scenario";
   select.closest(".risk-scenario-field")?.toggleAttribute("hidden",!scenarioMode);
   byId("risk-manual-fields")?.toggleAttribute("hidden",mode!=="manual");
-  if(scenarioMode&&!available.length&&byId("risk-mode"))byId("risk-mode").value="active";
+  const status=byId("risk-scenario-status");
+  if(status){
+    let reason="";
+    if(!available.length){
+      if(plan?.status==="insufficient_data") reason=ar?"محجوب: بيانات الشموع المكتملة أو قيمة ATR الصالحة غير متوفرة.":"Blocked: completed candles or a valid ATR value are unavailable.";
+      else if(plan?.status==="no_trade_zone") reason=ar?"محجوب: سيناريوهات ATR لا تحتوي مستويات دخول/إبطال/هدف أول مكتملة وصالحة.":"Blocked: ATR watch scenarios do not contain complete, valid trigger/invalidation/TP1 levels.";
+      else reason=ar?"غير متاح: لا توجد حالة No-Trade Zone مع مستويات ATR مؤكدة تسمح ببناء سيناريو مشروط.":"Unavailable: no No-Trade Zone state with verified ATR levels is available for conditional sizing.";
+    } else reason=ar?"المستويات مستمدة من ATR وبنية السعر المؤكدة؛ السيناريو تقديري وغير مفعّل.":"Levels use ATR and confirmed price structure; this scenario is estimated and not activated.";
+    status.textContent=reason;
+    status.hidden=!scenarioMode;
+  }
 }
 let activeCrowdingController = null;
 let crowdingContextKey = "";
@@ -661,7 +672,7 @@ async function refreshTradePlanCrowding() {
     if (controller.signal.aborted || activeCrowdingController !== controller || key !== currentKey || key !== crowdingContextKey) return;
     const funding = Number(data?.funding?.fundingRate);
     if (!Number.isFinite(funding)) throw new Error("The provider returned no valid funding rate.");
-    const provider = String(data.funding.exchange || "okx").toUpperCase();
+    const provider = String(data?.funding?.exchange || "").trim().toUpperCase();
     const direction = String(data?.direction?.trend || "unavailable").toLowerCase();
     const directionProvider = String(data?.direction?.exchange || "binance").toUpperCase();
     const timeframe = String(data?.direction?.timeframe || interval);
@@ -695,7 +706,9 @@ async function refreshTradePlanCrowding() {
     node.replaceChildren(document.createTextNode(messageText + (ar ? " · المنصة: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
     providerNode.dir = "ltr";
-    providerNode.textContent = provider + (data.funding.fallback ? (ar ? " · بديل" : " · FALLBACK") : "");
+    const fundingSourceLabel = provider || (ar ? "مصدر غير موثق" : "UNVERIFIED SOURCE");
+    const fundingExternalLabel = provider === "OKX" ? (ar ? " · مرجع تمويل خارجي" : " · EXTERNAL FUNDING REFERENCE") : "";
+    providerNode.textContent = fundingSourceLabel + fundingExternalLabel + (data.funding.fallback ? (ar ? " · بديل" : " · FALLBACK") : "");
     const rateNode = document.createElement("bdi");
     rateNode.dir = "ltr";
     rateNode.className = "whitespace-nowrap";
@@ -707,7 +720,10 @@ async function refreshTradePlanCrowding() {
     trendNode.textContent = ar
       ? (direction === "bullish" ? "صاعد" : direction === "bearish" ? "هابط" : direction === "mixed" ? "مختلط" : "غير متاح")
       : direction.toUpperCase();
-    node.append(trendNode, document.createTextNode(" · " + directionProvider + (ar ? ") · الإطار: " : ") · Timeframe: ")));
+    const directionMarket = String(data?.direction?.market || market).toUpperCase();
+    const directionSourceState = direction === "unavailable" ? "UNAVAILABLE" : (data?.direction?.source_fallback ? "FALLBACK" : "PRIMARY");
+    const directionSourceLabel = directionProvider + " · " + directionMarket + " · " + directionSourceState;
+    node.append(trendNode, document.createTextNode((ar ? " · مصدر الاتجاه: " : " · Direction source: ") + directionSourceLabel + (ar ? " · الإطار: " : " · Timeframe: ")));
     const timeframeNode = document.createElement("bdi");
     timeframeNode.dir = "ltr";
     timeframeNode.textContent = timeframe;
@@ -738,10 +754,10 @@ async function refreshTradePlanCrowding() {
     node.style.unicodeBidi = "plaintext";
     node.textContent = ar
       ? (/No listed USDT perpetual contract/i.test(detail)
-          ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل."
+          ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل موثقة لهذا الزوج."
           : /OKX has no listed USDT perpetual contract/i.test(detail)
-            ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب تمويل Binance كبديل."
-            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من OKX والمنصة البديلة.")
+            ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب مصدر تمويل بديل."
+            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من مصدر التمويل والمنصة البديلة.")
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
