@@ -221,3 +221,27 @@ def test_trade_plan_reason_fingerprint_is_deterministic_and_explainable():
     assert first["reason_trace"]
     assert first["liquidity_clusters"]["support_swings"] >= 1
     assert first["liquidity_clusters"]["resistance_swings"] >= 1
+
+
+def test_no_trade_zone_exposes_only_atr_based_conditional_watch_scenarios():
+    frame = sample_frame()
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 160.10, "ema50": 160.00,
+        "ema200": 159.90, "rsi14": 51.0, "adx14": 10.0, "volume_ratio": 0.9,
+    }
+    plan = build_trade_plan(indicators, frame, "spot", "1h")
+    assert plan["status"] == "no_trade_zone"
+    assert plan["entry"] is None and plan["stop_loss"] is None
+    assert plan["take_profit_1"] is None and plan["take_profit_2"] is None
+    scenarios = plan["conditional_scenarios"]
+    bullish = scenarios["bullish_breakout"]
+    bearish = scenarios["bearish_breakdown"]
+    assert bullish["activation"] == round(plan["resistance"] + 0.2, 8)
+    assert bullish["invalidation"] == round(plan["resistance"] - 1.0, 8)
+    assert bullish["take_profit_1"] == round(bullish["activation"] + 2.0, 8)
+    assert bullish["take_profit_2"] == round(bullish["activation"] + 4.0, 8)
+    assert bearish["activation"] == round(plan["support"] - 0.2, 8)
+    assert bearish["invalidation"] == round(plan["support"] + 1.0, 8)
+    assert bearish["take_profit_1"] == round(bearish["activation"] - 2.0, 8)
+    assert bearish["take_profit_2"] == round(bearish["activation"] - 4.0, 8)
+    assert "execution_levels_blocked" in plan["reason_codes"]

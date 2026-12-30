@@ -1335,6 +1335,40 @@ function renderTradePlan(plan) {
   setDirectionalNumber("plan-target-2", formatPlanPrice(plan.take_profit_2));
   setDirectionalNumber("plan-risk-reward", plan.risk_reward_1 == null || plan.risk_reward_2 == null ? null : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   setDirectionalNumber("plan-confidence", plan.confidence == null ? null : `${plan.confidence}/100`);
+  const watchRoot = byId("trade-plan-watch-scenarios");
+  if (watchRoot) {
+    watchRoot.replaceChildren();
+    const scenarios = plan.status === "no_trade_zone" && plan.conditional_scenarios ? plan.conditional_scenarios : null;
+    const entries = scenarios ? [
+      ["bullish_breakout", ar ? "اختراق صاعد مشروط" : "Conditional bullish breakout", ar ? "صاعد" : "Bullish"],
+      ["bearish_breakdown", ar ? "كسر هابط مشروط" : "Conditional bearish breakdown", ar ? "هابط" : "Bearish"]
+    ] : [];
+    entries.forEach(([key, title, tone]) => {
+      const scenario = scenarios[key];
+      if (!scenario) return;
+      const card = document.createElement("article");
+      card.className = "watch-scenario-card";
+      card.dataset.direction = key === "bullish_breakout" ? "up" : "down";
+      const heading = document.createElement("h4"); heading.textContent = title;
+      const grid = document.createElement("dl");
+      const fields = [
+        [ar ? "مستوى التفعيل" : "Activation", scenario.activation],
+        [ar ? "الإبطال / وقف إرشادي" : "Invalidation / guide stop", scenario.invalidation],
+        ["TP1", scenario.take_profit_1], ["TP2", scenario.take_profit_2]
+      ];
+      fields.forEach(([label, value]) => {
+        if (value == null || !Number.isFinite(Number(value)) || Number(value) <= 0) return;
+        const row = document.createElement("div");
+        const dt = document.createElement("dt"); dt.textContent = label;
+        const dd = document.createElement("dd");
+        const numeric = document.createElement("bdi"); numeric.dir = "ltr";
+        numeric.textContent = formatPlanPrice(value); dd.append(numeric);
+        row.append(dt, dd); grid.append(row);
+      });
+      card.append(heading, grid); watchRoot.append(card);
+    });
+    watchRoot.hidden = watchRoot.childElementCount === 0;
+  }
   set("trade-plan-disclaimer",ar ? "مستويات تقديرية مبنية على نقاط التأرجح وATR، وليست أمر تداول أو ضمانًا. لا يتم تنفيذ أي صفقات تلقائيًا." : "Estimated swing/ATR levels, not a trade instruction or guarantee. No trades are executed automatically.");
   const conditions = byId("trade-plan-conditions");
   if (conditions) {

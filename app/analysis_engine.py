@@ -93,14 +93,40 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     # Explicitly suppress execution levels in a compressed, low-trend regime.
     ema_spread = abs(ema20 - ema50) if ema20 is not None and ema50 is not None else None
     if adx is not None and adx < 14 and ema_spread is not None and ema_spread <= 0.25 * atr:
+        # Keep the executable trade locked, but expose conditional observation
+        # scenarios from confirmed swing pivots and the current ATR only.
+        support_level = min(price - 0.25 * atr, max(support, price - 2.0 * atr))
+        resistance_level = max(price + 0.25 * atr, min(resistance, price + 2.0 * atr))
+        breakout = resistance_level + 0.10 * atr
+        breakdown = support_level - 0.10 * atr
+        scenarios = {
+            "bullish_breakout": {
+                "activation": round(breakout, 8),
+                "invalidation": round(resistance_level - 0.50 * atr, 8),
+                "take_profit_1": round(breakout + 1.00 * atr, 8),
+                "take_profit_2": round(breakout + 2.00 * atr, 8),
+            },
+            "bearish_breakdown": {
+                "activation": round(breakdown, 8),
+                "invalidation": round(support_level + 0.50 * atr, 8),
+                "take_profit_1": round(breakdown - 1.00 * atr, 8),
+                "take_profit_2": round(breakdown - 2.00 * atr, 8),
+            },
+        }
+        # Do not publish a negative/zero downside target for unusually small assets.
+        if min(scenarios["bearish_breakdown"].values()) <= 0:
+            scenarios["bearish_breakdown"] = None
         plan = empty_plan("no_trade_zone", "Neutral",
-            "ADX is below 14 and EMA20/EMA50 are compressed within 0.25 ATR; directional evidence is conflicting or insufficient.")
+            "ADX is below 14 and EMA20/EMA50 are compressed within 0.25 ATR; directional evidence is conflicting or insufficient.",
+            support_level, resistance_level)
         plan["market_state"] = "range"
-        plan["reason_codes"] = ["low_adx_range", "compressed_ema_spread", "execution_levels_blocked"]
+        plan["conditional_scenarios"] = scenarios
+        plan["reason_codes"] = ["low_adx_range", "compressed_ema_spread", "execution_levels_blocked", "atr_watch_scenarios"]
         plan["reason_trace"] = [
             f"ADX(14)={adx:.2f} is below the 14 trend threshold.",
             f"EMA20/EMA50 spread={ema_spread:.8g} is no more than 0.25 ATR.",
-            "No entry, stop or target is issued while the market is classified as a range."
+            f"Watch-only levels use confirmed swing support={support_level:.8g}, resistance={resistance_level:.8g}, ATR(14)={atr:.8g}.",
+            "No active entry, stop or target is issued while the market is classified as a range."
         ]
         plan["reason_fingerprint"] = "v1:" + ",".join(sorted(plan["reason_codes"]))
         return plan

@@ -2237,3 +2237,34 @@ td.tone-up, td.tone-down, td.tone-neutral,
 .metric-card h3.tone-up, .metric-card h3.tone-down, .metric-card h3.tone-neutral {
   font-variant-numeric: tabular-nums lining-nums;
 }
+
+/* Trade-plan watch scenarios: informational only, never execution levels. */
+.trade-plan-watch-scenarios{margin:16px 0;padding:14px;border:1px solid #4A4030;border-radius:12px;background:#101010}
+.trade-plan-watch-scenarios h3{margin:0 0 7px;color:#fff;font-size:14px;font-weight:850}
+.trade-plan-watch-scenarios>p{margin:0 0 12px;font-size:11px}
+.trade-plan-watch-scenarios:not([hidden]){display:block}
+.trade-plan-watch-scenarios .watch-scenario-card{padding:12px;border:1px solid #383127;border-radius:10px;background:#171717;min-width:0}
+.trade-plan-watch-scenarios .watch-scenario-card h4{margin:0 0 10px;color:#fff;font-size:12px;font-weight:850}
+.trade-plan-watch-scenarios .watch-scenario-card[data-direction="up"] h4{color:#35E09A}
+.trade-plan-watch-scenarios .watch-scenario-card[data-direction="down"] h4{color:#FF6674}
+.trade-plan-watch-scenarios .watch-scenario-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.trade-plan-watch-scenarios .watch-scenario-card dl>div{display:grid;gap:5px;min-width:0;padding:9px;border:1px solid #343434;border-radius:8px;background:#0d0d0d}
+.trade-plan-watch-scenarios dt{color:#D8D8D8;font-size:11px;font-weight:750}
+.trade-plan-watch-scenarios dd{margin:0;color:#fff;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trade-plan-grid span{color:#E4E4E4!important;font-size:12px!important;font-weight:750!important;line-height:1.45}
+.trade-plan-grid strong{color:#FFFFFF!important}
+.trade-plan-grid strong.tone-up,.trade-plan-grid [data-numeric-tone="up"]{color:#35E09A!important;-webkit-text-fill-color:#35E09A!important}
+.trade-plan-grid strong.tone-down,.trade-plan-grid [data-numeric-tone="down"]{color:#FF6674!important;-webkit-text-fill-color:#FF6674!important}
+.strategy-lab-page .grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.strategy-lab-page .grid>.card{width:100%;min-width:0;max-width:100%;box-sizing:border-box;align-self:stretch}
+.strategy-lab-page .metric{align-items:flex-start;min-width:0}
+.strategy-lab-page .metric span{color:#E5E5E5;font-size:12px;font-weight:750;line-height:1.45}
+.strategy-lab-page .metric b{flex:0 0 auto;color:#FFFFFF;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+ .strategy-lab-main,.strategy-lab-page .panel{min-width:0;max-width:100%;box-sizing:border-box}
+ .strategy-lab-page .grid{grid-template-columns:minmax(0,1fr);gap:11px;width:100%;margin-inline:0}
+ .strategy-lab-page .grid>.card{width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box}
+ .strategy-lab-page .metric span{font-size:12px}
+ .trade-plan-watch-scenarios .watch-scenario-card dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:390px){.trade-plan-watch-scenarios{padding:10px}.trade-plan-watch-scenarios .watch-scenario-card dl{grid-template-columns:minmax(0,1fr)}}
