@@ -35,6 +35,11 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
             "risk_distance": None, "risk_reward_1": None, "risk_reward_2": None,
             "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
             "confidence": 0, "activation_conditions": [],
+            "market_state": "range" if direction == "Neutral" else ("trend" if direction in {"Bullish", "Bearish"} else "unknown"),
+            "reason_codes": ["completed_candles_required", "levels_withheld"],
+            "reason_trace": [reason],
+            "reason_fingerprint": "v1:completed_candles_required,levels_withheld",
+            "liquidity_clusters": {"support_swings": 0, "resistance_swings": 0},
             "market": market, "interval": interval,
             "disclaimer": "Analytical scenario only; not a recommendation or instruction. No orders are executed.",
         }
@@ -81,6 +86,21 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
 
     trend_up = direction == "Bullish"
     trend_down = direction == "Bearish"
+
+    # Explicitly suppress execution levels in a compressed, low-trend regime.
+    ema_spread = abs(ema20 - ema50) if ema20 is not None and ema50 is not None else None
+    if adx is not None and adx < 14 and ema_spread is not None and ema_spread <= 0.25 * atr:
+        plan = empty_plan("no_trade_zone", "Neutral",
+            "ADX is below 14 and EMA20/EMA50 are compressed within 0.25 ATR; directional evidence is conflicting or insufficient.")
+        plan["market_state"] = "range"
+        plan["reason_codes"] = ["low_adx_range", "compressed_ema_spread", "execution_levels_blocked"]
+        plan["reason_trace"] = [
+            f"ADX(14)={adx:.2f} is below the 14 trend threshold.",
+            f"EMA20/EMA50 spread={ema_spread:.8g} is no more than 0.25 ATR.",
+            "No entry, stop or target is issued while the market is classified as a range."
+        ]
+        plan["reason_fingerprint"] = "v1:" + ",".join(sorted(plan["reason_codes"]))
+        return plan
     if trend_up:
         is_long = True
     elif trend_down:
@@ -162,6 +182,25 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         "ADX must be at least 18 and volume ratio must be at least 0.8.",
         "Price must trade inside the estimated entry zone; do not chase price.",
     ]
+    support_cluster = sum(abs(level - support) <= 0.35 * atr for level in lows)
+    resistance_cluster = sum(abs(level - resistance) <= 0.35 * atr for level in highs)
+    reason_codes = [
+        "ema_trend_aligned" if ema_aligned else "ema_trend_partial",
+        "support_swing_confirmed", "resistance_swing_confirmed", "atr_stop_and_targets",
+        "entry_zone_calculated", "volume_confirmed" if volume_ok else "volume_not_confirmed",
+        "rsi_confirmed" if rsi_ok else "rsi_not_confirmed",
+        "adx_confirmed" if adx_ok else "adx_not_confirmed",
+        "completed_candle_confirmed" if candle_ok else "completed_candle_not_confirmed",
+        "support_liquidity_cluster" if support_cluster >= 2 else "support_single_swing",
+        "resistance_liquidity_cluster" if resistance_cluster >= 2 else "resistance_single_swing",
+    ]
+    reason_trace = [
+        f"EMA trend: {direction}; EMA20={ema20:.8g}, EMA50={ema50:.8g}, EMA200={ema200:.8g}" if ema200 is not None else f"EMA trend: {direction}; EMA200 unavailable.",
+        f"Confirmed swing support={support:.8g} ({support_cluster} nearby swing points); resistance={resistance:.8g} ({resistance_cluster} nearby swing points).",
+        f"ATR(14)={atr:.8g}; stop and targets are offset from confirmed structure using ATR.",
+        f"RSI(14)={'confirmed' if rsi_ok else 'not confirmed'}; ADX(14)={'confirmed' if adx_ok else 'not confirmed'}; volume ratio={'confirmed' if volume_ok else 'not confirmed'}.",
+        f"Last completed candle direction={'confirmed' if candle_ok else 'not confirmed'}; entry-zone proximity={'inside' if near_entry else 'outside'}.",
+    ]
     return {
         "status": status, "direction": direction, "reason": reason,
         "last_close": round(price, 8), "support": round(support, 8),
@@ -175,6 +214,9 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         "risk_reward_2": round(abs(target2-entry)/risk, 3),
         "volume_ratio": round(volume_ratio, 3) if volume_ratio is not None else None,
         "confidence": confidence, "activation_conditions": conditions,
+        "market_state": "trend", "reason_codes": reason_codes, "reason_trace": reason_trace,
+        "reason_fingerprint": "v1:" + ",".join(sorted(reason_codes)),
+        "liquidity_clusters": {"support_swings": support_cluster, "resistance_swings": resistance_cluster},
         "activation_checks": activation_checks, "activation_missing": activation_missing,
         "activation_values": {"rsi": round(rsi, 2) if rsi is not None else None,
             "adx": round(adx, 2) if adx is not None else None,

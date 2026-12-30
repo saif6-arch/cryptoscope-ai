@@ -262,6 +262,7 @@
           <div class="trade-plan-status" id="trade-plan-status">Run analysis to calculate a plan.</div>
           <span id="trade-plan-stale-badge" class="trade-plan-stale-badge" hidden>Earlier market data · temporary</span>
           <div class="trade-plan-livebar"><span id="trade-plan-source">—</span><span class="trade-plan-separator" aria-hidden="true">·</span><span id="trade-plan-updated">—</span><span class="trade-plan-separator" aria-hidden="true">·</span><span id="trade-plan-countdown">Next refresh: —</span><button type="button" class="chart-tool" id="trade-plan-refresh">Refresh now</button></div>
+          <p class="muted trade-plan-provenance" id="trade-plan-provenance" role="status">Waiting for verified candle timestamp and source age…</p>
           <p class="muted section-description" id="trade-plan-reason">Levels are calculated from recent swing points and ATR.</p>
           <div class="trade-plan-volatility"><span id="plan-label-atr">ATR · Volatility context</span><strong id="plan-atr" dir="ltr" style="unicode-bidi:isolate">—</strong></div>
     <div class="trade-plan-grid">
@@ -302,10 +303,15 @@
             <h3>تنبيه ازدحام المراكز</h3>
             <p id="crowding-alert" class="muted">بانتظار بيانات معدل التمويل والاتجاه.</p>
           </section>
-          <div class="trade-plan-activation">
+          <section class="trade-plan-activation">
             <strong id="trade-plan-conditions-title">Activation conditions</strong>
             <ul id="trade-plan-conditions"></ul>
-          </div>
+          </section>
+          <section class="trade-plan-activation" aria-label="Signal evidence audit">
+            <strong>Signal evidence · بصمة أسباب الإشارة</strong>
+            <ul id="trade-plan-reason-trace"><li>Waiting for verified market evidence.</li></ul>
+            <small id="trade-plan-reason-fingerprint" class="muted"></small>
+          </section>
           <p class="muted trade-plan-disclaimer" id="trade-plan-disclaimer">Scenario only. No orders are executed.</p>
         </article>
       </section>

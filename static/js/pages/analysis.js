@@ -1056,6 +1056,32 @@ function formatTradePlanTimestamp(epochSeconds) {
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
   }).format(date);
 }
+function setTradePlanSnapshotMetadata(data) {
+  const node = byId("trade-plan-provenance");
+  if (!node) return;
+  const ar = currentLanguage === "ar";
+  if (!data || typeof data !== "object") {
+    node.textContent = ar ? "لا توجد لقطة موثقة متاحة؛ تم إيقاف إنشاء الخطة." : "No verified snapshot available; plan generation is paused.";
+    node.dataset.freshness = "error";
+    return;
+  }
+  const closeMs = Number(data.candle_close_time);
+  const quoteAge = Number(data.data_age_seconds ?? data.age_seconds);
+  const candleAge = Number(data.candle_age_seconds ?? data.candle_freshness?.age_seconds);
+  const closeDate = Number.isFinite(closeMs) && closeMs > 0 ? new Date(closeMs) : null;
+  const utc = closeDate && Number.isFinite(closeDate.getTime()) ? closeDate.toISOString().replace(".000Z", "Z") : "—";
+  const local = closeDate && Number.isFinite(closeDate.getTime()) ? closeDate.toLocaleString(ar ? "ar-EG" : "en-GB", {hour12:false}) : "—";
+  const ageText = Number.isFinite(quoteAge) && Number.isFinite(candleAge)
+    ? (ar ? "عمر السعر " + quoteAge.toFixed(1) + "ث · عمر الشمعة " + candleAge.toFixed(0) + "ث" : "Quote age " + quoteAge.toFixed(1) + "s · Candle age " + candleAge.toFixed(0) + "s")
+    : (ar ? "عمر البيانات غير موثق" : "Data age unverified");
+  const timeframe = String(data.interval || byId("interval")?.value || "—");
+  const source = String(data.source || "—");
+  const role = data.source_role === "external_fallback_reference"
+    ? (ar ? " · مرجع خارجي احتياطي؛ لم تُخلط شموع المنصتين" : " · EXTERNAL FALLBACK REFERENCE; venue candles are not mixed") : "";
+  node.textContent = (ar ? "المصدر: " : "Source: ") + source + role + (ar ? " · الإطار: " : " · Timeframe: ") + timeframe + (ar ? " · إغلاق UTC: " : " · Candle close UTC: ") + utc + (ar ? " · محلي: " : " · Local: ") + local + " · " + ageText;
+  node.dataset.freshness = String(data.status || "unknown");
+  node.dataset.sourceRole = String(data.source_role || "primary");
+}
 function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeconds = null, timestampBasis = tradePlanTimestampBasis, detail = "") {
   tradePlanFreshnessState = state;
   tradePlanSourceLabel = String(sourceLabel || "—");
@@ -1175,7 +1201,7 @@ function renderTradePlan(plan) {
   }
   const currentKey = [byId("symbol")?.value?.trim().toUpperCase() || "", byId("interval")?.value || "", byId("market")?.value || "spot", byId("exchange")?.value || "binance"].join("|");
   const geometry = validateTradePlanGeometry(plan);
-  const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(plan?.status || "").toLowerCase());
+  const safeNoSetup = ["no_setup", "insufficient_data", "no_trade_zone"].includes(String(plan?.status || "").toLowerCase());
   const confirmedStopBreak = geometry.valid && plan?.status === "expired_setup" && plan.stop_loss_broken_on_close === true;
   const incomingPlanIsValid = geometry.valid;
   if (incomingPlanIsValid || confirmedStopBreak) {
@@ -1196,8 +1222,8 @@ function renderTradePlan(plan) {
   syncTradePlanLivebarLanguage();
   const ar = currentLanguage === "ar";
   const labels = ar
-    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",invalid_data:"خطة غير صالحة · لا توجد مستويات صالحة",stale_data:"بيانات قديمة · تم إيقاف المستويات",error:"تعذر جلب البيانات · تم إيقاف المستويات",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
-    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",invalid_data:"Invalid plan · no valid levels",stale_data:"Outdated data · levels blocked",error:"Data unavailable · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
+    ? {insufficient_data:"بيانات غير كافية",no_setup:"لا توجد فرصة واضحة",no_trade_zone:"منطقة عدم تداول · سوق عرضي متعارض",expired_setup:"إعداد منتهي / بانتظار إعادة الحساب",active_signal:"إشارة نشطة",watchlist_candidate:"بانتظار التأكيد · غير مكتمل الشروط",invalid_data:"خطة غير صالحة · لا توجد مستويات صالحة",stale_data:"بيانات قديمة · تم إيقاف المستويات",error:"تعذر جلب البيانات · تم إيقاف المستويات",not_ready:"غير جاهزة",no_directional_setup:"لا يوجد إعداد اتجاهي",entry_zone:"السعر في منطقة الدخول المحتملة",wait_for_entry:"انتظار وصول السعر لمنطقة الدخول",Bullish:"صاعد",Bearish:"هابط",Neutral:"عرضي",Unknown:"غير محدد"}
+    : {insufficient_data:"Insufficient data",no_setup:"No clear setup",no_trade_zone:"No-Trade Zone · conflicting range",expired_setup:"Expired setup / awaiting recalculation",active_signal:"Active signal",watchlist_candidate:"Awaiting confirmation · conditions incomplete",invalid_data:"Invalid plan · no valid levels",stale_data:"Outdated data · levels blocked",error:"Data unavailable · levels blocked",not_ready:"Not ready",no_directional_setup:"No directional setup",entry_zone:"Price is near the potential entry area",wait_for_entry:"Wait for price to reach the entry area",Bullish:"Bullish",Bearish:"Bearish",Neutral:"Neutral",Unknown:"Unknown"};
   const formatPlanPrice = (value) => {
      if (value == null || value === "" || !Number.isFinite(Number(value))) return "—";
      const n = Number(value);
@@ -1221,11 +1247,20 @@ function renderTradePlan(plan) {
     staleBadge.textContent = ar ? "بيانات سابقة مؤقتة" : "Previous data · temporary";
   }
   if (!plan) return;
+  const traceNode = byId("trade-plan-reason-trace");
+  const fingerprintNode = byId("trade-plan-reason-fingerprint");
+  if (traceNode) {
+    traceNode.replaceChildren();
+    const trace = Array.isArray(plan.reason_trace) ? plan.reason_trace : [];
+    trace.forEach(reason => { const item = document.createElement("li"); item.textContent = cleanAnalysisText(reason, ""); traceNode.append(item); });
+    if (!trace.length) { const item = document.createElement("li"); item.textContent = currentLanguage === "ar" ? "لا تتوفر بصمة أسباب موثقة لهذه الحالة." : "No verified reason trace is available for this state."; traceNode.append(item); }
+  }
+  if (fingerprintNode) fingerprintNode.textContent = plan.reason_fingerprint ? "Fingerprint: " + String(plan.reason_fingerprint) : "";
   const rawStatus = cleanAnalysisText(plan.status, "").toLowerCase();
   const hasLevels = hasTradePlanLevels(plan);
-  const displayStatus = hasLevels && ["no_setup", "insufficient_data", "waiting_for_signal"].includes(rawStatus)
+  const displayStatus = hasLevels && ["no_setup", "insufficient_data", "no_trade_zone", "waiting_for_signal"].includes(rawStatus)
     ? "watchlist_candidate" : rawStatus;
-  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "wait_for_entry", "expired_setup", "invalid_data", "stale_data", "error"].includes(displayStatus);
+  const noClearSetup = ["no_setup", "insufficient_data", "waiting_for_signal", "wait_for_entry", "no_trade_zone", "expired_setup", "invalid_data", "stale_data", "error"].includes(displayStatus);
   set("trade-plan-status", labels[displayStatus] || (noClearSetup
     ? (ar ? "بانتظار بيانات كافية لإعادة الحساب" : "Awaiting sufficient data to recalculate")
     : (displayStatus || "—")));
@@ -1245,7 +1280,7 @@ function renderTradePlan(plan) {
     ? (ar ? "السعر خارج منطقة الدخول الحالية؛ انتظر عودته إليها ثم أعد تقييم الشروط. لا تطارد السعر." : "Live price is outside the entry area; wait for it to return and reassess the conditions. Do not chase price.")
     : displayStatus === "expired_setup"
     ? (ar ? "أغلقت شمعة مكتملة بعد مستوى وقف الخسارة؛ انتهى الإعداد مع الاحتفاظ بجميع المستويات المرجعية." : "A completed candle closed beyond the stop-loss; the setup expired while all reference levels remain visible.")
-    : ["no_setup", "insufficient_data"].includes(displayStatus)
+    : ["no_setup", "insufficient_data", "no_trade_zone"].includes(displayStatus)
       ? (ar ? (arReasons[cleanAnalysisText(plan.reason, "")] || (cleanAnalysisText(plan.reason, "") ? "لا توجد فرصة مؤكدة حاليًا؛ انتظر تحقق شروط الاتجاه والبيانات." : "—")) : cleanAnalysisText(plan.reason))
       : noClearSetup
         ? (hasLevels
@@ -1361,7 +1396,7 @@ function renderTradePlan(plan) {
   }
   const status=byId("trade-plan-status");
   if(status) {
-    status.dataset.state = ["active_signal", "wait_for_entry", "expired_setup"].includes(rawStatus) ? rawStatus : (hasLevels ? "watchlist_candidate" : (plan.status || "unknown"));
+    status.dataset.state = ["active_signal", "wait_for_entry", "no_trade_zone", "expired_setup"].includes(rawStatus) ? rawStatus : (hasLevels ? "watchlist_candidate" : (plan.status || "unknown"));
     status.setAttribute("aria-label", status.textContent);
   }
 }
@@ -1551,6 +1586,7 @@ async function refreshTradePlan(force = false) {
     if (!data?.plan) throw new Error("Trade Plan response is missing the plan object.");
 
     const incoming = data.plan;
+    setTradePlanSnapshotMetadata(data);
     const snapshotAsOf = Number(data.as_of);
     const snapshotAgeMs = Number.isFinite(snapshotAsOf) ? Date.now() - snapshotAsOf * 1000 : Infinity;
     const candleCloseTime = Number(data.candle_close_time);
@@ -1598,7 +1634,7 @@ async function refreshTradePlan(force = false) {
       : (uniqueSourceParts.length ? uniqueSourceParts.join(" / ") : requestedExchange || "—");
     tradePlanTimestampBasis = data.timestamp_basis || "exchange";
     tradePlanLastUpdatedAt = snapshotAsOf * 1000;
-    const safeNoSetup = ["no_setup", "insufficient_data"].includes(String(incoming.status || "").toLowerCase());
+    const safeNoSetup = ["no_setup", "insufficient_data", "no_trade_zone"].includes(String(incoming.status || "").toLowerCase());
     tradePlanRefreshFailed = !incomingValid && !confirmedExpired && !safeNoSetup;
     if (!tradePlanRefreshFailed) window.__tradePlanRetryCount = 0;
     tradePlanFreshnessState = incomingValid || confirmedExpired || safeNoSetup

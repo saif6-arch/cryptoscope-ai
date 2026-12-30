@@ -904,21 +904,36 @@ async def _trade_plan_provider_snapshot(symbol: str, interval: str, market: str,
                     f"{label} produced invalid trade-plan geometry; trying the next verified source"
                 )
             market_label = "Spot" if market == "spot" else "Futures"
-            source_label = f"{label} · {market_label}" + (" · fallback" if provider != provider_order[0] else "")
+            fallback_used = provider != provider_order[0]
+            external_reference = fallback_used and preferred_exchange == "binance" and provider != "binance"
+            source_label = f"{label} · {market_label}" + (
+                " · EXTERNAL FALLBACK REFERENCE (Binance unavailable)" if external_reference
+                else (" · fallback" if fallback_used else " · primary")
+            )
+            candle_close_time = int(frame.iloc[-1]["close_time"])
+            candle_close_utc = pd.to_datetime(candle_close_time, unit="ms", utc=True).isoformat()
+            source_time_utc = pd.to_datetime(source_as_of, unit="s", utc=True).isoformat()
+            source_role = "external_fallback_reference" if external_reference else ("fallback" if fallback_used else "primary")
             plan["source"] = source_label
+            plan["source_exchange"] = provider
+            plan["source_role"] = source_role
             return {
                 "symbol": symbol, "interval": interval, "market": market,
                 "source": source_label, "source_exchange": provider,
                 "requested_exchange": preferred_exchange,
-                "fallback": provider != provider_order[0],
+                "fallback": fallback_used, "source_role": source_role,
+                "fallback_reason": errors[0] if fallback_used and errors else None,
                 "price": live_price, "change24h": float(live.get("priceChangePercent", 0)),
-                "as_of": source_as_of, "timestamp_basis": "exchange",
+                "as_of": source_as_of, "source_time_utc": source_time_utc, "timestamp_basis": "exchange",
                 "received_at": received_at, "age_seconds": round(age_seconds, 3),
+                "data_age_seconds": round(age_seconds, 3),
                 "cache_used": False, "status": "fresh" if age_seconds < 30 else "delayed",
                 "candle_count": len(frame), "ttl_seconds": 20, "max_age_seconds": 90,
                 "candle_freshness": candle_freshness,
                 "candle_as_of": candle_freshness["as_of"],
-                "candle_close_time": int(frame.iloc[-1]["close_time"]), "plan": plan,
+                "candle_close_time": candle_close_time, "candle_close_utc": candle_close_utc,
+                "candle_age_seconds": candle_freshness.get("age_seconds"),
+                "plan": plan,
             }
         except Exception as exc:
             errors.append(label + ": " + str(exc)[:180])

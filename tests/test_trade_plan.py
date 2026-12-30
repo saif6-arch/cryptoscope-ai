@@ -191,3 +191,33 @@ def test_trade_plan_blocks_direction_when_price_conflicts_with_ema200():
     assert plan["direction"] == "Neutral"
     assert plan["take_profit_1"] is None
     assert plan["take_profit_2"] is None
+
+
+def test_trade_plan_blocks_compressed_low_adx_range_as_no_trade_zone():
+    frame = sample_frame()
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 160.10, "ema50": 160.00,
+        "ema200": 159.90, "rsi14": 51.0, "adx14": 10.0, "volume_ratio": 0.9,
+    }
+    plan = build_trade_plan(indicators, frame, "spot", "1h")
+    assert plan["status"] == "no_trade_zone"
+    assert plan["market_state"] == "range"
+    assert plan["entry"] is None
+    assert plan["stop_loss"] is None
+    assert plan["take_profit_1"] is None
+    assert "low_adx_range" in plan["reason_codes"]
+
+
+def test_trade_plan_reason_fingerprint_is_deterministic_and_explainable():
+    frame = sample_frame()
+    indicators = {
+        "price": 160.0, "atr14": 2.0, "ema20": 158.0, "ema50": 150.0,
+        "ema200": 140.0, "rsi14": 61.0, "adx14": 24.0, "volume_ratio": 1.2,
+    }
+    first = build_trade_plan(indicators, frame, "spot", "1h")
+    second = build_trade_plan(indicators, frame, "spot", "1h")
+    assert first["reason_fingerprint"] == second["reason_fingerprint"]
+    assert first["reason_codes"] == second["reason_codes"]
+    assert first["reason_trace"]
+    assert first["liquidity_clusters"]["support_swings"] >= 1
+    assert first["liquidity_clusters"]["resistance_swings"] >= 1
