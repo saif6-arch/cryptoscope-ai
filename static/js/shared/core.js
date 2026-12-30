@@ -270,7 +270,7 @@ function apiCacheHash(value) {
 function isPublicMarketCacheable(url) {
   try {
     const path = new URL(String(url), location.href).pathname;
-    return /^\/api\/(market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|opportunities\/(live|history))$/.test(path);
+    return /^\/api\/(market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|news|opportunities\/(live|history))$/.test(path);
   } catch { return false; }
 }
 function apiCacheTtl(url, override) {
