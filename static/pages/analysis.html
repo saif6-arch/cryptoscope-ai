@@ -302,6 +302,7 @@
             <div class="risk-scenario-field" hidden>
               <label for="risk-scenario">سيناريو No-Trade Zone</label>
               <select id="risk-scenario" disabled></select>
+              <p id="risk-scenario-status" class="risk-scenario-status" role="status" aria-live="polite" hidden></p>
             </div>
             <div id="risk-manual-fields" class="risk-manual-fields" hidden>
               <label>اتجاه الصفقة
@@ -340,7 +341,7 @@
             <ul id="trade-plan-conditions"></ul>
           </section>
           <section class="trade-plan-activation" aria-label="Signal evidence audit">
-            <strong>Signal evidence · بصمة أسباب الإشارة</strong>
+            <strong>أدلة الإشارة / بصمة الأسباب</strong>
             <ul id="trade-plan-reason-trace"><li>بانتظار أدلة سوق موثقة.</li></ul>
             <small id="trade-plan-reason-fingerprint" class="muted"></small>
           </section>
