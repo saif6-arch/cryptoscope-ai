@@ -670,9 +670,9 @@ async function refreshTradePlanCrowding() {
     const data = await fetchJson(apiUrl("/api/live-evidence?" + query), {signal:controller.signal});
     const currentKey = [byId("symbol")?.value?.trim().toUpperCase(), byId("market")?.value || "spot", byId("interval")?.value || "1h"].join("|");
     if (controller.signal.aborted || activeCrowdingController !== controller || key !== currentKey || key !== crowdingContextKey) return;
-    const funding = Number(data?.funding?.fundingRate);
-    if (!Number.isFinite(funding)) throw new Error("The provider returned no valid funding rate.");
-    const provider = String(data?.funding?.exchange || "").trim().toUpperCase();
+    const fundingAvailable = data?.funding?.available === true && Number.isFinite(Number(data?.funding?.fundingRate));
+    const funding = fundingAvailable ? Number(data.funding.fundingRate) : NaN;
+    const provider = String(data?.funding?.exchange || "BINANCE").trim().toUpperCase();
     const direction = String(data?.direction?.trend || "unavailable").toLowerCase();
     const directionProvider = String(data?.direction?.exchange || "binance").toUpperCase();
     const timeframe = String(data?.direction?.timeframe || interval);
@@ -684,7 +684,11 @@ async function refreshTradePlanCrowding() {
       : /insufficient|not enough/i.test(rawDirectionReason)
         ? "الشموع المكتملة غير كافية لحساب المتوسطات."
         : "تعذر جلب الشموع المكتملة.";
-    if (direction === "unavailable") {
+    if (!fundingAvailable) {
+      messageText = ar
+        ? "معدل التمويل غير متاح على Spot؛ لا توجد بيانات تمويل Spot مباشرة من Binance. أي مرجع للعقود الآجلة ثانوي فقط."
+        : "Funding is not available on Spot; Binance provides no direct Spot funding rate. Any Futures reading is secondary reference only.";
+    } else if (direction === "unavailable") {
       messageText = ar
         ? "اتجاه السوق غير متاح على إطار " + timeframe + "؛ " + reasonArabic
         : "Market direction unavailable on " + timeframe + ": " + (rawDirectionReason || "No completed candle data");
@@ -706,14 +710,20 @@ async function refreshTradePlanCrowding() {
     node.replaceChildren(document.createTextNode(messageText + (ar ? " · المنصة: " : " · Source: ")));
     const providerNode = document.createElement("bdi");
     providerNode.dir = "ltr";
-    const fundingSourceLabel = provider || (ar ? "مصدر غير موثق" : "UNVERIFIED SOURCE");
-    const fundingExternalLabel = provider === "OKX" ? (ar ? " · مرجع تمويل خارجي" : " · EXTERNAL FUNDING REFERENCE") : "";
-    providerNode.textContent = fundingSourceLabel + fundingExternalLabel + (data.funding.fallback ? (ar ? " · بديل" : " · FALLBACK") : "");
-    const rateNode = document.createElement("bdi");
-    rateNode.dir = "ltr";
-    rateNode.className = "whitespace-nowrap";
-    rateNode.textContent = (funding * 100).toFixed(4) + "%";
-    node.append(providerNode, document.createTextNode(ar ? " · معدل التمويل: " : " · Funding: "), rateNode);
+    const fundingSourceLabel = fundingAvailable
+      ? "BINANCE · FUTURES · SECONDARY REFERENCE"
+      : "BINANCE · SPOT · PRIMARY";
+    providerNode.textContent = fundingSourceLabel;
+    node.append(providerNode);
+    if (fundingAvailable) {
+      const rateNode = document.createElement("bdi");
+      rateNode.dir = "ltr";
+      rateNode.className = "whitespace-nowrap";
+      rateNode.textContent = (funding * 100).toFixed(4) + "%";
+      node.append(document.createTextNode(ar ? " · مرجع تمويل ثانوي للعقود الآجلة: " : " · Secondary Futures funding reference: "), rateNode);
+    } else {
+      node.append(document.createTextNode(ar ? " · غير متاح على Spot" : " · Not available on Spot"));
+    }
     node.append(document.createTextNode(ar ? " · اتجاه السوق (المصدر: " : " · Market direction (source: "));
     const trendNode = document.createElement("bdi");
     trendNode.dir = ar ? "rtl" : "ltr";
@@ -753,11 +763,7 @@ async function refreshTradePlanCrowding() {
     node.dir = document.documentElement.dir === "rtl" ? "rtl" : "ltr";
     node.style.unicodeBidi = "plaintext";
     node.textContent = ar
-      ? (/No listed USDT perpetual contract/i.test(detail)
-          ? "لا يوجد عقد دائم مدرج لهذا الزوج على OKX أو Binance؛ لذلك لا تتوفر بيانات تمويل موثقة لهذا الزوج."
-          : /OKX has no listed USDT perpetual contract/i.test(detail)
-            ? "لا يتوفر عقد دائم لهذا الزوج على OKX، وتعذر جلب مصدر تمويل بديل."
-            : "تعذر جلب بيانات التمويل المباشرة مؤقتًا من مصدر التمويل والمنصة البديلة.")
+      ? "بيانات تمويل Binance Futures الثانوية غير متاحة حاليًا؛ معدل التمويل غير متاح على Spot."
       : "Live funding unavailable: " + detail;
     node.dataset.source = "unavailable";
     node.dataset.direction = "unavailable";
@@ -1152,7 +1158,11 @@ function setTradePlanSnapshotMetadata(data) {
 }
 function setTradePlanHeader(state, sourceLabel = tradePlanSourceLabel, epochSeconds = null, timestampBasis = tradePlanTimestampBasis, detail = "") {
   tradePlanFreshnessState = state;
-  tradePlanSourceLabel = String(sourceLabel || "—");
+  const selectedMarket = byId("market")?.value || "spot";
+  const sourceRole = String(latestTradePlan?.source_role || "");
+  tradePlanSourceLabel = selectedMarket === "spot" && sourceRole !== "external_fallback_reference"
+    ? "BINANCE · SPOT · PRIMARY"
+    : String(sourceLabel || "—");
   tradePlanTimestampBasis = timestampBasis || "exchange";
   const ar = currentLanguage === "ar";
   const tradePlanSourceExchange = String(tradePlanSourceLabel.match(/^(OKX|BINANCE|BYBIT)\b/i)?.[1] || "").toLowerCase();
