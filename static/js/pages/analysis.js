@@ -569,23 +569,68 @@ function planToolNumber(value, digits=2) {
 }
 function syncTradePlanTools(plan=latestTradePlan) {
   const ar=currentLanguage==="ar";
+  const set=(id,value)=>{const node=byId(id);if(node)node.textContent=value;};
+  const mode=byId("risk-mode")?.value||"active";
   const capital=Number(byId("risk-capital")?.value);
   const riskPct=Number(byId("risk-percent")?.value);
-  const entry=(Number(plan?.entry_low)+Number(plan?.entry_high))/2;
-  const stop=Number(plan?.stop_loss);
-  const riskAmount=capital*riskPct/100;
-  const distance=Math.abs(entry-stop);
-  const valid=hasTradePlanLevels(plan)&&capital>0&&riskPct>0&&riskPct<=100&&distance>0&&Number.isFinite(entry);
-  const quantity=valid?riskAmount/distance:NaN;
+  let entry=NaN,stop=NaN,target=NaN,direction="";
+  let unavailable=ar?"أدخل رأس المال ونسبة مخاطرة صالحة أولاً.":"Enter valid capital and risk percentage first.";
+  if(mode==="active"){
+    if(plan?.status==="active_signal"&&hasTradePlanLevels(plan)){
+      entry=(Number(plan.entry_low)+Number(plan.entry_high))/2;
+      stop=Number(plan.stop_loss);target=Number(plan.take_profit_1);
+      direction=String(plan.direction||"").toLowerCase();
+    } else unavailable=ar?"لا توجد صفقة نشطة مؤكدة؛ الحساب مقفول حتى اكتمال شروط التفعيل.":"No confirmed active trade; sizing stays locked until activation conditions are met.";
+  } else if(mode==="scenario"){
+    const key=byId("risk-scenario")?.value;
+    const scenario=plan?.status==="no_trade_zone"?plan?.conditional_scenarios?.[key]:null;
+    if(scenario){
+      entry=Number(scenario.activation);stop=Number(scenario.invalidation);target=Number(scenario.take_profit_1);
+      direction=key==="bearish_breakdown"?"bearish":"bullish";
+    } else unavailable=ar?"لا يتوفر سيناريو مراقبة صالح لهذه الحالة.":"No valid watch scenario is available for this state.";
+  } else {
+    entry=Number(byId("risk-manual-entry")?.value);
+    stop=Number(byId("risk-manual-stop")?.value);
+    target=Number(byId("risk-manual-target")?.value);
+    direction=byId("risk-manual-direction")?.value||"bullish";
+    unavailable=ar?"أدخل أسعار الدخول والوقف والهدف الأول يدويًا.":"Enter manual entry, stop and first target prices.";
+  }
+  const long=direction==="bullish"||direction==="bullish "||direction==="long";
+  const short=direction==="bearish"||direction==="short";
+  const ordered=long?(stop>0&&stop<entry&&target>entry):(short?(target>0&&target<entry&&stop>entry:false));
+  const inputsValid=Number.isFinite(capital)&&capital>0&&Number.isFinite(riskPct)&&riskPct>0&&riskPct<=100;
+  const valid=inputsValid&&Number.isFinite(entry)&&entry>0&&Number.isFinite(stop)&&stop>0&&Number.isFinite(target)&&target>0&&ordered;
+  const riskAmount=valid?capital*riskPct/100:NaN;
+  const distance=valid?Math.abs(entry-stop):NaN;
+  const quantity=valid&&distance>0?riskAmount/distance:NaN;
   const notional=quantity*entry;
-  const short=String(plan?.direction||"").toLowerCase().includes("bear");
-  const target=Number(plan?.take_profit_1);
-  const reward=valid&&Number.isFinite(target)?(short?entry-target:target-entry)*quantity:NaN;
-  const set=(id,value)=>{const node=byId(id);if(node)node.textContent=value;};
-  set("risk-position-size",valid?planToolNumber(quantity,6):"—");
-  set("risk-position-value",valid?planToolNumber(notional,2):"—");
+  const reward=quantity*Math.abs(target-entry);
+  const rr=distance>0?Math.abs(target-entry)/distance:NaN;
+  set("risk-position-size",valid&&Number.isFinite(quantity)?planToolNumber(quantity,6):"—");
+  set("risk-position-value",valid&&Number.isFinite(notional)?planToolNumber(notional,2):"—");
   set("risk-loss-estimate",valid?planToolNumber(-riskAmount,2):"—");
-  set("risk-profit-estimate",Number.isFinite(reward)?planToolNumber(reward,2):"—");
+  set("risk-profit-estimate",valid&&Number.isFinite(reward)?planToolNumber(reward,2):"—");
+  set("risk-reward-ratio",valid&&Number.isFinite(rr)?planToolNumber(rr,2)+" : 1":"—");
+  const status=byId("risk-calculator-status");
+  if(status){
+    status.textContent=valid?(mode==="scenario"?(ar?"سيناريو تقديري / غير مفعّل — لا توجد صفقة نشطة.":"Estimated scenario / not activated — no active trade."):(mode==="manual"?(ar?"حساب يدوي وفق الأسعار المدخلة.":"Manual calculation from entered prices."):(ar?"حساب الصفقة النشطة المؤكدة.":"Confirmed active-trade calculation."))):(!inputsValid?unavailable:(mode==="manual"?unavailable:(ar?"المستويات غير مكتملة أو ترتيب الدخول والوقف والهدف غير صالح؛ لن تُعرض أرقام.":"Levels are missing or entry/stop/target ordering is invalid; no figures shown.")));
+    status.dataset.state=valid?(mode==="scenario"?"estimated":"valid"):"waiting";
+  }
+  return valid;
+}
+function populateRiskScenarios(plan=latestTradePlan){
+  const select=byId("risk-scenario");if(!select)return;
+  const ar=currentLanguage==="ar",scenarios=plan?.status==="no_trade_zone"?plan.conditional_scenarios||{}:{};
+  const choices=[["bullish_breakout",ar?"اختراق صاعد مشروط":"Conditional bullish breakout"],["bearish_breakdown",ar?"كسر هابط مشروط":"Conditional bearish breakdown"]];
+  const available=choices.filter(([key])=>scenarios[key]&&Number.isFinite(Number(scenarios[key].activation))&&Number.isFinite(Number(scenarios[key].invalidation))&&Number.isFinite(Number(scenarios[key].take_profit_1)));
+  const previous=select.value;select.replaceChildren();
+  available.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.add(option);});
+  select.disabled=!available.length;
+  if(available.some(([value])=>value===previous))select.value=previous;
+  const mode=byId("risk-mode")?.value;
+  const scenarioMode=mode==="scenario";
+  select.closest(".risk-scenario-field")?.toggleAttribute("hidden",!scenarioMode);
+  if(scenarioMode&&!available.length&&byId("risk-mode"))byId("risk-mode").value="active";
 }
 let activeCrowdingController = null;
 let crowdingContextKey = "";
@@ -737,8 +782,14 @@ function rememberSelectedPair() {
   try{localStorage.setItem("cryptoscope-last-selected-pair",symbol);}catch{}
   syncFavoriteQuickbar();
 }
-byId("risk-capital")?.addEventListener("input",()=>syncTradePlanTools());
-byId("risk-percent")?.addEventListener("input",()=>syncTradePlanTools());
+let riskCalculatorDebounce=null;
+function queueRiskCalculatorUpdate(){if(riskCalculatorDebounce)window.clearTimeout(riskCalculatorDebounce);riskCalculatorDebounce=window.setTimeout(()=>{riskCalculatorDebounce=null;syncTradePlanTools();},90);}
+["risk-capital","risk-percent","risk-scenario","risk-manual-entry","risk-manual-stop","risk-manual-target","risk-manual-direction"].forEach(id=>{const node=byId(id);node?.addEventListener("input",queueRiskCalculatorUpdate);node?.addEventListener("change",queueRiskCalculatorUpdate);});
+byId("risk-mode")?.addEventListener("change",()=>{populateRiskScenarios();syncTradePlanTools();});
+document.querySelectorAll("[data-risk-preset]").forEach(button=>button.addEventListener("click",()=>{const input=byId("risk-percent");if(!input)return;input.value=button.dataset.riskPreset;syncTradePlanTools();}));
+byId("risk-reset")?.addEventListener("click",()=>{if(byId("risk-capital"))byId("risk-capital").value="1000";if(byId("risk-percent"))byId("risk-percent").value="1";if(byId("risk-mode"))byId("risk-mode").value="active";if(byId("risk-manual-entry"))byId("risk-manual-entry").value="";if(byId("risk-manual-stop"))byId("risk-manual-stop").value="";if(byId("risk-manual-target"))byId("risk-manual-target").value="";populateRiskScenarios();syncTradePlanTools();});
+populateRiskScenarios();
+syncTradePlanTools();
 byId("plan-copy-summary")?.addEventListener("click",copyTradePlanSummary);
 byId("favorite-last-pair")?.addEventListener("click",()=>{
   let saved="";try{saved=localStorage.getItem("cryptoscope-last-selected-pair")||"";}catch{}
@@ -1356,6 +1407,8 @@ function renderTradePlan(plan) {
   setDirectionalNumber("plan-target-2", formatPlanPrice(plan.take_profit_2));
   setDirectionalNumber("plan-risk-reward", plan.risk_reward_1 == null || plan.risk_reward_2 == null ? null : `1 : ${plan.risk_reward_1} / 1 : ${plan.risk_reward_2}`);
   setDirectionalNumber("plan-confidence", plan.confidence == null ? null : `${plan.confidence}/100`);
+  populateRiskScenarios(plan);
+  syncTradePlanTools(plan);
   const watchRoot = byId("trade-plan-watch-scenarios");
   if (watchRoot) {
     watchRoot.replaceChildren();
