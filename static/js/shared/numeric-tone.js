@@ -5,7 +5,7 @@
 
   const numericText = /^[\s+\-−$€£¥%₿(),.\d:]+(?:\s*(?:USDT|USD|BTC|ETH|pp|%))?\s*$/i;
   const downWords = /drawdown|max(?:imum)?\s*dd|أقصى\s*تراجع|التراجع|تراجع|خسار|خاسر|هبوط|انخفاض|سلبي|negative|loss|losing|declin|downside|bearish|stop.?loss|funding.*negative/i;
-  const upWords = /net return|return|profit|ربح|رابح|صافي العائد|العائد|مكسب|صعود|ارتفاع|إيجابي|positive|winning|win rate|outperform|تفوق|bullish|advancing|gain/i;
+  const upWords = /net return|return|profit|ربح|رابح|صافي العائد|العائد|مكسب|صعود|ارتفاع|إيجابي|positive|winning|avg win|average win|win streak|win rate|p&l|pnl|outperform|تفوق|bullish|advancing|gain/i;
   const neutralWords = /price|السعر|سعر|capital|رأس المال|equity|قيمة المحفظة|period|فترة|شمعة|candles|count|عدد|quantity|كمية|entry|الدخول|support|الدعم|resistance|المقاومة|target|الهدف|benchmark|reference|مرجع|allocation|توزيع|volume|حجم|score|التوافق|sharpe|factor|معدل الفوز/i;
 
   function labelFor(node) {
