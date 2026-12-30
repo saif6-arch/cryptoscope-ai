@@ -33,7 +33,7 @@ async def _get_http_client():
     client = _HTTP_CLIENTS.get(loop)
     if client is None or getattr(client, "is_closed", False):
         client = httpx.AsyncClient(
-            timeout=httpx.Timeout(TIMEOUT, connect=min(TIMEOUT, 5.0)),
+            timeout=httpx.Timeout(min(TIMEOUT, 6.0), connect=min(TIMEOUT, 3.0)),
             limits=httpx.Limits(max_connections=32, max_keepalive_connections=16, keepalive_expiry=30.0),
         )
         _HTTP_CLIENTS[loop] = client
@@ -174,7 +174,7 @@ async def _get(
     params: dict[str, Any],
     market: str,
     exchange: str = "binance",
-    stale_if_error: bool = False,
+    stale_if_error: bool = True,
     force_refresh: bool = False,
 ) -> Any:
     key = (
