@@ -55,12 +55,15 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
 
     recent = frame.tail(120).reset_index(drop=True)
     lows, highs = [], []
+    low_volumes, high_volumes = [], []
     for i in range(2, len(recent) - 2):
         low, high = float(recent.iloc[i].low), float(recent.iloc[i].high)
         if low <= float(recent.iloc[i-1].low) and low <= float(recent.iloc[i-2].low) and low < float(recent.iloc[i+1].low) and low < float(recent.iloc[i+2].low) and low < price:
             lows.append(low)
+            low_volumes.append(max(0.0, float(recent.iloc[i].volume)))
         if high >= float(recent.iloc[i-1].high) and high >= float(recent.iloc[i-2].high) and high > float(recent.iloc[i+1].high) and high > float(recent.iloc[i+2].high) and high > price:
             highs.append(high)
+            high_volumes.append(max(0.0, float(recent.iloc[i].volume)))
 # Only classify confirmed pivots on the correct side of the reference close.
     # Never promote an arbitrary window extreme into support/resistance when
     # no confirmed pivot exists; absence of evidence must remain unavailable.
@@ -184,6 +187,8 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     ]
     support_cluster = sum(abs(level - support) <= 0.35 * atr for level in lows)
     resistance_cluster = sum(abs(level - resistance) <= 0.35 * atr for level in highs)
+    support_cluster_volume = sum(volume for level, volume in zip(lows, low_volumes) if abs(level - support) <= 0.35 * atr)
+    resistance_cluster_volume = sum(volume for level, volume in zip(highs, high_volumes) if abs(level - resistance) <= 0.35 * atr)
     reason_codes = [
         "ema_trend_aligned" if ema_aligned else "ema_trend_partial",
         "support_swing_confirmed", "resistance_swing_confirmed", "atr_stop_and_targets",
@@ -196,7 +201,7 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
     ]
     reason_trace = [
         f"EMA trend: {direction}; EMA20={ema20:.8g}, EMA50={ema50:.8g}, EMA200={ema200:.8g}" if ema200 is not None else f"EMA trend: {direction}; EMA200 unavailable.",
-        f"Confirmed swing support={support:.8g} ({support_cluster} nearby swing points); resistance={resistance:.8g} ({resistance_cluster} nearby swing points).",
+        f"Confirmed swing support={support:.8g} ({support_cluster} nearby swing points; pivot volume={support_cluster_volume:.8g}); resistance={resistance:.8g} ({resistance_cluster} nearby swing points; pivot volume={resistance_cluster_volume:.8g}).",
         f"ATR(14)={atr:.8g}; stop and targets are offset from confirmed structure using ATR.",
         f"RSI(14)={'confirmed' if rsi_ok else 'not confirmed'}; ADX(14)={'confirmed' if adx_ok else 'not confirmed'}; volume ratio={'confirmed' if volume_ok else 'not confirmed'}.",
         f"Last completed candle direction={'confirmed' if candle_ok else 'not confirmed'}; entry-zone proximity={'inside' if near_entry else 'outside'}.",
@@ -216,7 +221,9 @@ def build_trade_plan(indicators: dict, frame, market: str, interval: str) -> dic
         "confidence": confidence, "activation_conditions": conditions,
         "market_state": "trend", "reason_codes": reason_codes, "reason_trace": reason_trace,
         "reason_fingerprint": "v1:" + ",".join(sorted(reason_codes)),
-        "liquidity_clusters": {"support_swings": support_cluster, "resistance_swings": resistance_cluster},
+        "liquidity_clusters": {"support_swings": support_cluster, "resistance_swings": resistance_cluster,
+                              "support_pivot_volume": round(support_cluster_volume, 8),
+                              "resistance_pivot_volume": round(resistance_cluster_volume, 8)},
         "activation_checks": activation_checks, "activation_missing": activation_missing,
         "activation_values": {"rsi": round(rsi, 2) if rsi is not None else None,
             "adx": round(adx, 2) if adx is not None else None,
