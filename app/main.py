@@ -2578,7 +2578,7 @@ async def _okx_direction_snapshot(symbol: str, interval: str, market: str) -> di
     return {
         "exchange": "binance", "requested_exchange": "binance",
         "market": market, "timeframe": interval, "trend": "unavailable",
-        "reason": " | ".join(errors), "source": "Binance primary; Bybit/OKX fallback unavailable",
+        "reason": " | ".join(errors), "source": "Binance Spot primary unavailable; no alternate venue used",
         "as_of": int(time.time() * 1000),
     }
 
