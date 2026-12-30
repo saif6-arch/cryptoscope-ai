@@ -259,7 +259,7 @@ const fetchJsonNetwork = fetchJson;
 const fetchJsonInFlight = new Map();
 const fetchJsonCache = new Map();
 const API_CACHE_PREFIX = "cryptoscope-api-swr-v3:";
-const API_CACHE_MAX_AGE = 8 * 60 * 1000;
+const API_CACHE_MAX_AGE = 2 * 60 * 1000;
 const API_CACHE_MAX_BYTES = 220 * 1024;
 
 function apiCacheHash(value) {
@@ -270,7 +270,7 @@ function apiCacheHash(value) {
 function isPublicMarketCacheable(url) {
   try {
     const path = new URL(String(url), location.href).pathname;
-    return /^\/api\/(market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|news|opportunities\/(live|history))$/.test(path);
+    return /^\/api\/(analyze|trade-plan|market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|multi-timeframe|unified-intelligence|scan|news|opportunities\/(live|history))$/.test(path);
   } catch { return false; }
 }
 function apiCacheTtl(url, override) {
@@ -280,6 +280,8 @@ function apiCacheTtl(url, override) {
   if (path.includes("/api/order-book")) return 1800;
   if (path.includes("/api/news")) return 60000;
   if (path.includes("/api/ticker") || path.includes("/api/live-evidence")) return 3500;
+  if (path.includes("/api/analyze") || path.includes("/api/trade-plan") || path.includes("/api/multi-timeframe") || path.includes("/api/unified-intelligence")) return 8000;
+  if (path.includes("/api/strategy-analysis") || path.includes("/api/scan")) return 12000;
   if (path.includes("/api/derivatives") || path.includes("/api/market-intelligence")) return 12000;
   if (path.includes("/api/market-universe")) return 45000;
   if (path.includes("/api/markets")) return 12000;
@@ -347,6 +349,14 @@ function writeApiCache(key, value, storedAt = Date.now()) {
       window.localStorage.setItem(storageKey, serialized);
     } catch {}
   }
+}
+function apiCacheMaxAge(url) {
+  let path = "";
+  try { path = new URL(String(url), location.href).pathname; } catch {}
+  if (path.includes("/api/ticker") || path.includes("/api/live-evidence")) return 30000;
+  if (path.includes("/api/order-book")) return 10000;
+  if (path.includes("/api/news") || path.includes("/api/market-universe")) return 8 * 60 * 1000;
+  return API_CACHE_MAX_AGE;
 }
 function getApiCacheInfo(url) {
   const key = String(url);
@@ -418,7 +428,7 @@ fetchJson = async function(url, options = {}) {
   const cached = readApiCache(key);
   const ageMs = cached ? Math.max(0, Date.now() - cached.storedAt) : Infinity;
   const ttlMs = apiCacheTtl(key, options.ttlMs);
-  if (cached && ageMs <= API_CACHE_MAX_AGE) {
+  if (cached && ageMs <= apiCacheMaxAge(key)) {
     if (ageMs > ttlMs) revalidateApiCache(key).catch(() => {});
     return cached.value;
   }
