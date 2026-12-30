@@ -1247,6 +1247,27 @@ function renderTradePlan(plan) {
     staleBadge.textContent = ar ? "بيانات سابقة مؤقتة" : "Previous data · temporary";
   }
   if (!plan) return;
+  try {
+    const pair = byId("symbol")?.value?.trim().toUpperCase() || "";
+    const snapshot = {
+      symbol: pair,
+      status: String(plan.status || ""),
+      direction: String(plan.direction || ""),
+      entry_low: plan.entry_low ?? null,
+      entry_high: plan.entry_high ?? null,
+      stop_loss: plan.stop_loss ?? null,
+      take_profit_1: plan.take_profit_1 ?? null,
+      last_close: plan.last_close ?? null,
+      atr: plan.atr ?? null,
+      conditional_scenarios: plan.status === "no_trade_zone" ? (plan.conditional_scenarios || null) : null,
+      exchange: byId("exchange")?.value || "binance",
+      market: byId("market")?.value || "spot",
+      interval: byId("interval")?.value || "1h",
+      updated_at: Date.now()
+    };
+    localStorage.setItem("cryptoscope-risk-plan-v1", JSON.stringify(snapshot));
+  } catch (_) {}
+
   const traceNode = byId("trade-plan-reason-trace");
   const fingerprintNode = byId("trade-plan-reason-fingerprint");
   if (traceNode) {

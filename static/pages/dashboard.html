@@ -120,7 +120,7 @@
           </select>
         </label>
         <button id="go" class="primary-button" type="button">Analyze market</button>
-        <span id="analysis-live-badge" class="analysis-live-badge" role="status" aria-label="Waiting for the first successful analysis update"><i aria-hidden="true"></i> SYNC · —</span>
+        <span id="analysis-live-badge" class="analysis-live-badge" role="status" aria-label="بانتظار أول تحديث تحليل ناجح"><i aria-hidden="true"></i> SYNC · —</span>
       </section>
 <p id="error" class="status-message" role="status" aria-live="polite"></p>
 <div class="page-content" data-page="dashboard">
@@ -166,7 +166,7 @@
           <article class="panel metric-card">
             <p class="eyebrow">TECHNICAL SCORE</p>
             <h3 id="score">—</h3>
-            <span id="bias" class="score-bias">Awaiting analysis</span>
+            <span id="bias" class="score-bias">بانتظار اكتمال التحليل</span>
             <p id="explain" class="muted explanation"></p>
           </article>
 
@@ -177,7 +177,7 @@
           </article>
         </div>
       </section>
-<section class="section-block" id="market-regime" aria-label="Market regime"><article class="panel section-panel market-regime-panel"><div class="section-heading"><div><p class="eyebrow">MARKET REGIME DETECTION</p><h2>Market Regime</h2></div><span id="market-regime-label" class="market-regime-badge neutral">Waiting for analysis</span></div><div class="market-regime-metrics"><span><small id="market-regime-direction-label">Direction</small><strong id="market-regime-direction">—</strong></span><span><small id="market-regime-strength-label">قوة الاتجاه (ADX 14)</small><strong id="market-regime-strength">—</strong></span><span><small id="market-regime-volatility-label">التذبذب / السعر</small><strong id="market-regime-volatility">—</strong></span><span><small id="market-regime-liquidity-label">السيولة النسبية</small><strong id="market-regime-liquidity">—</strong></span><span><small id="market-regime-momentum-label">الزخم</small><strong id="market-regime-momentum">—</strong><em id="market-regime-rsi-status" class="market-regime-rsi-status market-regime-badge neutral" hidden></em></span><span><small id="market-regime-source-label">مصدر البيانات / الإطار الزمني</small><strong id="market-regime-source">—</strong></span></div><ul id="market-regime-reasons" class="reason-list"><li>Run analysis to view the current market regime.</li></ul><p class="muted market-regime-disclaimer">Descriptive context only. Regimes can change quickly; this is not a trading instruction.</p></article></section>
+<section class="section-block" id="market-regime" aria-label="Market regime"><article class="panel section-panel market-regime-panel"><div class="section-heading"><div><p class="eyebrow">MARKET REGIME DETECTION</p><h2>Market Regime</h2></div><span id="market-regime-label" class="market-regime-badge neutral">بانتظار بيانات التحليل</span></div><div class="market-regime-metrics"><span><small id="market-regime-direction-label">Direction</small><strong id="market-regime-direction">—</strong></span><span><small id="market-regime-strength-label">قوة الاتجاه (ADX 14)</small><strong id="market-regime-strength">—</strong></span><span><small id="market-regime-volatility-label">التذبذب / السعر</small><strong id="market-regime-volatility">—</strong></span><span><small id="market-regime-liquidity-label">السيولة النسبية</small><strong id="market-regime-liquidity">—</strong></span><span><small id="market-regime-momentum-label">الزخم</small><strong id="market-regime-momentum">—</strong><em id="market-regime-rsi-status" class="market-regime-rsi-status market-regime-badge neutral" hidden></em></span><span><small id="market-regime-source-label">مصدر البيانات / الإطار الزمني</small><strong id="market-regime-source">—</strong></span></div><ul id="market-regime-reasons" class="reason-list"><li>Run analysis to view the current market regime.</li></ul><p class="muted market-regime-disclaimer">Descriptive context only. Regimes can change quickly; this is not a trading instruction.</p></article></section>
 <section class="section-block" id="dashboard-chart">
         <div class="section-title"><div><p class="eyebrow">PRICE STRUCTURE</p><h2>Market Chart</h2></div><span class="section-caption">Selected pair · Current timeframe</span></div>
         <article class="panel section-panel chart-panel">
@@ -198,10 +198,10 @@
           <div id="chart" role="img" aria-label="Candlestick price chart"></div><div id="rsi-chart" class="rsi-chart" aria-label="Selected technical indicator pane" hidden></div>
         </article>
         <div class="detail-grid">
-          <article class="panel section-panel"><p class="eyebrow">MOMENTUM &amp; TREND</p><h3>Technical Indicators</h3><dl id="indicators" class="data-list"><div><dt>Waiting for data</dt><dd>—</dd></div></dl></article>
-          <article class="panel section-panel"><p class="eyebrow">PRICE LEVELS</p><h3>Key Market Levels</h3><p id="levels-freshness" class="muted levels-freshness" role="status">Waiting for the current candle snapshot…</p><dl id="levels" class="data-list"><div><dt>Support</dt><dd>—</dd></div><div><dt>Resistance</dt><dd>—</dd></div></dl></article>
+          <article class="panel section-panel"><p class="eyebrow">MOMENTUM &amp; TREND</p><h3>Technical Indicators</h3><dl id="indicators" class="data-list"><div><dt>بانتظار البيانات</dt><dd>—</dd></div></dl></article>
+          <article class="panel section-panel"><p class="eyebrow">PRICE LEVELS</p><h3>Key Market Levels</h3><p id="levels-freshness" class="muted levels-freshness" role="status">بانتظار لقطة الشمعة الحالية والتحقق من مصدرها…</p><dl id="levels" class="data-list"><div><dt>Support</dt><dd>—</dd></div><div><dt>Resistance</dt><dd>—</dd></div></dl></article>
         </div>
-        <article class="panel section-panel" style="margin-top:14px"><p class="eyebrow">SIGNAL EXPLANATION</p><h3>Why the model sees this setup</h3><ul id="reasons" class="reason-list"><li>Waiting for market analysis…</li></ul></article>
+        <article class="panel section-panel" style="margin-top:14px"><p class="eyebrow">SIGNAL EXPLANATION</p><h3>Why the model sees this setup</h3><ul id="reasons" class="reason-list"><li>بانتظار اكتمال تحليل السوق…</li></ul></article>
         <article class="panel section-panel" style="margin-top:14px"><div class="section-heading"><div><p class="eyebrow">CONFLUENCE MODEL</p><h3>Technical Evidence</h3></div><span id="model-context" class="muted">Weighted technical context</span></div><div id="confluence-grid" class="confluence-grid"></div><div id="market-context" class="context-strip"></div></article>
       </section>
 <section class="section-block" id="market-pulse">

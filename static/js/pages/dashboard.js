@@ -109,7 +109,7 @@ function renderLiveEvidence(){
  if(f){
   const rate=Number(f.fundingRate)*100,n=byId("live-funding-rate");if(n){n.textContent=(rate>=0?"+":"")+rate.toFixed(5)+"%";n.dir="ltr";}
   const c=byId("live-funding-context");if(c)c.textContent=ar?({buy_crowded:"زحام شراء · التمويل موجب",sell_crowded:"زحام بيع · التمويل سالب",neutral:"محايد · لا يوجد ازدحام واضح"}[f.context]||"سياق التمويل"):({buy_crowded:"Long positioning crowded",sell_crowded:"Short positioning crowded",neutral:"Neutral positioning"}[f.context]);
-  const src=byId("funding-source");if(src)src.textContent=(f.exchange||"binance").toUpperCase()+(f.fallback?" · احتياطي Binance":" · SWAP");
+  const src=byId("funding-source");if(src)src.textContent=f.fallback?(ar?"مرجع خارجي · Binance":"External reference · Binance"):(String(f.exchange||"").toUpperCase()+" · "+(ar?"مصدر التمويل":"Funding source"));
   const next=byId("live-funding-next");if(next){next.textContent=(ar?"موعد التمويل القادم: ":"Next funding: ")+new Date(Number(f.nextFundingTime)).toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"});next.dir="ltr";}
  }
  if(b){
