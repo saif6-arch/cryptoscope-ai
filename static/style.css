@@ -2065,3 +2065,73 @@ bdi { unicode-bidi:isolate; }
 :root[data-theme="light"] #six-assets-grid.six-assets-grid .six-asset-pair {
   color: #596579 !important;
 }
+
+/* Watchlist final legibility pass — deliberately stronger on narrow screens. */
+#six-assets-grid.six-assets-grid .six-asset-card {
+  background: linear-gradient(145deg,#211e18 0%,#121316 58%,#090a0d 100%) !important;
+  border: 1px solid rgba(214,168,75,.42) !important;
+  box-shadow: 0 8px 20px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.045) !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-symbol img {
+  filter: saturate(2.0) contrast(1.2) brightness(1.08) !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-name {
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 850 !important;
+  line-height: 1.35 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-pair {
+  color: #c5c5c5 !important;
+  font-size: 10px !important;
+  font-weight: 750 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-price {
+  color: #fff !important;
+  font-size: 22px !important;
+  font-weight: 900 !important;
+  line-height: 1.3 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-change.positive {
+  color: #35d79a !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+}
+#six-assets-grid.six-assets-grid .six-asset-change.negative {
+  color: #ff6674 !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+}
+@media (max-width:680px) {
+  #six-assets-grid.six-assets-grid .six-asset-card {
+    padding: 9px 7px !important;
+    gap: 7px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-symbol {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    max-width: 30px !important;
+    min-height: 30px !important;
+    max-height: 30px !important;
+    flex-basis: 30px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-symbol img {
+    width: 27px !important;
+    height: 27px !important;
+    max-width: 27px !important;
+    max-height: 27px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-name {
+    font-size: 12px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-pair {
+    font-size: 8.5px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-price {
+    font-size: 16px !important;
+  }
+  #six-assets-grid.six-assets-grid .six-asset-change {
+    font-size: 10px !important;
+  }
+}
