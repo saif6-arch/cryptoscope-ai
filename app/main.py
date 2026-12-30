@@ -2552,7 +2552,7 @@ async def market_news(limit: int = Query(default=12, ge=1, le=30), lang: str = Q
 async def _okx_direction_snapshot(symbol: str, interval: str, market: str) -> dict:
     """Build direction from Binance completed candles, with Bybit/OKX fallback."""
     errors = []
-    for provider in ("binance", "bybit", "okx"):
+    for provider in ("binance",):
         source = f"{provider.upper()} public {market} completed candles"
         try:
             raw = await klines(symbol, interval, 300, market, exchange=provider)
@@ -2592,14 +2592,23 @@ async def api_live_evidence(symbol: str = "BTCUSDT", market: str = "spot", inter
     payload = {"symbol": normalized, "market": market, "interval": interval, "as_of": int(time.time() * 1000)}
     if kind in {"all", "funding"}:
         try:
+            try:
             funding = await funding_snapshot(normalized)
         except MarketDataError as exc:
-            raise HTTPException(status_code=502, detail=str(exc)) from exc
-        direction = await _okx_direction_snapshot(normalized, interval, market)
-        rate = float(funding["fundingRate"])
-        funding["context"] = "buy_crowded" if rate > 0.0005 else "sell_crowded" if rate < -0.0005 else "neutral"
+            funding = {
+                "exchange": "binance", "symbol": normalized, "available": False,
+                "market": "futures", "spot_available": False,
+                "source_role": "secondary_external_reference", "primary": False,
+                "reason": str(exc),
+            }
+        if funding.get("available"):
+            rate = float(funding["fundingRate"])
+            funding["context"] = "buy_crowded" if rate > 0.0005 else "sell_crowded" if rate < -0.0005 else "neutral"
+        else:
+            funding["context"] = "unavailable"
+        funding["spot_status"] = "not_available_on_spot"
         payload["funding"] = funding
-        payload["direction"] = direction
+        payload["direction"] = await _okx_direction_snapshot(normalized, interval, market)
     if kind in {"all", "book"}:
         try:
             book = await order_book(normalized, market, "okx", 20)
