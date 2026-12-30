@@ -270,7 +270,7 @@ function apiCacheHash(value) {
 function isPublicMarketCacheable(url) {
   try {
     const path = new URL(String(url), location.href).pathname;
-    return /^\/api\/(analyze|trade-plan|market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|multi-timeframe|unified-intelligence|scan|news|opportunities\/(live|history))$/.test(path);
+    return /^\/api\/(trade-plan|market-universe|market-intelligence|derivatives|order-book|markets|opportunity-radar|ticker|live-evidence|evidence-intelligence|strategy-analysis|multi-timeframe|unified-intelligence|scan|news|opportunities\/(live|history))$/.test(path);
   } catch { return false; }
 }
 function apiCacheTtl(url, override) {
@@ -280,7 +280,7 @@ function apiCacheTtl(url, override) {
   if (path.includes("/api/order-book")) return 1800;
   if (path.includes("/api/news")) return 60000;
   if (path.includes("/api/ticker") || path.includes("/api/live-evidence")) return 3500;
-  if (path.includes("/api/analyze") || path.includes("/api/trade-plan") || path.includes("/api/multi-timeframe") || path.includes("/api/unified-intelligence")) return 8000;
+  if (path.includes("/api/trade-plan") || path.includes("/api/multi-timeframe") || path.includes("/api/unified-intelligence")) return 8000;
   if (path.includes("/api/strategy-analysis") || path.includes("/api/scan")) return 12000;
   if (path.includes("/api/derivatives") || path.includes("/api/market-intelligence")) return 12000;
   if (path.includes("/api/market-universe")) return 45000;
