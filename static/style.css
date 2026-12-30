@@ -2268,3 +2268,19 @@ td.tone-up, td.tone-down, td.tone-neutral,
  .trade-plan-watch-scenarios .watch-scenario-card dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:390px){.trade-plan-watch-scenarios{padding:10px}.trade-plan-watch-scenarios .watch-scenario-card dl{grid-template-columns:minmax(0,1fr)}}
+
+/* Risk calculator engine: scoped controls and semantic numeric output. */
+.risk-mode-row,.risk-scenario-field{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 10px}
+.risk-mode-row label,.risk-scenario-field label,.risk-manual-fields label{color:var(--muted);font-size:11px;font-weight:700}
+.risk-mode-row select,.risk-scenario-field select,.risk-manual-fields select,.risk-manual-fields input{width:100%;min-width:0;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.risk-manual-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.risk-manual-fields[hidden],.risk-scenario-field[hidden]{display:none!important}
+.risk-presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.risk-presets button{min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#1b1d20;color:#fff;font:inherit;font-size:11px;font-weight:800}
+.risk-results>div:nth-child(1) strong,.risk-results>div:nth-child(2) strong,.risk-results>div:nth-child(5) strong{color:#fff}
+#risk-loss-estimate{color:#ff6674!important}
+#risk-profit-estimate{color:#35e09a!important}
+.risk-calculator-status{margin:10px 0 0;color:#d8d8d8;font-size:11px;line-height:1.55}
+.risk-calculator-status[data-state="estimated"]{color:#e8d9b4}
+.risk-calculator-status[data-state="valid"]{color:#35e09a}
+@media(max-width:700px){.risk-manual-fields{grid-template-columns:1fr}.risk-presets button{flex:1 1 auto}}
