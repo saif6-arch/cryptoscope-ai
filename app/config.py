@@ -6,10 +6,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-SPOT_BASE_URL = os.getenv(
-    "BINANCE_SPOT_BASE_URL",
-    "https://api.binance.com",
-).strip().rstrip("/")
+_DEFAULT_BINANCE_SPOT_BASE_URL = "https://api.binance.com"
+_configured_binance_spot_url = os.getenv("BINANCE_SPOT_BASE_URL", "").strip().rstrip("/")
+SPOT_BASE_URL = (
+    _configured_binance_spot_url
+    if _configured_binance_spot_url.startswith(("https://", "http://"))
+    else _DEFAULT_BINANCE_SPOT_BASE_URL
+)
 
 BYBIT_BASE_URL = os.getenv(
     "BYBIT_BASE_URL",
