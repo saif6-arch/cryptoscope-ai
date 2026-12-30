@@ -291,17 +291,45 @@
           </div>
           <section class="risk-calculator" aria-labelledby="risk-calculator-title">
             <h3 id="risk-calculator-title">حاسبة المخاطرة وحجم الصفقة</h3>
+            <div class="risk-mode-row">
+              <label for="risk-mode">وضع الحساب</label>
+              <select id="risk-mode">
+                <option value="active">الصفقة النشطة المؤكدة</option>
+                <option value="scenario">سيناريو مراقبة مشروط (تقديري)</option>
+                <option value="manual">إدخال يدوي</option>
+              </select>
+            </div>
+            <div class="risk-scenario-field" hidden>
+              <label for="risk-scenario">سيناريو No-Trade Zone</label>
+              <select id="risk-scenario" disabled></select>
+            </div>
+            <div class="risk-manual-fields" hidden>
+              <label>اتجاه الصفقة
+                <select id="risk-manual-direction"><option value="bullish">شراء / Long</option><option value="bearish">بيع / Short</option></select>
+              </label>
+              <label>سعر الدخول <input id="risk-manual-entry" type="number" min="0" step="any" inputmode="decimal" placeholder="سعر الدخول"></label>
+              <label>وقف الخسارة <input id="risk-manual-stop" type="number" min="0" step="any" inputmode="decimal" placeholder="سعر الوقف"></label>
+              <label>الهدف الأول <input id="risk-manual-target" type="number" min="0" step="any" inputmode="decimal" placeholder="سعر الهدف الأول"></label>
+            </div>
             <div class="risk-inputs">
-              <label>رأس المال <input id="risk-capital" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
+              <label>رأس المال (USDT) <input id="risk-capital" type="number" min="0" step="any" value="1000" inputmode="decimal"></label>
               <label>المخاطرة % <input id="risk-percent" type="number" min="0.1" max="100" step="0.1" value="1" inputmode="decimal"></label>
+            </div>
+            <div class="risk-presets" aria-label="نسب مخاطرة سريعة">
+              <button type="button" data-risk-preset="0.5">0.5%</button>
+              <button type="button" data-risk-preset="1">1%</button>
+              <button type="button" data-risk-preset="2">2%</button>
+              <button type="button" id="risk-reset">إعادة ضبط</button>
             </div>
             <div class="risk-results">
               <div><span>حجم المركز (وحدات)</span><strong id="risk-position-size">—</strong></div>
-              <div><span>قيمة المركز</span><strong id="risk-position-value">—</strong></div>
-              <div><span>الخسارة المقدرة عند وقف الخسارة</span><strong id="risk-loss-estimate">—</strong></div>
-              <div><span>الربح المقدر عند الهدف الأول</span><strong id="risk-profit-estimate">—</strong></div>
+              <div><span>قيمة المركز (USDT)</span><strong id="risk-position-value">—</strong></div>
+              <div><span>الخسارة عند الوقف (USDT)</span><strong id="risk-loss-estimate">—</strong></div>
+              <div><span>الربح عند الهدف الأول (USDT)</span><strong id="risk-profit-estimate">—</strong></div>
+              <div><span>نسبة العائد إلى المخاطرة (R:R)</span><strong id="risk-reward-ratio">—</strong></div>
             </div>
-            <p class="muted">الحساب تقديري على أساس منتصف منطقة الدخول ووقف الخسارة الحالي؛ لا يشمل الرسوم أو الانزلاق أو الرافعة.</p>
+            <p id="risk-calculator-status" class="risk-calculator-status" role="status" aria-live="polite">بانتظار مستويات صفقة صالحة.</p>
+            <p class="muted">حساب تقديري فقط. لا يشمل رسوم التداول أو الانزلاق السعري أو أثر الرافعة المالية؛ الخسارة الفعلية قد تختلف.</p>
           </section>
           <section class="crowding-panel">
             <h3>تنبيه ازدحام المراكز</h3>
