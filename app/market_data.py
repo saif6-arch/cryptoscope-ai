@@ -90,7 +90,7 @@ def clear_cache() -> None:
     _cache.clear()
 
 
-async def _get(
+async def _get_uncached(
     path: str,
     params: dict[str, Any],
     market: str,
@@ -160,6 +160,54 @@ async def _get(
         _cache[key] = (now, data)
 
     return data
+
+
+
+# Coalesce identical exchange requests across concurrent API handlers. The
+# underlying TTL cache remains the source of truth; this layer only prevents
+# duplicate upstream calls while one request is already in progress.
+_INFLIGHT_EXCHANGE_REQUESTS: dict[tuple, asyncio.Task] = {}
+
+
+async def _get(
+    path: str,
+    params: dict[str, Any],
+    market: str,
+    exchange: str = "binance",
+    stale_if_error: bool = False,
+    force_refresh: bool = False,
+) -> Any:
+    key = (
+        exchange,
+        market,
+        path,
+        tuple(sorted((str(name), repr(value)) for name, value in params.items())),
+        bool(stale_if_error),
+        bool(force_refresh),
+    )
+    task = _INFLIGHT_EXCHANGE_REQUESTS.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(
+            _get_uncached(
+                path,
+                params,
+                market,
+                exchange=exchange,
+                stale_if_error=stale_if_error,
+                force_refresh=force_refresh,
+            )
+        )
+        _INFLIGHT_EXCHANGE_REQUESTS[key] = task
+
+        def clear_completed(completed: asyncio.Task, request_key=key) -> None:
+            if _INFLIGHT_EXCHANGE_REQUESTS.get(request_key) is completed:
+                _INFLIGHT_EXCHANGE_REQUESTS.pop(request_key, None)
+
+        task.add_done_callback(clear_completed)
+
+    # A disconnected browser must not cancel the shared upstream request for
+    # other callers waiting on the same symbol/interval/source.
+    return await asyncio.shield(task)
 
 
 async def _bybit_klines(
