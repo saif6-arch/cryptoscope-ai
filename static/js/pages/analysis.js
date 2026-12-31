@@ -597,7 +597,7 @@ function syncTradePlanTools(plan=latestTradePlan) {
   }
   const long=direction==="bullish"||direction==="bullish "||direction==="long";
   const short=direction==="bearish"||direction==="short";
-  const ordered=long?(stop>0&&stop<entry&&target>entry):(short?(target>0&&target<entry&&stop>entry:false));
+  const ordered=long?(stop>0&&stop<entry&&target>entry):(short?(target>0&&target<entry&&stop>entry):false);
   const inputsValid=Number.isFinite(capital)&&capital>0&&Number.isFinite(riskPct)&&riskPct>0&&riskPct<=100;
   const valid=inputsValid&&Number.isFinite(entry)&&entry>0&&Number.isFinite(stop)&&stop>0&&Number.isFinite(target)&&target>0&&ordered;
   const riskAmount=valid?capital*riskPct/100:NaN;
