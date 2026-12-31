@@ -87,6 +87,10 @@ HTML_NO_CACHE_HEADERS = {
 
 
 logger = logging.getLogger("cryptoscope.api")
+_GLOBAL_SNAPSHOT_CACHE: dict[tuple[str, str, str], tuple[float, dict]] = {}
+_GLOBAL_SNAPSHOT_INFLIGHT: dict[tuple[str, str, str], asyncio.Task] = {}
+_GLOBAL_SNAPSHOT_TTL_SECONDS = 4.0
+_GLOBAL_SNAPSHOT_STALE_SECONDS = 90.0
 _MARKET_TOOLS_CACHE: dict[tuple, tuple[float, dict]] = {}
 _MARKET_TOOLS_CACHE_TTL_SECONDS = 5.0
 _MARKET_TOOLS_CACHE_MAX_ENTRIES = 512
@@ -591,6 +595,68 @@ async def page_market_tool(tool_slug: str):
 async def health():
     return {"status": "ok", "version": app.version}
 
+
+
+async def _build_global_market_snapshot(symbol: str, interval: str, market: str) -> dict:
+    """Build a Binance-primary public snapshot; quote and candles fail independently."""
+    started = time.monotonic()
+    quote_task = asyncio.create_task(asyncio.wait_for(ticker(symbol, market, exchange="binance"), timeout=3.5))
+    candle_task = asyncio.create_task(asyncio.wait_for(klines(symbol, interval, 220, market, exchange="binance"), timeout=4.0))
+    quote, candles = await asyncio.gather(quote_task, candle_task, return_exceptions=True)
+    now = time.time()
+    result = {"symbol": symbol, "interval": interval, "market": market, "exchange": "binance", "source": "BINANCE · SPOT · PRIMARY" if market == "spot" else "BINANCE · FUTURES · PRIMARY", "as_of": now, "components": {}}
+    if not isinstance(quote, BaseException) and isinstance(quote, dict):
+        try:
+            price = float(quote.get("lastPrice"))
+            if math.isfinite(price) and price > 0:
+                result["ticker"] = {"price": price, "change24h": float(quote.get("priceChangePercent", 0) or 0), "quoteVolume": float(quote.get("quoteVolume", 0) or 0), "as_of": quote.get("closeTime") or quote.get("as_of") or now}
+                result["components"]["ticker"] = "fresh"
+            else: result["components"]["ticker"] = "unavailable"
+        except (TypeError, ValueError, OverflowError): result["components"]["ticker"] = "unavailable"
+    else: result["components"]["ticker"] = "unavailable"
+    if not isinstance(candles, BaseException) and isinstance(candles, list):
+        try:
+            frame = candles_to_frame(candles)
+            if len(frame) >= 50:
+                calculated = calculate(frame)
+                result["candles"] = candles[-220:]
+                result["indicators"] = calculated if isinstance(calculated, dict) else {}
+                result["components"]["chart"] = "fresh"
+            else: result["components"]["chart"] = "unavailable"
+        except Exception:
+            logger.warning("global_snapshot_indicator_failure", exc_info=True)
+            result["components"]["chart"] = "unavailable"
+    else: result["components"]["chart"] = "unavailable"
+    result["status"] = "fresh" if result["components"].get("ticker") == "fresh" and result["components"].get("chart") == "fresh" else "partial"
+    result["build_ms"] = round((time.monotonic() - started) * 1000, 2)
+    return result
+
+
+@app.get("/api/snapshot", tags=["market data"])
+async def api_global_market_snapshot(symbol: str = "BTCUSDT", interval: str = "1h", market: str = "spot", exchange: str = "binance"):
+    """Coalesced, short-timeout Binance-primary snapshot for cross-page instant paint."""
+    normalized = validate_request(symbol, interval, market, _primary_market_exchange(exchange))
+    key = (normalized, interval, market); now = time.monotonic(); cached = _GLOBAL_SNAPSHOT_CACHE.get(key)
+    if cached and now - cached[0] <= _GLOBAL_SNAPSHOT_TTL_SECONDS:
+        payload = dict(cached[1]); payload["cache_used"] = True; payload["age_seconds"] = round(now - cached[0], 3)
+        return JSONResponse(payload, headers={"Cache-Control": "public, max-age=2, stale-while-revalidate=30"})
+    task = _GLOBAL_SNAPSHOT_INFLIGHT.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(_build_global_market_snapshot(normalized, interval, market)); _GLOBAL_SNAPSHOT_INFLIGHT[key] = task
+        def clear_snapshot_task(done: asyncio.Task, snapshot_key=key):
+            if _GLOBAL_SNAPSHOT_INFLIGHT.get(snapshot_key) is done: _GLOBAL_SNAPSHOT_INFLIGHT.pop(snapshot_key, None)
+        task.add_done_callback(clear_snapshot_task)
+    try:
+        payload = await asyncio.wait_for(asyncio.shield(task), timeout=4.5); _GLOBAL_SNAPSHOT_CACHE[key] = (time.monotonic(), payload)
+        if len(_GLOBAL_SNAPSHOT_CACHE) > 128:
+            oldest = min(_GLOBAL_SNAPSHOT_CACHE, key=lambda item: _GLOBAL_SNAPSHOT_CACHE[item][0]); _GLOBAL_SNAPSHOT_CACHE.pop(oldest, None)
+        return JSONResponse(payload, headers={"Cache-Control": "public, max-age=2, stale-while-revalidate=30"})
+    except Exception as exc:
+        if cached and now - cached[0] <= _GLOBAL_SNAPSHOT_STALE_SECONDS:
+            stale = dict(cached[1]); stale["cache_used"] = True; stale["status"] = "stale"; stale["age_seconds"] = round(now - cached[0], 3)
+            return JSONResponse(stale, headers={"Cache-Control": "public, max-age=2, stale-if-error=90"})
+        logger.warning("global_snapshot_unavailable", extra={"symbol": normalized, "reason": str(exc)[:160]})
+        return JSONResponse({"symbol": normalized, "exchange": "binance", "status": "unavailable", "components": {"ticker": "unavailable", "chart": "unavailable"}}, status_code=200, headers={"Cache-Control": "no-store"})
 
 @app.get("/api/health/database", tags=["system"])
 async def database_health():
