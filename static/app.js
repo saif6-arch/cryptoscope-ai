@@ -40,6 +40,7 @@
   const shared = [
     "shared/numeric-tone.js",
     "shared/sidebar-parity.js",
+    "shared/global-cache.js",
     "shared/core.js",
     "shared/numeric-polling.js",
     "shared/language-state.js",
