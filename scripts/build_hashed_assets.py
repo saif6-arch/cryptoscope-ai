@@ -61,7 +61,8 @@ def build(static_root: Path) -> dict:
         # This keeps repeated builds correct after a source asset changes.
         source = HASHED_REFERENCE.sub(
             lambda match: (
-                f'{match.group("quote")}/static/{match.group("logical")}.{match.group("ext")}{match.group("quote")}'
+                f'{match.group("quote")}/static/{match.group("logical")}.{match.group("ext")}'
+                f'{match.group("query") or ""}{match.group("quote")}'
             ),
             source,
         )
@@ -74,6 +75,7 @@ def build(static_root: Path) -> dict:
             return (
                 match.group("quote")
                 + entry["url"]
+                + (match.group("query") or "")
                 + match.group("quote")
             )
 
