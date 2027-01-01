@@ -221,6 +221,27 @@ jobs:
           test "$actual_sha" = "$expected_sha"
           echo "Verified: uploaded assets and runtime fingerprint match the active workflow GITHUB_SHA ($expected_sha)."
 
+      - name: Restart Enzonic application process after verified SFTP upload
+        env:
+          ENZONIC_API_KEY: ${{ secrets.ENZONIC_API_KEY }}
+          ENZONIC_SERVER_ID: ${{ secrets.ENZONIC_SERVER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ENZONIC_API_KEY:-}" ] || [ -z "${ENZONIC_SERVER_ID:-}" ]; then
+            echo "::warning::Automatic Enzonic restart is not configured. Add ENZONIC_API_KEY and ENZONIC_SERVER_ID repository secrets to enable process restart after each SFTP upload."
+            exit 0
+          fi
+          if [[ ! "$ENZONIC_SERVER_ID" =~ ^srv_[0-9a-z]{16}$ ]]; then
+            echo "::error::ENZONIC_SERVER_ID has an invalid format."
+            exit 1
+          fi
+          response="$(curl --fail --silent --show-error --request POST \
+            "https://reseller.enzonic.com/api/v1/servers/${ENZONIC_SERVER_ID}/power" \
+            --header "Authorization: Bearer ${ENZONIC_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --data '{"signal":"restart"}')"
+          python -c 'import json,sys; data=json.load(sys.stdin).get("data",{}); sys.exit(0 if data.get("accepted") is True else 1)' <<< "$response"
+          echo "Enzonic accepted the application restart request."
       - name: Verify live HTTP manifest, market-tools asset bytes, and runtime fingerprint
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai.enzonic.dev
