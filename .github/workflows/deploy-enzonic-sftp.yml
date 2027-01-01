@@ -228,6 +228,7 @@ jobs:
           set -euo pipefail
           python scripts/verify_live_assets.py --base-url "$CRYPTOSCOPE_BASE_URL" --expected-commit "$GITHUB_SHA"
       - name: Verify live test-domain manifest, assets, and runtime fingerprint
+        if: always()
         env:
           CRYPTOSCOPE_BASE_URL: https://cryptoscope-ai-test.enzonic.dev
         run: |
