@@ -681,7 +681,7 @@ async def build_version():
     # pinned to an older deployment and otherwise mask the files actually installed.
     commit = None
     try:
-        candidate = (ROOT_DIR / "build_commit.txt").read_text(encoding="utf-8").strip()
+        candidate = (ROOT_DIR / "app" / "build_commit.txt").read_text(encoding="utf-8").strip()
         if len(candidate) == 40 and all(char in "0123456789abcdefABCDEF" for char in candidate):
             commit = candidate.lower()
     except OSError:
