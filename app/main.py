@@ -744,7 +744,7 @@ async def build_version():
     available_pages = [slug for slug, relative_path in required_pages.items() if (STATIC_DIR / relative_path).is_file()]
     response = JSONResponse({
         "version": app.version,
-        "build_id": "cryptoscope-platform-expansion-20261226-r1",
+        "build_id": f"cryptoscope-{commit[:12]}" if commit else "unidentified",
         "commit": commit,
         "static_root_present": STATIC_DIR.is_dir(),
         "pages_directory_present": (STATIC_DIR / "pages").is_dir(),
