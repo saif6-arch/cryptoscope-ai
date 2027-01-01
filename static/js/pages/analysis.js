@@ -1,3 +1,8 @@
+let latestTradePlan = null;
+let chartHistoryListenerAttached = false;
+let sixAssetRefreshTimer = null;
+let sixAssetRefreshInFlight = false;
+
 const cleanAnalysisText = (value, fallback = "—") => {
   if (value === null || value === undefined) return fallback;
   const text = String(value).trim();
@@ -903,8 +908,6 @@ function setPriceDisplay(value) {
 }
 
 const SIX_ASSET_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "LTCUSDT", "DOGEUSDT", "LINKUSDT"];
-let sixAssetRefreshTimer = null;
-let sixAssetRefreshInFlight = false;
 
 function renderSixAssetCards(items = []) {
   const grid = byId("six-assets-grid");
@@ -1071,7 +1074,6 @@ if (byId("six-assets-grid")) {
   byId("market")?.addEventListener("change", refreshSixAssetWatchlist);
 }
 
-let latestTradePlan = null;
 let activeTradePlanController = null;
 let activeTradePlanPriceController = null;
 let tradePlanRefreshTimer = null;
@@ -1542,7 +1544,6 @@ let chartHistoryContextKey = "";
 let chartHistoryCandles = [];
 let chartHistoryLoading = false;
 let chartHistoryExhausted = false;
-let chartHistoryListenerAttached = false;
 let lastMarketAnalysisSignature = "";
 
 function attachChartHistoryLoader() {
