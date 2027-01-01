@@ -38,7 +38,6 @@
     try { localStorage.setItem(key, event.target.value); } catch {}
   });
   const shared = [
-    "shared/numeric-tone.js",
     "shared/sidebar-parity.js",
     "shared/global-cache.js",
     "shared/core.js",
