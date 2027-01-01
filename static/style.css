@@ -1888,6 +1888,10 @@ bdi { unicode-bidi:isolate; }
 @media(min-width:1101px){.topbar>.mobile-nav-toggle{display:none!important}}
 
 
+/* Light theme: keep watchlist and headline prices readable over white cards. */
+:root[data-theme="light"] .six-asset-price { color: var(--strong) !important; }
+:root[data-theme="light"] .price-card h3 { color: var(--accent) !important; }
+
 /* Trade-plan watch scenarios: informational only, never execution levels. */
 .trade-plan-watch-scenarios{margin:16px 0;padding:14px;border:1px solid #4A4030;border-radius:12px;background:#101010}
 .trade-plan-watch-scenarios h3{margin:0 0 7px;color:#fff;font-size:14px;font-weight:850}
